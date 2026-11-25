@@ -665,10 +665,14 @@ onMounted(async () => {
     return
   }
   try {
-    const [maplibre] = await Promise.all([
+    const [maplibre, workerMod] = await Promise.all([
       import('maplibre-gl'),
+      import('maplibre-gl/dist/maplibre-gl-worker.mjs?url'),
       import('maplibre-gl/dist/maplibre-gl.css'),
     ])
+    if (workerMod?.default && typeof maplibre.setWorkerUrl === 'function') {
+      maplibre.setWorkerUrl(workerMod.default)
+    }
     const map = new maplibre.Map({
       container: containerEl.value,
       style: buildBaseStyle(),

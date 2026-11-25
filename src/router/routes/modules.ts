@@ -395,8 +395,32 @@ export const moduleFeatureRoutes: Record<ModuleRoomKey, RouteRecordRaw[]> = {
 					component: () => import("@/views/timeline/TimelineHomeView.vue"),
 				},
 				{
+					path: "map",
+					component: () => import("@/views/timeline/TimelineMapWorkspaceView.vue"),
+				},
+				{
+					path: "events",
+					component: () => import("@/views/timeline/TimelineEventsView.vue"),
+				},
+				{
 					path: "persons",
 					component: () => import("@/views/timeline/PersonListView.vue"),
+				},
+				{
+					path: "gazetteer",
+					component: () => import("@/views/timeline/TimelineGazetteerView.vue"),
+				},
+				{
+					path: "tools",
+					component: () => import("@/views/timeline/TimelineToolsView.vue"),
+				},
+				{
+					path: "import",
+					component: () => import("@/views/timeline/TimelineImportExportView.vue"),
+				},
+				{
+					path: "recent-changes",
+					component: () => import("@/views/timeline/TimelineRecentChangesView.vue"),
 				},
 				{
 					path: "search",

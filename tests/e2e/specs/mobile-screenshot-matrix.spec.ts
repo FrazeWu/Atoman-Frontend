@@ -675,7 +675,7 @@ test.describe("Mobile route screenshot matrix", () => {
       if (home === '/timeline/persons') await page.getByText('移动时间线测试人物', { exact: true }).click();
       else await page.locator(`a[href="${detail}"]`).first().click();
       await expect(page.locator(selector!)).toBeVisible();
-      if (home === '/timeline/persons') await expect(page.locator('.ol-viewport')).toBeVisible();
+      if (home === '/timeline/persons') await expect(page.locator('[data-testid="timeline-map-canvas"]')).toBeVisible();
       await expect(page.locator('.mobile-module-layout')).toHaveAttribute('data-retained', 'yes');
       const bounds = await page.locator(selector!).evaluate((element) => ({ width: element.clientWidth, scroll: element.scrollWidth, right: element.getBoundingClientRect().right, overflow: [...element.querySelectorAll('*')].filter(child => child.getBoundingClientRect().right > window.innerWidth).slice(0, 12).map(child => ({ class: child.className, right: child.getBoundingClientRect().right })) }));
       expect(bounds.scroll, `${detail} ${JSON.stringify(bounds.overflow)}`).toBeLessThanOrEqual(bounds.width + 1);

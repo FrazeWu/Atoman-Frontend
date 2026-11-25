@@ -1,0 +1,234 @@
+<template>
+  <div class="a-page-xl tl-tools-page">
+    <PPageHeader title="读史工具箱" subtitle="提供王公纪年与干支换算、历史同年横截面与人物交游关系网。">
+      <template #actions>
+        <RouterLink to="/timeline/map">
+          <PButton variant="secondary">前往时空地图</PButton>
+        </RouterLink>
+      </template>
+    </PPageHeader>
+
+    <div class="tl-tools-grid">
+      <!-- Tool 1: Era & GanZhi Converter -->
+      <section class="tl-tool-card">
+        <h2 class="tl-tool-card__title">纪年与干支换算</h2>
+        <p class="tl-tool-card__desc">输入诸侯王公纪年（如“鲁僖公二十八年”）或公元年份（如“-632”），自动对照干支与列国纪年。</p>
+        <div class="tl-tool-row">
+          <PInput v-model="eraQuery" placeholder="如：鲁僖公二十八年 或 -632" @keydown.enter="runEraConvert" />
+          <PButton size="sm" :disabled="eraLoading" @click="runEraConvert">换算</PButton>
+        </div>
+        <div class="tl-quick-tags">
+          <button type="button" class="tl-chip" @click="quickEra('鲁僖公二十八年')">鲁僖公二十八年</button>
+          <button type="button" class="tl-chip" @click="quickEra('-770')">前 770 年</button>
+          <button type="button" class="tl-chip" @click="quickEra('-403')">前 403 年</button>
+        </div>
+        <p v-if="eraError" class="tl-error">{{ eraError }}</p>
+        <div v-if="eraResults.length" class="tl-result-list">
+          <div v-for="item in eraResults" :key="item.input_year" class="tl-result-item">
+            <div class="tl-result-item__head">
+              <strong>{{ item.year_label }}</strong>
+              <span class="tl-badge">{{ item.ganzhi }}年</span>
+            </div>
+            <div class="tl-muted">{{ item.matches.join(' · ') }}</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tool 2: Historical Year Cross-Section -->
+      <section class="tl-tool-card">
+        <h2 class="tl-tool-card__title">历史同年横截面</h2>
+        <p class="tl-tool-card__desc">查看某一历史年份的同期在世人物及年龄、同期政权与前后三年重大事件。</p>
+        <div class="tl-tool-row">
+          <PInput v-model="crossYearText" type="number" placeholder="输入年份（前用负数，如 -632）" @keydown.enter="loadCrossSection" />
+          <PButton size="sm" :disabled="crossLoading" @click="loadCrossSection">生成横截面</PButton>
+        </div>
+        <div v-if="crossSection" class="tl-cross-body">
+          <div class="tl-cross-head">
+            <strong>{{ crossSection.year_label }}</strong>
+            <span class="tl-badge">{{ crossSection.ganzhi }}年</span>
+            <span class="tl-muted">{{ crossSection.regnal_notes.slice(0, 2).join(' · ') }}</span>
+          </div>
+
+          <div class="tl-subsec">
+            <div class="tl-subsec__title">在世人物与年龄（{{ crossSection.alive_persons.length }}）</div>
+            <div class="tl-chips">
+              <RouterLink
+                v-for="p in crossSection.alive_persons"
+                :key="p.id"
+                :to="`/timeline/person/${p.id}`"
+                class="tl-chip"
+              >
+                {{ p.name }}<span v-if="p.age != null">（{{ p.age }}岁）</span>
+              </RouterLink>
+            </div>
+          </div>
+
+          <div class="tl-subsec">
+            <div class="tl-subsec__title">前后三年事件（{{ crossSection.events.length }}）</div>
+            <div class="tl-result-list">
+              <RouterLink
+                v-for="ev in crossSection.events.slice(0, 6)"
+                :key="ev.id"
+                :to="`/timeline?event=${ev.id}`"
+                class="tl-result-item tl-result-item--link"
+              >
+                <strong>{{ ev.title }}</strong>
+                <span class="tl-muted">{{ ev.date_display }} · {{ ev.location }}</span>
+              </RouterLink>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Tool 3: Person Co-occurrence Network -->
+    <section class="tl-tool-card tl-tool-card--wide">
+      <div class="tl-tool-head">
+        <div>
+          <h2 class="tl-tool-card__title">人物交集关系网</h2>
+          <p class="tl-tool-card__desc">依据共同参与的历史事件与同国君臣脉络，自动梳理历史人物交游网络。</p>
+        </div>
+        <select v-model="centerPersonId" class="tl-select" @change="loadPersonGraph">
+          <option value="">默认精选网络</option>
+          <option v-for="p in persons" :key="p.id" :value="p.id">{{ p.name }}</option>
+        </select>
+      </div>
+
+      <PEmpty v-if="graph && !graph.nodes.length" title="暂未生成人物关系" description="为事件关联更多参与人物后，这里会自动展示人物交集网络。" />
+      <div v-else-if="graph" class="tl-graph-grid">
+        <div class="tl-graph-col">
+          <div class="tl-subsec__title">网络人物（{{ graph.nodes.length }}）</div>
+          <div class="tl-chips">
+            <RouterLink
+              v-for="n in graph.nodes"
+              :key="n.id"
+              :to="`/timeline/person/${n.id}`"
+              class="tl-chip"
+            >
+              {{ n.name }}
+              <span v-if="n.birth_year" class="tl-muted">（{{ formatHistoricalYear(n.birth_year) }}）</span>
+            </RouterLink>
+          </div>
+        </div>
+        <div class="tl-graph-col">
+          <div class="tl-subsec__title">关联脉络（{{ graph.edges.length }}）</div>
+          <div class="tl-result-list">
+            <div v-for="e in graph.edges" :key="e.id" class="tl-result-item">
+              <span>{{ nodeName(e.source) }} ↔ {{ nodeName(e.target) }}</span>
+              <span class="tl-muted">{{ e.label }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import PButton from '@/components/ui/PButton.vue'
+import PEmpty from '@/components/ui/PEmpty.vue'
+import PInput from '@/components/ui/PInput.vue'
+import PPageHeader from '@/components/ui/PPageHeader.vue'
+import { timelineWikiApi } from '@/api/timeline/wiki'
+import type {
+  TimelineEraConvertResult,
+  TimelinePerson,
+  TimelinePersonGraph,
+  TimelineYearCrossSection,
+} from '@/types/timeline'
+import { formatHistoricalYear } from '@/utils/historicalDate'
+
+const eraQuery = ref('鲁僖公二十八年')
+const eraLoading = ref(false)
+const eraError = ref('')
+const eraResults = ref<TimelineEraConvertResult[]>([])
+
+const crossYearText = ref('-632')
+const crossLoading = ref(false)
+const crossSection = ref<TimelineYearCrossSection | null>(null)
+
+const persons = ref<TimelinePerson[]>([])
+const centerPersonId = ref('')
+const graph = ref<TimelinePersonGraph | null>(null)
+
+function nodeName(id: string) {
+  return graph.value?.nodes.find((n) => n.id === id)?.name || '历史人物'
+}
+
+async function runEraConvert() {
+  if (!eraQuery.value.trim()) return
+  eraLoading.value = true
+  eraError.value = ''
+  try {
+    eraResults.value = (await timelineWikiApi.convertEra(eraQuery.value.trim())) || []
+  } catch (err) {
+    eraError.value = err instanceof Error ? err.message : '换算失败，请检查输入格式。'
+    eraResults.value = []
+  } finally {
+    eraLoading.value = false
+  }
+}
+
+function quickEra(q: string) {
+  eraQuery.value = q
+  void runEraConvert()
+}
+
+async function loadCrossSection() {
+  const y = Number(crossYearText.value)
+  if (!Number.isFinite(y) || y === 0) return
+  crossLoading.value = true
+  try {
+    crossSection.value = await timelineWikiApi.getYearCrossSection(y)
+  } finally {
+    crossLoading.value = false
+  }
+}
+
+async function loadPersonGraph() {
+  try {
+    graph.value = await timelineWikiApi.getPersonGraph(centerPersonId.value || undefined)
+  } catch {
+    graph.value = null
+  }
+}
+
+onMounted(async () => {
+  await Promise.all([
+    runEraConvert(),
+    loadCrossSection(),
+    loadPersonGraph(),
+    timelineWikiApi.listPersons({ limit: 50 }).then((r) => (persons.value = r.data || [])).catch(() => {}),
+  ])
+})
+</script>
+
+<style scoped>
+.tl-tools-page { padding-bottom: 4rem; display: flex; flex-direction: column; gap: 1.25rem; }
+.tl-tools-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.tl-tool-card { padding: 1.15rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-card); background: var(--a-color-bg); display: flex; flex-direction: column; gap: 0.75rem; }
+.tl-tool-card__title { margin: 0; font-size: 1rem; font-weight: 600; }
+.tl-tool-card__desc { margin: 0; font-size: 0.82rem; color: var(--a-color-muted); line-height: 1.5; }
+.tl-tool-row { display: flex; gap: 0.5rem; align-items: center; }
+.tl-tool-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+.tl-select { height: var(--a-control-height-sm, 2.25rem); padding: 0 0.7rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: var(--a-color-bg); font-size: 0.82rem; }
+.tl-quick-tags, .tl-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.tl-chip { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.25rem 0.6rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: var(--a-color-bg); color: var(--a-color-fg); font-size: 0.78rem; text-decoration: none; cursor: pointer; }
+.tl-chip:hover { border-color: var(--a-color-fg); }
+.tl-result-list { display: flex; flex-direction: column; gap: 0.45rem; }
+.tl-result-item { padding: 0.6rem 0.75rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.82rem; }
+.tl-result-item--link { color: var(--a-color-fg); text-decoration: none; }
+.tl-result-item--link:hover { border-color: var(--a-color-fg); }
+.tl-result-item__head, .tl-cross-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.tl-badge { font-size: 0.72rem; padding: 1px 6px; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); }
+.tl-subsec { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.5rem; }
+.tl-subsec__title { font-size: 0.78rem; font-weight: 600; color: var(--a-color-fg); }
+.tl-graph-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 1rem; }
+.tl-graph-col { display: flex; flex-direction: column; gap: 0.5rem; }
+.tl-muted { color: var(--a-color-muted); font-size: 0.76rem; }
+.tl-error { margin: 0; color: var(--a-color-danger); font-size: 0.8rem; }
+@media (max-width: 900px) {
+  .tl-tools-grid, .tl-graph-grid { grid-template-columns: 1fr; }
+}
+</style>

@@ -325,3 +325,20 @@
 @media(max-width:480px){.papers-workspace__header .papers-workspace__save-state>span:last-child{display:none}.papers-workspace__settings-layout{gap:8px}.papers-workspace__settings-layout>nav{flex-basis:80px}}
 
 .papers-workspace__outline-scroll .active{background:var(--papers-surface);color:var(--a-color-primary);font-weight:500}
+
+.papers-workspace__search-options{display:flex;gap:2px;flex-wrap:wrap}
+.papers-workspace__search-options button{padding-inline:5px;min-width:28px;font-size:12px}
+.papers-workspace__search-options button[aria-pressed=true]{color:var(--papers-accent);background:var(--papers-surface);box-shadow:inset 0 0 0 1px var(--papers-accent)}
+.papers-workspace__search-group{display:grid;gap:2px;min-width:0}
+.papers-workspace__search-group-heading{display:flex;align-items:center;gap:4px;min-width:0;border-bottom:1px solid var(--papers-border);font-size:12px}
+.papers-workspace__search-group-heading strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.papers-workspace__search-hit{display:flex;align-items:center;gap:3px;min-width:0}
+.papers-workspace__search-hit .papers-workspace__toolrow{flex:1;border:0;border-radius:0;background:none;padding:3px 4px}
+.papers-workspace__search-hit .papers-workspace__toolrow strong{font-size:11px;color:var(--papers-muted)}
+.papers-workspace__search-hit mark{background:#e9be5966;color:inherit;border-radius:1px}
+
+.papers-workspace__source-review{position:absolute;inset:72px 0 0;z-index:7;overflow:auto;padding:12px;background:var(--papers-surface);border:1px solid var(--papers-border);min-width:0}
+.papers-workspace__source-review>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.papers-workspace__source-review>div:first-child strong{overflow-wrap:anywhere}
+.papers-workspace__editor{position:relative}
+.papers-workspace__ai-settings-host{min-width:0}

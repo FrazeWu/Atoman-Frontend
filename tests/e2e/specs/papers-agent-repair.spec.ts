@@ -64,6 +64,7 @@ test('repair Agent compiles exact saved versions, reviews changes, and recompile
  const editor=page.locator('.cm-content')
  await expect(editor).toHaveText(source)
  await page.getByRole('button',{name:'AI 助手',exact:true}).click()
+ await page.getByRole('button',{name:'高级工具',exact:true}).click()
  await expect(page.getByLabel('AI API Key')).toBeVisible()
  await page.getByLabel('AI API Key').fill(secret)
  await page.getByLabel('AI 模型').fill('fixture-model')

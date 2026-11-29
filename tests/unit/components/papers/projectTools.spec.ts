@@ -21,6 +21,17 @@ describe('Papers project tools',()=>{
   expect(planProjectReplacement([f],'x','x')).toEqual([])
   expect(()=>planProjectReplacement([file('main.tex','x'.repeat(2000))],'x','字'.repeat(300))).toThrow()
  })
+ it('matches case, whole words, regex and path filters using exact offsets',()=>{
+  const files=[file('sections/a.tex','Cat cats CAT\ncat-cat'),file('refs.bib','Cat'),file('sections/b.tex','cats')]
+  const options={caseSensitive:false,wholeWord:true,include:'sections/',exclude:'b.tex'}
+  const r=searchProject(files,'cat',options)
+  expect(r.total).toBe(4)
+  expect(r.matches.map(m=>[m.matched,m.offset,m.length])).toEqual([['Cat',0,3],['CAT',9,3],['cat',13,3],['cat',17,3]])
+  expect(planProjectReplacement(files,'cat','$&',options,{fileId:'sections/a.tex',offset:9,length:3,revision:3})[0]?.content).toBe('Cat cats $&\ncat-cat')
+  expect(searchProject(files,'c[a]t',{regex:true,caseSensitive:false}).total).toBe(7)
+  expect(()=>searchProject(files,'[',{regex:true})).toThrow('正则表达式无效')
+  expect(()=>searchProject(files,'(?=Cat)',{regex:true})).toThrow('零长度')
+ })
  it('parses complete BibTeX entries, ignoring directives and commented entries',()=>{
   const bib=file('references.bib','% @article{ignored,title={No}}\n@string{journal="J"}\n@article{smith2026,\n title={A {Nested} Title},\n year={2026}\n}\n@book(other2025, title="Another title")\n@article{incomplete, title={missing}')
   expect(bibtexReferences([bib]).map(x=>[x.key,x.line])).toEqual([['smith2026',3],['other2025',7]])

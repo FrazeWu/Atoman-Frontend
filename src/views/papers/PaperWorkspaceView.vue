@@ -50,24 +50,42 @@
       <aside class="papers-workspace__files" :class="{'papers-workspace__files--dropping':draggingFiles}" aria-label="论文文件" @dragenter="onFigureDragOver" @dragover="onFigureDragOver" @dragleave="onFigureDragLeave" @drop="onFigureDrop">
         <div v-show="!leftToolOpen" class="papers-workspace__explorer">
         <div class="papers-workspace__files-heading"><h2>资源管理器</h2><div v-if="ownerAccess&&!collaborationOpen" class="papers-workspace__file-actions">
-          <PButton size="sm" variant="secondary" type="button" aria-label="新建文本文件" title="新建文本文件" :aria-expanded="fileAction==='create'" @click="startCreateFile"><FilePlus :size="16" aria-hidden="true" /><span class="papers-workspace__sr">新建</span></PButton>
-          <PButton size="sm" variant="secondary" type="button" aria-label="上传文件" title="上传文件" :aria-expanded="fileAction==='upload'" @click="startUploadFile"><Upload :size="16" aria-hidden="true" /><span class="papers-workspace__sr">上传</span></PButton>
+          <PButton size="sm" variant="secondary" type="button" aria-label="新建文本文件" title="新建文本文件" :aria-expanded="fileAction==='create'" @click="startCreateFile()"><FilePlus :size="16" aria-hidden="true" /><span class="papers-workspace__sr">新建</span></PButton>
+          <PButton size="sm" variant="secondary" type="button" aria-label="上传文件" title="上传文件" :aria-expanded="fileAction==='upload'" @click="startUploadFile()"><Upload :size="16" aria-hidden="true" /><span class="papers-workspace__sr">上传</span></PButton>
           <details class="papers-workspace__menu papers-workspace__file-extra"><summary aria-label="更多文件操作" title="更多文件操作"><Ellipsis :size="16"/></summary><div class="papers-workspace__menu-list"><PButton size="sm" variant="ghost" type="button" @click="toggleTool('references')"><BookOpen :size="16"/> 文献导入</PButton><PButton size="sm" variant="ghost" type="button" @click="toggleTool('figures')"><ImageIcon :size="16"/> 插图管理</PButton></div></details>
         </div><PButton size="sm" variant="secondary" type="button" class="papers-workspace__close-files" aria-label="关闭文件面板" @click="showFiles=false"><PanelLeftClose :size="15" aria-hidden="true" /></PButton></div>
         <div class="papers-workspace__tree" aria-label="文件列表">
         <p v-if="!visibleTreeRows.length" class="papers-workspace__tree-empty">没有匹配的文件</p>
         <div v-for="entry in visibleTreeRows" :key="entry.key" class="papers-workspace__file-row" :style="{paddingLeft:Math.min(entry.depth,8)*10+'px'}">
-          <PButton size="sm" variant="ghost" v-if="entry.kind==='folder'" type="button" class="papers-workspace__folder" :aria-expanded="!!fileFilter||!closedFolders.has(entry.path)" :disabled="!!fileFilter" @click="selectedDirectory=entry.path;toggleFolder(entry.path)"><ChevronRight v-if="!fileFilter&&closedFolders.has(entry.path)" :size="12" aria-hidden="true" /><ChevronDown v-else :size="12" aria-hidden="true" /><PaperFileIcon :path="entry.path" folder :expanded="!closedFolders.has(entry.path)" /><span class="papers-workspace__filename">{{ entry.name }}</span></PButton>
+          <template v-if="entry.kind==='folder'"><PButton size="sm" variant="ghost" type="button" class="papers-workspace__folder" :aria-expanded="!!fileFilter||!closedFolders.has(entry.path)" :disabled="!!fileFilter" @contextmenu.prevent="openFolderMenu(entry.path)" @dragover="folderDragOver" @drop="dropIntoFolder($event,entry.path)" @click="selectedDirectory=entry.path;toggleFolder(entry.path)"><ChevronRight v-if="!fileFilter&&closedFolders.has(entry.path)" :size="12" aria-hidden="true" /><ChevronDown v-else :size="12" aria-hidden="true" /><PaperFileIcon :path="entry.path" folder :expanded="!closedFolders.has(entry.path)" /><span class="papers-workspace__filename">{{ entry.name }}</span></PButton><PButton v-if="ownerAccess&&!collaborationOpen" size="sm" variant="ghost" type="button" class="papers-workspace__file-menu" :aria-label="'管理目录 '+entry.path" :disabled="!canManageFileTree" @click="openFolderMenu(entry.path)"><Ellipsis :size="16"/></PButton></template>
           <template v-else>
-            <PButton size="sm" variant="ghost" type="button" @contextmenu.prevent="openFileMenu(entry.file)" :title="entry.path" :class="{active:activeFile?.id===entry.file.id}" :disabled="!canChooseTreeFile" @click="selectedDirectory=entry.path.split('/').slice(0,-1).join('/');selectTreeFile(entry.file)"><PaperFileIcon :path="entry.path" /><span class="papers-workspace__filename">{{ entry.name }}</span></PButton>
+            <PButton size="sm" variant="ghost" type="button" :draggable="canManageFileTree&&entry.file.id!==project?.main_file_id" @dragstart="beginFileDrag($event,entry.file)" @dragend="draggedFile=null" @keydown.f2.stop.prevent="openFileMenu(entry.file,true)" @contextmenu.prevent="openFileMenu(entry.file)" :title="entry.path" :class="{active:activeFile?.id===entry.file.id}" :disabled="!canChooseTreeFile" @click="selectedDirectory=entry.path.split('/').slice(0,-1).join('/');selectTreeFile(entry.file)"><PaperFileIcon :path="entry.path" /><span class="papers-workspace__filename">{{ entry.name }}</span></PButton>
             <PButton size="sm" variant="ghost" v-if="ownerAccess&&!collaborationOpen" type="button" class="papers-workspace__file-menu" :aria-label="'管理 '+entry.path" :disabled="uploadBusy||navigating||switchingFile" @click="openFileMenu(entry.file)"><Ellipsis :size="16"/></PButton>
           </template>
         </div>
         </div>
+        <div v-if="ownerAccess&&!collaborationOpen&&managedFolder" class="papers-workspace__manage">
+          <strong>{{managedFolder}}</strong>
+          <PButton size="sm" variant="secondary" :disabled="!canManageFileTree" @click="startCreateFile(managedFolder)">在此新建文件</PButton>
+          <PButton size="sm" variant="secondary" :disabled="!canManageFileTree" @click="startUploadFile(managedFolder)">上传到此目录</PButton>
+          <PButton size="sm" variant="ghost" @click="copyRelativePath(managedFolder)">复制相对路径</PButton>
+          <template v-if="folderManagementV2">
+           <PInput v-model.trim="managedPath" label="新目录路径" maxlength="512" @keydown.enter.prevent="manageFolder('rename_folder')" @keydown.esc.prevent="managedFolder=''"/>
+           <PButton size="sm" variant="secondary" :disabled="!canManageFileTree||!managedPath||managedPath===managedFolder" @click="manageFolder('rename_folder')">重命名 / 移动目录</PButton>
+           <PButton size="sm" variant="danger" :disabled="!canManageFileTree" @click="manageFolder('delete_folder')">删除目录</PButton>
+          </template>
+          <PButton size="sm" variant="ghost" @click="managedFolder=''">关闭</PButton>
+        </div>
         <div v-if="ownerAccess&&!collaborationOpen&&managedFile" class="papers-workspace__manage">
           <strong>{{ managedFile.path }}</strong>
-          <label>新路径<PInput v-model.trim="managedPath" maxlength="512" aria-label="文件新路径" /></label>
+          <label>新路径<PInput v-model.trim="managedPath" maxlength="512" aria-label="文件新路径" @keydown.enter.prevent="changeFile('rename')" @keydown.esc.prevent="managedFile=null" /></label>
           <PButton size="sm" variant="secondary" :disabled="uploadBusy||!managedPath||managedPath===managedFile.path" @click="changeFile('rename')">重命名 / 移动</PButton>
+          <PButton size="sm" variant="ghost" :disabled="!canManageFileTree" @click="copyRelativePath(managedFile.path)">复制相对路径</PButton>
+          <PButton size="sm" variant="ghost" :disabled="!canManageFileTree" @click="downloadProjectFile(managedFile)">下载文件</PButton>
+          <template v-if="folderManagementV2">
+           <PButton v-if="managedPath===managedFile.path" size="sm" variant="ghost" :disabled="!canManageFileTree" @click="suggestCopyPath(managedFile)">生成副本路径</PButton>
+           <PButton v-else size="sm" variant="secondary" :disabled="!canManageFileTree||!managedPath" @click="changeFile('copy')">复制文件到此路径</PButton>
+          </template>
           <PButton v-if="managedFile.kind==='text'&&/^[^/]+\.tex$/i.test(managedFile.path)&&managedFile.id!==project?.main_file_id" size="sm" variant="secondary" :disabled="uploadBusy" @click="changeFile('set_main')">设为主文件</PButton>
           <PButton v-if="managedFile.id!==project?.main_file_id" size="sm" variant="secondary" :disabled="uploadBusy" @click="changeFile('delete')">删除文件</PButton>
           <PButton size="sm" variant="ghost" :disabled="addingFile" @click="managedFile=null">关闭</PButton>
@@ -83,10 +101,11 @@
         </div>
         <form v-if="ownerAccess&&!collaborationOpen" v-show="fileAction==='create'" class="papers-workspace__add" @submit.prevent="addFile">
           <label for="papers-new-file">新建文本文件</label>
-          <PInput id="papers-new-file" v-model.trim="newFilePath" placeholder="chapters/intro.tex" maxlength="512" required />
+          <PInput id="papers-new-file" v-model.trim="newFilePath" placeholder="chapters/intro.tex" maxlength="512" required @keydown.esc.prevent="fileAction=''" />
           <PButton type="submit" size="sm" :disabled="!newFilePath || uploadBusy || switchingFile || navigating">添加文件</PButton>
         </form>
         <p v-if="fileError" class="papers-workspace__error" role="alert">{{ fileError }}</p>
+        <p v-if="fileNotice" role="status" class="papers-workspace__message">{{fileNotice}}</p>
         </div>
         <div v-show="leftToolOpen" ref="leftToolHost" class="papers-workspace__left-tool-host"></div>
         <div v-if="outlineOpen&&!collaborationOpen" class="papers-workspace__outline-divider" role="separator" aria-label="调整大纲高度" aria-orientation="horizontal" tabindex="0" :aria-valuenow="outlineHeight" @pointerdown="beginOutlineResize" @pointermove="moveOutlineResize" @pointerup="endOutlineResize" @pointercancel="endOutlineResize" @keydown.up.prevent="resizeOutline(outlineHeight+5)" @keydown.down.prevent="resizeOutline(outlineHeight-5)"/>
@@ -123,8 +142,13 @@
         <p v-if="refreshMessage" class="papers-workspace__stale" role="status">{{ refreshMessage }}</p>
 
 
-        <PaperCollaborationPanel v-if="collaborationOpen&&activeFile?.kind==='text'&&collaborationAccount===accountId" :key="projectId+':'+activeFile.id+':'+accountId" ref="collaborationRef" :project-id="projectId" :file="activeFile" :role="ownerAccess?'owner':writeAccess?'editor':'viewer'" :account-id="accountId" :citations="citationKeys" :completion-files="files" :project-symbols="getCompletionSymbols" :operation-busy="snapshotMutating||compiling" @confirmed="onCollaborationConfirmed" @ai-state="onCollaborationAIState" @exit="exitCollaboration" @unavailable="onCollaborationUnavailable" />
-        <LatexEditor v-else-if="!collaborationOpen&&activeFile?.kind === 'text'" :key="activeFile.id" ref="editorRef" :polish-enabled="ownerAccess&&!collaborationOpen&&!aiApplying&&!aiRepairActive" @polish-selection="openPolish"  :model-value="draft" @update:model-value="updateDraft" :citations="citationKeys" :file-path="activeFile.path" :completion-files="files" :project-symbols="getCompletionSymbols" :check-project-references="writeAccess&&(activeFile.project_head_revision??0)<=(project?.head_revision??0)?checkProjectReferences:undefined" :compile-diagnostics="currentFileCompileDiagnostics" :readonly="!writeAccess || switchingFile || navigating || addingFile" @cursor-line="cursorLine=$event" @show-pdf="jumpToPDF" />
+        <section v-if="aiEditorReview" class="papers-workspace__source-review" aria-label="源码修改差异">
+          <div><strong>{{aiEditorReview.path}}</strong><PButton size="sm" variant="ghost" type="button" @click="clearEditorReview">返回源码</PButton></div>
+          <PaperAIDiff :before="aiEditorReview.before" :after="aiEditorReview.after"/>
+          <small>仅预览，尚未写入。请在 AI 对话中确认或丢弃。</small>
+        </section>
+        <PaperCollaborationPanel v-if="collaborationOpen&&activeFile?.kind==='text'&&collaborationAccount===accountId" :key="projectId+':'+activeFile.id+':'+accountId" ref="collaborationRef" :editor-preferences="editorPreferences" :project-id="projectId" :file="activeFile" :role="ownerAccess?'owner':writeAccess?'editor':'viewer'" :account-id="accountId" :citations="citationKeys" :completion-files="files" :project-symbols="getCompletionSymbols" :operation-busy="snapshotMutating||compiling" @confirmed="onCollaborationConfirmed" @ai-state="onCollaborationAIState" @exit="exitCollaboration" @unavailable="onCollaborationUnavailable" />
+        <LatexEditor v-else-if="!collaborationOpen&&activeFile?.kind === 'text'" :key="activeFile.id" ref="editorRef" :editor-preferences="editorPreferences" :polish-enabled="ownerAccess&&!collaborationOpen&&!aiApplying&&!aiRepairActive" @polish-selection="openPolish"  :model-value="draft" @update:model-value="updateDraft" :citations="citationKeys" :file-path="activeFile.path" :completion-files="files" :project-symbols="getCompletionSymbols" :check-project-references="writeAccess&&(activeFile.project_head_revision??0)<=(project?.head_revision??0)?checkProjectReferences:undefined" :compile-diagnostics="currentFileCompileDiagnostics" :readonly="!writeAccess || switchingFile || navigating || addingFile" @cursor-line="cursorLine=$event" @show-pdf="jumpToPDF" />
         <PaperAssetPreview v-else-if="activeFile?.kind === 'binary'" :key="activeFile.id+':'+activeFile.revision" :file="activeFile" />
         <p v-else class="papers-workspace__message">在左侧选择一个文件开始编辑。</p>
         <p v-if="draftWarning" class="papers-workspace__error" role="alert">{{ draftWarning }} <PButton size="sm" variant="ghost" type="button" class="papers-workspace__sync" @click="toggleTool('drafts')">草稿管理</PButton></p>
@@ -155,12 +179,31 @@
           <p v-if="toolError" role="alert" class="papers-workspace__error">{{ toolError }}</p>
           <p v-if="toolBusy" role="status">正在读取…</p>
           <template v-if="toolMode==='search'">
-            <div class="papers-workspace__search-input"><PButton v-if="ownerAccess" size="sm" variant="ghost" type="button" aria-label="展开替换" :aria-expanded="replaceOpen" @click="replaceOpen=!replaceOpen"><ChevronDown v-if="replaceOpen" :size="14"/><ChevronRight v-else :size="14"/></PButton><PInput v-model="searchQuery" aria-label="查找（区分大小写）" maxlength="250" placeholder="查找文本…" /></div>
+            <div class="papers-workspace__search-input"><PButton v-if="ownerAccess" size="sm" variant="ghost" type="button" aria-label="展开替换" :aria-expanded="replaceOpen" @click="replaceOpen=!replaceOpen"><ChevronDown v-if="replaceOpen" :size="14"/><ChevronRight v-else :size="14"/></PButton><PInput v-model="searchQuery" :aria-label="searchCase?'查找（区分大小写）':'查找（不区分大小写）'" maxlength="250" placeholder="查找文本…" /></div>
+            <div class="papers-workspace__search-options">
+              <PButton size="sm" variant="ghost" type="button" :aria-pressed="searchCase" aria-label="区分大小写" title="区分大小写" @click="searchCase=!searchCase">Aa</PButton>
+              <PButton size="sm" variant="ghost" type="button" :aria-pressed="searchWhole" aria-label="全词匹配" title="全词匹配" @click="searchWhole=!searchWhole">全词</PButton>
+              <PButton size="sm" variant="ghost" type="button" :aria-pressed="searchRegex" aria-label="正则表达式" title="正则表达式（单行）" @click="searchRegex=!searchRegex">.*</PButton>
+              <PButton size="sm" variant="ghost" type="button" :aria-expanded="searchFilters" @click="searchFilters=!searchFilters">范围</PButton>
+            </div>
+            <template v-if="searchFilters"><PInput v-model.trim="searchInclude" label="包含路径" placeholder="sections/, .tex" maxlength="200"/><PInput v-model.trim="searchExclude" label="排除路径" placeholder="appendix/, .bib" maxlength="200"/><small>逗号分隔路径片段，不区分大小写。</small></template>
             <label v-if="ownerAccess" v-show="replaceOpen">替换为<PInput v-model="replaceQuery" maxlength="1000" placeholder="留空表示删除匹配文字" /></label>
-            <p v-if="searchStale">项目或未保存源码已有变化，请刷新搜索后操作。</p>
-            <p v-else>{{ searchResult.total }} 处匹配<span v-if="searchResult.total>200">（显示前 200 处）</span></p>
-            <PButton v-if="ownerAccess" v-show="replaceOpen" size="sm" variant="secondary" :disabled="toolBusy||addingFile||switchingFile||navigating||preparingUpload||searchStale||!searchResult.total||searchQuery===replaceQuery" @click="replaceProject">全部替换</PButton>
-            <PButton size="sm" variant="ghost" v-for="(hit,index) in searchResult.matches" :key="hit.fileId+':'+hit.line+':'+hit.column+':'+index" type="button" class="papers-workspace__toolrow" :disabled="searchStale" @click="jumpSearch(hit)"><strong>{{ hit.path }}:{{ hit.line }}:{{ hit.column }}</strong><code>{{ hit.preview }}</code></PButton>
+            <small v-if="searchRegex">单行正则；替换文本按原样插入。</small>
+            <p v-if="regexError" role="alert" class="papers-workspace__error">{{regexError}}</p>
+            <p v-else-if="regexBusy" role="status">正在匹配…</p>
+            <template v-else>
+             <p v-if="!searchReady">项目版本已变化，请刷新搜索。</p>
+             <p v-else>{{ searchResult.total }} 处匹配<span v-if="searchResult.total>200">（显示前 200 处）</span></p>
+             <small v-if="searchStale&&searchReady">包含当前未保存稿；保存后可执行替换。</small>
+            </template>
+            <PButton v-if="ownerAccess" v-show="replaceOpen" size="sm" variant="secondary" :disabled="!canReplaceSearch" @click="replaceProject()">全部替换</PButton>
+            <div v-for="group in searchGroups" :key="group.fileId" class="papers-workspace__search-group">
+             <div class="papers-workspace__search-group-heading"><PaperFileIcon :path="group.path"/><strong :title="group.path">{{group.path}}</strong><PButton v-if="ownerAccess&&replaceOpen" type="button" size="sm" variant="ghost" :disabled="!canReplaceSearch" title="替换此文件的匹配项" @click="replaceProject({fileId:group.fileId})">替换</PButton></div>
+             <div v-for="(hit,index) in group.matches" :key="hit.offset+':'+index" class="papers-workspace__search-hit">
+              <PButton size="sm" variant="ghost" type="button" class="papers-workspace__toolrow" :disabled="!searchReady" @click="jumpSearch(hit)"><strong>{{ hit.path }}:{{ hit.line }}:{{ hit.column }}</strong><code>{{hit.before}}<mark>{{hit.matched}}</mark>{{hit.after}}</code></PButton>
+              <PButton v-if="ownerAccess&&replaceOpen" type="button" size="sm" variant="ghost" :disabled="!canReplaceSearch" aria-label="替换此处" title="替换此处" @click="replaceProject({fileId:hit.fileId,offset:hit.offset,length:hit.length,revision:hit.revision})">替换</PButton>
+             </div>
+            </div>
           </template>
           <template v-else-if="toolMode==='references'">
             <PaperReferenceImport v-if="ownerAccess" :key="projectId+':'+accountId" :project-id="projectId" :account-id="accountId" :files="files" :disabled="saving||navigating||switchingFile||uploadBusy||snapshotMutating||compiling||hasActiveCompile||(activeFile?.kind==='text'&&draft!==activeFile.content)" :append="appendReferences" />
@@ -282,25 +325,34 @@
           <PButton size="sm" variant="ghost" type="button" :disabled="aiApplying" aria-label="关闭 AI" title="关闭 AI；本项目内模型配置保留" @click="closeAI"><X :size="15" aria-hidden="true"/></PButton>
         </div>
         <div v-show="!aiCollapsed" class="papers-workspace__ai-scroll">
-          <PaperAITools ref="aiToolsRef" :key="projectId+':'+accountId+':'+aiFile.id+':'+(collaborationOpen?aiSharedState?.epoch:'ordinary')" :project-id="projectId" :account-id="accountId" :saved-connection="aiConnection" :saved-conversation="aiConversation" @conversation="rememberAIConversation" @connection="rememberAIConnection" :file="aiFile" :source="collaborationOpen?(aiSharedState?.source||''):draft" :files="files" :collaboration-epoch="collaborationOpen?aiSharedState?.epoch:undefined" :disabled="saving||navigating||switchingFile||uploadBusy||addingFile||snapshotMutating||compiling||hasActiveCompile||(collaborationOpen&&!aiSharedState?.ready)" :capture-selection="captureAISelection" :apply-edit="applyAIEdit" :project-revision="project?.head_revision" :apply-project="applyAIProject" :rollback-activity="rollbackAIActivity" :compile-enabled="compileEnabled" :compile-job="compileJob" :compiler="selectedCompiler" :compile-repair="compileForAI" @repair-active="setAIRepairActive" :diagnostics="diagnostics.map(item=>(item.file?item.file+(item.line?':'+item.line:'')+' ':'')+item.message).join('\n')" />
+          <PaperAITools ref="aiToolsRef" :external-settings="true" :model-settings-host="settingsOpen&&settingsTab==='ai'?aiSettingsHost:null" @configure="openAIFromSettings" @configured="settingsOpen=false" @preview-edit="previewAIInEditor" :key="projectId+':'+accountId+':'+aiFile.id+':'+(collaborationOpen?aiSharedState?.epoch:'ordinary')" :project-id="projectId" :account-id="accountId" :saved-connection="aiConnection" :saved-conversation="aiConversation" @conversation="rememberAIConversation" @connection="rememberAIConnection" :file="aiFile" :source="collaborationOpen?(aiSharedState?.source||''):draft" :files="files" :collaboration-epoch="collaborationOpen?aiSharedState?.epoch:undefined" :disabled="saving||navigating||switchingFile||uploadBusy||addingFile||snapshotMutating||compiling||hasActiveCompile||(collaborationOpen&&!aiSharedState?.ready)" :capture-selection="captureAISelection" :apply-edit="applyAIEdit" :project-revision="project?.head_revision" :apply-project="applyAIProject" :rollback-activity="rollbackAIActivity" :compile-enabled="compileEnabled" :compile-job="compileJob" :compiler="selectedCompiler" :compile-repair="compileForAI" @repair-active="setAIRepairActive" :diagnostics="diagnostics.map(item=>(item.file?item.file+(item.line?':'+item.line:'')+' ':'')+item.message).join('\n')" />
         </div>
       </aside>
     </div>
   <PModal v-model:show="settingsOpen" title="设置" size="lg">
     <div class="papers-workspace__settings-layout">
       <nav aria-label="设置分类">
+        <PButton size="sm" variant="ghost" type="button" :aria-pressed="settingsTab==='editor'" @click="settingsTab='editor'">编辑器</PButton>
         <PButton size="sm" variant="ghost" type="button" :aria-pressed="settingsTab==='compile'" @click="settingsTab='compile'">编译</PButton>
-        <PButton v-if="ownerAccess" size="sm" variant="ghost" type="button" :aria-pressed="settingsTab==='ai'" @click="settingsTab='ai'">AI 模型</PButton>
+        <PButton v-if="ownerAccess" size="sm" variant="ghost" type="button" :aria-pressed="settingsTab==='ai'" @click="openAIFromSettings()">AI 模型</PButton>
         <PButton size="sm" variant="ghost" type="button" :aria-pressed="settingsTab==='project'" @click="settingsTab='project'">项目</PButton>
       </nav>
       <div class="papers-workspace__settings-content">
-        <template v-if="settingsTab==='compile'">
+        <template v-if="settingsTab==='editor'">
+          <PSelect label="字号" :model-value="editorPreferences.fontSize" :options="[12,13,14,15,16,18,20,22].map(value=>({value,label:value+' px'}))" @update:model-value="editorPreferences.fontSize=Number($event)"/>
+          <PCheckbox v-model="editorPreferences.wrap">自动换行</PCheckbox>
+          <PCheckbox v-model="editorPreferences.lineNumbers">显示行号</PCheckbox>
+          <PCheckbox v-model="editorPreferences.autoCompletion">输入时自动补全</PCheckbox>
+          <small>仅保存在当前浏览器和登录账号中。</small>
+          <PButton size="sm" variant="secondary" type="button" @click="editorPreferences={...defaultEditorPreferences}">恢复默认</PButton>
+        </template>
+        <template v-else-if="settingsTab==='compile'">
           <PSelect label="LaTeX 编译器" :model-value="selectedCompiler" :options="compilerOptions.map(value=>({value,label:compilerLabel(value)}))" :disabled="!compileEnabled||compiling||hasActiveCompile||saving||uploadBusy||navigating||aiRepairActive||aiApplying" @update:model-value="selectedCompiler=$event as PaperCompiler;compilerChanged()"/>
           <PCheckbox v-model="autoCompile" :disabled="collaborationOpen||!compileEnabled||recommendedUnavailable||aiRepairActive||aiApplying">自动编译</PCheckbox>
         </template>
         <template v-else-if="settingsTab==='ai'">
-          <p>{{aiConnection?'已连接模型，可在 AI 助手中更新配置。':'添加 API 地址和密钥以连接模型。'}}</p>
-          <PButton type="button" :disabled="activeFile?.kind!=='text'||(collaborationOpen&&!aiSharedState?.ready)" @click="settingsOpen=false;openAIFromSettings()">连接或更改 AI 模型</PButton>
+          <p v-if="!aiFile">请先打开可编辑的文本文件。</p>
+          <div v-else ref="aiSettingsHost" class="papers-workspace__ai-settings-host"></div>
         </template>
         <template v-else><p>项目名称：{{project?.name}}</p><p>主文件：{{files.find(f=>f.id===project?.main_file_id)?.path||'—'}}</p><p>项目权限：{{roleLabel}}</p></template>
       </div>
@@ -314,6 +366,8 @@
 <script setup lang="ts">
 import PModal from '@/components/ui/PModal.vue'
 import PaperFileIcon from '@/components/papers/PaperFileIcon.vue'
+import {defaultEditorPreferences,loadEditorPreferences,saveEditorPreferences} from '@/components/papers/editorPreferences'
+import PaperAIDiff from '@/components/papers/PaperAIDiff.vue'
 import PInput from '@/components/ui/PInput.vue'
 import PTextarea from '@/components/ui/PTextarea.vue'
 import PSelect from '@/components/ui/PSelect.vue'
@@ -345,8 +399,9 @@ import LatexEditor from '@/components/papers/LatexEditor.vue'
 import PaperAssetPreview from '@/components/papers/PaperAssetPreview.vue'
 import PaperFigureTools from '@/components/papers/PaperFigureTools.vue'
 import {prepareFigureUploads,type FigureInsertion} from '@/components/papers/figureTools'
-import {paperFileTree,preparePaperUploads} from '@/components/papers/fileTools'
-import {searchProject,planProjectReplacement,bibtexReferences,changedLineRange,type ProjectMatch,type PaperReference} from '@/components/papers/projectTools'
+import {paperFileTree,preparePaperUploads,paperResourceBlob} from '@/components/papers/fileTools'
+import {searchProject,planProjectReplacement,bibtexReferences,changedLineRange,type ProjectMatch,type ProjectSearch,type ProjectReplaceScope,type PaperReference} from '@/components/papers/projectTools'
+import {runProjectSearch} from '@/components/papers/projectSearchWorker'
 import {latexHeadings,recommendedTexCompiler,type LatexHeading} from '@/components/papers/latexLanguage'
 import PaperPDFPreview from '@/components/papers/PaperPDFPreview.vue'
 import PaperCompileHistory from '@/components/papers/PaperCompileHistory.vue'
@@ -392,6 +447,7 @@ const aiApplying=ref(false)
 const aiRepairActive=ref(false)
 function setAIRepairActive(active:boolean){aiRepairActive.value=active;if(active)clearAuto();else scheduleAuto()}
 const project = ref<PaperProject | null>(null)
+const folderManagementV2=ref(false)
 const ownerAccess=computed(()=>!!project.value&&(project.value.access_role===undefined||project.value.access_role==='owner'))
 const aiConnection=shallowRef<PaperAIConnection|null>(null)
 type AIConversation=NonNullable<InstanceType<typeof PaperAITools>['$props']['savedConversation']>
@@ -410,8 +466,8 @@ const roleLabel=computed(()=>ownerAccess.value?'所有者':writeAccess.value?'�
 const confirmPaper=(message:string)=>ask(message,()=>[
  !disposed&&!navigating.value,accountId.value,projectId.value,project.value?.id,project.value?.head_revision,
  ownerAccess.value,writeAccess.value,activeFile.value?.id,activeFile.value?.revision,draft.value,
- collaborationOpen.value,toolMode.value,aiOpen.value,managedFile.value?.id,managedPath.value,selectedVersion.value,
- searchBase.value,searchQuery.value,replaceQuery.value,
+ collaborationOpen.value,toolMode.value,aiOpen.value,managedFile.value?.id,managedFolder.value,managedPath.value,selectedVersion.value,
+ searchBase.value,searchQuery.value,replaceQuery.value,searchCase.value,searchWhole.value,searchRegex.value,searchInclude.value,searchExclude.value,
 ])
 const members=shallowRef<PaperProjectMember[]>([])
 const memberMessage=ref('')
@@ -422,10 +478,11 @@ const files = ref<PaperFile[]>([])
 const closedFolders=ref(new Set<string>())
 const fileFilter=ref('')
 const fileAction=ref<''|'create'|'upload'>('')
-const selectedDirectory=ref('')
-function startCreateFile(){managedFile.value=null;fileAction.value=fileAction.value==='create'?'':'create';if(fileAction.value==='create')newFilePath.value=selectedDirectory.value?selectedDirectory.value+'/':''}
-function startUploadFile(){managedFile.value=null;uploadDir.value=selectedDirectory.value;fileAction.value=fileAction.value==='upload'?'':'upload';if(fileAction.value==='upload')void nextTick(()=>uploadInput.value?.click())}
-watch([projectId,accountId],()=>{selectedDirectory.value='';fileAction.value='';fileFilter.value=''})
+const selectedDirectory=ref(''),managedFolder=ref(''),fileNotice=ref('')
+const draggedFile=shallowRef<{id:string;path:string;revision:number;projectId:string;accountId:string}|null>(null)
+function startCreateFile(directory=selectedDirectory.value){managedFile.value=null;managedFolder.value='';selectedDirectory.value=directory;fileAction.value='create';newFilePath.value=directory?directory+'/':'';void nextTick(()=>workspaceRoot.value?.querySelector<HTMLInputElement>('#papers-new-file')?.focus())}
+function startUploadFile(directory=selectedDirectory.value){managedFile.value=null;managedFolder.value='';uploadDir.value=directory;fileAction.value='upload';void nextTick(()=>uploadInput.value?.click())}
+watch([projectId,accountId],()=>{folderManagementV2.value=false;selectedDirectory.value='';managedFolder.value='';fileAction.value='';fileFilter.value='';draggedFile.value=null;fileNotice.value=''})
 
 const treeRows=computed(()=>paperFileTree(files.value,closedFolders.value))
 const visibleTreeRows=computed(()=>{
@@ -439,7 +496,75 @@ const uploadDir=ref(''),uploadInput=ref<HTMLInputElement|null>(null)
 const preparingUpload=ref(false),draggingFiles=ref(false)
 const uploadBusy=computed(()=>addingFile.value||preparingUpload.value)
 let uploadSerial=0
-function openFileMenu(file:PaperFile){if(collaborationOpen.value||!ownerAccess.value)return;fileAction.value='';managedFile.value=managedFile.value?.id===file.id?null:file;managedPath.value=file.path}
+const canManageFileTree=computed(()=>ownerAccess.value&&!collaborationOpen.value&&!aiApplying.value&&!aiRepairActive.value&&!snapshotMutating.value&&!memberMutating.value&&!uploadBusy.value&&!switchingFile.value&&!navigating.value)
+function openFileMenu(file:PaperFile,focus=false){
+ if(!canManageFileTree.value)return
+ fileAction.value='';managedFolder.value='';managedFile.value=focus?file:managedFile.value?.id===file.id?null:file;managedPath.value=file.path;fileNotice.value=''
+ if(focus)void nextTick(()=>workspaceRoot.value?.querySelector<HTMLInputElement>('input[aria-label="文件新路径"]')?.focus())
+}
+function openFolderMenu(path:string){
+ if(!canManageFileTree.value)return
+ fileAction.value='';managedFile.value=null;managedFolder.value=managedFolder.value===path?'':path;managedPath.value=path;selectedDirectory.value=path;fileNotice.value=''
+}
+async function copyRelativePath(path:string){
+ const pid=projectId.value,owner=accountId.value
+ try{await navigator.clipboard.writeText(path);if(pid===projectId.value&&owner===accountId.value)fileNotice.value='已复制相对路径。'}
+ catch{if(pid===projectId.value&&owner===accountId.value)fileNotice.value='请手动复制相对路径：'+path}
+}
+async function downloadProjectFile(file:PaperFile){
+ if(!canManageFileTree.value)return
+ const pid=projectId.value,owner=accountId.value
+ try{
+  const saved=activeFile.value?.id===file.id?{...activeFile.value,content:activeFile.value.kind==='text'?draft.value:activeFile.value.content}:await getPaperFile(pid,file.id)
+  if(disposed||pid!==projectId.value||owner!==accountId.value||!ownerAccess.value||!files.value.some(f=>f.id===saved.id&&f.revision===saved.revision&&f.path===saved.path))return
+  const blob=saved.kind==='text'?new Blob([saved.content],{type:'text/plain;charset=utf-8'}):paperResourceBlob(saved)
+  if(!blob)throw Error('无法识别文件格式。')
+  const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=saved.path.split('/').at(-1)||'file';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+ }catch{if(pid===projectId.value&&owner===accountId.value)fileError.value='文件下载失败，请刷新后重试。'}
+}
+function suggestCopyPath(file:PaperFile){
+ const dot=file.path.lastIndexOf('.'),base=dot>=0?file.path.slice(0,dot):file.path,ext=dot>=0?file.path.slice(dot):''
+ const existing=new Set(files.value.map(f=>f.path.toLowerCase()))
+ let path=base+'-copy'+ext
+ for(let i=2;existing.has(path.toLowerCase())&&i<=100;i++)path=base+'-copy-'+i+ext
+ managedPath.value=path
+}
+async function manageFolder(action:'rename_folder'|'delete_folder'){
+ const folder=managedFolder.value,path=managedPath.value
+ if(!folderManagementV2.value||!folder||!canManageFileTree.value)return
+ const count=files.value.filter(f=>f.path.startsWith(folder+'/')).length
+ if(!count||action==='rename_folder'&&(!path||path===folder))return
+ const label=action==='rename_folder'?'移动目录 '+folder+' 至 '+path+'？涉及 '+count+' 个文件，引用路径需要手动更新。':'删除目录 '+folder+' 及其中 '+count+' 个文件？将先建立可恢复的项目快照。'
+ if(!await confirmPaper(label)||!canManageFileTree.value||managedFolder.value!==folder||managedPath.value!==path)return
+ await mutateFiles({action,folder,...(action==='rename_folder'?{path}:{})})
+}
+function beginFileDrag(event:DragEvent,file:PaperFile){
+ if(!canManageFileTree.value||!event.dataTransfer||file.id===project.value?.main_file_id){event.preventDefault();return}
+ draggedFile.value={id:file.id,path:file.path,revision:file.revision,projectId:projectId.value,accountId:accountId.value}
+ event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('application/x-atoman-paper-file',file.id)
+}
+function folderDragOver(event:DragEvent){
+ const types=Array.from(event.dataTransfer?.types||[])
+ if(!canManageFileTree.value||!types.some(t=>t==='Files'||t==='application/x-atoman-paper-file'))return
+ event.preventDefault();event.stopPropagation()
+ if(event.dataTransfer)event.dataTransfer.dropEffect=draggedFile.value?'move':'copy'
+}
+async function dropIntoFolder(event:DragEvent,directory:string){
+ const transfer=event.dataTransfer;if(!transfer||!canManageFileTree.value)return
+ const moving=draggedFile.value
+ if(moving&&Array.from(transfer.types).includes('application/x-atoman-paper-file')){
+  event.preventDefault();event.stopPropagation();draggedFile.value=null
+  const f=files.value.find(f=>f.id===moving.id&&f.revision===moving.revision&&f.path===moving.path)
+  if(!f||f.id===project.value?.main_file_id||moving.projectId!==projectId.value||moving.accountId!==accountId.value||transfer.getData('application/x-atoman-paper-file')!==moving.id)return
+  const path=(directory?directory+'/':'')+f.path.split('/').at(-1)
+  if(path===f.path)return
+  managedFile.value=f;managedFolder.value='';managedPath.value=path
+  await changeFile('rename')
+ }else if(transfer.files.length){
+  event.preventDefault();event.stopPropagation();draggingFiles.value=false
+  await uploadPicked(Array.from(transfer.files),directory)
+ }
+}
 function revealFile(path:string){const next=new Set(closedFolders.value);const parts=path.split('/');for(let i=1;i<parts.length;i++)next.delete(parts.slice(0,i).join('/'));closedFolders.value=next}
 function managementError(cause:unknown){
  if(cause instanceof ApiErrorResponseError){
@@ -449,22 +574,27 @@ function managementError(cause:unknown){
    'papers.revision_conflict':'项目已被修改，请刷新后重试。',
    'papers.main_file_required':'不能删除主文件，请先设置另一个主文件。',
    'papers.compile_source_limit':'超出项目容量或编译兼容性限制。',
-   'papers.file_limit':'超过项目文件数量限制。'
+   'papers.file_limit':'超过项目文件数量限制。',
+   'papers.snapshot_limit':'恢复点数量已达上限，请先在项目历史中清理不需要的快照。'
   }
   return labels[cause.code]||'操作失败，请检查文件路径、格式及项目容量。'
  }
  return cause instanceof Error?cause.message:'文件操作失败，请重试。'
 }
-async function mutateFiles(change:{action:'upload'|'rename'|'delete'|'set_main';file_id?:string;path?:string;uploads?:PaperUpload[]}){
+async function mutateFiles(change:{action:'upload'|'rename'|'delete'|'set_main'|'copy'|'rename_folder'|'delete_folder';file_id?:string;path?:string;folder?:string;uploads?:PaperUpload[]}){
  if(!ownerAccess.value||collaborationOpen.value||aiApplying.value||aiRepairActive.value||snapshotMutating.value||memberMutating.value||addingFile.value||switchingFile.value||navigating.value||!project.value)return
- const pid=projectId.value
- addingFile.value=true;fileError.value=''
+ const pid=projectId.value,owner=accountId.value
+ const valid=()=>!disposed&&pid===projectId.value&&owner===accountId.value&&ownerAccess.value&&!navigating.value&&!collaborationOpen.value
+ addingFile.value=true;fileError.value='';fileNotice.value=''
  try{
   await nextTick()
-  if(!await persist()||disposed||pid!==projectId.value||navigating.value||!project.value)return
-  const result=await managePaperFiles(pid,{...change,base_revision:project.value.head_revision})
-  if(disposed||pid!==projectId.value||navigating.value)return
+  if(!await persist()||!valid()||!project.value)return
+  const base=project.value.head_revision
+  const result=await managePaperFiles(pid,{...change,base_revision:base})
+  if(!valid())return
+  if(result.project.id!==pid||result.project.head_revision!==base+1||project.value.head_revision!==base)throw Error('文件操作提交状态需刷新核对。')
   project.value=result.project;files.value=result.files
+  if(result.project.file_management_v2===true)folderManagementV2.value=true
   const prior=activeFile.value
   if(prior){
    const updated=result.files.find(f=>f.id===prior.id)
@@ -473,18 +603,21 @@ async function mutateFiles(change:{action:'upload'|'rename'|'delete'|'set_main';
   }
   if(change.path)revealFile(change.path)
   if(change.uploads)for(const u of change.uploads)revealFile(u.path)
-  managedFile.value=null
+  if(change.folder&&(selectedDirectory.value===change.folder||selectedDirectory.value.startsWith(change.folder+'/')))selectedDirectory.value=change.action==='rename_folder'?(change.path||''):''
+  managedFile.value=null;managedFolder.value='';fileAction.value=''
+  fileNotice.value=change.action==='delete_folder'||change.action==='delete'?(folderManagementV2.value?'已删除，删除前版本可在项目历史中恢复。':'已删除文件。'):'操作成功。'
   if(outlineOpen.value)void loadOutline()
- }catch(cause){if(!disposed&&pid===projectId.value)fileError.value=managementError(cause)}
- finally{if(pid===projectId.value){addingFile.value=false;scheduleAuto()}}
+ }catch(cause){if(valid())fileError.value=managementError(cause)}
+ finally{if(pid===projectId.value&&owner===accountId.value){addingFile.value=false;scheduleAuto()}}
 }
-async function changeFile(action:'rename'|'delete'|'set_main'){
+async function changeFile(action:'rename'|'delete'|'set_main'|'copy'){
  const f=managedFile.value;if(!ownerAccess.value||!f||uploadBusy.value)return
  const path=managedPath.value
+ if(action==='copy'&&(!folderManagementV2.value||!path||path===f.path))return
  if(action==='delete'&&!await confirmPaper('删除 '+f.path+'？请确认源码中没有仍依赖它的引用。'))return
  if(action==='rename'&&!await confirmPaper('修改文件路径？引用该文件的 LaTeX 命令需要手动更新。'))return
  if(disposed||navigating.value||collaborationOpen.value||!ownerAccess.value||managedFile.value?.id!==f.id||managedPath.value!==path||uploadBusy.value)return
- await mutateFiles({action,file_id:f.id,path:action==='rename'?path:undefined})
+ await mutateFiles({action,file_id:f.id,path:action==='rename'||action==='copy'?path:undefined})
 }
 async function uploadPicked(picked:File[],directory:string,figuresOnly=false){
  if(!ownerAccess.value||!picked.length||uploadBusy.value||switchingFile.value||navigating.value||!project.value||disposed)return
@@ -507,7 +640,9 @@ function uploadFigureFiles(picked:File[]){
  void uploadPicked(picked,uploadDir.value.trim()||'figures',true)
 }
 function onFigureDragOver(event:DragEvent){
- if(!event.dataTransfer||!Array.from(event.dataTransfer.types||[]).includes('Files'))return
+ if(!event.dataTransfer)return
+ if(draggedFile.value&&Array.from(event.dataTransfer.types||[]).includes('application/x-atoman-paper-file')){folderDragOver(event);return}
+ if(!Array.from(event.dataTransfer.types||[]).includes('Files'))return
  event.preventDefault()
  const busy=!ownerAccess.value||uploadBusy.value||switchingFile.value||navigating.value
  event.dataTransfer.dropEffect=busy?'none':'copy'
@@ -521,6 +656,7 @@ function onFigureDragLeave(event:DragEvent){
 function onFigureDrop(event:DragEvent){
  const transfer=event.dataTransfer
  draggingFiles.value=false
+ if(transfer&&draggedFile.value&&Array.from(transfer.types).includes('application/x-atoman-paper-file')){void dropIntoFolder(event,'');return}
  if(!transfer||(!transfer.files.length&&!Array.from(transfer.types||[]).includes('Files')))return
  event.preventDefault()
  uploadFigureFiles(Array.from(transfer.files))
@@ -621,13 +757,13 @@ const refreshMessage=ref('')
 
 type ToolMode='search'|'references'|'history'|'figures'|'snapshots'|'drafts'|'members'|'ai'|'submission'|'git'|'compileHistory'
 const toolMode=ref<ToolMode|''>(''),toolBusy=ref(false),toolError=ref('')
-const aiOpen=ref(false),settingsOpen=ref(false),settingsTab=ref<'compile'|'ai'|'project'>('compile'),replaceOpen=ref(false)
+const aiOpen=ref(false),settingsOpen=ref(false),settingsTab=ref<'editor'|'compile'|'ai'|'project'>('editor'),replaceOpen=ref(false)
 const leftToolHost=ref<HTMLElement|null>(null),layoutMenu=ref<HTMLDetailsElement|null>(null),moreMenu=ref<HTMLDetailsElement|null>(null)
 function closeHeaderMenus(){if(layoutMenu.value)layoutMenu.value.open=false;if(moreMenu.value)moreMenu.value.open=false}
 const leftToolOpen=computed(()=>['search','history','snapshots','drafts'].includes(toolMode.value)&&projectToolOpen.value)
 function openExplorer(){if(leftToolOpen.value){closeProjectTool();showFiles.value=true}else toggleFilePane()}
-async function openAIFromSettings(){if(!aiOpen.value)toggleTool('ai');await nextTick();aiToolsRef.value?.openModelSettings()}
-watch([projectId,accountId],()=>{settingsOpen.value=false;closeHeaderMenus()})
+function openAIFromSettings(){if(!ownerAccess.value||!aiFile.value)return;settingsTab.value='ai';settingsOpen.value=true;if(!aiOpen.value)toggleTool('ai')}
+watch([projectId,accountId],()=>{settingsOpen.value=false;closeHeaderMenus();searchQuery.value='';replaceQuery.value='';searchInclude.value='';searchExclude.value='';searchRegex.value=false;searchWhole.value=false;searchCase.value=true})
 
 const aiFile=computed<PaperFile|null>(()=>{
  const file=activeFile.value
@@ -650,7 +786,48 @@ function toggleAICollapse(){
 const searchQuery=ref(''),replaceQuery=ref(''),referenceQuery=ref('')
 const searchSources=shallowRef<PaperFile[]>([]),searchBase=ref(0)
 const searchStale=computed(()=>!searchBase.value||searchBase.value!==project.value?.head_revision||(activeFile.value?.kind==='text'&&draft.value!==activeFile.value.content))
-const searchResult=computed(()=>searchProject(searchSources.value,searchQuery.value))
+const searchCase=ref(true),searchWhole=ref(false),searchRegex=ref(false),searchFilters=ref(false),searchInclude=ref(''),searchExclude=ref('')
+const searchOptions=computed(()=>({caseSensitive:searchCase.value,wholeWord:searchWhole.value,regex:searchRegex.value,include:searchInclude.value,exclude:searchExclude.value}))
+const liveSearchSources=computed(()=>searchSources.value.map(f=>activeFile.value?.id===f.id&&activeFile.value.revision===f.revision?{...f,content:draft.value}:f))
+const asyncSearch=computed(()=>searchRegex.value||liveSearchSources.value.reduce((n,f)=>n+f.content.length,0)>65536)
+const regexResult=shallowRef<ProjectSearch>({total:0,matches:[]}),regexBusy=ref(false),regexError=ref('')
+let regexAbort:AbortController|null=null,regexTimer:ReturnType<typeof setTimeout>|null=null
+function clearRegexSearch(){
+ if(regexTimer!==null){clearTimeout(regexTimer);regexTimer=null}
+ regexAbort?.abort();regexAbort=null;regexBusy.value=false;regexResult.value={total:0,matches:[]};regexError.value=''
+}
+watch([searchQuery,searchOptions,liveSearchSources,toolMode,searchBase],()=>{
+ clearRegexSearch()
+ if(toolMode.value!=='search'||!asyncSearch.value||!searchQuery.value||!searchBase.value)return
+ regexBusy.value=true
+ const controller=new AbortController();regexAbort=controller
+ const request={kind:'search' as const,files:liveSearchSources.value,query:searchQuery.value,options:searchOptions.value}
+ regexTimer=setTimeout(async()=>{
+  regexTimer=null
+  try{const result=await runProjectSearch(request,controller.signal);if(!controller.signal.aborted)regexResult.value=result}
+  catch(e){if(!controller.signal.aborted)regexError.value=e instanceof Error?e.message:'搜索失败。'}
+  finally{if(!controller.signal.aborted)regexBusy.value=false}
+ },180)
+},{flush:'sync'})
+const searchResult=computed(()=>asyncSearch.value?regexResult.value:searchProject(liveSearchSources.value,searchQuery.value,searchOptions.value))
+const searchGroups=computed(()=>{
+ const groups=new Map<string,{path:string;fileId:string;matches:ProjectMatch[]}>()
+ for(const hit of searchResult.value.matches){
+  let group=groups.get(hit.fileId)
+  if(!group){group={path:hit.path,fileId:hit.fileId,matches:[]};groups.set(hit.fileId,group)}
+  group.matches.push(hit)
+ }
+ return [...groups.values()]
+})
+const searchReady=computed(()=>!!searchBase.value&&searchBase.value===project.value?.head_revision&&!toolBusy.value&&!regexBusy.value&&!regexError.value)
+const canReplaceSearch=computed(()=>ownerAccess.value&&searchReady.value&&!searchStale.value&&!uploadBusy.value&&!switchingFile.value&&!navigating.value&&!aiApplying.value&&!aiRepairActive.value&&!snapshotMutating.value&&!memberMutating.value&&!!searchResult.value.total)
+let searchRefreshTimer:ReturnType<typeof setTimeout>|null=null
+watch(()=>project.value?.head_revision,()=>{
+ if(searchRefreshTimer!==null){clearTimeout(searchRefreshTimer);searchRefreshTimer=null}
+ if(toolMode.value==='search'&&searchBase.value&&!toolBusy.value&&searchBase.value!==project.value?.head_revision){
+  searchRefreshTimer=setTimeout(()=>{searchRefreshTimer=null;if(toolMode.value==='search'&&!toolBusy.value)void loadSearchSources()},250)
+ }
+})
 const bibSources=shallowRef<PaperFile[]>([]),bibError=ref('')
 const referenceRows=computed(()=>{
  const current=activeFile.value
@@ -909,7 +1086,7 @@ async function readToolFiles(targets:PaperFile[],pid:string,valid:()=>boolean){
   if(!valid())return null
   for(const [index,file] of group.entries()){
    const expected=targets[i+index]
-   if(!expected||file.id!==expected.id||file.kind!=='text'||file.revision!==expected.revision)throw new Error('项目已有变化，请刷新页面后重试。')
+   if(!expected||file.id!==expected.id||file.path!==expected.path||file.kind!=='text'||file.revision!==expected.revision||(expected.sha256&&file.sha256!==expected.sha256))throw new Error('项目已有变化，请刷新页面后重试。')
    bytes+=encoder.encode(file.content).byteLength
    if(bytes>4*1024*1024)throw new Error('源码超过项目工具读取容量限制。')
    completionIndex.remember(file)
@@ -945,11 +1122,15 @@ async function loadSearchSources(){
  finally{if(valid())toolBusy.value=false}
 }
 async function jumpSearch(hit:ProjectMatch){
+ if(!searchReady.value||!searchResult.value.matches.includes(hit))return
+ const live=liveSearchSources.value.find(f=>f.id===hit.fileId&&f.revision===hit.revision)
+ if(!live||live.content.slice(hit.offset,hit.offset+hit.length)!==hit.matched)return
+ if(hit.fileId===activeFile.value?.id){revealSource();await nextTick();editorRef.value?.goToMatch(hit.line,hit.column,hit.length);return}
  if(searchStale.value)return
  const file=files.value.find(f=>f.id===hit.fileId&&f.revision===hit.revision)
  if(!file)return
  await selectFile(file);await nextTick()
- if(activeFile.value?.id===hit.fileId&&activeFile.value.revision===hit.revision){revealSource();await nextTick();editorRef.value?.goToMatch(hit.line,hit.column,searchQuery.value.length)}
+ if(activeFile.value?.id===hit.fileId&&activeFile.value.revision===hit.revision){revealSource();await nextTick();editorRef.value?.goToMatch(hit.line,hit.column,hit.length)}
 }
 async function appendReferences(targetId:string,raw:string):Promise<boolean>{
  const pid=projectId.value,owner=accountId.value,base=project.value?.head_revision,prior=activeFile.value,manifest=projectFileFence(files.value)
@@ -991,20 +1172,30 @@ async function jumpReference(entry:PaperReference){
  await selectFile(file);await nextTick()
  if(activeFile.value?.id===entry.fileId){revealSource();await nextTick();editorRef.value?.goToLine(entry.line)}
 }
-async function replaceProject(){
- if(!ownerAccess.value||toolBusy.value||uploadBusy.value||switchingFile.value||navigating.value||searchStale.value||!project.value)return
- const pid=projectId.value,base=searchBase.value
+async function replaceProject(scope?:ProjectReplaceScope){
+ if(!canReplaceSearch.value||!project.value)return
+ const pid=projectId.value,base=searchBase.value,owner=accountId.value,sources=searchSources.value,query=searchQuery.value,replacement=replaceQuery.value,options=searchOptions.value
+ const valid=()=>!disposed&&pid===projectId.value&&owner===accountId.value&&toolMode.value==='search'&&base===searchBase.value&&base===project.value?.head_revision&&sources===searchSources.value&&query===searchQuery.value&&replacement===replaceQuery.value&&options===searchOptions.value&&!searchStale.value&&!navigating.value&&!aiApplying.value&&!aiRepairActive.value
  let replacements
- try{replacements=planProjectReplacement(searchSources.value,searchQuery.value,replaceQuery.value)}
- catch(cause){toolError.value=cause instanceof Error?cause.message:'替换内容无效。';return}
- if(!replacements.length)return
- if(!await confirmPaper('将替换 '+replacements.length+' 个文件中的 '+searchResult.value.total+' 处文字？原版本将保留在历史中。'))return
+ try{
+  if(options.regex||sources.reduce((n,f)=>n+f.content.length,0)>65536){
+   const controller=new AbortController()
+   toolBusy.value=true
+   try{replacements=await runProjectSearch({kind:'replace',files:sources,query,replacement,options,scope},controller.signal)}
+   finally{if(pid===projectId.value&&owner===accountId.value)toolBusy.value=false}
+  }else replacements=planProjectReplacement(sources,query,replacement,options,scope)
+ }
+ catch(cause){if(valid())toolError.value=cause instanceof Error?cause.message:'替换内容无效。';return}
+ if(!valid()||!replacements.length)return
+ const description=scope?.offset!==undefined?'此处匹配':scope?'所选文件中的匹配':'当前范围内的匹配'
+ if(!await confirmPaper('将替换 '+replacements.length+' 个文件中'+description+'。原版本将保留在历史中。')||!valid())return
  addingFile.value=true;toolError.value=''
  try{
   await nextTick()
-  if(disposed||pid!==projectId.value||searchStale.value||navigating.value)return
+  if(!valid())return
   const result=await managePaperFiles(pid,{action:'replace_text',base_revision:base,replacements})
-  if(disposed||pid!==projectId.value)return
+  if(disposed||pid!==projectId.value||owner!==accountId.value||!ownerAccess.value)return
+  if(result.project.id!==pid||result.project.head_revision!==base+1||project.value?.head_revision!==base)throw Error('替换提交状态需刷新核对。')
   project.value=result.project;files.value=result.files
   const prior=activeFile.value
   if(prior){
@@ -1014,8 +1205,8 @@ async function replaceProject(){
   }
 
   if(outlineOpen.value)void loadOutline()
- }catch(cause){if(!disposed&&pid===projectId.value){toolError.value=managementError(cause);searchBase.value=0}}
- finally{if(pid===projectId.value){addingFile.value=false;scheduleAuto();if(searchBase.value&&toolMode.value==='search')void loadSearchSources()}}
+ }catch(cause){if(!disposed&&pid===projectId.value&&owner===accountId.value){toolError.value=managementError(cause);searchBase.value=0}}
+ finally{if(pid===projectId.value&&owner===accountId.value){addingFile.value=false;scheduleAuto();if(searchBase.value&&toolMode.value==='search')void loadSearchSources()}}
 }
 async function loadVersions(append=false){
  const file=activeFile.value,pid=projectId.value,serial=++toolSerial
@@ -1089,7 +1280,8 @@ async function loadOutline(){
  }finally{if(serial===outlineSerial)outlineLoading.value=false}
 }
 function toggleOutline(){outlineOpen.value=!outlineOpen.value;if(outlineOpen.value)void loadOutline()}
-const outlineHeight=ref(35)
+const outlineHeight=ref(readOutlineHeight())
+function readOutlineHeight(){try{const value=JSON.parse(localStorage.getItem('atoman.papers.layout.v1')||'null')?.outline;return typeof value==='number'&&Number.isFinite(value)?Math.max(15,Math.min(70,Math.round(value))):35}catch{return 35}}
 function resizeOutline(value:number){outlineHeight.value=Math.max(15,Math.min(70,Math.round(value)))}
 let draggingOutline=false
 function beginOutlineResize(e:PointerEvent){draggingOutline=true;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);moveOutlineResize(e)}
@@ -1164,6 +1356,23 @@ const previewStale = computed(() => !!previewJob.value && (previewJob.value.id !
  previewJob.value.source_revision !== (collaborationOpen.value?collaborationRevision.value:project.value?.head_revision) ||
  (previewJob.value.compiler||'pdflatex')!==selectedCompiler.value ||
  (!collaborationOpen.value&&activeFile.value?.kind === 'text' && draft.value !== activeFile.value.content)))
+const editorPreferences=ref({...defaultEditorPreferences})
+function refreshEditorPreferences(){try{editorPreferences.value=loadEditorPreferences(localStorage,accountId.value)}catch{editorPreferences.value={...defaultEditorPreferences}}}
+refreshEditorPreferences()
+watch(accountId,refreshEditorPreferences,{flush:'sync'})
+watch(editorPreferences,value=>{try{saveEditorPreferences(localStorage,accountId.value,value)}catch{/* Storage unavailable. */}},{deep:true,flush:'sync'})
+const aiSettingsHost=ref<HTMLElement|null>(null)
+const aiEditorReview=shallowRef<{path:string;before:string;after:string;fileId:string;revision:number}|null>(null)
+function clearEditorReview(){aiEditorReview.value=null;editorRef.value?.previewAIEdit?.(null)}
+function previewAIInEditor(review:{path:string;before:string;after:string;fileId:string;revision:number;edit?:PaperAIEdit}|null){
+ clearEditorReview()
+ if(!review||!ownerAccess.value||!aiPanelOpen.value||!files.value.some(f=>f.id===review.fileId&&f.revision===review.revision&&f.path===review.path))return
+ if(layoutMode.value==='pdf')setWorkspaceLayout(compactLayout.value?'editor':'split')
+ if(compactLayout.value)showFiles.value=false
+ if(review.edit&&activeFile.value?.id===review.fileId&&!collaborationOpen.value&&review.edit.baseline===draft.value&&editorRef.value?.previewAIEdit?.(review.edit))return
+ aiEditorReview.value={path:review.path,before:review.before,after:review.after,fileId:review.fileId,revision:review.revision}
+}
+watch([projectId,accountId,()=>activeFile.value?.id,()=>activeFile.value?.revision,draft,()=>project.value?.head_revision,aiPanelOpen],clearEditorReview)
 const editorRef=ref<InstanceType<typeof LatexEditor>|null>(null)
 const aiToolsRef=ref<InstanceType<typeof PaperAITools>|null>(null)
 async function openPolish(range:import('@/components/papers/aiSuggestion').PaperAISourceRange){
@@ -1292,17 +1501,17 @@ function jumpToCode(){const pos=pdfRef.value?.currentPosition();if(pos)void jump
 const workspaceRoot=ref<HTMLElement|null>(null)
 const sourceColumn=ref<HTMLElement|null>(null)
 const PANEL_PREFS_KEY='atoman.papers.layout.v1'
-function readPanelPrefs():{files:number;preview:number;ai:number}{
+function readPanelPrefs():{files:number;preview:number;ai:number;aiWidth:number}{
  try{
   const data=JSON.parse(localStorage.getItem(PANEL_PREFS_KEY)||'null')
-  return {files:typeof data?.files==='number'&&Number.isFinite(data.files)?Math.max(180,Math.min(420,data.files)):240,preview:typeof data?.preview==='number'&&Number.isFinite(data.preview)?Math.max(25,Math.min(75,data.preview)):49,ai:typeof data?.ai==='number'&&Number.isFinite(data.ai)?Math.max(25,Math.min(70,Math.round(data.ai))):43}
- }catch{return {files:240,preview:49,ai:43}}
+  return {files:typeof data?.files==='number'&&Number.isFinite(data.files)?Math.max(180,Math.min(420,data.files)):240,preview:typeof data?.preview==='number'&&Number.isFinite(data.preview)?Math.max(25,Math.min(75,data.preview)):49,ai:typeof data?.ai==='number'&&Number.isFinite(data.ai)?Math.max(25,Math.min(70,Math.round(data.ai))):43,aiWidth:typeof data?.aiWidth==='number'&&Number.isFinite(data.aiWidth)?Math.max(260,Math.min(600,Math.round(data.aiWidth))):340}
+ }catch{return {files:240,preview:49,ai:43,aiWidth:340}}
 }
 const panelPrefs=readPanelPrefs()
 const previewWidth=ref(panelPrefs.preview)
 const filesWidth=ref(panelPrefs.files)
 const aiHeight=ref(panelPrefs.ai)
-const aiWidth=ref(340)
+const aiWidth=ref(panelPrefs.aiWidth)
 function resizeAIWidth(value:number){aiWidth.value=Math.max(260,Math.min(600,Math.round(value)))}
 let draggingAI=false
 function beginAIResize(e:PointerEvent){draggingAI=true;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);moveAIResize(e)}
@@ -1319,7 +1528,7 @@ function resizePreview(value:number){
  previewWidth.value=Math.max(min,Math.min(100-min,value))
 }
 function resetPanelWidths(){filesWidth.value=240;previewWidth.value=49;resizeFiles(240);resizePreview(49)}
-watch([filesWidth,previewWidth,aiHeight],([files,preview,ai])=>{try{localStorage.setItem(PANEL_PREFS_KEY,JSON.stringify({files,preview,ai}))}catch{/* layout storage is optional */}})
+watch([filesWidth,previewWidth,aiHeight,aiWidth,outlineHeight],([files,preview,ai,aiWidth,outline])=>{try{localStorage.setItem(PANEL_PREFS_KEY,JSON.stringify({files,preview,ai,aiWidth,outline}))}catch{/* layout storage is optional */}})
 let draggingFilesDivider=false
 function beginFilesResize(e:PointerEvent){draggingFilesDivider=true;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);moveFilesResize(e)}
 function moveFilesResize(e:PointerEvent){if(!draggingFilesDivider||!workspaceRoot.value)return;resizeFiles(e.clientX-workspaceRoot.value.getBoundingClientRect().left)}
@@ -1445,6 +1654,7 @@ async function loadProject() {
       if(!manifestMatches())throw Error('Project manifest changed during load')
     }
     project.value = currentProject
+    folderManagementV2.value=currentProject.file_management_v2===true
     files.value = currentFiles
     initializeLocalDrafts(ownerAtStart)
     compileEnabled.value = ownerAccess.value && capability?.enabled === true
@@ -1958,6 +2168,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   disposed = true
+  clearRegexSearch();if(searchRefreshTimer!==null)clearTimeout(searchRefreshTimer)
   completionIndex.clear()
   resetSharedPreview()
   memberSerial++;uploadSerial++;draggingFiles.value=false

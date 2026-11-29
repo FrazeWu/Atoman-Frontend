@@ -6,6 +6,7 @@ export interface PaperProject {
   name: string
   main_file_id: string
   head_revision: number
+  file_management_v2?: boolean
   access_role?: PaperProjectRole
   created_at: string
   updated_at: string
@@ -56,7 +57,7 @@ const fileVersionPrefix=(pid:string,fid:string)=>'/projects/'+encodeURIComponent
 export const listPaperFileVersions=(pid:string,fid:string,before?:number)=>papersRequest<PaperVersionSummary[]>(fileVersionPrefix(pid,fid)+(before?'?before='+before:''))
 export const getPaperFileVersion=(pid:string,fid:string,revision:number)=>papersRequest<PaperFileVersion>(fileVersionPrefix(pid,fid)+'/'+revision)
 
-export const managePaperFiles=(id:string,change:{action:'upload'|'rename'|'delete'|'set_main'|'replace_text'|'ai_apply'|'ai_rollback';ai_event_id?:string;base_revision:number;file_id?:string;path?:string;uploads?:PaperUpload[];replacements?:PaperTextReplacement[]})=>
+export const managePaperFiles=(id:string,change:{action:'upload'|'rename'|'delete'|'set_main'|'copy'|'rename_folder'|'delete_folder'|'replace_text'|'ai_apply'|'ai_rollback';ai_event_id?:string;base_revision:number;file_id?:string;path?:string;folder?:string;uploads?:PaperUpload[];replacements?:PaperTextReplacement[]})=>
  papersRequest<PaperManagedProject>('/projects/'+encodeURIComponent(id)+'/files/manage','POST',change)
 export const getPaperProject = (id: string) => papersRequest<PaperProject>(`/projects/${encodeURIComponent(id)}`)
 export const listPaperFiles = (id: string) => papersRequest<PaperFile[]>(`/projects/${encodeURIComponent(id)}/files`)

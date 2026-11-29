@@ -27,13 +27,18 @@
    <small>AI 不作为可登录成员，不能自主提交。跨文件任务的提交者仍是拥有者；实时协作编辑继续使用你的身份。</small>
    </details>
   </header>
+  <Teleport v-if="modelSettingsHost&&(loading||!capability?.enabled)" :to="modelSettingsHost">
+   <p v-if="loading" role="status">正在检查 AI 服务…</p>
+   <div v-else class="paper-ai__notice"><p>{{message||'AI 助手尚未开放。'}}</p><PButton size="sm" variant="secondary" type="button" @click="loadCapability">重新检查</PButton></div>
+  </Teleport>
   <p v-if="loading" role="status">正在检查 AI 服务…</p>
   <div v-else-if="!capability?.enabled" class="paper-ai__notice">
    <strong>AI 助手尚未开放</strong><p>{{ message||'源码编辑不受影响。' }}</p>
    <PButton size="sm" variant="secondary" type="button" @click="loadCapability">重新检查</PButton>
   </div>
   <template v-else>
-   <details ref="settingsPanel" class="paper-ai__settings" :open="settingsOpen" @toggle="settingsOpen=($event.target as HTMLDetailsElement).open">
+   <Teleport :to="modelSettingsHost||'body'" :disabled="!modelSettingsHost">
+   <details v-show="advanced||!externalSettings||!!modelSettingsHost" ref="settingsPanel" class="paper-ai__settings" :open="settingsOpen" @toggle="settingsOpen=($event.target as HTMLDetailsElement).open">
     <summary><span>连接 AI 模型</span><small :title="connectionSummary">{{connectionSummary}}</small></summary>
     <div class="paper-ai__settings-body">
      <PInput v-if="capability?.custom_base_urls" v-model.trim="baseURL" label="API 地址" aria-label="AI API 地址" maxlength="512" placeholder="输入服务商域名或完整 API 地址" spellcheck="false" autocomplete="off" :disabled="busy" :error="baseURL&&!baseValid?'请输入公开 HTTPS API 地址':''" />
@@ -59,6 +64,11 @@
      <PaperAIVault v-show="advanced" :account-id="accountId" :project-id="projectId" :file-id="file.id" :revision="file.revision" v-bind="{baseURL}" :model="model" :api-key="key" :task="task" :instruction="instruction" :history="history" :disabled="busy||commitBusy||repairActive||disabled" @profile="restoreProfile" @restore="restoreCheckpoint" @lock="lockVault" />
     </div>
    </details>
+   </Teleport>
+   <div v-if="externalSettings&&!advanced" class="paper-ai__model-status">
+    <template v-if="connectionVerified&&connectionReady"><small :title="model">{{model}}</small><PButton size="sm" variant="ghost" type="button" aria-label="模型设置" :disabled="busy||repairActive||pendingEdit" @click="jumpAISection('settings')"><Settings2 :size="15"/></PButton></template>
+    <template v-else><PButton size="sm" type="button" :disabled="busy||repairActive" @click="jumpAISection('settings')">连接 AI 模型</PButton><small>添加 API 地址和密钥即可开始。</small></template>
+   </div>
    <section v-if="repairAvailable||repair" v-show="advanced||repairActive||!!repair||!!diagnostics" class="paper-ai__context paper-ai__repair" aria-label="Agent 编译修复">
     <strong>编译修复</strong>
     <p v-show="advanced">复用当前编译器，最多三轮。每轮检查已保存版本的错误，审阅并应用修复后自动重新编译。模型请求仍需逐轮确认发送范围。</p>
@@ -69,7 +79,7 @@
      <PButton v-else type="button" size="sm" variant="secondary" :disabled="commitBusy" @click="endRepair('已停止修复。已提交的编译仍可在 PDF 面板查看或取消。')">停止修复</PButton>
     </div>
    </section>
-   <div v-show="!advanced" class="paper-ai__chat-log" aria-label="论文对话" role="log">
+   <div v-show="!advanced&&(!externalSettings||(connectionVerified&&connectionReady))" class="paper-ai__chat-log" aria-label="论文对话" role="log">
     <p v-if="!history.length&&!suggestion" class="paper-ai__welcome">直接告诉我你想做什么。可以先选中一段文字，也可以询问论文内容、润色或修改 LaTeX。</p>
     <div v-for="(turn,index) in chatHistory" :key="index" class="paper-ai__chat-turn">
      <div class="paper-ai__chat-user">{{turn.instruction}}</div>
@@ -81,6 +91,7 @@
     <strong>{{ suggestion.task==='project'?(advanced?'Agent 跨文件修改计划':'跨文件修改建议'):suggestion.task==='revise'?'修改建议':'AI 助手' }}</strong>
     <small v-show="advanced">提议者：Papers Agent · {{suggestion.task==='explain'?'仅供分析':resultStale?'版本已变化，需重新生成':'尚未提交，请审阅'}}{{suggestion.response.proposal_id?' · '+suggestion.response.proposal_id.slice(0,8):''}}</small>
     <small v-if="suggestion.response.input_tokens||suggestion.response.output_tokens" v-show="advanced">输入 {{ suggestion.response.input_tokens||0 }} · 输出 {{ suggestion.response.output_tokens||0 }} tokens</small>
+    <PButton v-if="suggestion.task==='revise'&&!advanced" size="sm" variant="ghost" type="button" :disabled="resultStale||busy" @click="reviewCurrentEdit">查看源码差异</PButton>
     <PaperAIDiff v-if="suggestion.task==='revise'" :before="suggestion.target.baseline.slice(suggestion.target.from,suggestion.target.to)" :after="suggestion.response.text" />
     <pre v-else>{{ suggestion.response.text }}</pre>
     <template v-if="suggestion.task==='project'">
@@ -92,8 +103,8 @@
      </div>
      <div v-for="(change,index) in suggestion.changes||[]" :key="change.file_id" class="paper-ai__review-file" :class="{current:index===reviewIndex}">
       <div class="paper-ai__review-file-heading">
-       <PCheckbox class="paper-ai__check" :model-value="approved.includes(change.file_id)" :disabled="busy||disabled||resultStale" @update:model-value="approve(change.file_id,$event)"><strong>{{change.path}} · v{{change.base_revision}}</strong></PCheckbox>
-       <PButton size="sm" variant="ghost" type="button" :aria-expanded="index===reviewIndex" :aria-label="'审阅 '+change.path" @click="reviewIndex=index">查看差异</PButton>
+       <PCheckbox class="paper-ai__check" :model-value="approved.includes(change.file_id)" :disabled="busy||disabled||resultStale" @update:model-value="approve(change.file_id,$event)"><PaperFileIcon :path="change.path"/><strong>{{change.path}} · v{{change.base_revision}}</strong></PCheckbox>
+       <PButton size="sm" variant="ghost" type="button" :aria-expanded="index===reviewIndex" :aria-label="'审阅 '+change.path" @click="reviewIndex=index;reviewProjectEdit(index)">查看差异</PButton>
       </div>
       <PaperAIDiff v-if="index===reviewIndex" :before="change.before" :after="change.after" />
      </div>
@@ -108,7 +119,7 @@
      <PButton type="button" size="sm" variant="secondary" @click="discard">{{advanced?'丢弃建议':'丢弃'}}</PButton>
     </div>
    </section>
-   <section ref="taskPanel" class="paper-ai__composer" aria-label="任务指令">
+   <section ref="taskPanel" v-show="advanced||!externalSettings||(connectionVerified&&connectionReady)" class="paper-ai__composer" aria-label="任务指令">
     <div v-show="advanced" class="paper-ai__advanced-task">
     <strong class="paper-ai__section-title">任务与指令</strong>
    <PSelect :model-value="task" :options="taskOptions" label="AI 任务类型" size="sm" :disabled="busy||repairActive" @update:model-value="task=$event as PaperAITask" />
@@ -209,6 +220,7 @@ import PCheckbox from '@/components/ui/PCheckbox.vue'
 import {normalizePaperAIBase,paperAIModelBaseCandidates,paperAIProviderDiagnostic,paperAIModelPattern,recommendedPaperAIModel,validPaperAIBase,validPaperAIKey,type PaperAIConnection} from './aiProvider'
 import PaperAIActivityPanel from './PaperAIActivityPanel.vue'
 import PaperAIDiff from './PaperAIDiff.vue'
+import PaperFileIcon from './PaperFileIcon.vue'
 import PaperAIVault from './PaperAIVault.vue'
 import type {AIProfile,AISessionCheckpoint} from './aiVault'
 import {readProjectText,projectFileFence} from './projectRead'
@@ -224,8 +236,8 @@ import {MAX_REPAIR_ROUNDS,matchesRepairJob,repairOutcome,validRepairApplyFence,t
 type Conversation={accountId:string;projectId:string;epoch:string;endpoint:string;model:string;history:PaperAIHistoryTurn[]}
 type Captured=PaperAISourceRange&{fileId:string;revision:number;collaborationEpoch?:string}
 type Suggestion={target:Captured;task:PaperAITask;response:PaperAISuggestion;changes?:ReviewedPaperAIChange[];context?:PaperFile[];repairJobId?:string}
-const props=defineProps<{projectId:string;accountId:string;savedConnection?:PaperAIConnection|null;savedConversation?:Conversation|null;file:PaperFile;source:string;files:PaperFile[];disabled:boolean;captureSelection:()=>PaperAISourceRange|null;applyEdit:(edit:PaperAIEdit)=>boolean;diagnostics?:string;collaborationEpoch?:string;projectRevision?:number;applyProject?:(revision:number,replacements:PaperTextReplacement[],repairFence?:RepairApplyFence,proposalId?:string)=>Promise<boolean>;rollbackActivity?:(event:PaperAIActivity)=>Promise<boolean>;compileEnabled?:boolean;compileJob?:PaperCompileJob|null;compiler?:PaperCompiler;compileRepair?:(revision:number,compiler:PaperCompiler)=>Promise<PaperCompileJob|null>}>()
-const emit=defineEmits<{'repair-active':[active:boolean];connection:[value:PaperAIConnection|null];conversation:[value:Conversation|null]}>()
+const props=defineProps<{projectId:string;accountId:string;savedConnection?:PaperAIConnection|null;externalSettings?:boolean;modelSettingsHost?:HTMLElement|null;savedConversation?:Conversation|null;file:PaperFile;source:string;files:PaperFile[];disabled:boolean;captureSelection:()=>PaperAISourceRange|null;applyEdit:(edit:PaperAIEdit)=>boolean;diagnostics?:string;collaborationEpoch?:string;projectRevision?:number;applyProject?:(revision:number,replacements:PaperTextReplacement[],repairFence?:RepairApplyFence,proposalId?:string)=>Promise<boolean>;rollbackActivity?:(event:PaperAIActivity)=>Promise<boolean>;compileEnabled?:boolean;compileJob?:PaperCompileJob|null;compiler?:PaperCompiler;compileRepair?:(revision:number,compiler:PaperCompiler)=>Promise<PaperCompileJob|null>}>()
+const emit=defineEmits<{'repair-active':[active:boolean];connection:[value:PaperAIConnection|null];conversation:[value:Conversation|null];configure:[];configured:[];'preview-edit':[review:{path:string;before:string;after:string;fileId:string;revision:number;edit?:PaperAIEdit}|null]}>()
 type RepairState={phase:'submitting'|'compiling'|'review'|'applying'|'passed'|'stopped';revision:number;compiler:PaperCompiler;rounds:number;jobId:string;message:string;files:string[]}
 const repair=shallowRef<RepairState|null>(null)
 const commitBusy=ref(false)
@@ -307,15 +319,16 @@ const target=shallowRef<Captured|null>(null),extras=shallowRef<PaperFile[]>([])
 const suggestion=shallowRef<Suggestion|null>(null)
 const resultPanel=ref<HTMLElement|null>(null),settingsPanel=ref<HTMLDetailsElement|null>(null),taskPanel=ref<HTMLElement|null>(null),activityPanel=ref<HTMLElement|null>(null)
 const settingsOpen=ref(true),advanced=ref(false)
+watch(()=>props.modelSettingsHost,host=>{if(host){settingsOpen.value=true;if(settingsPanel.value)settingsPanel.value.open=true}},{flush:'post'})
 const reviewIndex=ref(0)
 function moveReview(delta:number){reviewIndex.value=Math.max(0,Math.min((suggestion.value?.changes?.length||1)-1,reviewIndex.value+delta))}
 function jumpAISection(section:'settings'|'task'|'review'|'activity'){
  const target=section==='settings'?settingsPanel.value:section==='task'?taskPanel.value:section==='review'?resultPanel.value:activityPanel.value
- if(section==='settings'){settingsOpen.value=true;if(settingsPanel.value)settingsPanel.value.open=true}
+ if(section==='settings'){if(props.externalSettings&&!advanced.value&&!props.modelSettingsHost)emit('configure');settingsOpen.value=true;if(settingsPanel.value)settingsPanel.value.open=true}
  if(section==='activity'){const details=activityPanel.value?.querySelector('details');if(details)details.open=true}
  target?.scrollIntoView?.({block:'start',behavior:'auto'})
 }
-watch(suggestion,async (value)=>{reviewIndex.value=0;if(!value)return;await nextTick();jumpAISection('review')})
+watch(suggestion,async (value)=>{reviewIndex.value=0;emit('preview-edit',null);if(!value)return;await nextTick();jumpAISection('review')})
 const history=shallowRef<PaperAIHistoryTurn[]>([]),includeHistory=ref(true),approved=ref<string[]>([])
 const historyAvailable=computed(()=>Number.isSafeInteger(capability.value?.max_history_turns)&&Number.isSafeInteger(capability.value?.max_history_bytes)&&(capability.value?.max_history_turns||0)>0&&(capability.value?.max_history_bytes||0)>0)
 const projectModeAvailable=computed(()=>capability.value?.project_edits===true&&!props.collaborationEpoch&&!!props.applyProject&&Number.isSafeInteger(props.projectRevision)&&(props.projectRevision||0)>0)
@@ -392,6 +405,7 @@ const resultStale=computed(()=>{
  if(item.task!=='project')return false
  return !projectModeAvailable.value||!projectReady.value||item.response.project_revision!==props.projectRevision
 })
+watch(resultStale,value=>{if(value)emit('preview-edit',null)})
 const extraStale=computed(()=>contextIsStale(extras.value))
 // A single source of truth for the disabled button and the actionable hint.
 const generationBlocker=computed(()=>{
@@ -592,6 +606,7 @@ async function discoverModels(){
 }
 async function advanceToTask(initial:string){
  settingsOpen.value=false
+ if(props.externalSettings&&!advanced.value)emit('configured')
  await nextTick()
  if(!disposed&&scope()===initial&&!settingsOpen.value)jumpAISection('task')
 }
@@ -620,7 +635,7 @@ function approve(id:string,checked:boolean){
  approved.value=checked?[...new Set([...approved.value,id])]:approved.value.filter(value=>value!==id)
 }
 watch(scope,()=>{reset();void loadCapability()})
-onBeforeUnmount(()=>{disposed=true;reset()})
+onBeforeUnmount(()=>{emit('preview-edit',null);disposed=true;reset()})
 onMounted(()=>void loadCapability())
 async function loadCapability(){
  if(disposed||busy.value||loading.value)return
@@ -761,6 +776,17 @@ function accept(){
  if(!props.applyEdit({...item.target,replacement:item.response.text})){message.value='当前源码或权限已变化，未应用建议。';return}
  suggestion.value=null;approved.value=[];target.value=null;message.value=props.collaborationEpoch?'已接受修改，正在通过实时协作通道同步；请留意服务器确认状态。':'已接受修改，可使用编辑器撤销；保存沿用现有版本校验。'
 }
+function reviewCurrentEdit(){
+ const item=suggestion.value
+ if(!item||item.task!=='revise'||resultStale.value||busy.value)return
+ emit('preview-edit',{path:props.file.path,fileId:item.target.fileId,revision:item.target.revision,before:item.target.baseline.slice(item.target.from,item.target.to),after:item.response.text,edit:{...item.target,replacement:item.response.text}})
+}
+function reviewProjectEdit(index:number){
+ if(advanced.value||resultStale.value||busy.value)return
+ const item=suggestion.value,change=item?.changes?.[index]
+ if(!change)return
+ emit('preview-edit',{path:change.path,fileId:change.file_id,revision:change.base_revision,before:change.before,after:change.after})
+}
 function preparePolish(range:PaperAISourceRange){
  if(disposed||busy.value||contextBusy.value||repairActive.value||pendingEdit.value||!validAIRange(range)||range.baseline!==props.source)return
  advanced.value=false;clearPreparedChat()
@@ -849,4 +875,6 @@ defineExpose({preparePolish,openModelSettings:()=>jumpAISection('settings')})
 .paper-ai__composer{grid-template-columns:minmax(0,1fr)!important}
 .paper-ai__composer>.p-field{min-width:0}
 .paper-ai__result{border-top-width:1px}
+.paper-ai__model-status{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+.paper-ai__model-status small{flex:1;min-width:80px;overflow-wrap:anywhere}
 </style>

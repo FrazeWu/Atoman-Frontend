@@ -1,5 +1,5 @@
 <template>
-  <div class="papers-latex-editor">
+  <div class="papers-latex-editor" :style="{'--paper-editor-font-size':preferences.fontSize+'px'}">
     <PButton v-if="polishEnabled&&!readonly&&hasSelection" class="latex-polish" size="sm" variant="secondary" type="button" @mousedown.prevent @click="polishSelection">润色</PButton>
     <div ref="editorRoot" class="latex-editor-host" aria-label="LaTeX 源码编辑器" />
     <section v-if="lintOpen&&supportsLint" class="latex-lint-panel" aria-label="源码检查结果">
@@ -38,7 +38,7 @@ import PButton from '@/components/ui/PButton.vue'
 import { Search, Undo2, Redo2, Braces, AlertCircle, X } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { Compartment, EditorState, Prec, StateEffect, StateField } from '@codemirror/state'
-import { EditorView, Decoration, type DecorationSet, keymap, lineNumbers, highlightActiveLine, drawSelection } from '@codemirror/view'
+import { EditorView, Decoration, type DecorationSet, WidgetType, keymap, lineNumbers, highlightActiveLine, drawSelection } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap, indentWithTab, undo, redo as redoEditor, undoDepth, redoDepth } from '@codemirror/commands'
 import {openSearchPanel} from '@codemirror/search'
 import {startCompletion,closeCompletion} from '@codemirror/autocomplete'
@@ -48,12 +48,15 @@ import type {PaperCompileDiagnostic} from '@/api/papers'
 import {latexExtensionsFor} from './latexLanguage'
 import type {LatexFile,LatexSymbol} from './latexSymbols'
 import {paperAIReplacement,type PaperAIEdit,type PaperAISourceRange} from './aiSuggestion'
+import {normalizeEditorPreferences,type PaperEditorPreferences} from './editorPreferences'
+import {contiguousAIDiff} from './aiWorkbench'
 import {UndoManager,type Text as YText} from 'yjs'
 import {yCollab,ySyncFacet,ySyncAnnotation} from 'y-codemirror.next'
 import {remoteCursorDecorations,type CollaborationPeer,type LocalSelection} from './paperPresence'
 
-const props = defineProps<{ modelValue: string; readonly?: boolean; polishEnabled?:boolean; citations?: readonly string[]; filePath?:string; completionFiles?:readonly LatexFile[]; projectSymbols?:(refresh:boolean)=>readonly LatexSymbol[]|Promise<readonly LatexSymbol[]>; checkProjectReferences?:()=>Promise<ReferenceCatalog>; compileDiagnostics?:readonly PaperCompileDiagnostic[]; collaborativeText?: YText; remotePeers?: readonly CollaborationPeer[]; canEditCollaboration?:()=>boolean }>()
+const props = defineProps<{ modelValue: string; editorPreferences?:PaperEditorPreferences; readonly?: boolean; polishEnabled?:boolean; citations?: readonly string[]; filePath?:string; completionFiles?:readonly LatexFile[]; projectSymbols?:(refresh:boolean)=>readonly LatexSymbol[]|Promise<readonly LatexSymbol[]>; checkProjectReferences?:()=>Promise<ReferenceCatalog>; compileDiagnostics?:readonly PaperCompileDiagnostic[]; collaborativeText?: YText; remotePeers?: readonly CollaborationPeer[]; canEditCollaboration?:()=>boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string]; 'show-pdf': []; 'polish-selection':[range:PaperAISourceRange]; 'cursor-line': [line:number]; 'presence-selection':[selection:LocalSelection|null] }>()
+const preferences=computed(()=>normalizeEditorPreferences(props.editorPreferences))
 const editorRoot = ref<HTMLElement | null>(null)
 let editor: EditorView | null = null
 let applyingExternalValue = false
@@ -90,6 +93,44 @@ const position=ref("行 1，列 1")
 function find(){if(editor)openSearchPanel(editor)}
 function complete(){if(editor&&!props.readonly){editor.focus();startCompletion(editor)}}
 const readonlyCompartment=new Compartment()
+const lineNumberCompartment=new Compartment(),wrapCompartment=new Compartment(),languageCompartment=new Compartment()
+function languageConfig(){
+ return latexExtensionsFor({citations:()=>props.citations||[],files:()=>props.completionFiles||[],path:()=>props.filePath||'',projectSymbols:refresh=>props.projectSymbols?.(refresh)||[],activateOnTyping:preferences.value.autoCompletion})
+}
+const setAIReview=StateEffect.define<DecorationSet>()
+const aiReviewField=StateField.define<DecorationSet>({
+ create:()=>Decoration.none,
+ update(value,tr){
+  let next=tr.docChanged?Decoration.none:value
+  for(const effect of tr.effects)if(effect.is(setAIReview))next=effect.value
+  return next
+ },
+ provide:field=>EditorView.decorations.from(field)
+})
+class AIAddition extends WidgetType{
+ constructor(readonly text:string){super()}
+ eq(other:AIAddition){return this.text===other.text}
+ toDOM(){
+  const span=document.createElement('span');span.className='cm-ai-addition';span.setAttribute('aria-label','建议新增内容');span.textContent='+ '+this.text;return span
+ }
+ ignoreEvent(){return true}
+}
+function previewAIEdit(edit:PaperAIEdit|null):boolean{
+ if(!editor)return false
+ if(!edit){editor.dispatch({effects:setAIReview.of(Decoration.none)});return true}
+ if(props.collaborativeText||props.readonly||paperAIReplacement(editor.state.doc.toString(),edit)===null)return false
+ const parts=contiguousAIDiff(edit.baseline.slice(edit.from,edit.to),edit.replacement)
+ const from=edit.from+parts.prefix.length,to=from+parts.removed.length
+ const ranges=[]
+ if(to>from)ranges.push(Decoration.mark({class:'cm-ai-removal',attributes:{title:'建议删除内容'}}).range(from,to))
+ if(parts.added)ranges.push(Decoration.widget({widget:new AIAddition(parts.added.length>3000?parts.added.slice(0,3000)+'…（其余见完整差异）':parts.added),side:1}).range(to))
+ editor.dispatch({effects:[setAIReview.of(Decoration.set(ranges,true)),EditorView.scrollIntoView(from,{y:'center'})]})
+ return true
+}
+watch(()=>preferences.value.lineNumbers,value=>editor?.dispatch({effects:lineNumberCompartment.reconfigure(value?lineNumbers():[])}))
+watch(()=>preferences.value.wrap,value=>editor?.dispatch({effects:wrapCompartment.reconfigure(value?EditorView.lineWrapping:[])}))
+watch(()=>preferences.value.autoCompletion,()=>{if(editor){closeCompletion(editor);editor.dispatch({effects:languageCompartment.reconfigure(languageConfig())})}})
+
 const supportsLint=computed(()=>lintSupported(props.filePath))
 type DisplayIssue=LatexIssue&{line:number}
 const lintRows=shallowRef<DisplayIssue[]>([]),lintOpen=ref(false),lintPending=ref(false),lintSkipped=ref(false),lintTruncated=ref(false)
@@ -192,7 +233,8 @@ onMounted(() => {
     state: EditorState.create({
       doc: props.collaborativeText?.toString() ?? props.modelValue,
       extensions: [
-        lineNumbers(),
+        lineNumberCompartment.of(preferences.value.lineNumbers?lineNumbers():[]),
+        aiReviewField,
         linter(null),...(supportsLint.value?[lintGutter()]:[]),
         // Clear old ranges in the same transaction as a source change.
         EditorState.transactionExtender.of(tr=>tr.docChanged?{effects:setDiagnosticsEffect.of([])}:null),
@@ -221,8 +263,8 @@ onMounted(() => {
           }})
         ]:[history()]),
         keymap.of([{key:'Mod-Shift-j',run:()=>{emit('show-pdf');return true}}, ...defaultKeymap, ...(props.collaborativeText?[]:historyKeymap), indentWithTab]),
-        ...latexExtensionsFor({citations:()=>props.citations||[],files:()=>props.completionFiles||[],path:()=>props.filePath||'',projectSymbols:refresh=>props.projectSymbols?.(refresh)||[]}),
-        EditorView.lineWrapping,
+        languageCompartment.of(languageConfig()),
+        wrapCompartment.of(preferences.value.wrap?EditorView.lineWrapping:[]),
         readonlyCompartment.of([EditorState.readOnly.of(Boolean(props.readonly)),EditorView.editable.of(!props.readonly)]),
         EditorView.updateListener.of((update) => {
           if (update.docChanged && !applyingExternalValue && !props.collaborativeText) emit('update:modelValue', update.state.doc.toString())
@@ -324,7 +366,7 @@ function acceptAIEdit(edit:PaperAIEdit):boolean{
  return editor.state.doc.toString()===next
 }
 function focusEditor(){editor?.focus()}
-defineExpose({focusEditor,getLine,goToLine,goToMatch,insertCitation,insertBlock,runUndo,getAISelection,acceptAIEdit})
+defineExpose({focusEditor,getLine,goToLine,goToMatch,insertCitation,insertBlock,runUndo,getAISelection,acceptAIEdit,previewAIEdit})
 
 onBeforeUnmount(() => {
   lintDisposed=true;lintSerial++;clearLintTimer();projectCatalog.value=null
@@ -337,7 +379,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .papers-latex-editor { display:flex;flex-direction:column; min-height: 0; height: 100%; overflow: hidden; background: var(--a-color-bg,#fff);color:var(--a-color-text,#20242c);container:papers-editor / inline-size; }
-.papers-latex-editor :deep(.cm-editor) { height: 100%; min-height: 0; font-family: 'SFMono-Regular', Consolas, monospace; font-size: 13px; line-height: 1.7; }
+.papers-latex-editor :deep(.cm-editor) { height: 100%; min-height: 0; font-family: 'SFMono-Regular', Consolas, monospace; font-size: var(--paper-editor-font-size,14px); line-height: 1.7; }
 .papers-latex-editor :deep(.cm-scroller) { overflow: auto; }
 .papers-latex-editor :deep(.cm-gutters) { border-right:1px solid var(--a-color-border-soft,#e5e7eb);background:var(--a-color-bg-soft,#f1f3f5);color:var(--a-color-text-secondary,#64748b); }
 .papers-latex-editor :deep(.cm-focused) { outline: none; }
@@ -373,4 +415,6 @@ onBeforeUnmount(() => {
 .papers-latex-editor{position:relative}
 .latex-polish{position:absolute;right:16px;top:8px;z-index:5;padding:5px 11px;border:1px solid var(--a-color-border-soft,#ddd);border-radius:4px;background:var(--a-color-bg,#fff);color:var(--a-color-primary);font-size:12px;cursor:pointer}
 .latex-polish:focus-visible{outline:2px solid var(--a-color-primary)}
+.papers-latex-editor :deep(.cm-ai-removal){background:#fee2e2;color:#991b1b;text-decoration:line-through}
+.papers-latex-editor :deep(.cm-ai-addition){background:#dcfce7;color:#166534;white-space:pre-wrap;overflow-wrap:anywhere;border-bottom:1px solid #16a34a;padding:1px 3px}
 </style>

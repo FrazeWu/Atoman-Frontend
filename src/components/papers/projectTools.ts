@@ -1,48 +1,83 @@
 import type { PaperFile, PaperTextReplacement } from '@/api/papers'
 
-export interface ProjectMatch { fileId: string; path: string; revision: number; line: number; column: number; preview: string }
+export interface ProjectMatch { fileId: string; path: string; revision: number; line: number; column: number; preview: string; length:number; offset:number; before:string; matched:string; after:string }
 export interface ProjectSearch { total: number; matches: ProjectMatch[] }
-
-export function searchProject(files: readonly PaperFile[], query: string): ProjectSearch {
-  const result: ProjectSearch = { total: 0, matches: [] }
-  if (!query || query.includes('\n')) return result
-  for (const file of files) {
-    if (file.kind !== 'text') continue
-    for (const [index, line] of file.content.split('\n').entries()) {
-      let from = 0
-      while (from <= line.length) {
-        const at = line.indexOf(query, from)
-        if (at < 0) break
-        result.total++
-        if (result.matches.length < 200) {
-          result.matches.push({ fileId: file.id, path: file.path, revision: file.revision, line: index + 1, column: at + 1, preview: line.slice(Math.max(0, at - 50), at + query.length + 80) })
-        }
-        from = at + query.length
-      }
-    }
-  }
-  return result
+export interface ProjectSearchOptions {caseSensitive?:boolean;wholeWord?:boolean;regex?:boolean;include?:string;exclude?:string}
+export type ProjectReplaceScope={fileId:string;offset?:number;length?:number;revision?:number}
+const encoder=new TextEncoder()
+function pathAllowed(path:string,options:ProjectSearchOptions){
+ const parts=(value:string|undefined)=>(value||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean)
+ const name=path.toLowerCase(),include=parts(options.include),exclude=parts(options.exclude)
+ return (!include.length||include.some(p=>name.includes(p)))&&!exclude.some(p=>name.includes(p))
 }
-
-// Compute size before allocating replacement text. Use a callback so dollar
-// sequences such as "$&" are treated as literal LaTeX, not JS substitution.
-export function planProjectReplacement(files: readonly PaperFile[], query: string, replacement: string): PaperTextReplacement[] {
-  if (!query || query.includes('\n') || query === replacement) return []
-  const encoder = new TextEncoder()
-  const result: PaperTextReplacement[] = []
-  let bytes = 0
-  const delta = encoder.encode(replacement).byteLength - encoder.encode(query).byteLength
-  for (const file of files) {
-    if (file.kind !== 'text') continue
-    const count = searchProject([file], query).total
-    if (!count) continue
-    const nextBytes = encoder.encode(file.content).byteLength + count * delta
-    if (nextBytes > 1024 * 1024 || nextBytes < 0 || bytes + nextBytes > 4 * 1024 * 1024) throw new Error('替换后的源码超过项目容量限制。')
-    const content = file.content.replaceAll(query, () => replacement)
-    bytes += nextBytes
-    result.push({ file_id: file.id, base_revision: file.revision, content })
+function searchPattern(query:string,options:ProjectSearchOptions){
+ if(!query||query.includes('\n'))return null
+ if(query.length>250)throw Error('查找内容最多 250 个字符。')
+ const escaped=options.regex?query:query.replace(/[.*+?^$()[\]{}|\\]/g,'\\$&')
+ const source=options.wholeWord?'(?<![\\p{L}\\p{N}\\p{M}_])(?:'+escaped+')(?![\\p{L}\\p{N}\\p{M}_])':escaped
+ try{return new RegExp(source,options.caseSensitive===false?'giu':'gu')}
+ catch{throw Error('正则表达式无效，请检查语法。')}
+}
+// Regex mode is called only in a disposable worker by the workspace.
+// A zero-width result is deliberately refused: it has ambiguous edit ranges.
+function scanMatches(file:PaperFile,pattern:RegExp,visit:(line:string,row:number,at:number,matched:string,offset:number)=>void){
+ let offset=0,row=1
+ for(const line of file.content.split('\n')){
+  pattern.lastIndex=0
+  let match:RegExpExecArray|null
+  while((match=pattern.exec(line))!==null){
+   if(!match[0].length)throw Error('不支持零长度匹配，请使用能匹配实际文本的表达式。')
+   visit(line,row,match.index,match[0],offset+match.index)
   }
-  return result
+  offset+=line.length+1;row++
+ }
+}
+export function searchProject(files: readonly PaperFile[], query: string, options:ProjectSearchOptions={}): ProjectSearch {
+ const result: ProjectSearch = { total: 0, matches: [] }
+ const pattern=searchPattern(query,options)
+ if(!pattern)return result
+ for(const file of files){
+  if(file.kind!=='text'||!pathAllowed(file.path,options))continue
+  scanMatches(file,pattern,(line,row,at,matched,offset)=>{
+   result.total++
+   if(result.matches.length<200){
+    const before=line.slice(Math.max(0,at-50),at),after=line.slice(at+matched.length,at+matched.length+80)
+    result.matches.push({fileId:file.id,path:file.path,revision:file.revision,line:row,column:at+1,length:matched.length,offset,preview:before+matched+after,before,matched,after})
+   }
+  })
+ }
+ return result
+}
+// Replacement is literal even for regex searches. Preflight byte sizes
+// before allocating output; never interpret TeX dollars as capture expansion.
+export function planProjectReplacement(files: readonly PaperFile[], query: string, replacement: string,options:ProjectSearchOptions={},scope?:ProjectReplaceScope): PaperTextReplacement[] {
+ const pattern=searchPattern(query,options)
+ if(!pattern)return []
+ const result:PaperTextReplacement[]=[]
+ let bytes=0
+ const replacementBytes=encoder.encode(replacement).byteLength
+ for(const file of files){
+  if(file.kind!=='text'||!pathAllowed(file.path,options)||(scope&&file.id!==scope.fileId))continue
+  if(scope?.revision!==undefined&&scope.revision!==file.revision)throw Error('搜索结果已过期。')
+  let nextBytes=encoder.encode(file.content).byteLength,count=0
+  const selected=(offset:number,matched:string)=>scope?.offset===undefined||(scope.offset===offset&&scope.length===matched.length)
+  scanMatches(file,pattern,(_line,_row,_at,matched,offset)=>{
+   if(!selected(offset,matched)||matched===replacement)return
+   count++;nextBytes+=replacementBytes-encoder.encode(matched).byteLength
+  })
+  if(!count)continue
+  if(nextBytes>1024*1024||nextBytes<0||bytes+nextBytes>4*1024*1024)throw Error('替换后的源码超过项目容量限制。')
+  let content='',last=0
+  scanMatches(file,pattern,(_line,_row,_at,matched,offset)=>{
+   if(!selected(offset,matched)||matched===replacement)return
+   content+=file.content.slice(last,offset)+replacement
+   last=offset+matched.length
+  })
+  content+=file.content.slice(last)
+  bytes+=nextBytes
+  result.push({file_id:file.id,base_revision:file.revision,content})
+ }
+ return result
 }
 
 export interface PaperReference { key: string; title: string; fileId: string; path: string; line: number }

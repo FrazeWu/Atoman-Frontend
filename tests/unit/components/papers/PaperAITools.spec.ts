@@ -312,12 +312,12 @@ describe('custom compatible providers and model discovery',()=>{
    }finally{w.unmount()}
   }
  })
- it('starts with two connection fields, picks a listed chat model and remembers the validated config',async()=>{
+ it('starts with a visible manual model field, picks a listed chat model and remembers the validated config',async()=>{
   const w=create()
   vi.mocked(discoverPaperAIModels).mockResolvedValue({models:['text-embedding-3-small','gpt-4o-mini'],truncated:false,resolved_base_url:custom})
   try{
    await configure(w)
-   expect((w.get('[aria-label="AI 模型"]').element as HTMLInputElement).closest<HTMLElement>('.p-field')?.style.display).toBe('none')
+   expect((w.get('[aria-label="AI 模型"]').element as HTMLInputElement).closest<HTMLElement>('.p-field')?.style.display).not.toBe('none')
    expect(w.find('[aria-label="可用模型"]').exists()).toBe(false)
    await button(w,'获取模型列表').trigger('click');await flushPromises()
    expect((w.get('[aria-label="AI 模型"]').element as HTMLInputElement).value).toBe('gpt-4o-mini')

@@ -45,29 +45,29 @@
      <PSelect v-else :model-value="baseURL" label="AI API 地址" size="sm" :options="capability!.base_urls.map(value=>({value,label:value}))" :disabled="busy" @update:model-value="baseURL=String($event)" />
      <PInput v-model="key" label="API Key" type="password" autocomplete="off" spellcheck="false" aria-label="AI API Key" maxlength="2048" :disabled="busy" placeholder="粘贴你的 API Key" />
      <div v-if="capability?.model_discovery" class="paper-ai__connect-actions">
-      <PButton type="button" size="sm" :variant="connectionVerified?'secondary':'primary'" :loading="modelsLoading" :disabled="!canDiscoverModels" @click="discoverModels">{{advanced?'获取模型列表':'连接模型'}}</PButton>
+      <PButton type="button" size="sm" :variant="connectionVerified?'secondary':'primary'" :loading="modelsLoading" :disabled="!canDiscoverModels" @click="discoverModels">获取模型列表</PButton>
       <PButton v-if="connectionVerified" type="button" size="sm" variant="ghost" :disabled="busy" @click="clearConnection">清除配置</PButton>
-      <PButton v-else-if="!manualModel" type="button" size="sm" variant="ghost" :disabled="busy||modelsLoading" @click="manualModel=true">手动指定模型</PButton>
+      <PButton v-if="modelList.length&&!manualModel" type="button" size="sm" variant="ghost" :disabled="busy||modelsLoading" @click="manualModel=true">手动指定模型</PButton>
      </div>
      <p v-if="modelsMessage" class="paper-ai__connection-message" role="status">{{modelsMessage}}</p>
      <PInput v-if="modelList.length>25&&!manualModel" v-model.trim="modelFilter" aria-label="搜索可用模型" placeholder="搜索模型…" maxlength="128" :disabled="busy||modelsLoading" />
      <PSelect v-if="modelList.length" v-show="!manualModel" :model-value="model" :options="modelOptions" label="可用模型" placeholder="请选择模型" size="sm" :disabled="busy||modelsLoading||testingConnection" @update:model-value="selectModel" />
-     <PInput v-show="manualModel||!capability?.model_discovery" v-model.trim="model" label="模型 ID" aria-label="AI 模型" maxlength="128" placeholder="输入服务商提供的模型 ID" :disabled="busy||modelsLoading||testingConnection" />
+     <PInput v-show="manualModel||!modelList.length||!capability?.model_discovery" v-model.trim="model" label="模型 ID" aria-label="AI 模型" maxlength="128" placeholder="输入服务商提供的模型 ID" :disabled="busy||modelsLoading||testingConnection" />
      <PButton v-if="manualModel&&modelList.length" type="button" size="sm" variant="ghost" :disabled="busy||modelsLoading" @click="manualModel=false">从模型列表选择</PButton>
-     <PButton v-if="(manualModel||!capability?.model_discovery||!connectionVerified)&&connectionReady" type="button" size="sm" :disabled="busy||modelsLoading||testingConnection" @click="finishManualConnection">使用此模型</PButton>
-     <div v-if="capability?.connection_test&&connectionReady" v-show="advanced" class="paper-ai__row">
+     <PButton v-if="connectionReady" type="button" size="sm" :disabled="busy||modelsLoading||testingConnection" @click="finishManualConnection">使用此模型</PButton>
+     <div v-if="capability?.connection_test&&connectionReady" class="paper-ai__row">
       <PButton type="button" size="sm" variant="secondary" :loading="testingConnection" :disabled="!canTestConnection" @click="testConnection">测试聊天（可能计费）</PButton>
       <small>{{chatTested?'聊天连接已验证':'仅发送固定测试文本，不发送论文。'}}</small>
      </div>
      <p v-if="testMessage" class="paper-ai__connection-message" role="status">{{testMessage}}</p>
-     <small class="paper-ai__connection-hint">{{connectionVerified?'本项目内已记住配置，刷新或离开项目后清除。':'填写地址和密钥后获取模型即可，系统自动修正接口路径。'}} 模型列表请求仅发送密钥，不发送论文内容。</small>
-     <PaperAIVault v-show="advanced" :account-id="accountId" :project-id="projectId" :file-id="file.id" :revision="file.revision" v-bind="{baseURL}" :model="model" :api-key="key" :task="task" :instruction="instruction" :history="history" :disabled="busy||commitBusy||repairActive||disabled" @profile="restoreProfile" @restore="restoreCheckpoint" @lock="lockVault" />
+     <small class="paper-ai__connection-hint">{{connectionVerified?'当前连接可使用；长期保留请在下方加密保存。':'填写地址、密钥及模型 ID，也可获取模型列表。'}} 模型列表请求不发送论文内容。</small>
+     <PaperAIVault :advanced="advanced" :account-id="accountId" :project-id="projectId" :file-id="file.id" :revision="file.revision" v-bind="{baseURL}" :model="model" :api-key="key" :task="task" :instruction="instruction" :history="history" :disabled="busy||commitBusy||repairActive||disabled" @profile="restoreProfile" @restore="restoreCheckpoint" @lock="lockVault" />
     </div>
    </details>
    </Teleport>
    <div v-if="externalSettings&&!advanced" class="paper-ai__model-status">
     <template v-if="connectionVerified&&connectionReady"><small :title="model">{{model}}</small><PButton size="sm" variant="ghost" type="button" aria-label="模型设置" :disabled="busy||repairActive||pendingEdit" @click="jumpAISection('settings')"><Settings2 :size="15"/></PButton></template>
-    <template v-else><PButton size="sm" type="button" :disabled="busy||repairActive" @click="jumpAISection('settings')">连接 AI 模型</PButton><small>添加 API 地址和密钥即可开始。</small></template>
+    <template v-else><PButton size="sm" type="button" :disabled="busy||repairActive" @click="jumpAISection('settings')">连接 AI 模型</PButton><small>选择模型，或使用此前保存的 API 配置。</small></template>
    </div>
    <section v-if="repairAvailable||repair" v-show="advanced||repairActive||!!repair||!!diagnostics" class="paper-ai__context paper-ai__repair" aria-label="Agent 编译修复">
     <strong>编译修复</strong>
@@ -348,7 +348,7 @@ const modelOptions=computed(()=>{
 function selectModel(value:string|number){
  if(value==='__manual__'){manualModel.value=true;return}
  manualModel.value=false;model.value=String(value)
- if(!advanced.value&&connectionVerified.value&&connectionReady.value)void advanceToTask(scope())
+ if(!props.externalSettings&&!advanced.value&&connectionVerified.value&&connectionReady.value)void advanceToTask(scope())
 }
 function forgetConnection(){
  connectionVerified.value=false;chatTested.value=false;testMessage.value=''
@@ -544,8 +544,10 @@ watch(history,turns=>{
 function restoreProfile(profile:AIProfile){
  if(busy.value||commitBusy.value||repairActive.value||props.disabled||!capability.value)return
  if(!validPaperAIBase(profile.baseURL,capability.value.custom_base_urls===true,capability.value.base_urls)||!paperAIModelPattern.test(profile.model)||!validPaperAIKey(profile.key)){message.value='保存的配置不符合当前服务限制。';return}
- baseURL.value=profile.baseURL;model.value=profile.model;key.value=profile.key;manualModel.value=true
- clearConsent();message.value='已载入加密配置；尚未向模型服务发送请求。'
+ resetModels();restoringConnection=true
+ try{baseURL.value=normalizePaperAIBase(profile.baseURL);model.value=profile.model;key.value=profile.key;manualModel.value=true;connectionVerified.value=true;chatTested.value=false}
+ finally{restoringConnection=false}
+ emit('conversation',null);rememberConnection();clearConsent();message.value='已载入加密配置；尚未向模型服务发送请求。'
 }
 function restoreCheckpoint(session:AISessionCheckpoint,profile:AIProfile|undefined){
  if(busy.value||commitBusy.value||repairActive.value||props.disabled||!capability.value||session.projectId!==props.projectId)return
@@ -596,7 +598,7 @@ async function discoverModels(){
   modelsMessage.value=(corrected?'已自动修正 API 地址：'+resolved+'。':'')+summary+(model.value?' 已选择推荐模型，可以更换；聊天可用性以实际调用为准。':'')
   // The new connection flow advances automatically when a model is selected.
   // Keep the form open if a model still needs to be chosen.
-  if(model.value&&(!advanced.value||capability.value?.connection_test))void advanceToTask(initial)
+  if(!props.externalSettings&&model.value&&(!advanced.value||capability.value?.connection_test))void advanceToTask(initial)
  }catch(cause){
   if(!alive())return
   const code=cause instanceof ApiErrorResponseError?cause.code:''
@@ -606,7 +608,7 @@ async function discoverModels(){
 }
 async function advanceToTask(initial:string){
  settingsOpen.value=false
- if(props.externalSettings&&!advanced.value)emit('configured')
+ if(props.externalSettings&&(!advanced.value||props.modelSettingsHost))emit('configured')
  await nextTick()
  if(!disposed&&scope()===initial&&!settingsOpen.value)jumpAISection('task')
 }
@@ -621,7 +623,7 @@ async function testConnection(){
   if(result?.connected!==true)throw Error('Invalid connection result')
   connectionVerified.value=true;chatTested.value=true;rememberConnection()
   testMessage.value='聊天连接测试成功，可以开始任务。'
-  void advanceToTask(initial)
+  if(!props.externalSettings)void advanceToTask(initial)
  }catch(cause){
   if(!alive())return
   testMessage.value=paperAIProviderDiagnostic(cause instanceof ApiErrorResponseError?cause.code:'','chat',cause instanceof ApiErrorResponseError?cause.status:undefined)

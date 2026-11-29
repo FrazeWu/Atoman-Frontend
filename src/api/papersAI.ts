@@ -10,6 +10,7 @@ export interface PaperAICapability {
  custom_base_urls?:boolean
  model_discovery?:boolean
  connection_test?:boolean
+ responses_api?:boolean
  max_source_bytes:number
  max_context_bytes:number
  max_extra_files:number

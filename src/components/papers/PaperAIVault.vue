@@ -40,7 +40,7 @@ import PInput from '@/components/ui/PInput.vue'
 import PSelect from '@/components/ui/PSelect.vue'
 import PCheckbox from '@/components/ui/PCheckbox.vue'
 import type {PaperAIHistoryTurn,PaperAITask} from '@/api/papersAI'
-import {normalizePaperAIBase} from './aiProvider'
+import {paperAIRequestBase} from './aiProvider'
 import {aiVaultStorageKey,openAIVault,commitAIVault,validAIProfile,validAICheckpoint,type AIProfile,type AISessionCheckpoint,type AIVaultData,type UnlockedAIVault} from './aiVault'
 const props=defineProps<{advanced?:boolean;accountId:string;projectId:string;fileId:string;revision:number;baseURL:string;model:string;apiKey:string;task:PaperAITask;instruction:string;history:PaperAIHistoryTurn[];disabled:boolean}>()
 const emit=defineEmits<{profile:[AIProfile];restore:[AISessionCheckpoint,AIProfile|undefined];lock:[]}>()
@@ -53,10 +53,10 @@ function refresh(){
 }
 const selectedProfile=computed(()=>vault.value?.data.profiles.find(p=>p.id===selected.value))
 const savedSession=computed(()=>vault.value?.data.sessions.find(s=>s.projectId===props.projectId))
-function currentProfile(id:string):AIProfile{return {id,name:name.value.trim()||props.model.slice(0,60),baseURL:normalizePaperAIBase(props.baseURL),model:props.model,key:props.apiKey.trim()}}
+function currentProfile(id:string):AIProfile{return {id,name:name.value.trim()||props.model.slice(0,60),baseURL:paperAIRequestBase(props.baseURL),model:props.model,key:props.apiKey.trim()}}
 const validCurrent=computed(()=>validAIProfile(currentProfile('new')))
-const matchingCurrent=computed(()=>vault.value?.data.profiles.find(p=>normalizePaperAIBase(p.baseURL)===normalizePaperAIBase(props.baseURL)&&p.model===props.model&&p.key===props.apiKey.trim()))
-function checkpoint():AISessionCheckpoint{return {projectId:props.projectId,fileId:props.fileId,revision:props.revision,baseURL:props.baseURL,model:props.model,task:props.task,instruction:props.instruction,history:[...props.history],updatedAt:Date.now()}}
+const matchingCurrent=computed(()=>vault.value?.data.profiles.find(p=>paperAIRequestBase(p.baseURL)===paperAIRequestBase(props.baseURL)&&p.model===props.model&&p.key===props.apiKey.trim()))
+function checkpoint():AISessionCheckpoint{return {projectId:props.projectId,fileId:props.fileId,revision:props.revision,baseURL:paperAIRequestBase(props.baseURL),model:props.model,task:props.task,instruction:props.instruction,history:[...props.history],updatedAt:Date.now()}}
 const validSession=computed(()=>validAICheckpoint(checkpoint())&&!!(props.instruction.trim()||props.history.length))
 function reset(){serial++;vault.value=null;password.value='';name.value='';selected.value='';autoSave.value=false;working.value=false;message.value='';refresh()}
 function lock(){if(working.value||props.disabled)return;reset();emit('lock');message.value='保险库已锁定。'}
@@ -87,7 +87,7 @@ async function saveProfile(pending?:AIProfile){
  const prior=vault.value;if(!prior||working.value||props.disabled)return
  const p=pending||currentProfile(crypto.randomUUID())
  if(!validAIProfile(p))return
- const match=prior.data.profiles.find(x=>normalizePaperAIBase(x.baseURL)===p.baseURL&&x.model===p.model&&x.key===p.key)
+ const match=prior.data.profiles.find(x=>paperAIRequestBase(x.baseURL)===p.baseURL&&x.model===p.model&&x.key===p.key)
  if(match){selected.value=match.id;message.value='此 API 配置已加密保存。';return}
  if(prior.data.profiles.length>=10){message.value='已达配置上限，请删除不再使用的配置。';return}
  if(await mutate({...prior.data,profiles:[...prior.data.profiles,p]},'API 配置已加密保存。')){selected.value=p.id;name.value=''}

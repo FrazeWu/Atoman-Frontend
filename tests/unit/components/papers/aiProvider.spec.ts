@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest'
-import {normalizePaperAIBase,paperAIModelBaseCandidates,paperAIProviderDiagnostic,recommendedPaperAIModel,validPaperAIBase,validPaperAIKey,paperAIModelPattern} from '@/components/papers/aiProvider'
+import {normalizePaperAIBase,paperAIRequestBase,paperAIModelBaseCandidates,paperAIProviderDiagnostic,paperAIErrorDiagnostic,recommendedPaperAIModel,validPaperAIBase,validPaperAIKey,paperAIModelPattern} from '@/components/papers/aiProvider'
 describe('custom public AI endpoint policy',()=>{
  it('accepts public HTTPS compatible base paths and preserves the allowlist fallback',()=>{
   for(const url of ['https://api.deepseek.com/v1/','https://open.bigmodel.cn/api/paas/v4','https://api.example.net'])expect(validPaperAIBase(url,true,[])).toBe(true)
@@ -65,5 +65,24 @@ describe('default chat model selection',()=>{
   expect(recommendedPaperAIModel(['provider/chat'])).toBe('provider/chat')
   expect(recommendedPaperAIModel(['text-embedding-3-small','whisper-1'])).toBe('')
   expect(recommendedPaperAIModel(['unknown-a','unknown-b'])).toBe('')
+ })
+})
+
+describe('explicit Responses transport and structured provider errors',()=>{
+ it('preserves the selected protocol while model discovery uses the base URL',()=>{
+  const endpoint='https://provider.example.net/v1/responses'
+  expect(paperAIRequestBase(endpoint)).toBe(endpoint)
+  expect(paperAIRequestBase(endpoint+'/')).toBe(endpoint)
+  expect(paperAIRequestBase('provider.example.net/v1/responses')).toBe(endpoint)
+  expect(normalizePaperAIBase(endpoint)).toBe('https://provider.example.net/v1')
+  expect(paperAIRequestBase('https://provider.example.net/v1/chat/completions')).toBe('https://provider.example.net/v1')
+ })
+ it('reports a safe provider HTTP status even across module boundaries',()=>{
+  const message=paperAIErrorDiagnostic({code:'papers.ai_chat_unsupported',status:424,details:{upstream_status:400,message:'synthetic-test-key'}},'chat')
+  expect(message).toContain('Responses')
+  expect(message).toContain('HTTP 400')
+  expect(message).not.toContain('synthetic-test-key')
+  expect(paperAIErrorDiagnostic(new TypeError('Failed to fetch'),'chat')).toContain('浏览器未收到')
+  expect(paperAIProviderDiagnostic('papers.ai_provider_server','chat',424,503)).toContain('HTTP 503')
  })
 })

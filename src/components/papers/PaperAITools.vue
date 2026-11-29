@@ -42,7 +42,8 @@
     <summary><span>连接 AI 模型</span><small :title="connectionSummary">{{connectionSummary}}</small></summary>
     <div class="paper-ai__settings-body">
      <PInput v-if="capability?.custom_base_urls" v-model.trim="baseURL" label="API 地址" aria-label="AI API 地址" maxlength="512" placeholder="输入服务商域名或完整 API 地址" spellcheck="false" autocomplete="off" :disabled="busy" :error="baseURL&&!baseValid?'请输入公开 HTTPS API 地址':''" />
-     <PSelect v-else :model-value="baseURL" label="AI API 地址" size="sm" :options="capability!.base_urls.map(value=>({value,label:value}))" :disabled="busy" @update:model-value="baseURL=String($event)" />
+     <PSelect v-else :model-value="normalizePaperAIBase(baseURL)" label="AI API 地址" size="sm" :options="capability!.base_urls.map(value=>({value,label:value}))" :disabled="busy" @update:model-value="baseURL=String($event)" />
+     <PSelect v-if="capability?.responses_api" :model-value="paperAIResponsesEndpoint(baseURL)?'responses':'chat'" label="API 接口协议" size="sm" :options="[{value:'chat',label:'Chat Completions'},{value:'responses',label:'Responses（Codex / 推理模型）'}]" :disabled="busy||modelsLoading||testingConnection||!baseValid" @update:model-value="selectWireProtocol" />
      <PInput v-model="key" label="API Key" type="password" autocomplete="off" spellcheck="false" aria-label="AI API Key" maxlength="2048" :disabled="busy" placeholder="粘贴你的 API Key" />
      <div v-if="capability?.model_discovery" class="paper-ai__connect-actions">
       <PButton type="button" size="sm" :variant="connectionVerified?'secondary':'primary'" :loading="modelsLoading" :disabled="!canDiscoverModels" @click="discoverModels">获取模型列表</PButton>
@@ -60,7 +61,7 @@
       <small>{{chatTested?'聊天连接已验证':'仅发送固定测试文本，不发送论文。'}}</small>
      </div>
      <p v-if="testMessage" class="paper-ai__connection-message" role="status">{{testMessage}}</p>
-     <small class="paper-ai__connection-hint">{{connectionVerified?'当前连接可使用；长期保留请在下方加密保存。':'填写地址、密钥及模型 ID，也可获取模型列表。'}} 模型列表请求不发送论文内容。</small>
+     <small class="paper-ai__connection-hint">{{connectionVerified?'模型已选定；建议先测试聊天。长期保留请在下方加密保存。':'填写地址、密钥及模型 ID，也可获取模型列表。'}} 模型列表请求不发送论文内容。</small>
      <PaperAIVault :advanced="advanced" :account-id="accountId" :project-id="projectId" :file-id="file.id" :revision="file.revision" v-bind="{baseURL}" :model="model" :api-key="key" :task="task" :instruction="instruction" :history="history" :disabled="busy||commitBusy||repairActive||disabled" @profile="restoreProfile" @restore="restoreCheckpoint" @lock="lockVault" />
     </div>
    </details>
@@ -230,7 +231,7 @@ import PInput from '@/components/ui/PInput.vue'
 import PSelect from '@/components/ui/PSelect.vue'
 import PTextarea from '@/components/ui/PTextarea.vue'
 import PCheckbox from '@/components/ui/PCheckbox.vue'
-import {normalizePaperAIBase,paperAIModelBaseCandidates,paperAIProviderDiagnostic,paperAIModelPattern,recommendedPaperAIModel,validPaperAIBase,validPaperAIKey,type PaperAIConnection} from './aiProvider'
+import {normalizePaperAIBase,paperAIRequestBase,paperAIResponsesEndpoint,paperAIModelBaseCandidates,paperAIErrorDiagnostic,paperAIModelPattern,recommendedPaperAIModel,validPaperAIBase,validPaperAIKey,type PaperAIConnection} from './aiProvider'
 import PaperAIActivityPanel from './PaperAIActivityPanel.vue'
 import PaperAIDiff from './PaperAIDiff.vue'
 import PaperFileIcon from './PaperFileIcon.vue'
@@ -358,6 +359,15 @@ const modelOptions=computed(()=>{
  const entries=modelList.value.filter(id=>!filter||id.toLowerCase().includes(filter)||id===model.value).map(value=>({value,label:value}))
  return [...entries,{value:'__manual__',label:'手动输入模型 ID…'}]
 })
+function selectWireProtocol(value:string|number){
+ if(!capability.value?.responses_api||!baseValid.value||busy.value||modelsLoading.value||testingConnection.value)return
+ if(value!=='chat'&&value!=='responses')return
+ const next=normalizePaperAIBase(baseURL.value)+(value==='responses'?'/responses':'')
+ if(next===baseURL.value)return
+ applyingResolvedBase=true
+ try{baseURL.value=next}finally{applyingResolvedBase=false}
+ chatTested.value=false;testMessage.value='';rememberConnection();clearConsent()
+}
 function selectModel(value:string|number){
  if(value==='__manual__'){manualModel.value=true;return}
  manualModel.value=false;model.value=String(value)
@@ -369,7 +379,7 @@ function forgetConnection(){
 }
 function rememberConnection(){
  if(!connectionVerified.value||disposed||resettingConfig||restoringConnection||!baseValid.value||!validPaperAIKey(key.value.trim())||baseURL.value.includes(key.value.trim())||model.value.includes(key.value.trim())||(model.value&&!paperAIModelPattern.test(model.value)))return
- emit('connection',{accountId:props.accountId,projectId:props.projectId,baseURL:normalizePaperAIBase(baseURL.value),key:key.value.trim(),model:model.value,models:[...modelList.value],...(chatTested.value?{chatTested:true}:{})})
+ emit('connection',{accountId:props.accountId,projectId:props.projectId,baseURL:paperAIRequestBase(baseURL.value),key:key.value.trim(),model:model.value,models:[...modelList.value],...(chatTested.value?{chatTested:true}:{})})
 }
 function clearConnection(){
  if(busy.value)return
@@ -383,7 +393,7 @@ function restoreConnection(value:PaperAIConnection|null|undefined,cap:PaperAICap
   baseURL.value=value.baseURL;key.value=value.key;model.value=value.model;modelList.value=[...value.models]
   manualModel.value=!value.models.length||!!value.model&&!modelList.value.includes(value.model)
   connectionVerified.value=true;chatTested.value=value.chatTested===true
-  modelsMessage.value='已恢复本项目的模型配置，无需重新连接。'
+  modelsMessage.value='已恢复本项目的模型配置；聊天可用性以连接测试为准。'
  }finally{restoringConnection=false}
  return true
 }
@@ -395,7 +405,7 @@ watch(model,()=>{
  rememberConnection()
 },{flush:'sync'})
 const baseValid=computed(()=>!!capability.value&&validPaperAIBase(baseURL.value,capability.value.custom_base_urls===true,capability.value.base_urls))
-const connectionReady=computed(()=>baseValid.value&&validPaperAIKey(key.value.trim())&&paperAIModelPattern.test(model.value)&&!baseURL.value.includes(key.value.trim())&&!model.value.includes(key.value.trim()))
+const connectionReady=computed(()=>baseValid.value&&(!paperAIResponsesEndpoint(baseURL.value)||capability.value?.responses_api===true)&&validPaperAIKey(key.value.trim())&&paperAIModelPattern.test(model.value)&&!baseURL.value.includes(key.value.trim())&&!model.value.includes(key.value.trim()))
 const canTestConnection=computed(()=>!!capability.value?.enabled&&capability.value.connection_test===true&&connectionReady.value&&!busy.value&&!modelsLoading.value&&!testingConnection.value&&!repairActive.value&&!props.disabled)
 const canDiscoverModels=computed(()=>!!capability.value?.enabled&&capability.value.model_discovery===true&&baseValid.value&&validPaperAIKey(key.value.trim())&&!busy.value&&!modelsLoading.value&&!testingConnection.value&&!repairActive.value&&!props.disabled)
 const taskOptions=computed(()=>[{value:'revise',label:'修改源码（可审阅后接受）'},{value:'explain',label:'解释、分析或排查'},...(projectModeAvailable.value?[{value:'project',label:'Agent · 跨文件修改'}]:[])])
@@ -573,13 +583,13 @@ function reset(){
 watch([baseURL,model,key],()=>{history.value=[];displayHistory.value=[];latestTurn.value=null;suggestion.value=null;approved.value=[];if(!disposed&&!resettingConfig&&!restoringConnection)emit('conversation',null)},{flush:'sync'})
 watch([history,displayHistory],([turns,visible])=>{
  if(disposed||resettingConfig||restoringConnection||!connectionReady.value)return
- emit('conversation',{accountId:props.accountId,projectId:props.projectId,epoch:props.collaborationEpoch||'ordinary',endpoint:normalizePaperAIBase(baseURL.value),model:model.value,history:[...turns],displayHistory:[...visible]})
+ emit('conversation',{accountId:props.accountId,projectId:props.projectId,epoch:props.collaborationEpoch||'ordinary',endpoint:paperAIRequestBase(baseURL.value),model:model.value,history:[...turns],displayHistory:[...visible]})
 },{flush:'sync'})
 function restoreProfile(profile:AIProfile){
  if(busy.value||commitBusy.value||repairActive.value||props.disabled||!capability.value)return
  if(!validPaperAIBase(profile.baseURL,capability.value.custom_base_urls===true,capability.value.base_urls)||!paperAIModelPattern.test(profile.model)||!validPaperAIKey(profile.key)){message.value='保存的配置不符合当前服务限制。';return}
  resetModels();restoringConnection=true
- try{baseURL.value=normalizePaperAIBase(profile.baseURL);model.value=profile.model;key.value=profile.key;manualModel.value=true;connectionVerified.value=true;chatTested.value=false}
+ try{baseURL.value=paperAIRequestBase(profile.baseURL);model.value=profile.model;key.value=profile.key;manualModel.value=true;connectionVerified.value=true;chatTested.value=false}
  finally{restoringConnection=false}
  emit('conversation',null);rememberConnection();clearConsent();message.value='已载入加密配置；尚未向模型服务发送请求。'
 }
@@ -617,12 +627,13 @@ async function discoverModels(){
   if(!Array.isArray(result.models)||result.models.length>512||result.models.some(id=>typeof id!=='string'||!paperAIModelPattern.test(id)||id.includes(secret)))throw Error('Invalid model list')
   const resolved=result.resolved_base_url??endpoint
   if(typeof resolved!=='string'||resolved.includes(secret)||!capability.value||!paperAIModelBaseCandidates(entered,capability.value.custom_base_urls===true,capability.value.base_urls).includes(resolved))throw Error('Invalid resolved API address')
-  const corrected=resolved!==entered
+  const resolvedEndpoint=resolved+(paperAIResponsesEndpoint(entered)?'/responses':'')
+  const corrected=resolvedEndpoint!==entered
   if(corrected){
    // A validated same-origin correction is not a user-initiated provider
    // change. Retain the key and keep this discovery request alive.
    applyingResolvedBase=true
-   try{entered=resolved;baseURL.value=resolved}finally{applyingResolvedBase=false}
+   try{entered=resolvedEndpoint;baseURL.value=resolvedEndpoint}finally{applyingResolvedBase=false}
   }
   modelList.value=[...new Set(result.models)].sort()
   model.value=recommendedPaperAIModel(modelList.value,model.value)
@@ -635,9 +646,8 @@ async function discoverModels(){
   if(!props.externalSettings&&model.value&&(!advanced.value||capability.value?.connection_test))void advanceToTask(initial)
  }catch(cause){
   if(!alive())return
-  const code=cause instanceof ApiErrorResponseError?cause.code:''
   manualModel.value=true
-  modelsMessage.value=paperAIProviderDiagnostic(code,'models',cause instanceof ApiErrorResponseError?cause.status:undefined)
+  modelsMessage.value=paperAIErrorDiagnostic(cause,'models')
  }finally{if(alive()){modelsLoading.value=false;modelsController=null}}
 }
 async function advanceToTask(initial:string){
@@ -648,7 +658,7 @@ async function advanceToTask(initial:string){
 }
 async function testConnection(){
  if(!canTestConnection.value||disposed)return
- const n=++modelsSerial,initial=scope(),entered=baseURL.value,endpoint=normalizePaperAIBase(entered),secret=key.value.trim(),chosen=model.value,abort=new AbortController()
+ const n=++modelsSerial,initial=scope(),entered=baseURL.value,endpoint=paperAIRequestBase(entered),secret=key.value.trim(),chosen=model.value,abort=new AbortController()
  modelsController=abort;testingConnection.value=true;chatTested.value=false;rememberConnection();testMessage.value='正在测试所选聊天模型…'
  const alive=()=>!disposed&&n===modelsSerial&&scope()===initial&&baseURL.value===entered&&key.value.trim()===secret&&model.value===chosen
  try{
@@ -660,7 +670,7 @@ async function testConnection(){
   if(!props.externalSettings)void advanceToTask(initial)
  }catch(cause){
   if(!alive())return
-  testMessage.value=paperAIProviderDiagnostic(cause instanceof ApiErrorResponseError?cause.code:'','chat',cause instanceof ApiErrorResponseError?cause.status:undefined)
+  testMessage.value=paperAIErrorDiagnostic(cause,'chat')
  }finally{if(alive()){testingConnection.value=false;modelsController=null}}
 }
 watch(projectModeAvailable,available=>{if(!available&&task.value==='project')task.value='revise'})
@@ -685,7 +695,7 @@ async function loadCapability(){
   if(value.enabled&&restoreConnection(props.savedConnection,value)){
    settingsOpen.value=!model.value
    const saved=props.savedConversation
-   if(saved&&saved.accountId===props.accountId&&saved.projectId===props.projectId&&saved.epoch===(props.collaborationEpoch||'ordinary')&&saved.endpoint===normalizePaperAIBase(baseURL.value)&&saved.model===model.value){
+   if(saved&&saved.accountId===props.accountId&&saved.projectId===props.projectId&&saved.epoch===(props.collaborationEpoch||'ordinary')&&saved.endpoint===paperAIRequestBase(baseURL.value)&&saved.model===model.value){
     history.value=historyAvailable.value?saved.history.reduce((all,turn)=>appendAgentHistory(all,turn,Math.min(value.max_history_turns||0,6),Math.min(value.max_history_bytes||0,16384)),[] as PaperAIHistoryTurn[]):[]
     displayHistory.value=(saved.displayHistory||saved.history).reduce((all,turn)=>appendAgentHistory(all,turn,40,512*1024),[] as PaperAIHistoryTurn[])
    }
@@ -749,12 +759,12 @@ async function generate(){
  controller=abort;busy.value=true;message.value='';suggestion.value=null;approved.value=[];if(!advanced.value)activeChatPrompt.value=instruction.value
  const context=extras.value.map(item=>({...item})),base=props.projectRevision,repairJobId=repairActive.value?repair.value?.jobId:undefined
  const currentFile={...props.file,content:captured.baseline}
- const request={base_url:normalizePaperAIBase(baseURL.value),model:model.value,api_key:key.value.trim(),file_id:captured.fileId,base_revision:captured.revision,source:selectedSource.value,task:mode,instruction:instruction.value,context:context.map(item=>({file_id:item.id,revision:item.revision})),consent:true as const,...(historyAvailable.value&&includeHistory.value&&history.value.length?{history:[...history.value]}:{}),...(mode==='project'?{project_revision:base}:{})}
+ const request={base_url:paperAIRequestBase(baseURL.value),model:model.value,api_key:key.value.trim(),file_id:captured.fileId,base_revision:captured.revision,source:selectedSource.value,task:mode,instruction:instruction.value,context:context.map(item=>({file_id:item.id,revision:item.revision})),consent:true as const,...(historyAvailable.value&&includeHistory.value&&history.value.length?{history:[...history.value]}:{}),...(mode==='project'?{project_revision:base}:{})}
  clearConsent()
  try{
   const response=await requestPaperAISuggestion(props.projectId,request,abort.signal)
   if(!alive(n,initial))return
-  if(staleTarget(captured)||contextIsStale(context)||(mode==='project'&&base!==props.projectRevision)||request.base_url!==normalizePaperAIBase(baseURL.value)||request.model!==model.value||request.api_key!==key.value.trim()){message.value='源码、附加文件或模型配置已变化，已丢弃旧响应；请重新确认。';return}
+  if(staleTarget(captured)||contextIsStale(context)||(mode==='project'&&base!==props.projectRevision)||request.base_url!==paperAIRequestBase(baseURL.value)||request.model!==model.value||request.api_key!==key.value.trim()){message.value='源码、附加文件或模型配置已变化，已丢弃旧响应；请重新确认。';return}
   if(typeof response.text!=='string'||!response.text.trim()||paperAIBytes(response.text)>48*1024||response.text.includes(request.api_key))throw new Error('invalid result')
   let changes:ReviewedPaperAIChange[]|undefined
   if(mode==='project'){
@@ -777,7 +787,7 @@ async function generate(){
  }catch(cause){
   if(!alive(n,initial))return
   const code=cause instanceof ApiErrorResponseError?cause.code:''
-  message.value=code==='papers.ai_context_changed'?'服务器文件版本已变化，请刷新项目并重新确认上下文。':code==='papers.ai_provider_auth'?'模型服务拒绝了 API Key，请核对密钥及权限。':code==='papers.ai_provider_rate'?'模型服务限流或额度不足。':code==='papers.ai_endpoint_denied'?'该 API 地址不符合公开 HTTPS 安全限制。':code==='papers.ai_busy'?'AI 请求容量已满，请稍后重试。':code==='papers.ai_invalid_project_response'?'模型给出的文件或片段无法安全匹配，请缩小任务或重新生成。':code==='papers.ai_incomplete_response'?'模型输出不完整，请缩小源码范围或任务。':paperAIProviderDiagnostic(code,'chat',cause instanceof ApiErrorResponseError?cause.status:undefined)
+  message.value=code==='papers.ai_context_changed'?'服务器文件版本已变化，请刷新项目并重新确认上下文。':code==='papers.ai_provider_auth'?'模型服务拒绝了 API Key，请核对密钥及权限。':code==='papers.ai_provider_rate'?'模型服务限流或额度不足。':code==='papers.ai_endpoint_denied'?'该 API 地址不符合公开 HTTPS 安全限制。':code==='papers.ai_busy'?'AI 请求容量已满，请稍后重试。':code==='papers.ai_invalid_project_response'?'模型给出的文件或片段无法安全匹配，请缩小任务或重新生成。':code==='papers.ai_incomplete_response'?'模型输出不完整，请缩小源码范围或任务。':paperAIErrorDiagnostic(cause,'chat')
  }finally{if(alive(n,initial)){activeChatPrompt.value='';busy.value=false;controller=null;activityRefresh.value++}}
 }
 async function acceptProject(){

@@ -528,3 +528,33 @@ describe('chat-first composer and multi-turn context',()=>{
   }finally{w.unmount()}
  })
 })
+
+describe('explicit Responses protocol and model settings',()=>{
+ const custom='https://provider.example.net/v1'
+ const create=()=>mount(PaperAITools,{props:{projectId:'project',accountId:'owner',file,source:file.content,files:[file],disabled:false,captureSelection:()=>null,applyEdit:vi.fn(()=>true)}})
+ const btn=(w:ReturnType<typeof create>,name:string)=>w.findAll('button').find(b=>b.text()===name)!
+ beforeEach(()=>{vi.resetAllMocks();vi.mocked(getPaperAICapability).mockResolvedValue({...cap,custom_base_urls:true,model_discovery:true,connection_test:true,responses_api:true});vi.mocked(discoverPaperAIModels).mockResolvedValue({models:['gpt-5-mini'],truncated:false,resolved_base_url:custom})})
+ it('preserves the complete Responses endpoint, key and model through discovery and a probe',async()=>{
+  const w=create()
+  try{
+   await flushPromises();await btn(w,'高级工具').trigger('click')
+   await w.get('[aria-label="AI API 地址"]').setValue(custom+'/responses')
+   await w.get('[aria-label="AI API Key"]').setValue(key)
+   await btn(w,'获取模型列表').trigger('click');await flushPromises()
+   expect(discoverPaperAIModels).toHaveBeenCalledWith('project',{base_url:custom,api_key:key,consent:true},expect.any(AbortSignal))
+   expect((w.get('[aria-label="AI API 地址"]').element as HTMLInputElement).value).toBe(custom+'/responses')
+   expect((w.get('[aria-label="AI API Key"]').element as HTMLInputElement).value).toBe(key)
+   vi.mocked(testPaperAIConnection).mockResolvedValue({connected:true})
+   await btn(w,'测试聊天（可能计费）').trigger('click');await flushPromises()
+   expect(testPaperAIConnection).toHaveBeenCalledWith('project',{base_url:custom+'/responses',api_key:key,model:'gpt-5-mini',consent:true},expect.any(AbortSignal))
+   expect(w.emitted('connection')?.at(-1)?.[0]).toMatchObject({baseURL:custom+'/responses',key,model:'gpt-5-mini',chatTested:true})
+   expect(requestPaperAISuggestion).not.toHaveBeenCalled()
+   await w.get('[aria-label="API 接口协议"]').trigger('click')
+   await w.findAll('[role="option"]').find(o=>o.text()==='Chat Completions')!.trigger('click')
+   expect((w.get('[aria-label="AI API 地址"]').element as HTMLInputElement).value).toBe(custom)
+   expect((w.get('[aria-label="AI API Key"]').element as HTMLInputElement).value).toBe(key)
+   expect((w.get('[aria-label="AI 模型"]').element as HTMLInputElement).value).toBe('gpt-5-mini')
+   expect(w.emitted('connection')?.at(-1)?.[0]).not.toHaveProperty('chatTested')
+  }finally{w.unmount()}
+ })
+})

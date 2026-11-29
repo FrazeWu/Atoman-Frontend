@@ -1,5 +1,6 @@
 <template>
   <div class="papers-latex-editor">
+    <PButton v-if="polishEnabled&&!readonly&&hasSelection" class="latex-polish" size="sm" variant="secondary" type="button" @mousedown.prevent @click="polishSelection">润色</PButton>
     <div ref="editorRoot" class="latex-editor-host" aria-label="LaTeX 源码编辑器" />
     <section v-if="lintOpen&&supportsLint" class="latex-lint-panel" aria-label="源码检查结果">
       <div class="latex-lint-panel__heading">
@@ -23,8 +24,8 @@
     </section>
     <div class="latex-editor-tools" aria-label="源码编辑工具">
       <PButton aria-label="查找替换" size="sm" variant="secondary" type="button" title="Ctrl/Cmd + F" @click="find"><Search :size="14" aria-hidden="true"/><span class="latex-editor-tool-label">查找替换</span></PButton>
-      <PButton aria-label="撤销" size="sm" variant="secondary" v-if="collaborativeText" type="button" title="Ctrl/Cmd + Z" :disabled="readonly||!canUndo" @click="runUndo(false)"><Undo2 :size="14" aria-hidden="true"/><span class="latex-editor-tool-label">撤销</span></PButton>
-      <PButton aria-label="重做" size="sm" variant="secondary" v-if="collaborativeText" type="button" title="Ctrl/Cmd + Shift + Z" :disabled="readonly||!canRedo" @click="runUndo(true)"><Redo2 :size="14" aria-hidden="true"/><span class="latex-editor-tool-label">重做</span></PButton>
+      <PButton aria-label="撤销" size="sm" variant="secondary" type="button" title="Ctrl/Cmd + Z" :disabled="readonly||!canUndo" @click="runUndo(false)"><Undo2 :size="14" aria-hidden="true"/><span class="latex-editor-tool-label">撤销</span></PButton>
+      <PButton aria-label="重做" size="sm" variant="secondary" type="button" title="Ctrl/Cmd + Shift + Z" :disabled="readonly||!canRedo" @click="runUndo(true)"><Redo2 :size="14" aria-hidden="true"/><span class="latex-editor-tool-label">重做</span></PButton>
       <PButton aria-label="命令补全" size="sm" variant="secondary" type="button" title="Ctrl + Space · LaTeX 命令、引用与项目文件补全" :disabled="readonly" @click="complete"><Braces :size="14" aria-hidden="true"/><span class="latex-editor-tool-label">命令补全</span></PButton>
       <PButton v-if="supportsLint" type="button" size="sm" variant="secondary" aria-label="源码检查" :aria-expanded="lintOpen" :title="lintStatus+' · 点击查看源码问题'" @click="lintOpen=!lintOpen"><AlertCircle :size="14" aria-hidden="true" :class="lintRows.some(item=>item.severity==='error')?'lint-error':lintRows.length?'lint-warning':''"/><span class="latex-editor-tool-label">检查</span><span v-if="lintRows.length" class="latex-editor-lint-count">{{lintRows.length}}</span></PButton>
       <span>{{ position }}</span>
@@ -38,7 +39,7 @@ import { Search, Undo2, Redo2, Braces, AlertCircle, X } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { Compartment, EditorState, Prec, StateEffect, StateField } from '@codemirror/state'
 import { EditorView, Decoration, type DecorationSet, keymap, lineNumbers, highlightActiveLine, drawSelection } from '@codemirror/view'
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import { defaultKeymap, history, historyKeymap, indentWithTab, undo, redo as redoEditor, undoDepth, redoDepth } from '@codemirror/commands'
 import {openSearchPanel} from '@codemirror/search'
 import {startCompletion,closeCompletion} from '@codemirror/autocomplete'
 import {lintGutter,linter,setDiagnostics,setDiagnosticsEffect} from '@codemirror/lint'
@@ -51,24 +52,26 @@ import {UndoManager,type Text as YText} from 'yjs'
 import {yCollab,ySyncFacet,ySyncAnnotation} from 'y-codemirror.next'
 import {remoteCursorDecorations,type CollaborationPeer,type LocalSelection} from './paperPresence'
 
-const props = defineProps<{ modelValue: string; readonly?: boolean; citations?: readonly string[]; filePath?:string; completionFiles?:readonly LatexFile[]; projectSymbols?:(refresh:boolean)=>readonly LatexSymbol[]|Promise<readonly LatexSymbol[]>; checkProjectReferences?:()=>Promise<ReferenceCatalog>; compileDiagnostics?:readonly PaperCompileDiagnostic[]; collaborativeText?: YText; remotePeers?: readonly CollaborationPeer[]; canEditCollaboration?:()=>boolean }>()
-const emit = defineEmits<{ 'update:modelValue': [value: string]; 'show-pdf': []; 'cursor-line': [line:number]; 'presence-selection':[selection:LocalSelection|null] }>()
+const props = defineProps<{ modelValue: string; readonly?: boolean; polishEnabled?:boolean; citations?: readonly string[]; filePath?:string; completionFiles?:readonly LatexFile[]; projectSymbols?:(refresh:boolean)=>readonly LatexSymbol[]|Promise<readonly LatexSymbol[]>; checkProjectReferences?:()=>Promise<ReferenceCatalog>; compileDiagnostics?:readonly PaperCompileDiagnostic[]; collaborativeText?: YText; remotePeers?: readonly CollaborationPeer[]; canEditCollaboration?:()=>boolean }>()
+const emit = defineEmits<{ 'update:modelValue': [value: string]; 'show-pdf': []; 'polish-selection':[range:PaperAISourceRange]; 'cursor-line': [line:number]; 'presence-selection':[selection:LocalSelection|null] }>()
 const editorRoot = ref<HTMLElement | null>(null)
 let editor: EditorView | null = null
 let applyingExternalValue = false
 let undoManager:UndoManager|null=null
-const canUndo=ref(false),canRedo=ref(false)
+const canUndo=ref(false),canRedo=ref(false),hasSelection=ref(false)
+function polishSelection(){const range=getAISelection();if(range&&props.polishEnabled)emit('polish-selection',range)}
 function refreshUndo(){
  // Keep the number of retained undo groups bounded. Clearing releases
  // retained deleted structs; it never changes the document.
  if(undoManager&&undoManager.undoStack.length+undoManager.redoStack.length>100){
   undoManager.clear()
  }
- canUndo.value=!!undoManager?.undoStack.length
- canRedo.value=!!undoManager?.redoStack.length
+ canUndo.value=undoManager?!!undoManager.undoStack.length:!!editor&&undoDepth(editor.state)>0
+ canRedo.value=undoManager?!!undoManager.redoStack.length:!!editor&&redoDepth(editor.state)>0
 }
 function runUndo(redo:boolean):boolean{
- if(!editor||!undoManager||props.readonly||editor.state.readOnly||props.canEditCollaboration?.()===false)return false
+ if(!editor||props.readonly||editor.state.readOnly||props.canEditCollaboration?.()===false)return false
+ if(!undoManager){if(props.collaborativeText)return false;const changed=redo?redoEditor(editor):undo(editor);refreshUndo();editor.focus();return changed}
  undoManager.stopCapturing()
  if(redo)undoManager.redo()
  else undoManager.undo()
@@ -224,6 +227,8 @@ onMounted(() => {
         EditorView.updateListener.of((update) => {
           if (update.docChanged && !applyingExternalValue && !props.collaborativeText) emit('update:modelValue', update.state.doc.toString())
           if(update.docChanged)scheduleLint()
+          if(!props.collaborativeText)refreshUndo()
+          hasSelection.value=!update.state.selection.main.empty
           if(props.collaborativeText&&(update.selectionSet||update.docChanged||update.focusChanged))reportSelection(update.view)
           if(update.selectionSet||update.docChanged){const line=update.state.doc.lineAt(update.state.selection.main.head);position.value='行 '+line.number+'，列 '+(update.state.selection.main.head-line.from+1);emit('cursor-line',line.number)}
         }),
@@ -364,4 +369,8 @@ onBeforeUnmount(() => {
 .latex-lint-panel__row>span{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
 .papers-latex-editor :deep(.cm-gutter-lint){width:14px}
 .papers-latex-editor :deep(.cm-tooltip-lint){max-width:min(330px,90vw);overflow-wrap:anywhere;font-size:12px}
+/* Only the single editing shortcut appears with an active selection. */
+.papers-latex-editor{position:relative}
+.latex-polish{position:absolute;right:16px;top:8px;z-index:5;padding:5px 11px;border:1px solid var(--a-color-border-soft,#ddd);border-radius:4px;background:var(--a-color-bg,#fff);color:var(--a-color-primary);font-size:12px;cursor:pointer}
+.latex-polish:focus-visible{outline:2px solid var(--a-color-primary)}
 </style>

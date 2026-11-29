@@ -217,9 +217,11 @@ describe('Papers save and transition regression',()=>{
   let resolveSecond:(value:unknown)=>void=()=>{}
   vi.mocked(savePaperFile).mockImplementationOnce(()=>new Promise(resolve=>{resolveFirst=resolve as never})).mockImplementationOnce(()=>new Promise(resolve=>{resolveSecond=resolve as never}))
   const {wrapper}=await open()
+  const initialChapterReads=vi.mocked(getPaperFile).mock.calls.filter(call=>call[0]==='two'&&call[1]==='chapter').length
   try{
    wrapper.findComponent(LatexEditor).vm.$emit('update:modelValue','First edit')
    await nextTick()
+   await wrapper.get('summary[aria-label="更多项目操作"]').trigger('click')
    await wrapper.findAll('button').find(b=>b.text()==='保存')!.trigger('click')
    expect(savePaperFile).toHaveBeenNthCalledWith(1,'two','f2','First edit',1)
    wrapper.findComponent(LatexEditor).vm.$emit('update:modelValue','Latest edit')
@@ -239,7 +241,7 @@ describe('Papers save and transition regression',()=>{
    expect(wrapper.find('[data-test="editor"]').text()).toBe('Appendix original')
    expect(wrapper.find('[data-test="editor"]').attributes('data-readonly')).toBe('false')
    expect(savePaperFile).toHaveBeenCalledTimes(2)
-   expect(getPaperFile).not.toHaveBeenCalledWith('two','chapter')
+   expect(vi.mocked(getPaperFile).mock.calls.filter(call=>call[0]==='two'&&call[1]==='chapter')).toHaveLength(initialChapterReads)
   }finally{wrapper.unmount()}
  })
  it('updates the saved file hash without retaining private text in the manifest',async()=>{
@@ -248,6 +250,7 @@ describe('Papers save and transition regression',()=>{
    wrapper.findComponent(LatexEditor).vm.$emit('update:modelValue','New saved text')
    await nextTick()
    vi.mocked(savePaperFile).mockResolvedValueOnce({...f2,content:'New saved text',revision:2,sha256:'a'.repeat(64),project_head_revision:2} as never)
+   await wrapper.get('summary[aria-label="更多项目操作"]').trigger('click')
    await wrapper.findAll('button').find(b=>b.text()==='保存')!.trigger('click')
    await flushPromises()
    await wrapper.findAll('button').find(b=>b.text()==='投稿检查')!.trigger('click')
@@ -262,6 +265,7 @@ describe('Papers save and transition regression',()=>{
    wrapper.findComponent(LatexEditor).vm.$emit('update:modelValue','Locally saved text')
    await nextTick()
    vi.mocked(savePaperFile).mockResolvedValueOnce({...f2,content:'Locally saved text',revision:2,sha256:'b'.repeat(64),project_head_revision:4} as never)
+   await wrapper.get('summary[aria-label="更多项目操作"]').trigger('click')
    await wrapper.findAll('button').find(b=>b.text()==='保存')!.trigger('click')
    await flushPromises()
    expect(wrapper.text()).toContain('其他窗口也更新了项目')
@@ -311,6 +315,7 @@ describe('Papers save and transition regression',()=>{
   const {wrapper}=await open()
   try{
    expect(wrapper.get('[data-test="paper-pdf-preview"]').text()).toBe('two:prior:1')
+   await wrapper.get('summary[aria-label="更多项目操作"]').trigger('click')
    await wrapper.get('button[aria-label="编译记录"]').trigger('click');await flushPromises()
    expect(wrapper.get('[aria-label="编译记录"]').exists()).toBe(true)
    expect(wrapper.text()).toContain('检查命令拼写')
@@ -385,9 +390,9 @@ describe('Papers phase two workspace tools', () => {
   it('finds project text and jumps to the saved line', async()=>{
     const wrapper=await workspace()
     try{
-      await wrapper.findAll('button').find(b=>b.text()==='全项目搜索')!.trigger('click')
+      await wrapper.get('button[aria-label="全项目搜索"]').trigger('click')
       await flushPromises()
-      await wrapper.find('input[placeholder="输入源码或关键字"]').setValue('source')
+      await wrapper.find('input[aria-label="查找（区分大小写）"]').setValue('source')
       expect(wrapper.text()).toContain('1 处匹配')
       const hit=wrapper.findAll('button').find(b=>b.text().includes('main.tex:1:9'))!
       await hit.trigger('click');await flushPromises()
@@ -399,7 +404,7 @@ describe('Papers phase two workspace tools', () => {
     vi.mocked(getPaperFileVersion).mockResolvedValue({file_id:'f2',revision:1,path:'main.tex',sha256:'',content:'Old text',created_at:'2026-11-24T00:00:00Z'})
     const wrapper=await workspace()
     try{
-      await wrapper.findAll('button').find(b=>b.text()==='版本历史')!.trigger('click');await flushPromises()
+      await wrapper.get('button[aria-label="版本历史"]').trigger('click');await flushPromises()
       expect(listPaperFileVersions).toHaveBeenCalledWith('two','f2',undefined)
       await wrapper.findAll('button').find(b=>b.text().includes('版本 1 · 当前'))!.trigger('click');await flushPromises()
       expect(wrapper.findAll('textarea').map(t=>(t.element as HTMLTextAreaElement).value)).toEqual(['Old text','Current source'])
@@ -416,8 +421,9 @@ describe('Papers phase two workspace tools', () => {
       return {project:{...two,head_revision:2},files:[updated]} as never
     })
     try{
-      await wrapper.findAll('button').find(b=>b.text()==='全项目搜索')!.trigger('click');await flushPromises()
-      await wrapper.get('input[placeholder="输入源码或关键字"]').setValue('source')
+      await wrapper.get('button[aria-label="全项目搜索"]').trigger('click');await flushPromises()
+      await wrapper.get('input[aria-label="查找（区分大小写）"]').setValue('source')
+      await wrapper.get('button[aria-label="展开替换"]').trigger('click')
       await wrapper.get('input[placeholder="留空表示删除匹配文字"]').setValue('text')
       await wrapper.findAll('button').find(b=>b.text()==='全部替换')!.trigger('click')
       expect(managePaperFiles).not.toHaveBeenCalled()
@@ -436,7 +442,7 @@ describe('Papers phase two workspace tools', () => {
     vi.mocked(getPaperFileVersion).mockResolvedValue({file_id:'f2',revision:1,path:'main.tex',sha256:'',content:'Old text',created_at:'2026-11-24T00:00:00Z'})
     vi.mocked(savePaperFile).mockResolvedValue({...f2,revision:2,project_head_revision:2,content:'Old text'} as never)
     try{
-      await wrapper.findAll('button').find(b=>b.text()==='版本历史')!.trigger('click');await flushPromises()
+      await wrapper.get('button[aria-label="版本历史"]').trigger('click');await flushPromises()
       await wrapper.findAll('button').find(b=>b.text().includes('版本 1 · 当前'))!.trigger('click');await flushPromises()
       await wrapper.findAll('button').find(b=>b.text()==='恢复源码为此版本')!.trigger('click'); await wrapper.getComponent(PConfirm).vm.$emit('confirm');await flushPromises()
       expect(savePaperFile).toHaveBeenCalledWith('two','f2','Old text',1)
@@ -449,6 +455,7 @@ describe('Papers phase two workspace tools', () => {
     try{
       wrapper.findComponent(LatexEditor).vm.$emit('update:modelValue','Offline draft')
       await nextTick()
+      await wrapper.get('summary[aria-label="更多项目操作"]').trigger('click')
       await wrapper.findAll('button').find(b=>b.text()==='保存')!.trigger('click');await flushPromises()
       expect(wrapper.text()).toContain('恢复连接后将尝试保存')
       expect(wrapper.find('[data-test="editor"]').text()).toBe('Offline draft')
@@ -552,7 +559,8 @@ describe('Papers image upload and insertion workflow',()=>{
  it('inserts a selected project figure through the active editor without loading a different source',async()=>{
   const wrapper=await open([f2,img])
   try{
-   await wrapper.findAll('button').find(b=>b.text()==='插图')!.trigger('click')
+   await wrapper.get('summary[aria-label="更多文件操作"]').trigger('click')
+   await wrapper.findAll('button').find(b=>b.text()==='插图管理')!.trigger('click')
    await flushPromises()
    expect(wrapper.get('[aria-label="插图管理"]').text()).toContain(img.path)
    await wrapper.get('[aria-label="图片图注"]').setValue('Ablation results')
@@ -619,7 +627,8 @@ describe('Papers project recovery workflow',()=>{
 
   const w=await open()
   try{
-   await w.findAll('button').find(b=>b.text()==='项目快照')!.trigger('click')
+   await w.get('button[aria-label="版本历史"]').trigger('click')
+   await w.findAll('button').find(b=>b.text()==='项目历史')!.trigger('click')
    await flushPromises()
    await w.get('[aria-label="快照名称"]').setValue('Before camera-ready')
    vi.mocked(createPaperProjectSnapshot).mockResolvedValue({...checkpoint,name:'Before camera-ready'})
@@ -644,7 +653,7 @@ describe('Papers project recovery workflow',()=>{
   let w=await open()
 
   try{
-   await w.findAll('button').find(b=>b.text()==='草稿恢复')!.trigger('click')
+   await w.findAll('button').find(b=>b.text().startsWith('草稿恢复'))!.trigger('click')
    await w.get('.paper-drafts__check input').setValue(true)
    w.findComponent(LatexEditor).vm.$emit('update:modelValue','Unsaved recovered source')
    await nextTick()
@@ -659,6 +668,7 @@ describe('Papers project recovery workflow',()=>{
    await w.findAll('button').find(b=>b.text()==='恢复到编辑器')!.trigger('click'); await w.getComponent(PConfirm).vm.$emit('confirm')
    await flushPromises()
    expect(w.get('[data-test="editor"]').text()).toBe('Unsaved recovered source')
+   await w.get('summary[aria-label="更多项目操作"]').trigger('click')
    await w.findAll('button').find(b=>b.text()==='保存')!.trigger('click');await flushPromises()
    expect(savePaperFile).toHaveBeenCalledWith('two','f2','Unsaved recovered source',1)
    expect(listLocalDrafts(storage,'owner-a','two')).toHaveLength(0)
@@ -760,10 +770,12 @@ describe('Papers shared project access',()=>{
    expect(w.text()).toContain('共享编辑')
    w.findComponent(LatexEditor).vm.$emit('update:modelValue','Editor update')
    await nextTick()
+   await w.get('summary[aria-label="更多项目操作"]').trigger('click')
    await w.findAll('button').find(b=>b.text()==='刷新项目')!.trigger('click');await flushPromises()
    expect(w.text()).toContain('未刷新项目')
    expect(w.get('[data-test="editor"]').text()).toBe('Editor update')
    vi.mocked(savePaperFile).mockResolvedValue({...f2,content:'Editor update',revision:2,project_head_revision:2} as never)
+   await w.get('summary[aria-label="更多项目操作"]').trigger('click')
    await w.findAll('button').find(b=>b.text()==='保存')!.trigger('click');await flushPromises()
    expect(savePaperFile).toHaveBeenCalledWith('two','f2','Editor update',1)
    expect(managePaperFiles).not.toHaveBeenCalled()
@@ -771,6 +783,7 @@ describe('Papers shared project access',()=>{
    vi.mocked(getPaperProject).mockResolvedValue({...two,access_role:'viewer',head_revision:3} as never)
    vi.mocked(listPaperFiles).mockResolvedValue([fresh] as never)
    vi.mocked(getPaperFile).mockResolvedValue(fresh as never)
+   await w.get('summary[aria-label="更多项目操作"]').trigger('click')
    await w.findAll('button').find(b=>b.text()==='刷新项目')!.trigger('click');await flushPromises()
    expect(w.get('[data-test="editor"]').text()).toBe('Newest server source')
    expect(w.get('[data-test="editor"]').attributes('data-readonly')).toBe('true')
@@ -789,7 +802,7 @@ describe('Papers realtime collaboration gate',()=>{
   await flushPromises()
   return {w,router}
  }
- const button=(w:Awaited<ReturnType<typeof openGate>>['w'],label:string)=>w.findAll('button').find(b=>b.text()===label)!
+ const button=(w:Awaited<ReturnType<typeof openGate>>['w'],label:string)=>w.findAll('button').find(b=>b.text()===label||b.attributes('aria-label')===label)!
  it('keeps the ordinary editor and save available when collaboration is disabled',async()=>{
   vi.mocked(getPaperCollaborationCapability).mockResolvedValue({enabled:false})
   const create=vi.fn();vi.stubGlobal('WebSocket',create)

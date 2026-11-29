@@ -22,6 +22,7 @@ describe('Papers AI review workflow',()=>{
  const button=(w:ReturnType<typeof create>,name:string)=>w.findAll('button').find(b=>b.text()===name)!
  async function configure(w:ReturnType<typeof create>){
   await flushPromises()
+  await button(w,'高级工具').trigger('click')
   await w.get('[aria-label="AI API Key"]').setValue(key)
   await w.get('[aria-label="AI 模型"]').setValue('test-model')
   await button(w,'学术润色').trigger('click')
@@ -162,6 +163,7 @@ describe('multi-file Agent review and temporary dialogue',()=>{
  const button=(w:ReturnType<typeof create>,name:string)=>w.findAll('button').find(b=>b.text()===name)!
  async function prepare(w:ReturnType<typeof create>){
   await flushPromises()
+  await button(w,'高级工具').trigger('click')
   await w.get('[aria-label="AI API Key"]').setValue('synthetic-test-key')
   await w.get('[aria-label="AI 模型"]').setValue('test-model')
   await button(w,'使用整个文件').trigger('click')
@@ -236,6 +238,7 @@ describe('custom compatible providers and model discovery',()=>{
  })
  async function configure(w:ReturnType<typeof create>){
   await flushPromises()
+  await button(w,'高级工具').trigger('click')
   await w.get('[aria-label="AI API 地址"]').setValue(custom)
   await w.get('[aria-label="AI API Key"]').setValue(key)
  }
@@ -260,6 +263,7 @@ describe('custom compatible providers and model discovery',()=>{
   const w=create()
   try{
    await flushPromises()
+   await button(w,'高级工具').trigger('click')
    await w.get('[aria-label="AI API 地址"]').setValue(custom+'/chat/completions')
    await w.get('[aria-label="AI API Key"]').setValue(key)
    await button(w,'获取模型列表').trigger('click');await flushPromises()
@@ -272,6 +276,7 @@ describe('custom compatible providers and model discovery',()=>{
   vi.mocked(discoverPaperAIModels).mockResolvedValue({models:['model/chat'],truncated:false,resolved_base_url:custom})
   try{
    await flushPromises()
+   await button(w,'高级工具').trigger('click')
    await w.get('[aria-label="AI API 地址"]').setValue(entered)
    await w.get('[aria-label="AI API Key"]').setValue(key)
    await button(w,'获取模型列表').trigger('click');await flushPromises()

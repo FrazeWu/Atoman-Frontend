@@ -2,57 +2,65 @@
   <main class="papers-workspace" :class="{ 'papers-workspace--compact': compactLayout, 'papers-workspace--rail': desktopRail, 'papers-workspace--focus': focusMode }">
     <header class="papers-workspace__header">
       <RouterLink to="/papers" class="papers-workspace__back" title="返回我的论文" aria-label="返回我的论文"><ArrowLeft :size="16" aria-hidden="true"/><span>我的论文</span></RouterLink>
-      <div class="papers-workspace__project-title"><strong :title="project?.name">{{ project?.name || '论文工作台' }}</strong><span v-if="project" class="papers-workspace__project-meta">v{{project.head_revision}} · {{roleLabel}}</span></div>
-      <div class="papers-workspace__layout-tools">
-        <PButton size="sm" variant="ghost" type="button" class="papers-workspace__quick-button" aria-label="快速打开文件" title="快速打开文件 (Ctrl/Cmd+P)" :disabled="!canSwitchWorkspaceFile" @click="openQuick"><Search :size="15" aria-hidden="true" /></PButton>
-        <PButton v-if="!compactLayout" size="sm" variant="ghost" type="button" class="papers-workspace__focus-button" :aria-label="focusMode?'退出专注模式':'专注模式'" :title="focusMode?'退出专注模式':'专注模式'" :aria-pressed="focusMode" :disabled="!focusMode&&(auxiliaryOpen||collaborationOpen||!project||loading||!!error)" @click="toggleFocus"><Maximize2 v-if="!focusMode" :size="15" aria-hidden="true" /><Minimize2 v-else :size="15" aria-hidden="true" /></PButton>
-        <PButton class="papers-workspace__layout-switch" aria-label="文件栏" size="sm" variant="secondary" type="button" title="显示或隐藏文件栏" :aria-pressed="showFiles" @click="toggleFilePane"><PanelLeft :size="15" aria-hidden="true"/><span class="papers-workspace__action-label">文件栏</span></PButton>
-        <PButton class="papers-workspace__layout-switch" aria-label="分栏" title="同时显示源码与 PDF" size="sm" variant="secondary" type="button" :aria-pressed="layoutMode === 'split'&&!sideToolOpen" v-if="!compactLayout" @click="setWorkspaceLayout('split')"><Columns2 :size="15" aria-hidden="true"/><span class="papers-workspace__action-label">分栏</span></PButton>
-        <PButton class="papers-workspace__layout-switch" aria-label="源码" title="仅显示源码" size="sm" variant="secondary" type="button" :aria-pressed="layoutMode === 'editor'&&!sideToolOpen" @click="setWorkspaceLayout('editor')"><FileCode :size="15" aria-hidden="true"/><span class="papers-workspace__action-label">源码</span></PButton>
-        <PButton class="papers-workspace__layout-switch" aria-label="预览" title="仅显示 PDF 预览" size="sm" variant="secondary" type="button" :aria-pressed="layoutMode === 'pdf'&&!sideToolOpen" @click="setWorkspaceLayout('pdf')"><FileOutput :size="15" aria-hidden="true"/><span class="papers-workspace__action-label">预览</span></PButton>
-        <PButton v-if="ownerAccess&&(sideToolOpen||layoutMode==='editor')" type="button" size="sm" :disabled="!compileEnabled||compiling||saving||switchingFile||navigating||uploadBusy||snapshotMutating||memberMutating||hasActiveCompile||!project||aiRepairActive||aiApplying||(collaborationOpen&&collaborationRevision===null)" @click="compileAndShowPDF">{{hasActiveCompile?'编译中':'编译'}}</PButton>
+      <div class="papers-workspace__project-title"><strong :title="project?.name">{{ project?.name || '论文工作台' }}</strong><span v-if="project" class="papers-workspace__project-meta">{{roleLabel}}</span></div>
+      <span class="papers-workspace__status papers-workspace__save-state" role="status" :title="saveStatus">
+        <CloudCheck v-if="saveStatus==='已保存'" :size="16" aria-hidden="true"/><span v-else class="papers-workspace__save-dot" aria-hidden="true"/><span>{{saveStatus}}</span>
+      </span>
+      <div class="papers-workspace__header-actions">
+        <PButton v-if="project&&!loading&&!error&&ownerAccess" size="sm" variant="ghost" type="button" :disabled="activeFile?.kind!=='text'||(collaborationOpen&&!aiSharedState?.ready)" :aria-pressed="aiPanelOpen" @click="toggleTool('ai')" aria-label="AI 助手" title="AI 助手"><Sparkles :size="18" aria-hidden="true"/></PButton>
+        <details class="papers-workspace__menu" ref="layoutMenu">
+          <summary aria-label="布局" title="布局"><Columns2 :size="18" aria-hidden="true"/><ChevronDown :size="11" aria-hidden="true"/></summary>
+          <div class="papers-workspace__menu-list" @click="closeHeaderMenus">
+            <PButton size="sm" variant="ghost" type="button" aria-label="文件栏" :aria-pressed="showFiles" @click="toggleFilePane"><PanelLeft :size="16"/> 文件栏</PButton>
+            <PButton v-if="!compactLayout" size="sm" variant="ghost" type="button" aria-label="分栏" :aria-pressed="layoutMode==='split'" @click="setWorkspaceLayout('split')"><Columns2 :size="16"/> 分栏</PButton>
+            <PButton size="sm" variant="ghost" type="button" aria-label="源码" :aria-pressed="layoutMode==='editor'" @click="setWorkspaceLayout('editor')"><FileCode :size="16"/> 源码</PButton>
+            <PButton size="sm" variant="ghost" type="button" aria-label="预览" :aria-pressed="layoutMode==='pdf'" @click="setWorkspaceLayout('pdf')"><FileOutput :size="16"/> 预览</PButton>
+            <PButton v-if="!compactLayout" size="sm" variant="ghost" type="button" :disabled="!focusMode&&(auxiliaryOpen||collaborationOpen||!project||loading||!!error)" :aria-label="focusMode?'退出专注模式':'专注模式'" @click="toggleFocus"><Maximize2 :size="16"/> {{focusMode?'退出专注模式':'专注模式'}}</PButton>
+          </div>
+        </details>
+        <PButton v-if="!collaborationOpen&&activeFile?.kind==='text'&&accountId" size="sm" variant="ghost" type="button" :disabled="!canStartCollaboration" :title="collaborationGateMessage||'实时协作'" aria-label="实时协作" @click="startCollaboration"><Users :size="18" aria-hidden="true"/></PButton>
+        <PButton v-if="ownerAccess" type="button" size="sm" :disabled="collaborationOpen||memberMutating||snapshotMutating" @click="toggleTool('members')">分享</PButton>
+        <details v-if="project&&!loading&&!error" ref="moreMenu" class="papers-workspace__menu">
+          <summary aria-label="更多项目操作" title="更多项目操作"><Ellipsis :size="19" aria-hidden="true"/></summary>
+          <div class="papers-workspace__menu-list" @click="closeHeaderMenus">
+            <PButton size="sm" variant="ghost" type="button" :disabled="!canSwitchWorkspaceFile" @click="openQuick"><Search :size="16"/> 快速打开文件</PButton>
+            <PButton v-if="writeAccess&&!collaborationOpen" size="sm" variant="ghost" type="button" :disabled="!activeFile||activeFile.kind!=='text'||saving" @click="saveNow"><Save :size="16"/> 保存</PButton>
+            <PButton v-if="ownerAccess" size="sm" variant="ghost" type="button" :disabled="collaborationOpen||exporting||saving" @click="exportProject"><Download :size="16"/> 导出 ZIP</PButton>
+            <PButton v-if="ownerAccess&&!collaborationOpen" size="sm" variant="ghost" type="button" @click="toggleTool('git')"><GitBranch :size="16"/> GitHub</PButton>
+            <PButton v-if="ownerAccess&&!collaborationOpen" size="sm" variant="ghost" type="button" @click="toggleTool('submission')"><ClipboardCheck :size="16"/> 投稿检查</PButton>
+            <PButton v-if="ownerAccess&&compileEnabled&&!collaborationOpen" size="sm" variant="ghost" type="button" aria-label="编译记录" @click="toggleTool('compileHistory')"><History :size="16"/> 编译记录</PButton>
+            <PButton v-if="!collaborationOpen" size="sm" variant="ghost" type="button" :disabled="snapshotMutating" @click="toggleTool('drafts')"><FileClock :size="16"/> 草稿恢复{{draftRows.length?' ('+draftRows.length+')':''}}</PButton>
+            <PButton v-if="!collaborationOpen" size="sm" variant="ghost" type="button" :disabled="switchingFile||navigating||saving||uploadBusy||snapshotMutating||memberMutating||compiling||hasActiveCompile" @click="refreshServerProject"><RefreshCw :size="16"/> 刷新项目</PButton>
+            <PButton v-if="!collaborationOpen" size="sm" variant="ghost" type="button" @click="toggleTool('members')"><Users :size="16"/> 项目成员</PButton>
+            <PButton v-if="ownerAccess&&(layoutMode==='editor'||sideToolOpen)" size="sm" type="button" variant="ghost" :disabled="!compileEnabled||compiling||saving||switchingFile||navigating||uploadBusy||snapshotMutating||memberMutating||hasActiveCompile||aiRepairActive||aiApplying||(collaborationOpen&&collaborationRevision===null)" @click="compileAndShowPDF"><FileOutput :size="16"/> 编译</PButton>
+          </div>
+        </details>
       </div>
-
-      <span class="papers-workspace__status papers-workspace__save-state" role="status" :title="saveStatus"><span class="papers-workspace__save-dot" :class="{saved:saveStatus==='已保存'}" aria-hidden="true"></span>{{ saveStatus }}</span>
-      <div class="papers-workspace__header-actions"><PButton v-if="ownerAccess" type="button" size="sm" :disabled="collaborationOpen||memberMutating||snapshotMutating" @click="toggleTool('members')">分享</PButton>
-      <PButton v-if="ownerAccess" type="button" size="sm" variant="secondary" :disabled="collaborationOpen || exporting || saving" class="papers-workspace__export" :aria-label="exporting?'正在导出…':'导出 ZIP'" title="导出 ZIP" @click="exportProject"><Download :size="15" aria-hidden="true"/><span class="papers-workspace__action-label">{{ exporting ? '正在导出…' : '导出 ZIP' }}</span></PButton></div>
     </header>
-        <nav v-if="project&&!loading&&!error&&!collaborationOpen&&!focusMode" class="papers-workspace__toolnav" aria-label="项目工具"><div class="papers-workspace__toolgroup" aria-label="写作工具">
-          <PButton size="sm" variant="secondary" v-if="ownerAccess" type="button" :disabled="activeFile?.kind!=='text'" :aria-pressed="toolMode==='ai'" @click="toggleTool('ai')" aria-label="AI 助手" title="AI 助手"><Sparkles :size="14" aria-hidden="true" /> AI 助手</PButton>
-          <PButton size="sm" variant="secondary" type="button" :aria-pressed="toolMode==='search'" @click="toggleTool('search')" aria-label="全项目搜索" title="全项目搜索"><Search :size="14" aria-hidden="true" /> 全项目搜索</PButton>
-          <PButton size="sm" variant="secondary" type="button" :aria-pressed="toolMode==='references'" @click="toggleTool('references')" aria-label="参考文献" title="参考文献"><BookOpen :size="14" aria-hidden="true" /> 参考文献</PButton>
-          <PButton size="sm" variant="secondary" v-if="ownerAccess" type="button" :aria-pressed="toolMode==='figures'" @click="toggleTool('figures')" aria-label="插图" title="插图"><ImageIcon :size="14" aria-hidden="true" /> 插图</PButton>
-        </div><PButton v-if="compactLayout" size="sm" variant="ghost" type="button" class="papers-workspace__more-tools" :aria-expanded="moreToolsOpen" @click="moreToolsOpen=!moreToolsOpen">更多 <ChevronDown :size="14" aria-hidden="true" /></PButton><div v-show="!compactLayout||moreToolsOpen" class="papers-workspace__toolgroup papers-workspace__secondary-tools" aria-label="版本与投稿">
-          <PButton size="sm" variant="secondary" v-if="ownerAccess" type="button" :disabled="activeFile?.kind!=='text'" :aria-pressed="toolMode==='history'" @click="toggleTool('history')" aria-label="版本历史" title="版本历史"><History :size="14" aria-hidden="true" /> 版本历史</PButton>
-          <PButton size="sm" variant="secondary" v-if="ownerAccess" type="button" :disabled="snapshotMutating" :aria-pressed="toolMode==='snapshots'" @click="toggleTool('snapshots')" aria-label="项目快照" title="项目快照"><Layers :size="14" aria-hidden="true" /> 项目快照</PButton>
-          <PButton size="sm" variant="secondary" v-if="ownerAccess" type="button" :aria-pressed="toolMode==='git'" @click="toggleTool('git')" aria-label="GitHub" title="GitHub"><GitBranch :size="14" aria-hidden="true" /> GitHub</PButton>
-          <PButton size="sm" variant="secondary" v-if="ownerAccess&&compileEnabled" type="button" :aria-pressed="toolMode==='compileHistory'" @click="toggleTool('compileHistory')" aria-label="编译记录" title="编译记录"><History :size="14" aria-hidden="true" /> 编译记录</PButton>
-          <PButton size="sm" variant="secondary" v-if="ownerAccess" type="button" :aria-pressed="toolMode==='submission'" @click="toggleTool('submission')" aria-label="投稿检查" title="投稿检查"><ClipboardCheck :size="14" aria-hidden="true" /> 投稿检查</PButton>
-          <PButton size="sm" variant="secondary" type="button" :disabled="snapshotMutating" :aria-pressed="toolMode==='drafts'" @click="toggleTool('drafts')" :aria-label="'草稿恢复'+(draftRows.length?' ('+draftRows.length+')':'')" title="草稿恢复"><FileClock :size="14" aria-hidden="true" /> 草稿恢复{{ draftRows.length?' ('+draftRows.length+')':'' }}</PButton>
-        </div><div v-show="!compactLayout||moreToolsOpen" class="papers-workspace__toolgroup papers-workspace__secondary-tools" aria-label="项目管理">
-          <PButton size="sm" variant="secondary" type="button" :aria-pressed="toolMode==='members'" :disabled="memberMutating||snapshotMutating" @click="toggleTool('members')" aria-label="项目成员" title="项目成员"><Users :size="14" aria-hidden="true" /> 项目成员</PButton>
-          <PButton size="sm" variant="secondary" type="button" :disabled="switchingFile||navigating||saving||uploadBusy||snapshotMutating||memberMutating||compiling||hasActiveCompile" @click="refreshServerProject" aria-label="刷新项目" title="刷新项目"><RefreshCw :size="14" aria-hidden="true" /> 刷新项目</PButton>
-        </div></nav>
+    <nav v-if="project&&!loading&&!error&&!focusMode" class="papers-workspace__toolnav papers-workspace__activity-rail" aria-label="项目工具">
+      <PButton size="sm" variant="ghost" type="button" :aria-pressed="showFiles&&!leftToolOpen" aria-label="资源管理器" title="资源管理器" @click="openExplorer"><FolderTree :size="20" aria-hidden="true"/></PButton>
+      <PButton size="sm" variant="ghost" type="button" :disabled="collaborationOpen" :aria-pressed="toolMode==='search'&&showFiles" aria-label="全项目搜索" title="全项目搜索" @click="toggleTool('search')"><Search :size="20" aria-hidden="true"/></PButton>
+      <PButton v-if="ownerAccess" size="sm" variant="ghost" type="button" :disabled="collaborationOpen" :aria-pressed="(toolMode==='history'||toolMode==='snapshots')&&showFiles" aria-label="版本历史" title="版本历史" @click="toggleTool('history')"><History :size="20" aria-hidden="true"/></PButton>
+      <PButton size="sm" variant="ghost" type="button" class="papers-workspace__settings-button" :disabled="aiApplying||snapshotMutating||memberMutating" aria-label="设置" title="设置" @click="settingsOpen=true"><Settings :size="20" aria-hidden="true"/></PButton>
+    </nav>
     <p v-if="loading" class="papers-workspace__message">正在打开项目...</p>
     <p v-else-if="error" role="alert" class="papers-workspace__error">{{ error }}</p>
-    <div v-else ref="workspaceRoot" class="papers-workspace__content" :class="{ 'files-hidden': !showFiles, 'editor-only': layoutMode === 'editor', 'pdf-only': layoutMode === 'pdf', 'ai-expanded': aiPanelOpen&&aiExpanded, 'tool-open': sideToolOpen, 'ai-open': aiPanelOpen, 'ai-collapsed': aiPanelOpen&&aiCollapsed }" :style="{ '--preview-grow': previewWidth, '--editor-grow': 100-previewWidth, '--files-width': filesWidth+'px' }">
+    <div v-else ref="workspaceRoot" class="papers-workspace__content" :class="{ 'files-hidden': !showFiles, 'editor-only': layoutMode === 'editor', 'pdf-only': layoutMode === 'pdf', 'ai-expanded': aiPanelOpen&&aiExpanded, 'tool-open': sideToolOpen, 'ai-open': aiPanelOpen, 'ai-collapsed': aiPanelOpen&&aiCollapsed }" :style="{ '--preview-grow': previewWidth, '--editor-grow': 100-previewWidth, '--files-width': filesWidth+'px', '--ai-width': aiWidth+'px', '--outline-height': outlineHeight+'%' }">
       <button v-if="compactLayout && showFiles" type="button" class="papers-workspace__files-backdrop" aria-label="关闭文件栏" @click="showFiles=false" />
       <aside class="papers-workspace__files" :class="{'papers-workspace__files--dropping':draggingFiles}" aria-label="论文文件" @dragenter="onFigureDragOver" @dragover="onFigureDragOver" @dragleave="onFigureDragLeave" @drop="onFigureDrop">
-        <div class="papers-workspace__files-heading"><h2>项目文件 <small>{{ files.length }}</small></h2><div v-if="ownerAccess&&!collaborationOpen" class="papers-workspace__file-actions">
-          <PButton size="sm" variant="secondary" type="button" aria-label="新建文本文件" title="新建文本文件" :aria-expanded="fileAction==='create'" @click="fileAction=fileAction==='create'?'':'create';managedFile=null"><Plus :size="14" aria-hidden="true" /><span class="papers-workspace__sr">新建</span></PButton>
-          <PButton size="sm" variant="secondary" type="button" aria-label="上传文件" title="上传文件" :aria-expanded="fileAction==='upload'" @click="fileAction=fileAction==='upload'?'':'upload';managedFile=null"><Upload :size="14" aria-hidden="true" /><span class="papers-workspace__sr">上传</span></PButton>
+        <div v-show="!leftToolOpen" class="papers-workspace__explorer">
+        <div class="papers-workspace__files-heading"><h2>资源管理器</h2><div v-if="ownerAccess&&!collaborationOpen" class="papers-workspace__file-actions">
+          <PButton size="sm" variant="secondary" type="button" aria-label="新建文本文件" title="新建文本文件" :aria-expanded="fileAction==='create'" @click="startCreateFile"><FilePlus :size="16" aria-hidden="true" /><span class="papers-workspace__sr">新建</span></PButton>
+          <PButton size="sm" variant="secondary" type="button" aria-label="上传文件" title="上传文件" :aria-expanded="fileAction==='upload'" @click="startUploadFile"><Upload :size="16" aria-hidden="true" /><span class="papers-workspace__sr">上传</span></PButton>
+          <details class="papers-workspace__menu papers-workspace__file-extra"><summary aria-label="更多文件操作" title="更多文件操作"><Ellipsis :size="16"/></summary><div class="papers-workspace__menu-list"><PButton size="sm" variant="ghost" type="button" @click="toggleTool('references')"><BookOpen :size="16"/> 文献导入</PButton><PButton size="sm" variant="ghost" type="button" @click="toggleTool('figures')"><ImageIcon :size="16"/> 插图管理</PButton></div></details>
         </div><PButton size="sm" variant="secondary" type="button" class="papers-workspace__close-files" aria-label="关闭文件面板" @click="showFiles=false"><PanelLeftClose :size="15" aria-hidden="true" /></PButton></div>
-        <div class="papers-workspace__files-toolbar">
-          <PInput v-model.trim="fileFilter" aria-label="筛选项目文件" placeholder="搜索文件…" />
-          <PButton size="sm" variant="secondary" v-if="fileFilter" type="button" aria-label="清空文件筛选" @click="fileFilter=''">×</PButton>
-        </div>
         <div class="papers-workspace__tree" aria-label="文件列表">
         <p v-if="!visibleTreeRows.length" class="papers-workspace__tree-empty">没有匹配的文件</p>
         <div v-for="entry in visibleTreeRows" :key="entry.key" class="papers-workspace__file-row" :style="{paddingLeft:Math.min(entry.depth,8)*10+'px'}">
-          <PButton size="sm" variant="ghost" v-if="entry.kind==='folder'" type="button" class="papers-workspace__folder" :aria-expanded="!!fileFilter||!closedFolders.has(entry.path)" :disabled="!!fileFilter" @click="toggleFolder(entry.path)"><ChevronRight v-if="!fileFilter&&closedFolders.has(entry.path)" :size="12" aria-hidden="true" /><ChevronDown v-else :size="12" aria-hidden="true" /><Folder v-if="!fileFilter&&closedFolders.has(entry.path)" :size="14" aria-hidden="true" /><FolderOpen v-else :size="14" aria-hidden="true" /><span class="papers-workspace__filename">{{ entry.name }}</span></PButton>
+          <PButton size="sm" variant="ghost" v-if="entry.kind==='folder'" type="button" class="papers-workspace__folder" :aria-expanded="!!fileFilter||!closedFolders.has(entry.path)" :disabled="!!fileFilter" @click="selectedDirectory=entry.path;toggleFolder(entry.path)"><ChevronRight v-if="!fileFilter&&closedFolders.has(entry.path)" :size="12" aria-hidden="true" /><ChevronDown v-else :size="12" aria-hidden="true" /><PaperFileIcon :path="entry.path" folder :expanded="!closedFolders.has(entry.path)" /><span class="papers-workspace__filename">{{ entry.name }}</span></PButton>
           <template v-else>
-            <PButton size="sm" variant="ghost" type="button" :title="entry.path" :class="{active:activeFile?.id===entry.file.id}" :disabled="!canChooseTreeFile" @click="selectTreeFile(entry.file)"><ImageIcon v-if="entry.file.kind==='binary'" :size="14" aria-hidden="true" /><FileCode2 v-else-if="/\.(tex|bib|cls|sty|bst)$/i.test(entry.path)" :size="14" aria-hidden="true" /><FileText v-else :size="14" aria-hidden="true" /><span class="papers-workspace__filename">{{ entry.name }}</span><span v-if="entry.file.id===project?.main_file_id" class="papers-workspace__asset-label">主文件</span><span v-else-if="entry.file.kind==='binary'" class="papers-workspace__asset-label">资源</span></PButton>
-            <PButton size="sm" variant="ghost" v-if="ownerAccess&&!collaborationOpen" type="button" class="papers-workspace__file-menu" :aria-label="'管理 '+entry.path" :disabled="uploadBusy||navigating||switchingFile" @click="openFileMenu(entry.file)">⋯</PButton>
+            <PButton size="sm" variant="ghost" type="button" @contextmenu.prevent="openFileMenu(entry.file)" :title="entry.path" :class="{active:activeFile?.id===entry.file.id}" :disabled="!canChooseTreeFile" @click="selectedDirectory=entry.path.split('/').slice(0,-1).join('/');selectTreeFile(entry.file)"><PaperFileIcon :path="entry.path" /><span class="papers-workspace__filename">{{ entry.name }}</span></PButton>
+            <PButton size="sm" variant="ghost" v-if="ownerAccess&&!collaborationOpen" type="button" class="papers-workspace__file-menu" :aria-label="'管理 '+entry.path" :disabled="uploadBusy||navigating||switchingFile" @click="openFileMenu(entry.file)"><Ellipsis :size="16"/></PButton>
           </template>
         </div>
         </div>
@@ -79,6 +87,17 @@
           <PButton type="submit" size="sm" :disabled="!newFilePath || uploadBusy || switchingFile || navigating">添加文件</PButton>
         </form>
         <p v-if="fileError" class="papers-workspace__error" role="alert">{{ fileError }}</p>
+        </div>
+        <div v-show="leftToolOpen" ref="leftToolHost" class="papers-workspace__left-tool-host"></div>
+        <div v-if="outlineOpen&&!collaborationOpen" class="papers-workspace__outline-divider" role="separator" aria-label="调整大纲高度" aria-orientation="horizontal" tabindex="0" :aria-valuenow="outlineHeight" @pointerdown="beginOutlineResize" @pointermove="moveOutlineResize" @pointerup="endOutlineResize" @pointercancel="endOutlineResize" @keydown.up.prevent="resizeOutline(outlineHeight+5)" @keydown.down.prevent="resizeOutline(outlineHeight-5)"/>
+        <section v-if="!collaborationOpen" class="papers-workspace__outline papers-workspace__outline-fixed" :class="{collapsed:!outlineOpen}" aria-label="论文结构大纲">
+          <div class="papers-workspace__files-heading"><PButton size="sm" variant="ghost" type="button" :aria-expanded="outlineOpen" aria-label="大纲" @click="toggleOutline"><ChevronDown v-if="outlineOpen" :size="14"/><ChevronRight v-else :size="14"/> 大纲</PButton><span class="papers-workspace__flex-spacer"/><PButton v-if="outlineOpen" size="sm" variant="ghost" type="button" aria-label="刷新大纲" title="刷新大纲" :disabled="outlineLoading" @click="loadOutline"><RefreshCw :size="14"/></PButton></div>
+          <div v-show="outlineOpen" class="papers-workspace__outline-scroll">
+            <p v-if="outlineLoading&&!outlineRows.length">正在读取章节…</p>
+            <p v-else-if="!outlineRows.length">未找到章节标题。</p>
+            <PButton size="sm" variant="ghost" v-for="item in outlineRows" :key="item.fileId+':'+item.line+':'+item.title" type="button" :style="{paddingLeft:Math.max(0,item.level-1)*10+'px'}" :title="item.path+':'+item.line" :class="{active:activeOutline===item}" @click="jumpOutline(item)">{{item.title}}</PButton>
+          </div>
+        </section>
       </aside>
       <div v-if="showFiles&&!compactLayout" class="papers-workspace__files-divider" role="separator" aria-label="调整文件栏宽度" aria-orientation="vertical" tabindex="0" :aria-valuenow="filesWidth" title="拖动调整宽度，双击恢复默认" @dblclick="resetPanelWidths" @pointerdown="beginFilesResize" @pointermove="moveFilesResize" @pointerup="endFilesResize" @pointercancel="endFilesResize" @keydown.left.prevent="resizeFiles(filesWidth-16)" @keydown.right.prevent="resizeFiles(filesWidth+16)" />
       <div ref="sourceColumn" class="papers-workspace__editor-column" :style="{'--ai-height':aiHeight+'%'}">
@@ -86,7 +105,7 @@
         <nav v-if="openTabs.length" class="papers-workspace__tabs" aria-label="已打开文件">
           <div v-for="file in openTabs" :key="file.id" class="papers-workspace__tab" :class="{active:file.id===activeFile?.id}">
             <PButton type="button" size="sm" variant="ghost" :aria-label="'切换到 '+file.path" :title="'切换到 '+file.path" :aria-current="file.id===activeFile?.id?'page':undefined" :disabled="!canSwitchWorkspaceFile" @click="openWorkspaceFile(file)">
-              <FileCode2 v-if="file.kind==='text'" :size="14" aria-hidden="true" /><ImageIcon v-else :size="14" aria-hidden="true" />
+              <PaperFileIcon :path="file.path" />
               <span>{{file.path.split('/').at(-1)}}</span><span v-if="file.id===activeFile?.id&&file.kind==='text'&&draft!==activeFile?.content" class="papers-workspace__dirty" aria-label="未保存">●</span>
             </PButton>
             <PButton v-if="openTabs.length>1" type="button" size="sm" variant="ghost" class="papers-workspace__tab-close" :aria-label="'关闭标签 '+file.path" :title="'关闭标签 '+file.path" :disabled="!canSwitchWorkspaceFile" @click="closeWorkspaceTab(file)"><X :size="12" aria-hidden="true" /></PButton>
@@ -95,12 +114,8 @@
         </nav>
         <div class="papers-workspace__editor-header">
           <span :title="activeFile?.path">{{ activeFile?.path || '请选择文件' }}</span>
-          <PButton size="sm" variant="ghost" v-if="!collaborationOpen" type="button" class="papers-workspace__sync papers-workspace__editor-icon" aria-label="大纲" title="项目大纲" :aria-expanded="outlineOpen" @click="toggleOutline"><ListTree :size="15" aria-hidden="true"/><span class="papers-workspace__sr">大纲</span></PButton>
           <PButton size="sm" variant="ghost" type="button" class="papers-workspace__sync papers-workspace__editor-icon" aria-label="定位 PDF" title="定位当前源码行对应的 PDF 内容 (Ctrl/Cmd+Shift+J)" :disabled="!syncReady || activeFile?.kind !== 'text'" @click="jumpToPDF"><ArrowRight :size="15" aria-hidden="true"/><span class="papers-workspace__sr">定位 PDF →</span></PButton>
-          <PButton v-if="writeAccess&&!collaborationOpen" type="button" size="sm" variant="secondary" :disabled="!activeFile || activeFile.kind !== 'text' || saving" class="papers-workspace__editor-icon" aria-label="保存" title="保存源码 (Ctrl/Cmd+S)" @click="saveNow"><Save :size="15" aria-hidden="true"/><span class="papers-workspace__sr">保存</span></PButton>
-          <PButton v-if="collaborationOpen&&ownerAccess" type="button" size="sm" variant="secondary" :disabled="!aiSharedState?.ready||snapshotMutating||compiling" @click="toggleTool('ai')">AI 助手</PButton>
           <PButton v-if="collaborationOpen&&ownerAccess" type="button" size="sm" variant="secondary" :disabled="snapshotMutating||compiling" @click="toggleTool('snapshots')">项目快照</PButton>
-          <PButton v-if="!collaborationOpen&&activeFile?.kind==='text'&&accountId" type="button" size="sm" variant="secondary" :disabled="!canStartCollaboration" :title="collaborationGateMessage || '实时协作'" class="papers-workspace__editor-collab" aria-label="实时协作" @click="startCollaboration"><Users :size="14" aria-hidden="true"/><span>实时协作</span></PButton>
         </div>
         <p v-if="!collaborationOpen&&collaborationScope&&collaborationGateMessage" class="papers-workspace__stale" role="status">{{ collaborationGateMessage }} <PButton size="sm" variant="ghost" v-if="collaborationGate.scope===collaborationScope&&collaborationGate.state==='unavailable'" type="button" class="papers-workspace__sync" :disabled="navigating||switchingFile" @click="checkCollaborationCapability">重新检查</PButton></p>
 
@@ -109,7 +124,7 @@
 
 
         <PaperCollaborationPanel v-if="collaborationOpen&&activeFile?.kind==='text'&&collaborationAccount===accountId" :key="projectId+':'+activeFile.id+':'+accountId" ref="collaborationRef" :project-id="projectId" :file="activeFile" :role="ownerAccess?'owner':writeAccess?'editor':'viewer'" :account-id="accountId" :citations="citationKeys" :completion-files="files" :project-symbols="getCompletionSymbols" :operation-busy="snapshotMutating||compiling" @confirmed="onCollaborationConfirmed" @ai-state="onCollaborationAIState" @exit="exitCollaboration" @unavailable="onCollaborationUnavailable" />
-        <LatexEditor v-else-if="!collaborationOpen&&activeFile?.kind === 'text'" :key="activeFile.id" ref="editorRef"  :model-value="draft" @update:model-value="updateDraft" :citations="citationKeys" :file-path="activeFile.path" :completion-files="files" :project-symbols="getCompletionSymbols" :check-project-references="writeAccess&&(activeFile.project_head_revision??0)<=(project?.head_revision??0)?checkProjectReferences:undefined" :compile-diagnostics="currentFileCompileDiagnostics" :readonly="!writeAccess || switchingFile || navigating || addingFile" @show-pdf="jumpToPDF" />
+        <LatexEditor v-else-if="!collaborationOpen&&activeFile?.kind === 'text'" :key="activeFile.id" ref="editorRef" :polish-enabled="ownerAccess&&!collaborationOpen&&!aiApplying&&!aiRepairActive" @polish-selection="openPolish"  :model-value="draft" @update:model-value="updateDraft" :citations="citationKeys" :file-path="activeFile.path" :completion-files="files" :project-symbols="getCompletionSymbols" :check-project-references="writeAccess&&(activeFile.project_head_revision??0)<=(project?.head_revision??0)?checkProjectReferences:undefined" :compile-diagnostics="currentFileCompileDiagnostics" :readonly="!writeAccess || switchingFile || navigating || addingFile" @cursor-line="cursorLine=$event" @show-pdf="jumpToPDF" />
         <PaperAssetPreview v-else-if="activeFile?.kind === 'binary'" :key="activeFile.id+':'+activeFile.revision" :file="activeFile" />
         <p v-else class="papers-workspace__message">在左侧选择一个文件开始编辑。</p>
         <p v-if="draftWarning" class="papers-workspace__error" role="alert">{{ draftWarning }} <PButton size="sm" variant="ghost" type="button" class="papers-workspace__sync" @click="toggleTool('drafts')">草稿管理</PButton></p>
@@ -120,38 +135,31 @@
           <PButton size="sm" variant="ghost" type="button" class="papers-workspace__sync" :disabled="saving" @click="saveNow">重试保存</PButton>
         </p>
       </section>
-      <div v-if="aiPanelOpen&&!aiCollapsed&&!aiExpanded" class="papers-workspace__ai-divider" role="separator" aria-label="调整 AI 面板高度" aria-orientation="horizontal" tabindex="0" :aria-valuemin="25" :aria-valuemax="70" :aria-valuenow="aiHeight" title="拖动调整高度，双击恢复默认" @dblclick="resizeAI(43)" @pointerdown="beginAIResize" @pointermove="moveAIResize" @pointerup="endAIResize" @pointercancel="endAIResize" @keydown.up.prevent="resizeAI(aiHeight+5)" @keydown.down.prevent="resizeAI(aiHeight-5)" />
-      <aside v-if="aiPanelOpen&&aiFile" class="papers-workspace__ai-panel" :class="{collapsed:aiCollapsed}" aria-label="AI 论文助手">
-        <div class="papers-workspace__ai-heading">
-          <Sparkles :size="16" aria-hidden="true"/><strong>AI 助手</strong>
-          <span class="papers-workspace__ai-subtitle" :title="aiFile.path">{{aiFile.path}}</span>
-          <PButton v-if="!aiCollapsed" size="sm" variant="ghost" type="button" class="papers-workspace__ai-icon" :aria-label="aiExpanded?'恢复分栏':'展开工作区'" :title="aiExpanded?'恢复分栏':'展开工作区'" :aria-pressed="aiExpanded" @click="aiExpanded=!aiExpanded"><Minimize2 v-if="aiExpanded" :size="15" aria-hidden="true"/><Maximize2 v-else :size="15" aria-hidden="true"/><span class="papers-workspace__sr">{{aiExpanded?'恢复分栏':'展开工作区'}}</span></PButton>
-          <PButton size="sm" variant="ghost" type="button" class="papers-workspace__ai-icon" :aria-label="aiCollapsed?'展开 AI':'收起 AI'" :title="aiCollapsed?'展开 AI':'收起 AI'" :aria-expanded="!aiCollapsed" @click="toggleAICollapse"><ChevronDown :size="15" :style="{transform:aiCollapsed?'rotate(180deg)':undefined}" aria-hidden="true"/><span class="papers-workspace__sr">{{aiCollapsed?'展开 AI':'收起 AI'}}</span></PButton>
-          <PButton size="sm" variant="ghost" type="button" :disabled="aiApplying" aria-label="关闭 AI" title="关闭 AI 并清除未保存的对话；本项目已连接的模型配置保留" @click="closeTool"><X :size="15" aria-hidden="true"/></PButton>
-        </div>
-        <div v-show="!aiCollapsed" class="papers-workspace__ai-scroll">
-          <PaperAITools :key="projectId+':'+accountId+':'+aiFile.id+':'+(collaborationOpen?aiSharedState?.epoch:'ordinary')" :project-id="projectId" :account-id="accountId" :saved-connection="aiConnection" @connection="rememberAIConnection" :file="aiFile" :source="collaborationOpen?(aiSharedState?.source||''):draft" :files="files" :collaboration-epoch="collaborationOpen?aiSharedState?.epoch:undefined" :disabled="saving||navigating||switchingFile||uploadBusy||addingFile||snapshotMutating||compiling||hasActiveCompile||(collaborationOpen&&!aiSharedState?.ready)" :capture-selection="captureAISelection" :apply-edit="applyAIEdit" :project-revision="project?.head_revision" :apply-project="applyAIProject" :rollback-activity="rollbackAIActivity" :compile-enabled="compileEnabled" :compile-job="compileJob" :compiler="selectedCompiler" :compile-repair="compileForAI" @repair-active="setAIRepairActive" :diagnostics="diagnostics.map(item=>(item.file?item.file+(item.line?':'+item.line:'')+' ':'')+item.message).join('\n')" />
-        </div>
-      </aside>
+
       </div>
       <div v-if="layoutMode === 'split'&&!compactLayout" class="papers-workspace__divider" role="separator" aria-label="调整编辑器和预览宽度" aria-orientation="vertical" tabindex="0" :aria-valuenow="Math.round(previewWidth)" title="拖动调整宽度，双击恢复默认" @dblclick="resetPanelWidths" @pointerdown="beginResize" @pointermove="resizeMove" @pointerup="endResize" @pointercancel="endResize" @keydown.left.prevent="resizePreview(previewWidth+3)" @keydown.right.prevent="resizePreview(previewWidth-3)" />
 
-      <aside v-if="projectToolOpen||outlineOpen&&!collaborationOpen" class="papers-workspace__preview papers-workspace__tools-panel" aria-label="项目工具工作区">
+      <Teleport :to="leftToolHost||'body'" :disabled="!leftToolOpen||!leftToolHost">
+      <aside v-if="projectToolOpen" class="papers-workspace__tools-panel" :class="leftToolOpen?'papers-workspace__tools-left':'papers-workspace__preview'" aria-label="项目工具工作区">
         <section v-if="projectToolOpen" class="papers-workspace__toolpanel" :aria-label="toolMode==='search'?'项目搜索':toolMode==='references'?'参考文献':toolMode==='figures'?'插图管理':toolMode==='snapshots'?'项目快照':toolMode==='drafts'?'草稿恢复':toolMode==='members'?'项目成员':toolMode==='submission'?'投稿检查':toolMode==='git'?'GitHub':toolMode==='compileHistory'?'编译记录':'文件历史'">
           <div class="papers-workspace__tool-heading">
             <strong>{{ toolMode==='search'?'全项目搜索与替换':toolMode==='references'?'参考文献库':toolMode==='figures'?'插图管理':toolMode==='snapshots'?'项目快照':toolMode==='drafts'?'草稿恢复':toolMode==='members'?'项目成员':toolMode==='submission'?'投稿前检查':toolMode==='git'?'GitHub 分支发布':toolMode==='compileHistory'?'编译记录':'当前文件版本历史' }}</strong>
             <PButton size="sm" variant="ghost" v-if="['search','references','history','snapshots','drafts','members'].includes(toolMode)" type="button" class="papers-workspace__sync"  :disabled="toolBusy||snapshotMutating||memberMutating" @click="refreshTool">刷新</PButton>
-            <PButton size="sm" variant="ghost" type="button" class="papers-workspace__sync" :disabled="snapshotMutating||memberMutating" @click="closeTool">关闭</PButton>
+            <PButton size="sm" variant="ghost" type="button" class="papers-workspace__sync" :disabled="snapshotMutating||memberMutating" @click="closeProjectTool">关闭</PButton>
+          </div>
+          <div v-if="toolMode==='history'||toolMode==='snapshots'" class="papers-workspace__history-switch">
+            <PButton size="sm" type="button" :variant="toolMode==='history'?'primary':'ghost'" @click="toolMode!=='history'&&toggleTool('history')">当前文件</PButton>
+            <PButton size="sm" type="button" :variant="toolMode==='snapshots'?'primary':'ghost'" @click="toolMode!=='snapshots'&&toggleTool('snapshots')">项目历史</PButton>
           </div>
           <div class="papers-workspace__tool-body">
           <p v-if="toolError" role="alert" class="papers-workspace__error">{{ toolError }}</p>
           <p v-if="toolBusy" role="status">正在读取…</p>
           <template v-if="toolMode==='search'">
-            <label>查找（区分大小写）<PInput v-model="searchQuery" maxlength="250" placeholder="输入源码或关键字" /></label>
-            <label v-if="ownerAccess">替换为<PInput v-model="replaceQuery" maxlength="1000" placeholder="留空表示删除匹配文字" /></label>
+            <div class="papers-workspace__search-input"><PButton v-if="ownerAccess" size="sm" variant="ghost" type="button" aria-label="展开替换" :aria-expanded="replaceOpen" @click="replaceOpen=!replaceOpen"><ChevronDown v-if="replaceOpen" :size="14"/><ChevronRight v-else :size="14"/></PButton><PInput v-model="searchQuery" aria-label="查找（区分大小写）" maxlength="250" placeholder="查找文本…" /></div>
+            <label v-if="ownerAccess" v-show="replaceOpen">替换为<PInput v-model="replaceQuery" maxlength="1000" placeholder="留空表示删除匹配文字" /></label>
             <p v-if="searchStale">项目或未保存源码已有变化，请刷新搜索后操作。</p>
             <p v-else>{{ searchResult.total }} 处匹配<span v-if="searchResult.total>200">（显示前 200 处）</span></p>
-            <PButton v-if="ownerAccess" size="sm" variant="secondary" :disabled="toolBusy||addingFile||switchingFile||navigating||preparingUpload||searchStale||!searchResult.total||searchQuery===replaceQuery" @click="replaceProject">全部替换</PButton>
+            <PButton v-if="ownerAccess" v-show="replaceOpen" size="sm" variant="secondary" :disabled="toolBusy||addingFile||switchingFile||navigating||preparingUpload||searchStale||!searchResult.total||searchQuery===replaceQuery" @click="replaceProject">全部替换</PButton>
             <PButton size="sm" variant="ghost" v-for="(hit,index) in searchResult.matches" :key="hit.fileId+':'+hit.line+':'+hit.column+':'+index" type="button" class="papers-workspace__toolrow" :disabled="searchStale" @click="jumpSearch(hit)"><strong>{{ hit.path }}:{{ hit.line }}:{{ hit.column }}</strong><code>{{ hit.preview }}</code></PButton>
           </template>
           <template v-else-if="toolMode==='references'">
@@ -193,15 +201,8 @@
           </template>
           </div>
         </section>
-        <section v-if="outlineOpen&&!collaborationOpen" class="papers-workspace__outline papers-workspace__toolpanel" aria-label="论文结构大纲">
-          <div class="papers-workspace__tool-heading"><strong>项目大纲</strong><PButton size="sm" variant="ghost" type="button" class="papers-workspace__sync" :disabled="outlineLoading" @click="loadOutline">刷新</PButton><PButton size="sm" variant="ghost" type="button" @click="toggleOutline">关闭</PButton></div>
-          <div class="papers-workspace__tool-body">
-          <p v-if="outlineLoading">正在读取各 TeX 文件…</p>
-          <p v-else-if="!outlineRows.length">未找到章节标题。</p>
-          <PButton size="sm" variant="ghost" v-for="item in outlineRows" :key="item.fileId+':'+item.line+':'+item.title" type="button" :style="{paddingLeft:Math.max(0,item.level-1)*12+'px'}" :title="item.path+':'+item.line" @click="jumpOutline(item)">{{ item.title }} <small>{{ item.path }}:{{ item.line }}</small></PButton>
-          </div>
-        </section>
       </aside>
+      </Teleport>
       <aside v-show="!sideToolOpen&&layoutMode!=='editor'" class="papers-workspace__preview papers-workspace__pdf-panel" aria-label="编译预览">
         <div class="papers-workspace__preview-heading">
           <div class="papers-workspace__preview-left">
@@ -273,13 +274,46 @@
           @page-count="submissionPDF = $event"
         />
       </aside>
+      <div v-if="aiPanelOpen&&!aiCollapsed&&!compactLayout" class="papers-workspace__ai-divider" role="separator" aria-label="调整 AI 面板宽度" aria-orientation="vertical" tabindex="0" :aria-valuemin="260" :aria-valuemax="600" :aria-valuenow="aiWidth" title="拖动调整宽度，双击恢复默认" @dblclick="resizeAIWidth(340)" @pointerdown="beginAIResize" @pointermove="moveAIResize" @pointerup="endAIResize" @pointercancel="endAIResize" @keydown.left.prevent="resizeAIWidth(aiWidth+16)" @keydown.right.prevent="resizeAIWidth(aiWidth-16)" />
+      <aside v-if="aiPanelOpen&&aiFile" class="papers-workspace__ai-panel" :class="{collapsed:aiCollapsed}" aria-label="AI 论文助手">
+        <div class="papers-workspace__ai-heading">
+          <Sparkles :size="16" aria-hidden="true"/><strong>AI 助手</strong>
+          <span class="papers-workspace__ai-subtitle" :title="aiFile.path">{{aiFile.path}}</span>
+          <PButton size="sm" variant="ghost" type="button" :disabled="aiApplying" aria-label="关闭 AI" title="关闭 AI；本项目内模型配置保留" @click="closeAI"><X :size="15" aria-hidden="true"/></PButton>
+        </div>
+        <div v-show="!aiCollapsed" class="papers-workspace__ai-scroll">
+          <PaperAITools ref="aiToolsRef" :key="projectId+':'+accountId+':'+aiFile.id+':'+(collaborationOpen?aiSharedState?.epoch:'ordinary')" :project-id="projectId" :account-id="accountId" :saved-connection="aiConnection" :saved-conversation="aiConversation" @conversation="rememberAIConversation" @connection="rememberAIConnection" :file="aiFile" :source="collaborationOpen?(aiSharedState?.source||''):draft" :files="files" :collaboration-epoch="collaborationOpen?aiSharedState?.epoch:undefined" :disabled="saving||navigating||switchingFile||uploadBusy||addingFile||snapshotMutating||compiling||hasActiveCompile||(collaborationOpen&&!aiSharedState?.ready)" :capture-selection="captureAISelection" :apply-edit="applyAIEdit" :project-revision="project?.head_revision" :apply-project="applyAIProject" :rollback-activity="rollbackAIActivity" :compile-enabled="compileEnabled" :compile-job="compileJob" :compiler="selectedCompiler" :compile-repair="compileForAI" @repair-active="setAIRepairActive" :diagnostics="diagnostics.map(item=>(item.file?item.file+(item.line?':'+item.line:'')+' ':'')+item.message).join('\n')" />
+        </div>
+      </aside>
     </div>
+  <PModal v-model:show="settingsOpen" title="设置" size="lg">
+    <div class="papers-workspace__settings-layout">
+      <nav aria-label="设置分类">
+        <PButton size="sm" variant="ghost" type="button" :aria-pressed="settingsTab==='compile'" @click="settingsTab='compile'">编译</PButton>
+        <PButton v-if="ownerAccess" size="sm" variant="ghost" type="button" :aria-pressed="settingsTab==='ai'" @click="settingsTab='ai'">AI 模型</PButton>
+        <PButton size="sm" variant="ghost" type="button" :aria-pressed="settingsTab==='project'" @click="settingsTab='project'">项目</PButton>
+      </nav>
+      <div class="papers-workspace__settings-content">
+        <template v-if="settingsTab==='compile'">
+          <PSelect label="LaTeX 编译器" :model-value="selectedCompiler" :options="compilerOptions.map(value=>({value,label:compilerLabel(value)}))" :disabled="!compileEnabled||compiling||hasActiveCompile||saving||uploadBusy||navigating||aiRepairActive||aiApplying" @update:model-value="selectedCompiler=$event as PaperCompiler;compilerChanged()"/>
+          <PCheckbox v-model="autoCompile" :disabled="collaborationOpen||!compileEnabled||recommendedUnavailable||aiRepairActive||aiApplying">自动编译</PCheckbox>
+        </template>
+        <template v-else-if="settingsTab==='ai'">
+          <p>{{aiConnection?'已连接模型，可在 AI 助手中更新配置。':'添加 API 地址和密钥以连接模型。'}}</p>
+          <PButton type="button" :disabled="activeFile?.kind!=='text'||(collaborationOpen&&!aiSharedState?.ready)" @click="settingsOpen=false;openAIFromSettings()">连接或更改 AI 模型</PButton>
+        </template>
+        <template v-else><p>项目名称：{{project?.name}}</p><p>主文件：{{files.find(f=>f.id===project?.main_file_id)?.path||'—'}}</p><p>项目权限：{{roleLabel}}</p></template>
+      </div>
+    </div>
+  </PModal>
   <PaperQuickOpen v-if="project&&!loading&&!error" v-model:show="quickOpen" :files="files" :recent="recentFileIds" :active-id="activeFile?.id" :disabled="!canSwitchWorkspaceFile" @choose="openWorkspaceFile" />
   <PConfirm :show="!!confirmationMessage" title="请确认操作" :message="confirmationMessage" danger @confirm="resolveConfirmation(true)" @cancel="resolveConfirmation(false)" />
   </main>
 </template>
 
 <script setup lang="ts">
+import PModal from '@/components/ui/PModal.vue'
+import PaperFileIcon from '@/components/papers/PaperFileIcon.vue'
 import PInput from '@/components/ui/PInput.vue'
 import PTextarea from '@/components/ui/PTextarea.vue'
 import PSelect from '@/components/ui/PSelect.vue'
@@ -288,7 +322,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { usePlayerPresentationLease } from '@/composables/music/usePlayerPresentation'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ApiErrorResponseError } from '@/api/client'
-import { ChevronDown, ChevronRight, Folder, FolderOpen, FileCode2, FileText, Image as ImageIcon, Plus, Upload, PanelLeftClose, Sparkles, Search, BookOpen, History, Layers, GitBranch, ClipboardCheck, FileClock, Users, RefreshCw, X, Maximize2, Minimize2, ArrowLeft, ArrowRight, PanelLeft, Columns2, FileCode, FileOutput, Download, Save, ListTree } from 'lucide-vue-next'
+import { ChevronDown, ChevronRight, Folder, FolderOpen, FileCode2, FileText, Image as ImageIcon, Plus, Upload, PanelLeftClose, Sparkles, Search, BookOpen, History, Layers, GitBranch, ClipboardCheck, FileClock, Users, RefreshCw, X, Maximize2, Minimize2, ArrowLeft, ArrowRight, PanelLeft, Columns2, FileCode, FileOutput, Download, Save, ListTree, FolderTree, Settings, FilePlus, Ellipsis, CloudCheck } from 'lucide-vue-next'
 import {useAuthStore} from '@/stores/auth'
 import PaperSnapshotTools from '@/components/papers/PaperSnapshotTools.vue'
 import PaperDraftTools from '@/components/papers/PaperDraftTools.vue'
@@ -360,9 +394,15 @@ function setAIRepairActive(active:boolean){aiRepairActive.value=active;if(active
 const project = ref<PaperProject | null>(null)
 const ownerAccess=computed(()=>!!project.value&&(project.value.access_role===undefined||project.value.access_role==='owner'))
 const aiConnection=shallowRef<PaperAIConnection|null>(null)
-watch([accountId,projectId,ownerAccess],()=>{aiConnection.value=null},{flush:'sync'})
+type AIConversation=NonNullable<InstanceType<typeof PaperAITools>['$props']['savedConversation']>
+const aiConversation=shallowRef<AIConversation|null>(null)
+function rememberAIConversation(value:AIConversation|null){
+ if(!value){aiConversation.value=null;return}
+ if(ownerAccess.value&&value.accountId===accountId.value&&value.projectId===projectId.value)aiConversation.value=value
+}
+watch([accountId,projectId,ownerAccess],()=>{aiConnection.value=null;aiConversation.value=null},{flush:'sync'})
 function rememberAIConnection(value:PaperAIConnection|null){
- if(!value){aiConnection.value=null;return}
+ if(!value){aiConnection.value=null;aiConversation.value=null;return}
  if(ownerAccess.value&&value.accountId===accountId.value&&value.projectId===projectId.value)aiConnection.value=value
 }
 const writeAccess=computed(()=>ownerAccess.value||project.value?.access_role==='editor')
@@ -370,7 +410,7 @@ const roleLabel=computed(()=>ownerAccess.value?'所有者':writeAccess.value?'�
 const confirmPaper=(message:string)=>ask(message,()=>[
  !disposed&&!navigating.value,accountId.value,projectId.value,project.value?.id,project.value?.head_revision,
  ownerAccess.value,writeAccess.value,activeFile.value?.id,activeFile.value?.revision,draft.value,
- collaborationOpen.value,toolMode.value,managedFile.value?.id,managedPath.value,selectedVersion.value,
+ collaborationOpen.value,toolMode.value,aiOpen.value,managedFile.value?.id,managedPath.value,selectedVersion.value,
  searchBase.value,searchQuery.value,replaceQuery.value,
 ])
 const members=shallowRef<PaperProjectMember[]>([])
@@ -382,6 +422,11 @@ const files = ref<PaperFile[]>([])
 const closedFolders=ref(new Set<string>())
 const fileFilter=ref('')
 const fileAction=ref<''|'create'|'upload'>('')
+const selectedDirectory=ref('')
+function startCreateFile(){managedFile.value=null;fileAction.value=fileAction.value==='create'?'':'create';if(fileAction.value==='create')newFilePath.value=selectedDirectory.value?selectedDirectory.value+'/':''}
+function startUploadFile(){managedFile.value=null;uploadDir.value=selectedDirectory.value;fileAction.value=fileAction.value==='upload'?'':'upload';if(fileAction.value==='upload')void nextTick(()=>uploadInput.value?.click())}
+watch([projectId,accountId],()=>{selectedDirectory.value='';fileAction.value='';fileFilter.value=''})
+
 const treeRows=computed(()=>paperFileTree(files.value,closedFolders.value))
 const visibleTreeRows=computed(()=>{
  const query=fileFilter.value.toLocaleLowerCase()
@@ -411,7 +456,7 @@ function managementError(cause:unknown){
  return cause instanceof Error?cause.message:'文件操作失败，请重试。'
 }
 async function mutateFiles(change:{action:'upload'|'rename'|'delete'|'set_main';file_id?:string;path?:string;uploads?:PaperUpload[]}){
- if(!ownerAccess.value||addingFile.value||switchingFile.value||navigating.value||!project.value)return
+ if(!ownerAccess.value||collaborationOpen.value||aiApplying.value||aiRepairActive.value||snapshotMutating.value||memberMutating.value||addingFile.value||switchingFile.value||navigating.value||!project.value)return
  const pid=projectId.value
  addingFile.value=true;fileError.value=''
  try{
@@ -576,6 +621,14 @@ const refreshMessage=ref('')
 
 type ToolMode='search'|'references'|'history'|'figures'|'snapshots'|'drafts'|'members'|'ai'|'submission'|'git'|'compileHistory'
 const toolMode=ref<ToolMode|''>(''),toolBusy=ref(false),toolError=ref('')
+const aiOpen=ref(false),settingsOpen=ref(false),settingsTab=ref<'compile'|'ai'|'project'>('compile'),replaceOpen=ref(false)
+const leftToolHost=ref<HTMLElement|null>(null),layoutMenu=ref<HTMLDetailsElement|null>(null),moreMenu=ref<HTMLDetailsElement|null>(null)
+function closeHeaderMenus(){if(layoutMenu.value)layoutMenu.value.open=false;if(moreMenu.value)moreMenu.value.open=false}
+const leftToolOpen=computed(()=>['search','history','snapshots','drafts'].includes(toolMode.value)&&projectToolOpen.value)
+function openExplorer(){if(leftToolOpen.value){closeProjectTool();showFiles.value=true}else toggleFilePane()}
+async function openAIFromSettings(){if(!aiOpen.value)toggleTool('ai');await nextTick();aiToolsRef.value?.openModelSettings()}
+watch([projectId,accountId],()=>{settingsOpen.value=false;closeHeaderMenus()})
+
 const aiFile=computed<PaperFile|null>(()=>{
  const file=activeFile.value
  if(!file||file.kind!=='text')return null
@@ -583,9 +636,9 @@ const aiFile=computed<PaperFile|null>(()=>{
  const state=aiSharedState.value
  return state?{...file,revision:state.revision,content:state.source}:null
 })
-const aiPanelOpen=computed(()=>toolMode.value==='ai'&&ownerAccess.value&&!!aiFile.value)
-const projectToolOpen=computed(()=>!!toolMode.value&&toolMode.value!=='ai'&&(!collaborationOpen.value||toolMode.value==='snapshots'))
-const sideToolOpen=computed(()=>projectToolOpen.value||outlineOpen.value&&!collaborationOpen.value)
+const aiPanelOpen=computed(()=>aiOpen.value&&ownerAccess.value&&!!aiFile.value)
+const projectToolOpen=computed(()=>!!toolMode.value&&(!collaborationOpen.value||toolMode.value==='snapshots'))
+const sideToolOpen=computed(()=>projectToolOpen.value&&!leftToolOpen.value)
 const auxiliaryOpen=computed(()=>aiPanelOpen.value||sideToolOpen.value)
 const aiExpanded=ref(false),aiCollapsed=ref(false)
 watch(aiPanelOpen,open=>{if(!open){aiExpanded.value=false;aiCollapsed.value=false}})
@@ -711,11 +764,24 @@ function onDraftStorage(event:StorageEvent){
 
 let toolSerial=0,bibSerial=0
 function formatVersionDate(value:string){const date=new Date(value);return Number.isNaN(date.getTime())?value:date.toLocaleString()}
-function closeTool(){if(aiApplying.value)return;toolSerial++;toolMode.value='';toolBusy.value=false;toolError.value='';selectedVersion.value=null;snapshotDetail.value=null;if(compactLayout.value&&!outlineOpen.value&&layoutMode.value==='split')layoutMode.value='editor'}
-function toggleTool(mode:ToolMode){if(aiApplying.value||mode==='compileHistory'&&!compileEnabled.value)return;if((collaborationOpen.value&&mode!=='snapshots'&&(mode!=='ai'||!aiSharedState.value?.ready))||snapshotMutating.value||memberMutating.value||(!ownerAccess.value&&['history','snapshots','figures','ai','submission','git','compileHistory'].includes(mode)))return;if(toolMode.value===mode){
- if(mode==='ai'&&(aiCollapsed.value||layoutMode.value==='pdf')){aiCollapsed.value=false;layoutMode.value=compactLayout.value?'editor':'split';return}
- closeTool();return
- }leaveFocus();closeTool();toolMode.value=mode;outlineOpen.value=false;layoutMode.value=mode==='ai'&&compactLayout.value?'editor':'split';if(compactLayout.value){showFiles.value=false;moreToolsOpen.value=false}refreshTool()}
+function closeAI(){if(aiApplying.value)return;aiOpen.value=false;aiExpanded.value=false;aiCollapsed.value=false}
+function closeProjectTool(){if(aiApplying.value)return;toolSerial++;toolMode.value='';toolBusy.value=false;toolError.value='';selectedVersion.value=null;snapshotDetail.value=null;if(compactLayout.value&&layoutMode.value==='split')layoutMode.value='editor'}
+function closeTool(){closeAI();closeProjectTool()}
+function toggleTool(mode:ToolMode){
+ if(aiApplying.value||mode==='compileHistory'&&!compileEnabled.value)return
+ if((collaborationOpen.value&&mode!=='snapshots'&&(mode!=='ai'||!aiSharedState.value?.ready))||snapshotMutating.value||memberMutating.value||(!ownerAccess.value&&['history','snapshots','figures','ai','submission','git','compileHistory'].includes(mode)))return
+ if(mode==='ai'){
+  if(aiOpen.value){closeAI();return}
+  leaveFocus();aiOpen.value=true;aiExpanded.value=false;aiCollapsed.value=false
+  if(compactLayout.value){showFiles.value=false;layoutMode.value='editor'}
+  return
+ }
+ if(toolMode.value===mode){if(leftToolOpen.value&&!showFiles.value){showFiles.value=true;return}closeProjectTool();return}
+ leaveFocus();closeProjectTool();toolMode.value=mode
+ if(leftToolOpen.value){showFiles.value=true}
+ else {layoutMode.value='split';if(compactLayout.value)showFiles.value=false}
+ refreshTool()
+}
 function refreshTool(){if(toolMode.value==='search')void loadSearchSources();else if(toolMode.value==='references')void refreshBib();else if(toolMode.value==='history')void loadVersions();else if(toolMode.value==='snapshots')void loadSnapshots();else if(toolMode.value==='drafts')refreshLocalDrafts();else if(toolMode.value==='members'&&ownerAccess.value)void loadMembers()}
 function memberError(cause:unknown){
  const code=cause instanceof ApiErrorResponseError?cause.code:''
@@ -987,7 +1053,8 @@ async function restoreVersion(){
 }
 
 type OutlineRow=LatexHeading&{fileId:string;path:string;revision:number}
-const outlineOpen=ref(false),outlineLoading=ref(false)
+const outlineOpen=ref(true),outlineLoading=ref(false),cursorLine=ref(1)
+watch(()=>activeFile.value?.id,()=>{cursorLine.value=1})
 const outlineCache=shallowRef<OutlineRow[]>([])
 let outlineSerial=0
 const outlineRows=computed(()=>{
@@ -997,12 +1064,17 @@ const outlineRows=computed(()=>{
  const main=project.value?.main_file_id
  return [...rest,...local].sort((x,y)=>(x.fileId===main?-1:0)-(y.fileId===main?-1:0)||x.path.localeCompare(y.path)||x.line-y.line).slice(0,600)
 })
+const activeOutline=computed(()=>outlineRows.value.filter(row=>row.fileId===activeFile.value?.id&&row.line<=cursorLine.value).at(-1))
 async function loadOutline(){
  const serial=++outlineSerial,pid=projectId.value,owner=accountId.value,generation=loadSerial
  outlineLoading.value=true
  const collected:OutlineRow[]=[]
  try{
-  const targets=files.value.filter(f=>f.kind==='text'&&/\.tex$/i.test(f.path))
+  const active=activeFile.value
+  if(active?.kind==='text'&&/\.tex$/i.test(active.path)){
+   for(const h of latexHeadings(active.content).slice(0,600))collected.push({...h,fileId:active.id,path:active.path,revision:active.revision})
+  }
+  const targets=files.value.filter(f=>f.kind==='text'&&/\.tex$/i.test(f.path)&&f.id!==active?.id)
   for(let i=0;i<targets.length;i+=4){
    const group=await Promise.allSettled(targets.slice(i,i+4).map(f=>getPaperFile(pid,f.id)))
    if(disposed||serial!==outlineSerial||pid!==projectId.value||owner!==accountId.value||generation!==loadSerial)return
@@ -1016,7 +1088,13 @@ async function loadOutline(){
   if(serial===outlineSerial)outlineCache.value=collected
  }finally{if(serial===outlineSerial)outlineLoading.value=false}
 }
-function toggleOutline(){if(aiApplying.value)return;if(!outlineOpen.value){leaveFocus();closeTool();outlineOpen.value=true;layoutMode.value='split';if(compactLayout.value)showFiles.value=false;void loadOutline()}else{outlineOpen.value=false;if(compactLayout.value)layoutMode.value='editor'}}
+function toggleOutline(){outlineOpen.value=!outlineOpen.value;if(outlineOpen.value)void loadOutline()}
+const outlineHeight=ref(35)
+function resizeOutline(value:number){outlineHeight.value=Math.max(15,Math.min(70,Math.round(value)))}
+let draggingOutline=false
+function beginOutlineResize(e:PointerEvent){draggingOutline=true;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);moveOutlineResize(e)}
+function moveOutlineResize(e:PointerEvent){if(!draggingOutline)return;const r=(e.currentTarget as HTMLElement).parentElement?.getBoundingClientRect();if(r?.height)resizeOutline((r.bottom-e.clientY)/r.height*100)}
+function endOutlineResize(){draggingOutline=false}
 async function jumpOutline(item:OutlineRow){
  const target=files.value.find(f=>f.id===item.fileId)
  if(!target)return
@@ -1087,11 +1165,19 @@ const previewStale = computed(() => !!previewJob.value && (previewJob.value.id !
  (previewJob.value.compiler||'pdflatex')!==selectedCompiler.value ||
  (!collaborationOpen.value&&activeFile.value?.kind === 'text' && draft.value !== activeFile.value.content)))
 const editorRef=ref<InstanceType<typeof LatexEditor>|null>(null)
+const aiToolsRef=ref<InstanceType<typeof PaperAITools>|null>(null)
+async function openPolish(range:import('@/components/papers/aiSuggestion').PaperAISourceRange){
+ if(!ownerAccess.value||collaborationOpen.value||aiApplying.value||aiRepairActive.value||switchingFile.value||navigating.value||range.baseline!==draft.value)return
+ const id=activeFile.value?.id,pid=projectId.value,owner=accountId.value
+ aiOpen.value=true
+ await nextTick()
+ if(pid===projectId.value&&owner===accountId.value&&id===activeFile.value?.id&&ownerAccess.value&&range.baseline===draft.value)aiToolsRef.value?.preparePolish(range)
+}
 function captureAISelection(){return collaborationOpen.value?(collaborationRef.value?.getAISelection?.()??null):(editorRef.value?.getAISelection?.()??null)}
 async function applyAIProject(base:number,replacements:PaperTextReplacement[],repairFence?:RepairApplyFence,proposalId?:string):Promise<boolean>{
  const pid=projectId.value,owner=accountId.value
  const prior=activeFile.value
- const valid=()=>!disposed&&!!owner&&owner===accountId.value&&pid===projectId.value&&project.value?.id===pid&&ownerAccess.value&&toolMode.value==='ai'&&!collaborationOpen.value&&!navigating.value&&!saving.value&&!savePromise&&!switchingFile.value&&!snapshotMutating.value&&!memberMutating.value&&!compiling.value&&!hasActiveCompile.value&&
+ const valid=()=>!disposed&&!!owner&&owner===accountId.value&&pid===projectId.value&&project.value?.id===pid&&ownerAccess.value&&aiOpen.value&&!collaborationOpen.value&&!navigating.value&&!saving.value&&!savePromise&&!switchingFile.value&&!snapshotMutating.value&&!memberMutating.value&&!compiling.value&&!hasActiveCompile.value&&
   project.value?.head_revision===base&&(!repairFence||(aiRepairActive.value&&validRepairApplyFence(compileJob.value,{projectId:pid,revision:base,compiler:selectedCompiler.value},repairFence)))&&!!prior&&activeFile.value?.id===prior.id&&activeFile.value.revision===prior.revision&&draft.value===prior.content&&activeFile.value.content===prior.content&&replacements.every(change=>files.value.some(f=>f.id===change.file_id&&f.kind==='text'&&f.revision===change.base_revision))
  if(!valid()||uploadBusy.value||aiApplying.value||!replacements.length||replacements.length>5||new Set(replacements.map(row=>row.file_id)).size!==replacements.length)return false
  if(!await confirmPaper('将原子提交 '+replacements.length+' 个已审阅文件的修改？原版本会保留；普通文件管理写入可能使其他协作者的旧会话失效。'))return false
@@ -1121,7 +1207,7 @@ async function applyAIProject(base:number,replacements:PaperTextReplacement[],re
 async function rollbackAIActivity(event:PaperAIActivity):Promise<boolean>{
  const pid=projectId.value,owner=accountId.value,base=project.value?.head_revision,prior=activeFile.value
  if(!base||!prior||event.action!=='papers.ai.applied'||!event.id||!event.files.length||event.files.length>5||new Set(event.files.map(f=>f.file_id)).size!==event.files.length)return false
- const valid=()=>!disposed&&!!owner&&owner===accountId.value&&pid===projectId.value&&project.value?.id===pid&&project.value?.head_revision===base&&ownerAccess.value&&toolMode.value==='ai'&&!collaborationOpen.value&&!aiRepairActive.value&&!navigating.value&&!saving.value&&!savePromise&&!switchingFile.value&&!snapshotMutating.value&&!memberMutating.value&&!compiling.value&&!hasActiveCompile.value&&!preparingUpload.value&&activeFile.value?.id===prior.id&&activeFile.value.revision===prior.revision&&draft.value===prior.content&&activeFile.value.content===prior.content&&event.files.every(change=>files.value.some(f=>f.id===change.file_id&&f.kind==='text'&&f.revision===change.after_revision))
+ const valid=()=>!disposed&&!!owner&&owner===accountId.value&&pid===projectId.value&&project.value?.id===pid&&project.value?.head_revision===base&&ownerAccess.value&&aiOpen.value&&!collaborationOpen.value&&!aiRepairActive.value&&!navigating.value&&!saving.value&&!savePromise&&!switchingFile.value&&!snapshotMutating.value&&!memberMutating.value&&!compiling.value&&!hasActiveCompile.value&&!preparingUpload.value&&activeFile.value?.id===prior.id&&activeFile.value.revision===prior.revision&&draft.value===prior.content&&activeFile.value.content===prior.content&&event.files.every(change=>files.value.some(f=>f.id===change.file_id&&f.kind==='text'&&f.revision===change.after_revision))
  if(!valid()||aiApplying.value||addingFile.value)return false
  if(!await confirmPaper('回滚这次 AI 操作涉及的 '+event.files.length+' 个文件？仅在这些文件之后没有修改时恢复原版本，并创建新的版本记录；其他文件不受影响。普通文件管理写入可能使协作会话失效。'))return false
  if(!valid()||aiApplying.value||addingFile.value)return false
@@ -1209,32 +1295,30 @@ const PANEL_PREFS_KEY='atoman.papers.layout.v1'
 function readPanelPrefs():{files:number;preview:number;ai:number}{
  try{
   const data=JSON.parse(localStorage.getItem(PANEL_PREFS_KEY)||'null')
-  return {files:typeof data?.files==='number'&&Number.isFinite(data.files)?Math.max(180,Math.min(420,data.files)):248,preview:typeof data?.preview==='number'&&Number.isFinite(data.preview)?Math.max(25,Math.min(75,data.preview)):49,ai:typeof data?.ai==='number'&&Number.isFinite(data.ai)?Math.max(25,Math.min(70,Math.round(data.ai))):43}
- }catch{return {files:248,preview:49,ai:43}}
+  return {files:typeof data?.files==='number'&&Number.isFinite(data.files)?Math.max(180,Math.min(420,data.files)):240,preview:typeof data?.preview==='number'&&Number.isFinite(data.preview)?Math.max(25,Math.min(75,data.preview)):49,ai:typeof data?.ai==='number'&&Number.isFinite(data.ai)?Math.max(25,Math.min(70,Math.round(data.ai))):43}
+ }catch{return {files:240,preview:49,ai:43}}
 }
 const panelPrefs=readPanelPrefs()
 const previewWidth=ref(panelPrefs.preview)
 const filesWidth=ref(panelPrefs.files)
 const aiHeight=ref(panelPrefs.ai)
-function resizeAI(value:number){aiHeight.value=Math.max(25,Math.min(70,Math.round(value)))}
+const aiWidth=ref(340)
+function resizeAIWidth(value:number){aiWidth.value=Math.max(260,Math.min(600,Math.round(value)))}
 let draggingAI=false
 function beginAIResize(e:PointerEvent){draggingAI=true;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);moveAIResize(e)}
-function moveAIResize(e:PointerEvent){
- if(!draggingAI||!sourceColumn.value)return
- const r=sourceColumn.value.getBoundingClientRect()
- if(r.height>0)resizeAI((r.bottom-e.clientY)/r.height*100)
-}
+function moveAIResize(e:PointerEvent){if(!draggingAI||!workspaceRoot.value)return;resizeAIWidth(workspaceRoot.value.getBoundingClientRect().right-e.clientX)}
 function endAIResize(){draggingAI=false}
 const maxFilesWidth=()=>Math.max(180,Math.min(420,(workspaceRoot.value?.clientWidth||1200)-600))
 function resizeFiles(value:number){filesWidth.value=Math.max(180,Math.min(maxFilesWidth(),value))}
 function resizePreview(value:number){
  const full=workspaceRoot.value?.clientWidth||1200
  const sidebar=showFiles.value?(workspaceRoot.value?.querySelector('.papers-workspace__files')?.clientWidth||filesWidth.value):0
- const available=Math.max(1,full-sidebar-12)
+ const assistant=aiPanelOpen.value?(workspaceRoot.value?.querySelector('.papers-workspace__ai-panel')?.clientWidth||aiWidth.value):0
+ const available=Math.max(1,full-sidebar-assistant-12)
  const min=Math.max(25,Math.min(50,280/available*100))
  previewWidth.value=Math.max(min,Math.min(100-min,value))
 }
-function resetPanelWidths(){filesWidth.value=248;previewWidth.value=49;resizeFiles(248);resizePreview(49)}
+function resetPanelWidths(){filesWidth.value=240;previewWidth.value=49;resizeFiles(240);resizePreview(49)}
 watch([filesWidth,previewWidth,aiHeight],([files,preview,ai])=>{try{localStorage.setItem(PANEL_PREFS_KEY,JSON.stringify({files,preview,ai}))}catch{/* layout storage is optional */}})
 let draggingFilesDivider=false
 function beginFilesResize(e:PointerEvent){draggingFilesDivider=true;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);moveFilesResize(e)}
@@ -1248,7 +1332,7 @@ const layoutMode=ref<'split'|'editor'|'pdf'>(compactLayout.value?'editor':'split
 const focusMode=ref(false)
 usePlayerPresentationLease(()=>"background",()=>focusMode.value)
 let previousFocusLayout:{mode:'split'|'editor'|'pdf';files:boolean}|null=null
-const desktopRail=computed(()=>!compactLayout.value&&!focusMode.value&&!!project.value&&!loading.value&&!error.value&&!collaborationOpen.value)
+const desktopRail=computed(()=>!compactLayout.value&&!focusMode.value&&!!project.value&&!loading.value&&!error.value)
 function leaveFocus(){
  if(!focusMode.value)return
  focusMode.value=false
@@ -1265,12 +1349,12 @@ function toggleFilePane(){if(focusMode.value){leaveFocus();showFiles.value=true}
 watch([projectId,accountId],leaveFocus)
 function setWorkspaceLayout(mode:'split'|'editor'|'pdf'){
  if(aiApplying.value||snapshotMutating.value||memberMutating.value)return
- leaveFocus();if(!aiPanelOpen.value)closeTool();outlineOpen.value=false;aiExpanded.value=false
+ leaveFocus();if(sideToolOpen.value)closeProjectTool();aiExpanded.value=false
  layoutMode.value=compactLayout.value&&mode==='split'?'editor':mode
  if(compactLayout.value)showFiles.value=false
 }
 async function compileAndShowPDF(){setWorkspaceLayout(compactLayout.value?'pdf':'split');await nextTick();await compileNow()}
-function revealSource(){if(compactLayout.value)setWorkspaceLayout('editor')}
+function revealSource(){if(compactLayout.value){setWorkspaceLayout('editor');showFiles.value=false}}
 async function insertReference(key:string){if(!writeAccess.value)return;if(compactLayout.value){revealSource();await nextTick()}editorRef.value?.insertCitation(key)}
 function onViewportChange(){const small=isCompactViewport();if(small===compactLayout.value){if(!small){resizeFiles(filesWidth.value);resizePreview(previewWidth.value)}return;}if(small)leaveFocus();compactLayout.value=small;showFiles.value=!small;moreToolsOpen.value=false;if(small&&!sideToolOpen.value&&layoutMode.value==='split')layoutMode.value='editor';if(!small&&auxiliaryOpen.value&&layoutMode.value!=='pdf')layoutMode.value='split';aiExpanded.value=false}
 const autoCompile=ref(false),serverAutoCompile=ref(false),autoAttempted=ref(''),autoWaiting=ref(false)
@@ -1284,7 +1368,8 @@ function resizeMove(e:PointerEvent){
  if(!dragging||!workspaceRoot.value)return
  const r=workspaceRoot.value.getBoundingClientRect()
  const filesWidth=showFiles.value?(workspaceRoot.value.querySelector('.papers-workspace__files')?.clientWidth||0):0
- resizePreview((r.right-e.clientX)/Math.max(1,r.width-filesWidth)*100)
+ const aiWidth=aiOpen.value?(workspaceRoot.value.querySelector('.papers-workspace__ai-panel')?.clientWidth||0):0
+ resizePreview((r.right-aiWidth-e.clientX)/Math.max(1,r.width-filesWidth-aiWidth)*100)
 }
 function endResize(){dragging=false}
 const needsAuto=computed(()=>needsAutomaticCompile({
@@ -1402,7 +1487,7 @@ async function loadProject() {
       error.value = '无法打开论文。请确认项目存在且当前账号具有访问权限。'
     }
   } finally {
-    if (!disposed && serial === loadSerial) loading.value = false
+    if (!disposed && serial === loadSerial){loading.value = false;if(!error.value&&project.value&&outlineOpen.value)void loadOutline()}
   }
 }
 
@@ -1594,7 +1679,7 @@ async function refreshCompileStatus() {
 async function compileNow(){if(aiRepairActive.value||aiApplying.value)return;return submitCompile()}
 async function compileFast(){if(!fastPreviewEnabled.value||aiRepairActive.value||aiApplying.value)return;return submitCompile(undefined,false,'fast')}
 async function compileForAI(revision:number,compiler:PaperCompiler):Promise<PaperCompileJob|null>{
- if(!aiRepairActive.value||toolMode.value!=='ai'||collaborationOpen.value||project.value?.head_revision!==revision||selectedCompiler.value!==compiler||draft.value!==activeFile.value?.content||saving.value||savePromise||saveError.value||!activeFile.value)return null
+ if(!aiRepairActive.value||!aiOpen.value||collaborationOpen.value||project.value?.head_revision!==revision||selectedCompiler.value!==compiler||draft.value!==activeFile.value?.content||saving.value||savePromise||saveError.value||!activeFile.value)return null
  return await submitCompile({revision,compiler})??null
 }
 async function submitCompile(expected?:{revision:number;compiler:PaperCompiler},automatic=false,requestedMode:'full'|'fast'='full'):Promise<PaperCompileJob|undefined> {
@@ -1622,7 +1707,7 @@ async function submitCompile(expected?:{revision:number;compiler:PaperCompiler},
     }
     lastAutoCompile=Date.now()
     const useServerAuto=automatic&&serverAutoCompile.value
-    if(expected&&(!aiRepairActive.value||toolMode.value!=='ai'||revision!==expected.revision||selectedCompiler.value!==expected.compiler||draft.value!==activeFile.value?.content||collaborationOpen.value))return
+    if(expected&&(!aiRepairActive.value||!aiOpen.value||revision!==expected.revision||selectedCompiler.value!==expected.compiler||draft.value!==activeFile.value?.content||collaborationOpen.value))return
     if(!pendingSubmission||pendingSubmission.projectId!==requestedProjectId||pendingSubmission.revision!==revision||pendingSubmission.compiler!==selectedCompiler.value||Boolean(pendingSubmission.automatic)!==useServerAuto||(pendingSubmission.mode||'full')!==mode){
       pendingSubmission={projectId:requestedProjectId,revision,compiler:selectedCompiler.value,automatic:useServerAuto,mode,key:globalThis.crypto?.randomUUID?.()??('compile-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))}
     }
@@ -1844,7 +1929,7 @@ watch(projectId, () => {
   activeFile.value = null
   draft.value = ''
   files.value = []
-  closedFolders.value=new Set();managedFile.value=null;uploadDir.value='';outlineSerial++;outlineCache.value=[];outlineOpen.value=false;outlineLoading.value=false
+  closedFolders.value=new Set();managedFile.value=null;uploadDir.value='';outlineSerial++;outlineCache.value=[];outlineOpen.value=true;outlineLoading.value=false
   project.value = null
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = null }
   void loadProject()
@@ -1853,6 +1938,7 @@ watch(projectId, () => {
 function onShortcut(e:KeyboardEvent){
  if(e.defaultPrevented||e.isComposing||e.repeat)return
  if(quickOpen.value||confirmationMessage.value)return
+ if((e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='s'&&writeAccess.value&&!collaborationOpen.value){e.preventDefault();saveNow();return}
  if((e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='p'&&canSwitchWorkspaceFile.value){e.preventDefault();openQuick();return}
  if(e.key==='Escape'&&focusMode.value){e.preventDefault();leaveFocus();return}
  if(e.key==='Escape'&&compactLayout.value&&showFiles.value){e.preventDefault();showFiles.value=false;return}

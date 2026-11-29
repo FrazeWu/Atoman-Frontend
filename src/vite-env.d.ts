@@ -19,6 +19,7 @@ declare global {
 declare module 'vue-router' {
   interface RouteMeta {
     authLayout?: boolean;
+    hideFooter?: boolean;
     playerPresentation?: import("@/composables/music/usePlayerPresentation").ProtectedPresentation;
     hasSidebar?: boolean;
     requiresAuth?: boolean;

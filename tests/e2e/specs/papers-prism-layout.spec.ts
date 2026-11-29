@@ -301,3 +301,19 @@ test('chat composer stays at the bottom and accepts an idle suggestion with Tab 
  expect(panel.y+panel.height-box.y-box.height).toBeLessThan(30)
  await noPageOverflow(page)
 })
+
+
+test('paper workspace excludes the global footer and page scrollbar after idle shell hydration',async({page,baseURL})=>{
+ test.setTimeout(40000)
+ await page.setViewportSize({width:1440,height:900})
+ await fixture(page,baseURL!)
+ await page.goto('/papers/'+pid)
+ await expect(page.locator('.cm-content')).toContainText('Scientific workflows',{timeout:25000})
+ // Deferred shell normally mounts its footer at about eight seconds. Wait
+ // for the full idle budget so the check cannot pass merely due to laziness.
+ await page.waitForTimeout(8500)
+ await expect(page.locator('.site-footer')).toHaveCount(0)
+ const bounds=await page.evaluate(()=>({height:document.documentElement.clientHeight,scroll:document.documentElement.scrollHeight,bottom:document.querySelector('.papers-workspace')!.getBoundingClientRect().bottom}))
+ expect(bounds.scroll).toBeLessThanOrEqual(bounds.height+2)
+ expect(Math.abs(bounds.bottom-bounds.height)).toBeLessThanOrEqual(2)
+})

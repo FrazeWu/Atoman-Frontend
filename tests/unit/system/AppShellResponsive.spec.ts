@@ -75,6 +75,8 @@ const makeRouter = () =>
 				meta: { hasSidebar: true },
 			},
 			{ path: "/plain", component: { template: "<div>plain route</div>" } },
+			{ path: "/papers", component: { template: "<div>papers list</div>" } },
+			{ path: "/papers/:projectId", component: { template: "<div>papers workspace</div>" }, meta: { hideFooter: true } },
 			{
 				path: "/login",
 				component: { template: "<div>login route</div>" },
@@ -204,8 +206,23 @@ describe("App responsive shell", () => {
 		expect(wrapper.find(".site-footer-stub").exists()).toBe(false);
 	});
 
+	it("hides the footer on a paper workspace, including after deferred loading, and restores it when leaving", async () => {
+		const { wrapper, router } = await mountAppAt("/papers/example", true);
+		try {
+			expect(wrapper.find(".site-footer-stub").exists()).toBe(false);
+			expect(wrapper.find(".topbar-stub").exists()).toBe(true);
+			await router.push("/papers");
+			await flushPromises();
+			await vi.dynamicImportSettled();
+			expect(wrapper.find(".site-footer-stub").exists()).toBe(true);
+			await router.push("/papers/another");
+			await flushPromises();
+			expect(wrapper.find(".site-footer-stub").exists()).toBe(false);
+		} finally { wrapper.unmount(); }
+	});
+
 	it("mounts SiteFooter only once from the app shell", () => {
-		expect(appSource).toContain('<SiteFooter v-if="showDeferredShell && !isAuthRoute" />');
+		expect(appSource).toContain('<SiteFooter v-if="showDeferredShell && !isAuthRoute && !hideFooter" />');
 		for (const source of moduleLayoutSources) {
 			expect(source).not.toContain("<SiteFooter");
 			expect(source).not.toContain(

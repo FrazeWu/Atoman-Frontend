@@ -20,6 +20,14 @@ describe('automatic compile policy',()=>{
   expect(matchesCompileInput({...job(),project_id:'other'},'project',2,'pdflatex')).toBe(false)
   expect(compileInputIdentity(0,'pdflatex')).toBe('')
  })
+ it('keeps full and fast identities distinct, without downgrading a full result',()=>{
+  const fast={...job(),compile_mode:'fast' as const}
+  expect(compileInputIdentity(2,'pdflatex','fast')).not.toBe(compileInputIdentity(2,'pdflatex','full'))
+  expect(needsAutomaticCompile({...base,current:fast})).toBe(true)
+  expect(needsAutomaticCompile({...base,current:fast,mode:'fast'})).toBe(false)
+  expect(needsAutomaticCompile({...base,current:job(),mode:'fast'})).toBe(false)
+  expect(needsAutomaticCompile({...base,current:job(),mode:'fast',dirty:true})).toBe(true)
+ })
  it('combines typing idle and the minimum submission interval, without resetting the deadline',()=>{
   expect(automaticCompileDelay(100000,100000,null)).toBe(15000)
   expect(automaticCompileDelay(110000,100000,null)).toBe(5000)

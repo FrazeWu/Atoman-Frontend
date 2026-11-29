@@ -41,7 +41,7 @@ export function compileDuration(job:PaperCompileJob):string{
  return seconds<60?seconds+' 秒':Math.floor(seconds/60)+' 分 '+seconds%60+' 秒'
 }
 export function compileReport(job:PaperCompileJob):string{
- const rows=['编译状态：'+compileStatusLabel(job.status),'编译器：'+compileEngineLabel(job.compiler),'源码版本：'+job.source_revision,'编译耗时：'+compileDuration(job)]
+ const rows=['编译状态：'+compileStatusLabel(job.status),'模式：'+(job.compile_mode==='fast'?'快速预览':'完整编译'),'编译器：'+compileEngineLabel(job.compiler),'源码版本：'+job.source_revision,'编译耗时：'+compileDuration(job)]
  if(job.failure_code)rows.push('错误代码：'+job.failure_code)
  for(const item of (job.diagnostics||[]).slice(0,12)){
   rows.push((item.tool==='bibtex'?'BibTeX':'LaTeX')+(item.file&&item.line?' · '+item.file+':'+item.line:'')+' — '+item.message)

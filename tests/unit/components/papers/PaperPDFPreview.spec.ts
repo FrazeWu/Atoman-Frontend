@@ -77,6 +77,24 @@ describe('Papers PDF preview document identity', () => {
     } finally { wrapper.unmount() }
   })
 
+  it('does not allow downloading a fast preview even while the full result is loading',async()=>{
+    const replacement=deferredDocument()
+    pdf.getDocument.mockReturnValueOnce(loadingTask()).mockReturnValueOnce(replacement.task)
+    const wrapper=mount(PaperPDFPreview,{props:{projectId:'p',jobId:'fast',revision:1,assetBlob:asset('fast'),previewOnly:true}})
+    try{
+      await vi.waitFor(()=>expect(wrapper.emitted('displayed-job')).toEqual([['fast']]))
+      const button=()=>wrapper.get('button[aria-label="下载 PDF"]')
+      expect(button().attributes('disabled')).toBeDefined()
+      expect(wrapper.text()).toContain('快速预览')
+      await wrapper.setProps({jobId:'full',assetBlob:asset('full'),previewOnly:false})
+      await vi.waitFor(()=>expect(pdf.getDocument).toHaveBeenCalledTimes(2))
+      expect(button().attributes('disabled')).toBeDefined()
+      replacement.resolve(documentFixture())
+      await vi.waitFor(()=>expect(wrapper.emitted('displayed-job')).toEqual([['fast'],['full']]))
+      expect(button().attributes('disabled')).toBeUndefined()
+      expect(wrapper.text()).not.toContain('仅供校对')
+    }finally{wrapper.unmount()}
+  })
   it('does not publish an older PDF result after a later request completes', async () => {
     const first = deferredDocument()
     const second = loadingTask()

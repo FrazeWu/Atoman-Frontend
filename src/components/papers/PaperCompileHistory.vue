@@ -13,13 +13,13 @@
   <div class="compile-history__list">
    <PButton v-for="job in visibleRows" :key="job.id" type="button" variant="ghost" size="sm" class="compile-history__job" :aria-pressed="selected?.id===job.id" @click="selectedId=job.id">
     <span><strong :class="{'compile-history__failed':job.status==='failed'}">{{compileStatusLabel(job.status)}}</strong><small v-if="job.id===currentJob?.id">当前任务</small><small v-if="job.id===previewJobId">正在预览</small></span>
-    <span>v{{job.source_revision}} · {{compileEngineLabel(job.compiler)}} · {{compileDuration(job)}}</span>
+    <span>v{{job.source_revision}} · {{job.compile_mode==='fast'?'快速预览':'完整编译'}} · {{compileEngineLabel(job.compiler)}} · {{compileDuration(job)}}</span>
     <small>{{formatDate(job.created_at)}}<template v-if="job.diagnostics?.length"> · {{job.diagnostics.length}} 条诊断</template></small>
    </PButton>
   </div>
   <section v-if="selected" class="compile-history__detail" aria-label="所选编译记录">
    <div class="compile-history__summary"><strong>{{compileStatusLabel(selected.status)}} · v{{selected.source_revision}}</strong><PButton type="button" size="sm" variant="secondary" @click="copyReport">复制诊断</PButton></div>
-   <p>{{compileEngineLabel(selected.compiler)}} · {{compileDuration(selected)}} · 尝试 {{selected.attempts}} / {{selected.max_attempts}}</p>
+   <p>{{selected.compile_mode==='fast'?'快速预览':'完整编译'}} · {{compileEngineLabel(selected.compiler)}} · {{compileDuration(selected)}} · 尝试 {{selected.attempts}} / {{selected.max_attempts}}</p>
    <p v-if="selected.source_revision!==revision" class="compile-history__muted">此记录对应历史源码版本，不修改当前源码或 PDF。</p>
    <template v-if="selected.failure_code">
     <strong>{{compileFailureLabel(selected.failure_code)}}</strong>

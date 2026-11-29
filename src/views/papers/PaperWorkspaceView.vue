@@ -210,7 +210,7 @@
           </div>
           <div class="papers-workspace__compile-status" role="status" aria-live="polite">
             <template v-if="compileEnabled && compileJob">
-              <span class="papers-workspace__compile-label" :class="'status-'+compileJob.status" :title="compileStateLabel+' · '+compilerLabel(compileJob.compiler)+' · 版本 '+compileJob.source_revision"><strong>{{ compileStateLabel }}</strong> · {{ compilerLabel(compileJob.compiler) }} · 版本 {{ compileJob.source_revision }}</span>
+              <span class="papers-workspace__compile-label" :class="'status-'+compileJob.status" :title="compileStateLabel+' · '+compilerLabel(compileJob.compiler)+' · 版本 '+compileJob.source_revision"><strong>{{ compileStateLabel }}</strong> · {{ compileJob.compile_mode==='fast'?'快速预览':'完整编译' }} · {{ compilerLabel(compileJob.compiler) }} · 版本 {{ compileJob.source_revision }}</span>
               <span v-if="previewStale" class="papers-workspace__stale" title="当前 PDF 是上一次编译成功的版本">预览为上次成功版本</span>
               <PButton v-if="canCancelCompile" type="button" size="sm" variant="ghost" class="papers-workspace__cancel-compile" :aria-label="canceling?'取消中…':'取消任务'" :title="canceling?'取消中…':'取消任务'" :disabled="canceling" @click="cancelCompile"><X :size="13" aria-hidden="true" /><span class="papers-workspace__sr">{{ canceling ? '取消中…' : '取消任务' }}</span></PButton>
               <span v-else-if="compileJob.cancel_requested && hasActiveCompile">取消中…</span>
@@ -222,11 +222,13 @@
           <div class="papers-workspace__preview-right">
             <PButton v-if="!ownerAccess" type="button" size="sm" variant="secondary" :disabled="sharedPreviewBusy" @click="loadSharedPreview">{{ sharedPreviewBusy?'刷新中…':'刷新预览' }}</PButton>
             <div class="papers-workspace__compiler" title="选择此任务的 TeX 编译器"><span>编译器</span><PSelect :model-value="selectedCompiler" placeholder="TeX 编译器" size="sm" :options="compilerOptions.map(value=>({value,label:compilerLabel(value)}))"  :disabled="!compileEnabled||compiling||hasActiveCompile||saving||uploadBusy||navigating||aiRepairActive||aiApplying" @update:model-value="selectedCompiler=$event as PaperCompiler;compilerChanged()" /></div>
+            <PButton v-if="ownerAccess&&fastPreviewEnabled" size="sm" type="button" variant="secondary" :disabled="!compileEnabled||compiling||hasActiveCompile||saving||switchingFile||navigating||uploadBusy||snapshotMutating||!project||aiRepairActive||aiApplying||(collaborationOpen&&collaborationRevision===null)" title="仅执行一轮 TeX，不运行 BibTeX；只用于草稿预览" @click="compileFast">快速预览</PButton>
             <PCheckbox v-model="autoCompile" class="papers-workspace__auto" :title="autoStatus" :disabled="collaborationOpen||!compileEnabled||recommendedUnavailable||aiRepairActive||aiApplying">自动编译</PCheckbox>
-            <PButton type="button" size="sm" :disabled="(collaborationOpen&&collaborationRevision===null) || !compileEnabled || compiling || saving || switchingFile || navigating || uploadBusy || snapshotMutating || !project || hasActiveCompile || aiRepairActive || aiApplying" @click="compileNow">{{ compiling ? '提交中...' : hasActiveCompile ? '编译中' : '编译' }}</PButton>
+            <PButton type="button" size="sm" :disabled="(collaborationOpen&&collaborationRevision===null) || !compileEnabled || compiling || saving || switchingFile || navigating || uploadBusy || snapshotMutating || !project || hasActiveCompile || aiRepairActive || aiApplying" @click="compileNow">{{ compiling ? '提交中...' : hasActiveCompile ? '编译中' : fastPreviewEnabled?'完整编译':'编译' }}</PButton>
           </div>
         </div>
         <p v-if="collaborationOpen&&compileEnabled" class="papers-workspace__stale" role="status">{{collaborationRevision!==null?'编译已确认的项目版本 '+collaborationRevision+'，不会包含尚未提交的修改。':'等待当前协作修改确认后可编译。'}} 协作期间暂不开放自动编译及源码定位。</p>
+        <p v-if="previewJob?.compile_mode==='fast'" class="papers-workspace__stale" role="status">快速预览 · 仅一轮 TeX，参考文献、目录和交叉引用可能不完整。正式 PDF 请使用完整编译。</p>
         <p v-if="syncMessage" class="papers-workspace__sync-message" role="status">{{ syncMessage }}</p>
         <p v-if="recommendedUnavailable&&!collaborationOpen" class="papers-workspace__stale" role="status">源码建议使用 {{ compilerLabel(recommendedCompiler) }}，当前编译环境尚未开放此编译器；可继续编辑源码。</p>
         <p v-if="compileError" class="papers-workspace__error" role="alert">{{ compileError }}</p>
@@ -265,6 +267,7 @@
           :project-id="projectId"
           :job-id="previewJob.id"
           :revision="previewJob.source_revision"
+          :preview-only="previewJob.compile_mode==='fast'"
           @pdf-position="jumpFromPDF"
           @displayed-job="displayedPDFJob = $event"
           @page-count="submissionPDF = $event"
@@ -1021,6 +1024,7 @@ async function jumpOutline(item:OutlineRow){
 const newFilePath = ref('')
 const saveStatus = ref('尚未打开文件')
 const compileEnabled = ref(false)
+const fastPreviewEnabled=ref(false)
 const compilerOptions=ref<PaperCompiler[]>(['pdflatex'])
 const selectedCompiler=ref<PaperCompiler>('pdflatex')
 const recommendedCompiler=ref<PaperCompiler|undefined>(undefined)
@@ -1042,7 +1046,7 @@ async function loadSharedPreview(){
  try{
   const job=await getPaperSharedPreview(pid)
   if(!valid())return
-  previewJob.value=job?.project_id===pid&&job.status==='succeeded'&&job.pdf_available?job:null
+  previewJob.value=job?.project_id===pid&&job.status==='succeeded'&&job.pdf_available&&job.compile_mode!=='fast'?job:null
   pdfEnabled.value=!!previewJob.value
  }catch{
   if(valid()){previewJob.value=null;pdfEnabled.value=false;sharedPreviewError.value='暂时无法读取共享 PDF，请检查项目权限后刷新。'}
@@ -1279,10 +1283,10 @@ function resizeMove(e:PointerEvent){
 function endResize(){dragging=false}
 const needsAuto=computed(()=>needsAutomaticCompile({
  dirty:activeFile.value?.kind==='text'&&draft.value!==activeFile.value.content,
- projectId:projectId.value,revision:project.value?.head_revision,compiler:selectedCompiler.value,
+ projectId:projectId.value,revision:project.value?.head_revision,compiler:selectedCompiler.value,mode:fastPreviewEnabled.value?'fast':'full',
  current:compileJob.value,preview:previewJob.value,attempted:autoAttempted.value
 }))
-const autoStatus=computed(()=>!autoCompile.value?'自动编译：停止输入后合并修改，至少间隔 60 秒；手动编译始终可用。':!needsAuto.value?'当前版本已编译或已尝试；如失败可手动重试。':autoWaiting.value?'已合并修改，等待自动编译。':'等待保存、当前编译任务或网络恢复。')
+const autoStatus=computed(()=>!autoCompile.value?'自动编译：停止输入后合并修改，至少间隔 60 秒；启用快速预览时自动编译使用快速模式，手动完整编译始终可用。':!needsAuto.value?'当前版本已编译或已尝试；如失败可手动重试。':autoWaiting.value?'已合并修改，等待自动编译。':'等待保存、当前编译任务或网络恢复。')
 function clearAuto(){if(autoTimer)clearTimeout(autoTimer);autoTimer=null;autoDue=null;autoWaiting.value=false}
 function canAutoStart(){
  return !disposed&&autoCompile.value&&needsAuto.value&&compileEnabled.value&&ownerAccess.value&&!collaborationOpen.value&&!recommendedUnavailable.value&&!aiRepairActive.value&&!aiApplying.value&&!hasActiveCompile.value&&!compiling.value&&!switchingFile.value&&!navigating.value&&!uploadBusy.value&&!snapshotMutating.value&&!memberMutating.value&&!saving.value&&!saveError.value&&!loading.value&&navigator.onLine!==false&&document.visibilityState!=='hidden'
@@ -1325,7 +1329,7 @@ let fileSerial = 0
 let disposed = false
 let pollSerial=0
 let historySerial=0
-let pendingSubmission:{projectId:string;revision:number;compiler:PaperCompiler;key:string;automatic?:boolean}|null=null
+let pendingSubmission:{projectId:string;revision:number;compiler:PaperCompiler;key:string;automatic?:boolean;mode?:'full'|'fast'}|null=null
 
 async function loadProject() {
   completionIndex.clear()
@@ -1355,6 +1359,7 @@ async function loadProject() {
     compileEnabled.value = ownerAccess.value && capability?.enabled === true
     pdfEnabled.value = compileEnabled.value && capability?.pdf_available === true
     serverAutoCompile.value=compileEnabled.value&&capability?.automatic_compile===true
+    fastPreviewEnabled.value=compileEnabled.value&&capability?.fast_preview===true
     compilerOptions.value=['pdflatex']
     if(compileEnabled.value&&capability.compilers?.includes('xelatex'))compilerOptions.value.push('xelatex')
     if(compileEnabled.value&&capability.compilers?.includes('lualatex'))compilerOptions.value.push('lualatex')
@@ -1581,11 +1586,12 @@ async function refreshCompileStatus() {
 }
 
 async function compileNow(){if(aiRepairActive.value||aiApplying.value)return;return submitCompile()}
+async function compileFast(){if(!fastPreviewEnabled.value||aiRepairActive.value||aiApplying.value)return;return submitCompile(undefined,false,'fast')}
 async function compileForAI(revision:number,compiler:PaperCompiler):Promise<PaperCompileJob|null>{
  if(!aiRepairActive.value||toolMode.value!=='ai'||collaborationOpen.value||project.value?.head_revision!==revision||selectedCompiler.value!==compiler||draft.value!==activeFile.value?.content||saving.value||savePromise||saveError.value||!activeFile.value)return null
  return await submitCompile({revision,compiler})??null
 }
-async function submitCompile(expected?:{revision:number;compiler:PaperCompiler},automatic=false):Promise<PaperCompileJob|undefined> {
+async function submitCompile(expected?:{revision:number;compiler:PaperCompiler},automatic=false,requestedMode:'full'|'fast'='full'):Promise<PaperCompileJob|undefined> {
   if (!compileEnabled.value || !ownerAccess.value || compiling.value || snapshotMutating.value || hasActiveCompile.value || !project.value || switchingFile.value || navigating.value || uploadBusy.value || disposed) return
   const collaborating=collaborationOpen.value
   if(collaborating&&currentCollaborationRevision()===null)return
@@ -1602,18 +1608,21 @@ async function submitCompile(expected?:{revision:number;compiler:PaperCompiler},
     }
     const revision=collaborating?currentCollaborationRevision():project.value?.head_revision
     if(disposed||requestedProjectId!==projectId.value||owner!==accountId.value||collaborating!==collaborationOpen.value||!revision)return
+    const mode=expected?'full':automatic&&fastPreviewEnabled.value?'fast':requestedMode
+    if(mode==='fast'&&!fastPreviewEnabled.value)return
     if(automatic){
       if(!autoCompile.value||collaborating||aiRepairActive.value||aiApplying.value||document.visibilityState==='hidden'||navigator.onLine===false||!needsAuto.value)return
-      autoAttempted.value=compileInputIdentity(revision,selectedCompiler.value)
+      autoAttempted.value=compileInputIdentity(revision,selectedCompiler.value,mode)
     }
     lastAutoCompile=Date.now()
     const useServerAuto=automatic&&serverAutoCompile.value
     if(expected&&(!aiRepairActive.value||toolMode.value!=='ai'||revision!==expected.revision||selectedCompiler.value!==expected.compiler||draft.value!==activeFile.value?.content||collaborationOpen.value))return
-    if(!pendingSubmission||pendingSubmission.projectId!==requestedProjectId||pendingSubmission.revision!==revision||pendingSubmission.compiler!==selectedCompiler.value||Boolean(pendingSubmission.automatic)!==useServerAuto){
-      pendingSubmission={projectId:requestedProjectId,revision,compiler:selectedCompiler.value,automatic:useServerAuto,key:globalThis.crypto?.randomUUID?.()??('compile-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))}
+    if(!pendingSubmission||pendingSubmission.projectId!==requestedProjectId||pendingSubmission.revision!==revision||pendingSubmission.compiler!==selectedCompiler.value||Boolean(pendingSubmission.automatic)!==useServerAuto||(pendingSubmission.mode||'full')!==mode){
+      pendingSubmission={projectId:requestedProjectId,revision,compiler:selectedCompiler.value,automatic:useServerAuto,mode,key:globalThis.crypto?.randomUUID?.()??('compile-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))}
     }
-    const job=await (useServerAuto?submitPaperCompile(requestedProjectId,revision,pendingSubmission.key,pendingSubmission.compiler,true):pendingSubmission.compiler==='pdflatex'?submitPaperCompile(requestedProjectId,revision,pendingSubmission.key):submitPaperCompile(requestedProjectId,revision,pendingSubmission.key,pendingSubmission.compiler))
+    const job=await (mode==='fast'?submitPaperCompile(requestedProjectId,revision,pendingSubmission.key,pendingSubmission.compiler,useServerAuto,'fast'):useServerAuto?submitPaperCompile(requestedProjectId,revision,pendingSubmission.key,pendingSubmission.compiler,true):pendingSubmission.compiler==='pdflatex'?submitPaperCompile(requestedProjectId,revision,pendingSubmission.key):submitPaperCompile(requestedProjectId,revision,pendingSubmission.key,pendingSubmission.compiler))
     if(disposed||requestedProjectId!==projectId.value||owner!==accountId.value)return
+    if((job.compile_mode||'full')!==mode)throw Error('Unexpected compile mode')
     pendingSubmission=null
     compileJob.value = job
     scheduleCompilePoll()
@@ -1821,6 +1830,7 @@ watch(projectId, () => {
   displayedPDFJob.value='';sourceMap.value=null;mapJob.value='';mapAbort?.abort();mapSerial++;syncMessage.value=''
   resetAutoScope()
   compileEnabled.value = false
+  fastPreviewEnabled.value=false
   selectedCompiler.value='pdflatex';compilerOptions.value=['pdflatex'];compilerChangedByUser=false;recommendedCompiler.value=undefined
   pdfEnabled.value = false
   compileError.value = ''

@@ -74,12 +74,14 @@ export const savePaperFile = (projectId: string, fileId: string, content: string
 export const getPaperSharedPreview=(pid:string)=>papersRequest<PaperCompileJob|null>('/projects/'+encodeURIComponent(pid)+'/shared-preview')
 
 export type PaperCompiler = 'pdflatex' | 'lualatex' | 'xelatex'
+export type PaperCompileMode = 'full' | 'fast'
 
 export interface PaperCompileCapability {
   enabled: boolean
   pdf_available: boolean
   compilers?: PaperCompiler[]
   automatic_compile?: boolean
+  fast_preview?: boolean
 }
 
 export type PaperCompileStatus =
@@ -97,6 +99,7 @@ export interface PaperCompileJob {
   project_id: string
   source_revision: number
   compiler?: PaperCompiler
+  compile_mode?: PaperCompileMode
   status: PaperCompileStatus
   attempts: number
   max_attempts: number
@@ -118,14 +121,15 @@ export const getPaperCompileCapability = (projectId: string) =>
   )
 
 export const listPaperCompileJobs = (projectId: string) =>
-  papersRequest<PaperCompileJob[]>(compilePrefix(projectId))
+  papersRequest<PaperCompileJob[]>(compilePrefix(projectId)+'?include_preview=true')
 
-export const submitPaperCompile = (projectId: string, baseRevision: number, idempotencyKey: string, compiler: PaperCompiler = 'pdflatex', automatic = false) =>
+export const submitPaperCompile = (projectId: string, baseRevision: number, idempotencyKey: string, compiler: PaperCompiler = 'pdflatex', automatic = false, mode:PaperCompileMode = 'full') =>
   papersRequest<PaperCompileJob>(compilePrefix(projectId), 'POST', {
     base_revision: baseRevision,
     idempotency_key: idempotencyKey,
     compiler,
     ...(automatic?{automatic:true}:{}),
+    ...(mode==='fast'?{compile_mode:mode}:{}),
   })
 
 export const getPaperCompileJob = (projectId: string, jobId: string) =>

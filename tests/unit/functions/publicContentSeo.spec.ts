@@ -21,6 +21,34 @@ function json(data: unknown, status = 200) {
 }
 
 describe("public content SEO", () => {
+	it("does not publish unavailable Discogs covers as song or album artwork", async () => {
+		const id = "01a10b46-acd6-7096-acc3-2918aa322eef";
+		const blocked = "https://i.discogs.com/restricted.jpeg";
+		const owned = "https://assets.atoman.org/music/verified-cover.jpg";
+		for (const path of ["/music/song/" + id, "/music/album/" + id, "/music/artist/" + id]) {
+			const makeFetcher = (direct: string, albumCover: string) => vi.fn(async () => json({ data:
+				path.includes("/song/") ? {
+					song: { id, title: "Verified song", lifecycle_status: "active", cover_url: direct,
+						album: { id, title: "Album", cover_url: albumCover } },
+				} : { id, title: "Verified album", name: "Verified artist",
+					cover_url: direct, image_url: direct, lifecycle_status: "active" },
+			})) as unknown as typeof fetch;
+			const lookup = await resolvePublicContentSeo(path, undefined, "https://www.atoman.org", makeFetcher(blocked, blocked));
+			expect(lookup.content).toBeDefined();
+			expect(lookup.content?.imageUrl).toBeUndefined();
+			expect(lookup.content?.structuredData.image).toBeUndefined();
+			const html = buildPublicContentHtml(shell, lookup.content!);
+			expect(html).not.toContain("i.discogs.com");
+			expect(html).not.toContain("<img ");
+			expect(html).toContain('property="og:image" content="https://www.atoman.org/atoman-share.png"');
+			const recovered = await resolvePublicContentSeo(path, undefined, "https://www.atoman.org",
+				makeFetcher(path.includes("/song/") ? blocked : owned, owned));
+			expect(recovered.content?.imageUrl).toBe(owned);
+			expect(recovered.content?.structuredData.image).toBe(owned);
+			expect(buildPublicContentHtml(shell, recovered.content!)).toContain('<img src="' + owned + '"');
+		}
+	});
+
 	it("replaces placeholder artist biographies with verified public album facts", async () => {
 		const artistId = "01a06793-193c-796e-8b97-b1ee8de3a825";
 		const albumId = "01a07774-5cb4-7c6f-b5df-841db6db86a2";
@@ -154,6 +182,48 @@ describe("public content SEO", () => {
 		expect(html).toContain('src="https://assets.atoman.org/video.mp4"');
 		expect(html).toContain('poster="https://assets.atoman.org/video-cover.jpg"');
 		expect(html).not.toContain("portal-prerender");
+	});
+
+	it("distinguishes same-name albums, recordings, and track versions using actual metadata", async () => {
+		const common = { title: "Intro", lifecycle_status: "active" };
+		const artists = [{ name: "示例音乐人" }];
+		const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+			const path = new URL(String(input)).pathname;
+			if (path.includes("/albums/")) return json({ data: { ...common, id: "album-1", artists } });
+			const id = path.split("/").pop();
+			const secondAlbum = id === "song-3";
+			return json({ data: { song: { ...common, id, album: { title: secondAlbum ? "其他专辑" : "Intro" },
+				track_number: id === "song-2" ? 18 : 1, disc_number: id === "song-2" ? 2 : 1 }, artists } });
+		}) as unknown as typeof fetch;
+		const paths = ["/music/album/album-1", "/music/song/song-1", "/music/song/song-2", "/music/song/song-3"];
+		const results = await Promise.all(paths.map(path => resolvePublicContentSeo(path, undefined, "https://www.atoman.org", fetcher)));
+		const titles = results.map(result => result.content?.title);
+		expect(new Set(titles).size).toBe(4);
+		expect(titles[0]).toContain("| 专辑 | Atoman");
+		expect(titles[1]).toContain("| 歌曲 |");
+		expect(titles[2]).toContain("第 2 碟，第 18 首");
+		expect(titles[3]).toContain("《其他专辑》");
+		for (const [index, result] of results.entries()) {
+			expect(result.content?.path).toBe(paths[index]);
+			expect(result.content?.structuredData.name).toBe("Intro");
+			expect(buildPublicContentHtml(shell, result.content!)).toContain(`https://www.atoman.org${paths[index]}`);
+		}
+	});
+
+	it("distinguishes reused artist and album descriptions while preserving authored copy", async () => {
+		const description = "真实的作品资料。";
+		const fetcher = vi.fn(async (input: RequestInfo | URL) => String(input).includes("/artists/")
+			? json({ data: { id: "artist-1", name: "示例音乐人", bio: description } })
+			: json({ data: { id: "album-1", title: "示例专辑", description, artists: [{ name: "示例音乐人" }],
+				release_date: "2020-01-01", release_date_precision: "day", songs: [{ id: "song-1", title: "歌曲" }] } })) as unknown as typeof fetch;
+		const artist = await resolvePublicContentSeo("/music/artist/artist-1", undefined, "https://www.atoman.org", fetcher);
+		const album = await resolvePublicContentSeo("/music/album/album-1", undefined, "https://www.atoman.org", fetcher);
+		expect(artist.content?.description).not.toBe(album.content?.description);
+		expect(artist.content?.description).toContain("示例音乐人｜音乐人档案");
+		expect(album.content?.description).toContain("专辑《示例专辑》");
+		expect(album.content?.description).toContain("已收录 1 首曲目");
+		expect(artist.content?.bodyText).toBe(description);
+		expect(album.content?.bodyText).toBe(description);
 	});
 
 	it("adds verified recording facts but rejects impossible release years", async () => {
@@ -367,6 +437,62 @@ describe("public content SEO", () => {
 		expect(unknownPrecision.structuredData.datePublished).toBeUndefined();
 	});
 
+	it("replaces placeholder debate summaries with verified counts without inventing arguments", async () => {
+		const fetcher = vi.fn(async () => json({ data: { id: "debate-1", title: "公开辩题", description: "暂略", content: "暂略", created_at: "2026-07-21T12:00:00Z", stats: { claim_count: 0, active_evidence_count: 0, rebuttal_count: 0 } } })) as unknown as typeof fetch;
+		const result = await resolvePublicContentSeo("/debate/debate-1", undefined, "https://www.atoman.org", fetcher);
+		expect(result.content?.description).toContain("尚未提供辩题背景说明");
+		expect(result.content?.bodyText).toContain("论点 0 条");
+		expect(result.content?.bodyText).not.toContain("暂略");
+	});
+
+	it("renders real video facts, retains authored descriptions and excludes unrelated or private collection entries", async () => {
+		const collection = { id: "01a02565-0cc8-7ba7-93e0-c4b698b30974", name: "真实合集" };
+		const video = { id: "01a02565-0cc9-7ba7-93e0-c4b698b30974", title: "公开视频", visibility: "public", status: "published", description: "实际简介", duration_sec: 214, created_at: "2026-08-12T10:00:00Z", channel: { name: "真实频道" }, collections: [collection, { id: "private-1", name: "私密合集", visibility: "private" }] };
+		const unrelated = { ...video, id: "01a02565-0cca-7ba7-93e0-c4b698b30974", title: "无关视频", collections: [] };
+		const hidden = { ...video, id: "01a02565-0ccb-7ba7-93e0-c4b698b30974", title: "私密视频", visibility: "private" };
+		const fetcher = vi.fn(async (url: string) => url.includes("collection_id=") ? json({ data: [video, video, unrelated, hidden] }) : json({ data: video })) as unknown as typeof fetch;
+		const result = await resolvePublicContentSeo("/videos/watch/" + video.id, undefined, "https://www.atoman.org", fetcher);
+		expect(result.content?.description).toContain("实际简介");
+		expect(result.content?.description).toContain("真实频道");
+		expect(result.content?.bodyText).toContain("时长 3 分 34 秒");
+		expect(result.content?.bodyText).toContain("2026 年 8 月 12 日");
+		expect(result.content?.bodyText).not.toContain("私密合集");
+		const group = await resolvePublicContentSeo("/videos/collections/" + collection.id, undefined, "https://www.atoman.org", fetcher);
+		expect(group.content?.description).toContain("当前展示 1 个公开视频");
+		expect(group.content?.bodyText).toContain("公开视频");
+		expect(group.content?.bodyText).not.toMatch(/无关视频|私密视频/);
+		expect(group.content?.relatedLinks).toHaveLength(1);
+	});
+
+	it("links video members to their public collections and collections back to their members", async () => {
+		const id = "01a02565-0cc8-7ba7-93e0-c4b698b30974";
+		const other = { id: "other-collection", name: "另一个合集" };
+		const collection = { id, name: "公开合集" };
+		const video = { id: "01a02565-0cc9-7ba7-93e0-c4b698b30974", title: "视频作品", visibility: "public", status: "published",
+			collection: other, collections: [collection, { id: "private-collection", name: "私密", visibility: "private" }] };
+		const fetcher = vi.fn(async (url: string) =>
+			url.includes("collection_id=") ? json({ data: [video] }) : json({ data: video })) as unknown as typeof fetch;
+		const detail = await resolvePublicContentSeo("/videos/watch/01a02565-0cc9-7ba7-93e0-c4b698b30974", undefined, "https://www.atoman.org", fetcher);
+		const detailHtml = buildPublicContentHtml(shell, detail.content!);
+		expect(detailHtml).toContain('href="/videos/collections/' + id + '"');
+		expect(detailHtml).toContain("所属合集");
+		expect(detailHtml).not.toContain("private-collection");
+		const collectionPage = await resolvePublicContentSeo("/videos/collections/" + id, undefined, "https://www.atoman.org", fetcher);
+		expect(collectionPage.content?.title).toContain("公开合集");
+		expect(collectionPage.content?.title).not.toContain("另一个合集");
+		const collectionHtml = buildPublicContentHtml(shell, collectionPage.content!);
+		expect(collectionHtml).toContain('href="/videos/watch/01a02565-0cc9-7ba7-93e0-c4b698b30974"');
+		expect(collectionHtml).toContain("合集视频");
+		expect(collectionPage.content?.structuredData).toMatchObject({
+			"@type": "CollectionPage",
+			mainEntity: { "@type": "ItemList", numberOfItems: 1, itemListElement: [
+				{ "@type": "ListItem", position: 1, name: "视频作品", url: "https://www.atoman.org/videos/watch/01a02565-0cc9-7ba7-93e0-c4b698b30974" },
+			] },
+		});
+		expect(collectionHtml).not.toContain('"@type":"VideoObject"');
+		expect(collectionPage.content?.structuredData).not.toHaveProperty("hasPart");
+	});
+
 	it("marks aggregated feed item pages as noindex without a homepage canonical", () => {
 		const html = buildAggregatedContentHtml(shell);
 
@@ -382,6 +508,41 @@ describe("public content SEO", () => {
 			expect(result).toEqual({ matched: false });
 		}
 		expect(fetcher).not.toHaveBeenCalled();
+	});
+
+	it("uses the actual active target ID as canonical and redirects merged song aliases", async () => {
+		const alias = "01a07774-5cc5-7963-8c45-0d7001d962da";
+		const target = "01a01037-7a14-786d-8c05-c2f3fb559ce5";
+		const origin = "https://www.atoman.org";
+		const sourcePath = "/music/song/" + alias;
+		const targetPath = "/music/song/" + target;
+		const responseData = (id: string, lifecycle_status = "active") => json({ data: { song: { id, title: "Example", lifecycle_status }, artists: [] } });
+		const fetcher = vi.fn(async () => responseData(target)) as unknown as typeof fetch;
+		const lookup = await resolvePublicContentSeo(sourcePath, undefined, origin, fetcher);
+		expect(lookup.content?.path).toBe(targetPath);
+		expect(buildPublicContentHtml(shell, lookup.content!)).toContain(`rel="canonical" href="${origin}${targetPath}"`);
+		const run = (path: string, fetch: () => Promise<Response>, method = "GET") => pageMiddleware({
+			request: new Request(origin + path, { method }),
+			env: { SEO_ORIGIN: { fetch } },
+			next: async () => new Response(shell, { headers: { "content-type": "text/html" } }),
+		});
+		for (const method of ["GET", "HEAD"]) {
+			const response = await run(sourcePath, async () => responseData(target), method);
+			expect(response.status).toBe(301);
+			expect(response.headers.get("location")).toBe(origin + targetPath);
+			expect(response.headers.get("cache-control")).toBe("no-store");
+		}
+		const current = await run(targetPath, async () => responseData(target));
+		expect(current.status).toBe(200);
+		expect(current.headers.get("location")).toBeNull();
+		const invalid = await run(sourcePath, async () => responseData("https://evil.example/"));
+		expect(invalid.headers.get("location")).toBeNull();
+		const draft = await run(sourcePath, async () => responseData(target, "draft"));
+		expect(draft.status).toBe(404);
+		expect(draft.headers.get("location")).toBeNull();
+		const unavailable = await run(sourcePath, async () => json({ error: "unavailable" }, 503));
+		expect(unavailable.status).toBe(503);
+		expect(unavailable.headers.get("location")).toBeNull();
 	});
 
 	it("returns a 404 for a matched but unavailable detail route", async () => {
@@ -411,6 +572,24 @@ describe("public content SEO", () => {
 		expect(response.headers.get("cache-control")).toBe("no-store");
 	});
 
+	it("treats HTML or malformed JSON errors from the origin as retryable rather than missing content", async () => {
+		const request = new Request("https://www.atoman.org/music/song/01a01fed-ab42-7698-a02a-7ac4f3257f62");
+		for (const failure of [
+			() => new Response("<html>Temporary proxy error</html>", { status: 404, headers: { "content-type": "text/html" } }),
+			() => new Response("<html>Temporary proxy error</html>", { status: 404, headers: { "content-type": "application/json" } }),
+			() => new Response("Proxy bad request", { status: 400, headers: { "content-type": "text/plain" } }),
+		]) {
+			const response = await pageMiddleware({
+				request,
+				env: { SEO_ORIGIN: { fetch: async () => failure() } },
+				next: async () => new Response(shell, { headers: { "content-type": "text/html" } }),
+			});
+			expect(response.status).toBe(503);
+			expect(response.headers.get("retry-after")).toBe("60");
+			expect(response.headers.get("x-robots-tag")).toBeNull();
+		}
+	});
+
 	it("does not noindex a valid route when its SEO source fails temporarily", async () => {
 		const fetcher = vi.fn(async () =>
 			json({ error: "unavailable" }, 503),
@@ -426,6 +605,46 @@ describe("public content SEO", () => {
 		const html = buildUnresolvedPublicContentHtml(shell);
 		expect(html).not.toContain('name="robots"');
 		expect(html).not.toContain('rel="canonical"');
+	});
+
+	it("returns retryable 503 for a failed public detail lookup, never a generic indexable 200", async () => {
+		const ids = [
+			"01a10b46-ceed-7373-8614-31aeae023292",
+			"01a10b46-c677-7ba4-a5c2-c31806588ab5",
+			"01a10b43-3418-7339-89de-c18c288943a9",
+		];
+		for (const id of ids) {
+			const request = new Request("https://www.atoman.org/music/song/" + id);
+			const next = async () => new Response(shell, {
+				headers: { "content-type": "text/html", "cache-control": "public, max-age=60" },
+			});
+			for (const fail of [
+				async () => json({ error: "temporarily unavailable" }, 503),
+				async () => { throw new Error("upstream timeout"); },
+			]) {
+				const response = await pageMiddleware({
+					request,
+					env: { SEO_ORIGIN: { fetch: fail } },
+					next,
+				});
+				expect(response.status).toBe(503);
+				expect(response.headers.get("cache-control")).toBe("no-store");
+				expect(response.headers.get("retry-after")).toBe("60");
+				expect(response.headers.get("x-robots-tag")).toBeNull();
+				expect(await response.text()).not.toContain('rel="canonical"');
+			}
+			const recovered = await pageMiddleware({
+				request,
+				env: { SEO_ORIGIN: { fetch: async () => json({ data: {
+					song: { id, title: "Recovered song", lifecycle_status: "active" },
+					artists: [{ name: "Artist" }],
+				} }) } },
+				next,
+			});
+			expect(recovered.status).toBe(200);
+			expect(recovered.headers.get("retry-after")).toBeNull();
+			expect(await recovered.text()).toContain('rel="canonical" href="https://www.atoman.org/music/song/' + id + '"');
+		}
 	});
 
 	it("marks feed item pages as aggregate content through the Pages middleware", async () => {

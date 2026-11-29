@@ -42,6 +42,7 @@ export function buildBaseAppRoutes(extraRoutes: RouteRecordRaw[] = []): RouteRec
     ...scopedModuleRoutes('timeline'),
     ...scopedModuleRoutes('blog'),
     ...scopedModuleRoutes('books'),
+    ...scopedModuleRoutes('papers'),
     ...scopedModuleRoutes('podcast'),
     ...scopedModuleRoutes('video'),
     ...extraRoutes,
@@ -89,15 +90,6 @@ export function buildBaseAppRoutes(extraRoutes: RouteRecordRaw[] = []): RouteRec
     { path: '/inbox', component: () => import('@/views/feed/InboxPage.vue'), meta: { requiresAuth: true } },
     { path: '/messages', component: () => import('@/views/messages/MessagesWorkspaceView.vue'), meta: { requiresAuth: true } },
     { path: '/mail', component: () => import('@/views/mail/MailWorkspaceView.vue'), meta: { requiresAuth: true } },
-    {
-      path: '/books/read/:assetId',
-      component: () => import('@/views/books/BookReaderView.vue'),
-      meta: { requiresAuth: true },
-    },
-    {
-      path: '/books/public-read/:assetId',
-      component: () => import('@/components/books/BookPublicReaderView.vue'),
-    },
     {
       path: '/books/annotations',
       component: () => import('@/views/books/BookNotesView.vue'),

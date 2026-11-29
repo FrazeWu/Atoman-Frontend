@@ -1,3 +1,5 @@
+import { selectPublicMusicSeoArtwork } from "../../src/utils/musicArtwork";
+import { publicVideoCollections } from "../../src/utils/publicVideoCollections";
 import {
 	injectSeoFallbackHtml,
 	resolveApiBase,
@@ -63,7 +65,7 @@ function normalizedPlainText(value: unknown): string {
 
 function plainText(value: unknown, fallback: string): string {
 	const normalized = normalizedPlainText(value);
-	if (!normalized || /^(?:暂无|暂无内容|暂无资料|暂无信息|暂无介绍|暂无数据|未填写|待补充|无|n\/a|none|null|not available|--?)$/i.test(normalized)) return fallback;
+	if (!normalized || /^(?:暂无|暂无内容|暂无资料|暂无信息|暂无介绍|暂无数据|暂略|略|待完善|未填写|待补充|无|n\/a|none|null|not available|--?)$/i.test(normalized)) return fallback;
 	return normalized.length > 160 ? `${normalized.slice(0, 157)}...` : normalized;
 }
 
@@ -71,7 +73,7 @@ function fullBodyText(value: unknown, fallback: string): string {
 	const normalized = normalizedPlainText(value);
 	// The full authored summary is useful to crawlers; do not truncate it to
 	// the 160-character meta-snippet limit. Bound very large content separately.
-	return normalized && !/^(?:暂无|暂无内容|暂无资料|暂无信息|暂无介绍|暂无数据|未填写|待补充|无|n\/a|none|null|not available|--?)$/i.test(normalized) ? normalized.slice(0, 4000) : fallback;
+	return normalized && !/^(?:暂无|暂无内容|暂无资料|暂无信息|暂无介绍|暂无数据|暂略|略|待完善|未填写|待补充|无|n\/a|none|null|not available|--?)$/i.test(normalized) ? normalized.slice(0, 4000) : fallback;
 }
 
 function safeReleaseDate(value: unknown, precision: unknown): { raw?: string; label?: string; published?: string } {
@@ -140,7 +142,15 @@ async function getJson(url: string, fetcher: Fetcher): Promise<JsonValue> {
 		},
 		signal: typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(7000) : undefined,
 	});
-	if (response.status === 404 || response.status === 400) return null;
+	// A genuine catalogue miss is a JSON API response. An HTML/proxy error
+	// must not cause an otherwise public page to be de-indexed.
+	if (response.status === 404 || response.status === 400) {
+		if (!/\b(?:application\/json|application\/[\w.+-]+\+json)\b/i.test(response.headers.get("content-type") || "")) {
+			throw new Error("Non-JSON public SEO error");
+		}
+		await response.json();
+		return null;
+	}
 	if (!response.ok)
 		throw new Error(`Public SEO source returned ${response.status}`);
 	return unwrap(parseJsonValue(await response.json()));
@@ -351,7 +361,10 @@ async function loadArtist(apiBase: string, id: string, fetcher: Fetcher) {
 		  " 张专辑" + (albumExamples ? "，包括 " + albumExamples : "") +
 		  "；可以进入专辑页面浏览已收录的曲目与作品资料。"
 		: "在 Atoman 查看 " + name + " 的音乐人档案。当前没有可公开展示的关联专辑，可以通过音乐人和歌曲目录继续浏览其他已收录作品。";
-	const description = plainText(artist.bio, factualFallback);
+	const authoredBio = plainText(artist.bio, "");
+	const description = authoredBio
+		? plainText(`${name}｜音乐人档案：${authoredBio}`, factualFallback)
+		: plainText("", factualFallback);
 	return content(
 		`/music/artist/${encodeURIComponent(id)}`,
 		`${name} | 音乐档案 | Atoman`,
@@ -360,9 +373,9 @@ async function loadArtist(apiBase: string, id: string, fetcher: Fetcher) {
 			"@type": artist.artist_form === "person" ? "Person" : "MusicGroup",
 			name,
 			description,
-			image: text(artist.image_url) || undefined,
+			image: selectPublicMusicSeoArtwork(artist.image_url),
 		},
-		text(artist.image_url) || undefined,
+		selectPublicMusicSeoArtwork(artist.image_url),
 		date(artist.updated_at),
 		relatedLinks,
 		fullBodyText(artist.bio, factualFallback),
@@ -392,20 +405,28 @@ async function loadAlbum(apiBase: string, id: string, fetcher: Fetcher) {
 		released.label ? `发行时间：${released.label}` : "",
 		tracks.length ? `已收录 ${tracks.length} 首曲目` : "",
 	].filter(Boolean).join("；") + "。";
-	const description = plainText(album.description, factualFallback);
+	const authoredDescription = plainText(album.description, "");
+	const albumIdentity = `专辑《${title}》${artists.length ? `（${artists.join("、")}）` : ""}`;
+	const shortDescriptionFacts = [
+		released.label ? `发行时间：${released.label}` : "",
+		tracks.length ? `已收录 ${tracks.length} 首曲目` : "",
+	].filter(Boolean).join("；");
+	const description = authoredDescription
+		? plainText(`${albumIdentity}：${authoredDescription}${authoredDescription.length < 30 && shortDescriptionFacts ? ` ${shortDescriptionFacts}。` : ""}`, factualFallback)
+		: plainText("", factualFallback);
 	const facts = [
 		released.label ? { name: "发行时间", value: released.label } : undefined,
 		tracks.length ? { name: "已收录曲目", value: `${tracks.length} 首` } : undefined,
 	].filter((item): item is { name: string; value: string } => Boolean(item));
 	return content(
 		`/music/album/${encodeURIComponent(id)}`,
-		`《${title}》${artists.length ? ` - ${artists.join("、")}` : ""} | Atoman`,
+		`《${title}》${artists.length ? ` - ${artists.join("、")}` : ""} | 专辑 | Atoman`,
 		description,
 		{
 			"@type": "MusicAlbum",
 			name: title,
 			description,
-			image: text(album.cover_url) || undefined,
+			image: selectPublicMusicSeoArtwork(album.cover_url),
 			byArtist: array(album.artists).map(record).filter(Boolean).map((artist) => ({
 				"@type": "MusicGroup",
 				name: text(artist?.name),
@@ -414,12 +435,30 @@ async function loadAlbum(apiBase: string, id: string, fetcher: Fetcher) {
 			datePublished: released.published,
 			numTracks: tracks.length || undefined,
 		},
-		text(album.cover_url) || undefined,
+		selectPublicMusicSeoArtwork(album.cover_url),
 		date(album.updated_at),
 		relatedLinks,
 		fullBodyText(album.description, factualFallback),
 		facts,
 	);
+}
+
+const recommendedTitleMaxCharacters = 60;
+
+function songPageTitle(title: string, artists: string[], albumName: string, trackPosition: string): string {
+	const songIdentity = `《${title}》${artists.length ? ` - ${artists.join("、")}` : ""}`;
+	const albumIdentity = albumName && albumName !== title ? `《${albumName}》` : "";
+	const trackLabel = albumName ? trackPosition : "";
+	const candidates = [
+		[songIdentity, "歌曲", albumIdentity, trackLabel, "Atoman"],
+		[songIdentity, "歌曲", albumIdentity, "Atoman"],
+		[songIdentity, albumIdentity, "Atoman"],
+		[songIdentity, "Atoman"],
+		[`《${title}》`, "Atoman"],
+	].map((parts) => parts.filter(Boolean).join(" | "));
+
+	return candidates.find((candidate) => candidate.length <= recommendedTitleMaxCharacters)
+		?? candidates[candidates.length - 1];
 }
 
 async function loadSong(apiBase: string, id: string, fetcher: Fetcher) {
@@ -429,6 +468,10 @@ async function loadSong(apiBase: string, id: string, fetcher: Fetcher) {
 	const song = record(detail?.song);
 	if (!song || !text(song.id) || !text(song.title) ||
 		(text(song.lifecycle_status) && text(song.lifecycle_status) !== "active")) return undefined;
+	// The public detail API resolves merged song IDs to a visible active target.
+	// A canonical URL must identify that target, not the historical request.
+	const returnedId = text(song.id);
+	const canonicalId = uuidPattern.test(id) && uuidPattern.test(returnedId) ? returnedId.toLowerCase() : id;
 	const title = text(song.title);
 	const artists = names(detail?.artists);
 	const album = record(song.album);
@@ -461,7 +504,7 @@ async function loadSong(apiBase: string, id: string, fetcher: Fetcher) {
 		lifecycle_status: text(song.lifecycle_status),
 		status: text(song.status),
 		entry_status: text(song.entry_status),
-	}) ? getSongEditorialNote(id, title, text(album?.id) || text(song.album_id)) : undefined;
+	}) ? getSongEditorialNote(canonicalId, title, text(album?.id) || text(song.album_id)) : undefined;
 	const description = plainText(song.description, editorialNote?.text || factualFallback);
 	const relatedLinks = ([
 		{ record: record(detail?.previous), prefix: "上一首" },
@@ -473,14 +516,14 @@ async function loadSong(apiBase: string, id: string, fetcher: Fetcher) {
 			? [{ href, label: `${prefix}：${label}` }] : [];
 	});
 	return content(
-		`/music/song/${encodeURIComponent(id)}`,
-		`《${title}》${artists.length ? ` - ${artists.join("、")}` : ""} | Atoman`,
+		`/music/song/${encodeURIComponent(canonicalId)}`,
+		songPageTitle(title, artists, albumName, trackPosition),
 		description,
 		{
 			"@type": "MusicRecording",
 			name: title,
 			description,
-			image: text(song.cover_url) || text(album?.cover_url) || undefined,
+			image: selectPublicMusicSeoArtwork(song.cover_url, album?.cover_url),
 			byArtist: array(detail?.artists).map(record).filter(Boolean).map((artist) => ({
 				"@type": "MusicGroup",
 				name: text(artist?.name),
@@ -492,7 +535,7 @@ async function loadSong(apiBase: string, id: string, fetcher: Fetcher) {
 				? { "@type": "MusicAlbum", name: albumName, url: musicEntityUrl("album", album?.id) }
 				: undefined,
 		},
-		text(song.cover_url) || text(album?.cover_url) || undefined,
+		selectPublicMusicSeoArtwork(song.cover_url, album?.cover_url),
 		date(song.updated_at),
 		relatedLinks,
 		fullBodyText(song.description, factualFallback),
@@ -541,10 +584,16 @@ async function loadDebate(apiBase: string, id: string, fetcher: Fetcher) {
 	);
 	if (!debate || !text(debate.id) || !text(debate.title)) return undefined;
 	const title = text(debate.title);
-	const description = plainText(
-		debate.description || debate.content,
-		`查看辩题“${title}”的观点、论证与讨论。`,
-	);
+	const authored = fullBodyText(debate.description, "") || fullBodyText(debate.content, "");
+	const created = safeReleaseDate(debate.created_at, "day").label;
+	const stats = record(debate.stats);
+	const counts = [["论点", stats?.claim_count], ["证据", stats?.active_evidence_count], ["反驳", stats?.rebuttal_count]]
+		.flatMap(([label, value]) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? [`${label} ${value} 条`] : []);
+	const factual = [`Atoman 公开辩题“${title}”`, created ? `创建于 ${created}` : "",
+		counts.length ? `当前公开讨论：${counts.join("、")}` : "",
+		!authored ? "尚未提供辩题背景说明" : ""].filter(Boolean).join("；") + "。";
+	const body = [authored, factual].filter(Boolean).join(" ");
+	const description = plainText(authored.length >= 30 ? authored : body, factual);
 	const author = record(debate.user);
 	return content(
 		`/debate/${encodeURIComponent(id)}`,
@@ -566,6 +615,8 @@ async function loadDebate(apiBase: string, id: string, fetcher: Fetcher) {
 		},
 		undefined,
 		date(debate.updated_at),
+		undefined,
+		body,
 	);
 }
 
@@ -667,11 +718,21 @@ async function loadVideo(apiBase: string, id: string, fetcher: Fetcher) {
 	)
 		return undefined;
 	const title = text(video.title);
-	const description = plainText(
-		video.description,
-		`在 Atoman 观看视频《${title}》。`,
-	);
 	const channel = record(video.channel);
+	const collections = publicVideoCollections([video]);
+	const published = safeReleaseDate(video.created_at, "day").label;
+	const seconds = typeof video.duration_sec === "number" && Number.isFinite(video.duration_sec) && video.duration_sec > 0
+		? Math.floor(video.duration_sec) : 0;
+	const facts = [text(channel?.name) ? { name: "发布频道", value: text(channel?.name) } : undefined,
+		published ? { name: "发布时间", value: published } : undefined]
+		.filter((fact): fact is {name: string; value: string} => Boolean(fact));
+	const factual = [`Atoman 公开视频《${title}》`, ...facts.map(fact => `${fact.name}：${fact.value}`),
+		seconds ? `时长 ${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒` : "",
+		collections.length ? `所属公开合集：${collections.map(entry => `《${entry.name}》`).join("、")}` : ""]
+		.filter(Boolean).join("；") + "。";
+	const authored = fullBodyText(video.description, "");
+	const body = [authored, factual].filter(Boolean).join(" ");
+	const description = plainText(authored.length >= 30 ? authored : body, factual);
 	return content(
 		`/videos/watch/${encodeURIComponent(id)}`,
 		`${title} | 视频 | Atoman`,
@@ -690,6 +751,12 @@ async function loadVideo(apiBase: string, id: string, fetcher: Fetcher) {
 		},
 		text(video.thumbnail_url) || undefined,
 		date(video.updated_at),
+		collections.map((collection) => ({
+			href: canonicalOrigin + "/videos/collections/" + encodeURIComponent(collection.id),
+			label: collection.name,
+		})),
+		body,
+		facts,
 	);
 }
 
@@ -712,16 +779,27 @@ async function loadVideoCollection(
 				video?.status === "published",
 		);
 	if (!videos.length) return undefined;
-	const collection =
-		record(videos[0].collection) ||
-		array(videos[0].collections).map(record).find(Boolean);
-	if (!collection || !text(collection.id) || !text(collection.name))
-		return undefined;
+	const collection = publicVideoCollections(videos).find((entry) => entry.id === id);
+	if (!collection) return undefined;
 	const name = text(collection.name);
-	const description = plainText(
-		collection.description,
-		`浏览视频合集“${name}”。`,
-	);
+	// A collection is a catalogue, not the primary watch page for its
+	// members. Describe the actual public links without inventing video
+	// thumbnails or upload dates required by Google's VideoObject feature.
+	const members = videos
+		.filter((video) => uuidPattern.test(text(video.id)) && text(video.title) &&
+			publicVideoCollections([video]).some((entry) => entry.id === id))
+		.slice(0, 100)
+		.map((video) => ({
+			href: canonicalOrigin + "/videos/watch/" + encodeURIComponent(text(video.id)),
+			label: text(video.title),
+		}));
+	const uniqueMembers = [...new Map(members.map(member => [member.href, member])).values()];
+	const examples = uniqueMembers.slice(0, 3).map(member => `《${member.label}》`).join("、");
+	const factual = [`Atoman 公开视频合集“${name}”`, uniqueMembers.length ? `当前展示 ${uniqueMembers.length} 个公开视频` : "",
+		examples ? `包括 ${examples}` : ""].filter(Boolean).join("；") + "。";
+	const authored = fullBodyText(collection.description, "");
+	const body = [authored, factual].filter(Boolean).join(" ");
+	const description = plainText(authored.length >= 30 ? authored : body, factual);
 	return content(
 		`/videos/collections/${encodeURIComponent(id)}`,
 		`${name} | 视频合集 | Atoman`,
@@ -730,14 +808,21 @@ async function loadVideoCollection(
 			"@type": "CollectionPage",
 			name,
 			description,
-			hasPart: videos.map((video) => ({
-				"@type": "VideoObject",
-				name: text(video.title),
-				url: `${canonicalOrigin}/videos/watch/${encodeURIComponent(text(video.id))}`,
-			})),
+			mainEntity: {
+				"@type": "ItemList",
+				numberOfItems: uniqueMembers.length,
+				itemListElement: uniqueMembers.map(({ href, label }, index) => ({
+					"@type": "ListItem",
+					position: index + 1,
+					name: label,
+					url: href,
+				})),
+			},
 		},
 		text(collection.cover_url) || text(videos[0].thumbnail_url) || undefined,
 		date(collection.updated_at),
+		uniqueMembers,
+		body,
 	);
 }
 
@@ -855,7 +940,7 @@ export function buildPublicContentHtml(html: string, item: PublicContentSeo) {
 		const candidate = text(value);
 		try {
 			const url = new URL(candidate);
-			return url.origin === canonicalOrigin && /^\/(?:music\/(?:artist|album|song)|books\/(?:work|edition))\/[a-f0-9-]{36}$/i.test(url.pathname)
+			return url.origin === canonicalOrigin && /^\/(?:music\/(?:artist|album|song)|books\/(?:work|edition)|videos\/(?:watch|collections))\/[a-f0-9-]{36}$/i.test(url.pathname)
 				? url.pathname : undefined;
 		} catch { return undefined; }
 	};
@@ -891,6 +976,8 @@ export function buildPublicContentHtml(html: string, item: PublicContentSeo) {
 		: item.path.startsWith("/books/work/") ? "出版版本"
 		: item.path.startsWith("/books/edition/") ? "所属作品"
 		: item.path.startsWith("/books/lists/") ? "书单作品"
+		: item.path.startsWith("/videos/collections/") ? "合集视频"
+		: item.path.startsWith("/videos/watch/") ? "所属合集"
 		: entity["@type"] === "MusicAlbum" ? "专辑曲目" : "相邻曲目";
 	const relatedHtml = relatedLinks.length
 		? `<nav aria-label="相关作品"><h2>${relatedHeading}</h2><ul>${relatedLinks.map((link) =>
@@ -901,7 +988,8 @@ export function buildPublicContentHtml(html: string, item: PublicContentSeo) {
 		title: structuredTitle,
 		description: item.bodyText || item.description,
 		canonical,
-		imageUrl: image,
+		// A default share image is not a genuine music cover.
+		imageUrl: item.path.startsWith("/music/") ? item.imageUrl : image,
 		mediaUrl:
 			item.structuredData["@type"] === "VideoObject"
 				? directVideoSource(item.structuredData.contentUrl)
@@ -959,6 +1047,13 @@ export function buildMissingPublicContentHtml(html: string) {
 type ListPage = {
 	items: Record<string, unknown>[];
 	hasMore: boolean;
+	complete: boolean;
+	total?: number;
+};
+
+type SitemapSourceResult = {
+	items: Record<string, unknown>[];
+	complete: boolean;
 };
 
 function list(payload: JsonValue): Record<string, unknown>[] {
@@ -970,9 +1065,15 @@ function list(payload: JsonValue): Record<string, unknown>[] {
 function listPage(payload: JsonValue): ListPage {
 	const envelope = record(payload);
 	const meta = record(envelope?.meta);
+	const raw = unwrap(payload);
+	const items = list(payload);
 	return {
-		items: list(payload),
+		items,
 		hasMore: meta?.has_more === true,
+		complete: Array.isArray(raw) && raw.length === items.length &&
+			(meta?.has_more === undefined || typeof meta.has_more === "boolean"),
+		total: typeof meta?.total === "number" && Number.isSafeInteger(meta.total) && meta.total >= 0
+			? meta.total : undefined,
 	};
 }
 
@@ -1003,21 +1104,29 @@ async function fetchList(apiBase: string, path: string, fetcher: Fetcher) {
 	const pathUrl = new URL(path, "https://seo.atoman.invalid");
 	const firstPage = await fetchListPage(apiBase, path, fetcher);
 	const items = [...firstPage.items];
-	if (!firstPage.hasMore || !pathUrl.searchParams.has("page")) return items;
+	let complete = firstPage.complete;
+	const total = firstPage.total;
+	const isComplete = () => complete && (total === undefined || items.length === total);
+	if (!firstPage.hasMore) return { items, complete: isComplete() };
+	if (!pathUrl.searchParams.has("page")) return { items, complete: false };
 
 	let page = Number(pathUrl.searchParams.get("page")) || 1;
 	for (let requestCount = 0; requestCount < 100; requestCount += 1) {
 		page += 1;
 		const nextPage = await fetchListPage(apiBase, pagePath(path, page), fetcher);
 		items.push(...nextPage.items);
-		if (!nextPage.hasMore) break;
+		complete = complete && nextPage.complete &&
+			(total === undefined || nextPage.total === undefined || nextPage.total === total);
+		if (!nextPage.hasMore) return { items, complete: isComplete() };
 	}
-	return items;
+	// Preserve discovered URLs, but never cache a pagination-truncated map.
+	return { items, complete: false };
 }
 
 async function fetchBookCollection(apiBase: string, path: string, fetcher: Fetcher) {
 	const limit = 50;
 	const items: Record<string, unknown>[] = [];
+	let complete = true;
 	for (let page = 0; page < 100; page += 1) {
 		const response = await fetcher(`${apiBase}${path}?limit=${limit}&offset=${page * limit}`, {
 			headers: {
@@ -1031,15 +1140,19 @@ async function fetchBookCollection(apiBase: string, path: string, fetcher: Fetch
 		if (!payload || !Array.isArray(payload.items)) throw new Error("Malformed book sitemap source");
 		const pageItems = array(payload.items).map(record).filter((item): item is Record<string, unknown> => Boolean(item));
 		items.push(...pageItems);
-		if (pageItems.length < limit || (typeof payload.total === "number" && items.length >= payload.total)) break;
+		complete = complete && pageItems.length === payload.items.length;
+		const total = typeof payload.total === "number" && Number.isFinite(payload.total) && payload.total >= 0
+			? payload.total : undefined;
+		if (total !== undefined && items.length >= total) return { items, complete: complete && items.length === total };
+		if (pageItems.length < limit) return { items, complete: complete && total === undefined };
 	}
-	return items;
+	return { items, complete: false };
 }
 
-export async function collectPublicSitemapItems(
+export async function collectPublicSitemapResult(
 	apiBase: string,
 	fetcher: Fetcher = fetch,
-): Promise<SitemapItem[]> {
+): Promise<{ items: SitemapItem[]; complete: boolean }> {
 	const sources = await Promise.allSettled([
 		fetchList(apiBase, "/music/artists?page=1&page_size=1000", fetcher),
 		fetchList(apiBase, "/music/albums?page=1&page_size=1000", fetcher),
@@ -1052,7 +1165,7 @@ export async function collectPublicSitemapItems(
 	]);
 	const fulfilled = (index: number) =>
 		sources[index].status === "fulfilled"
-			? (sources[index] as PromiseFulfilledResult<Record<string, unknown>[]>).value
+			? (sources[index] as PromiseFulfilledResult<SitemapSourceResult>).value.items
 			: [];
 	const artists = fulfilled(0);
 	const albums = fulfilled(1);
@@ -1154,5 +1267,12 @@ export async function collectPublicSitemapItems(
 			});
 		}
 	});
-	return items;
+	return { items, complete: sources.every((source) => source.status === "fulfilled" && source.value.complete) };
+}
+
+export async function collectPublicSitemapItems(
+	apiBase: string,
+	fetcher: Fetcher = fetch,
+): Promise<SitemapItem[]> {
+	return (await collectPublicSitemapResult(apiBase, fetcher)).items;
 }

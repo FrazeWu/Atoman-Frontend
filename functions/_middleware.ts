@@ -1,6 +1,6 @@
 import { buildStaticPageHtml, isKnownPagePath } from "./_lib/pageSeo";
 import { createSeoApiFetcher, type SeoOriginBinding } from "./_lib/seoOriginFetcher";
-import { cachedPublicSeoHtml, canStorePublicSeoHtml, publicSeoHtmlKey,
+import { cachedPublicSeoHtml, canStorePublicSeoHtml, publicSeoHtmlKeyForShell,
   queuePublicSeoHtml, runtimeSeoHtmlCache } from "./_lib/publicSeoHtmlEdgeCache";
 import { injectPublicSectionListing, loadPublicSectionListingResult } from "./_lib/sectionContentSeo";
 import {
@@ -124,24 +124,34 @@ export async function onRequest(context: MiddlewareContext) {
 	const redirect = redirectLegacyRoute(context.request);
 	if (redirect) return redirect;
 
-	const htmlCacheKey = publicSeoHtmlKey(context.request);
-	const htmlCache = htmlCacheKey ? runtimeSeoHtmlCache() : undefined;
-	if (htmlCacheKey) {
-		const cached = await cachedPublicSeoHtml(htmlCacheKey, htmlCache);
-		if (cached) return cached;
-	}
+	// Read this deployment's actual shell before consulting the HTML cache.
 	const assetKey = archivedAssetKey(context.request);
 	const response = await context.next();
 	const contentType = response.headers.get("content-type") || "";
-	if (assetKey && contentType.includes("text/html")) {
+	if (assetKey && (response.status === 404 || (response.status === 200 && contentType.includes("text/html")))) {
 		const archivedAsset = await serveArchivedAsset(context, assetKey);
 		if (archivedAsset) return archivedAsset;
+		// Missing assets are not SPA documents. Never cache a fallback HTML
+		// body for a hashed JS/CSS filename or an asset restored later.
+		return new Response(context.request.method === "HEAD" ? null : "Asset not found", {
+			status: 404,
+			headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" },
+		});
 	}
 	if (!contentType.includes("text/html")) return response;
 
 	try {
 		const requestUrl = new URL(context.request.url);
 		const html = await response.clone().text();
+		const isPreview = requestUrl.hostname.endsWith(".pages.dev");
+		const htmlCacheKey = canStorePublicSeoHtml(response, isPreview, true)
+			? await publicSeoHtmlKeyForShell(context.request, html)
+			: undefined;
+		const htmlCache = htmlCacheKey ? runtimeSeoHtmlCache() : undefined;
+		if (htmlCacheKey) {
+			const cached = await cachedPublicSeoHtml(htmlCacheKey, htmlCache);
+			if (cached) return cached;
+		}
 		const seoFetcher = createSeoApiFetcher(context.env?.SEO_ORIGIN);
 		const staticHtml = buildStaticPageHtml(
 			html,
@@ -155,6 +165,22 @@ export async function onRequest(context: MiddlewareContext) {
 			requestUrl.origin,
 			seoFetcher,
 		);
+        // A successful public song lookup can resolve a merged historical ID.
+        // Redirect only validated song-to-song UUID paths on the same origin.
+        const songPath = /^\/music\/song\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+        const requestedSong = requestUrl.pathname.match(songPath);
+        const canonicalSong = lookup.content?.path.match(songPath);
+        if (response.status === 200 && !lookup.retryable && requestedSong && canonicalSong &&
+            requestedSong[1].toLowerCase() !== canonicalSong[1].toLowerCase() &&
+            (context.request.method === "GET" || context.request.method === "HEAD")) {
+            const destination = new URL(requestUrl.href);
+            destination.pathname = "/music/song/" + canonicalSong[1].toLowerCase();
+            return new Response(null, { status: 301, headers: { location: destination.href, "cache-control": "no-store" } });
+        }
+		// A failed SEO lookup is not a successful, indexable detail page.
+		// Keep the client application shell, but tell crawlers to retry rather
+		// than returning duplicate generic HTML with status 200.
+		const retryableSeoPage = lookup.matched && Boolean(lookup.retryable);
 		let completePublicData = !lookup.retryable && (!lookup.matched || Boolean(lookup.content));
 		let missingSeoPage =
 			(lookup.matched && !lookup.content && !lookup.retryable) ||
@@ -187,19 +213,25 @@ export async function onRequest(context: MiddlewareContext) {
 				missingSeoPage = true;
 				transformedHtml = buildMissingPublicContentHtml(staticHtml);
 			} else {
-				transformedHtml = injectPublicSectionListing(transformedHtml, listing.html);
+				transformedHtml = injectPublicSectionListing(transformedHtml, listing.html, listing.itemLists);
 			}
 		}
 		const headers = new Headers(response.headers);
 		headers.delete("content-length");
 		headers.delete("content-encoding");
+		// Static shell validators do not describe the transformed public page.
+		headers.delete("etag");
+		headers.delete("last-modified");
 		if (missingSeoPage) {
 			headers.set("cache-control", "no-store");
 			headers.set("x-robots-tag", "noindex, nofollow");
+		} else if (retryableSeoPage) {
+			headers.set("cache-control", "no-store");
+			headers.set("retry-after", "60");
 		}
 		const finished = new Response(transformedHtml, {
-			status: missingSeoPage ? 404 : response.status,
-			statusText: missingSeoPage ? "Not Found" : response.statusText,
+			status: missingSeoPage ? 404 : retryableSeoPage ? 503 : response.status,
+			statusText: missingSeoPage ? "Not Found" : retryableSeoPage ? "Service Unavailable" : response.statusText,
 			headers,
 		});
 		if (htmlCacheKey && canStorePublicSeoHtml(

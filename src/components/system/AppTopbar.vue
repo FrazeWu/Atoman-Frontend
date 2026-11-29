@@ -43,30 +43,38 @@
         @navigate="requestLyricsClose"
       />
 
-      <nav v-if="!isAuthRoute" class="nav">
-        <RouterLink
-          v-for="room in navRooms"
-          :key="room.key"
-          :to="moduleUrl(room.key)"
-          class="nav-link"
-          :class="{ active: isRoomActive(room.key) }"
-          @click="handleModuleNavigation"
-        >
-          <span class="nav-link-name">{{ room.name }}</span>
-        </RouterLink>
-        <RouterLink
-          v-for="room in secondaryNavRooms"
-          :key="room.key"
-          :to="moduleUrl(room.key)"
-          class="nav-link"
-          :class="{ active: isRoomActive(room.key) }"
-          @click="handleModuleNavigation"
-        >
-          <span class="nav-link-name">{{ room.name }}</span>
-        </RouterLink>
+      <nav v-if="!isAuthRoute" class="nav" aria-label="主导航">
+        <div class="nav-scroll">
+          <RouterLink
+            v-for="room in orderedNavRooms.filter(room => room.key !== 'papers')"
+            :key="room.key"
+            :to="moduleUrl(room.key)"
+            class="nav-link"
+            :class="{ active: isRoomActive(room.key) }"
+            @click="handleModuleNavigation"
+          >
+            <span class="nav-link-name">{{ room.name }}</span>
+          </RouterLink>
+        </div>
+        <!-- Keep the final two ordinary module tabs visible when account controls
+             occupy extra space. Only the preceding modules scroll if needed. -->
+        <div class="nav-tail">
+          <RouterLink
+            v-for="room in orderedNavRooms.filter(room => room.key === 'papers')"
+            :key="room.key"
+            :to="moduleUrl(room.key)"
+            class="nav-link"
+            :class="{ active: isRoomActive(room.key) }"
+            @click="handleModuleNavigation"
+          >
+            <span class="nav-link-name">{{ room.name }}</span>
+          </RouterLink>
+
+        </div>
       </nav>
 
       <div class="nav-right">
+        <div id="atoman-player-topbar" class="topbar-player-slot"></div>
         <div v-if="!isAuthRoute" class="topbar-search-slot">
           <AppTopbarGlobalSearch />
         </div>
@@ -147,6 +155,10 @@ const isAuthPage = computed(() => {
 
 const navRooms = computed(() => topbarNavOrder.filter((key) => siteAccessStore.isModuleVisible(key)).map((key) => moduleRooms[key]))
 const secondaryNavRooms = computed(() => moduleNavOrder.filter((key) => !topbarNavOrder.includes(key) && siteAccessStore.isModuleVisible(key)).map((key) => moduleRooms[key]))
+const orderedNavRooms = computed(() => {
+  const rooms = [...navRooms.value, ...secondaryNavRooms.value]
+  return [...rooms.filter((room) => room.key !== 'papers'), ...rooms.filter((room) => room.key === 'papers')]
+})
 const siteContext = computed(() => {
   const queryStart = route.fullPath.indexOf('?')
   const search = queryStart >= 0 ? route.fullPath.slice(queryStart) : ''
@@ -286,15 +298,17 @@ const toggleTheme = (event: MouseEvent) => {
   position: absolute;
   left: calc(50% + var(--a-sidebar-width, 0px) / 2);
   bottom: 0;
-  width: 20px;
+  width: 0;
   height: 1px;
   transform: translateX(-50%);
-  background: var(--a-color-fg);
-  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  background: var(--a-color-border-soft, rgba(0, 0, 0, 0.12));
+  opacity: 0;
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease, left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .topbar.is-scrolled::after {
   width: calc((100% - var(--a-sidebar-width, 0px)) * 0.75);
+  opacity: 1;
 }
 
 :root.dark .topbar,
@@ -385,15 +399,28 @@ html.dark .topbar--auth {
   gap: 0.5rem;
   flex: 1;
   min-width: 0;
+}
+.nav-scroll,
+.nav-tail {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+}
+.nav-scroll {
+  min-width: 0;
+  flex: 0 1 auto;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
 }
-
-.nav::-webkit-scrollbar {
+.nav-scroll::-webkit-scrollbar {
   display: none;
 }
+.nav-tail {
+  flex: 0 0 auto;
+}
 .nav-link {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   min-height: 2.25rem;
@@ -444,6 +471,8 @@ html.dark .topbar--auth {
   overflow: visible;
 }
 
+.topbar-player-slot:empty { display:none; }
+.topbar-player-slot { flex:none;min-width:0; }
 .topbar-search-slot {
   display: flex;
   align-items: center;
@@ -605,6 +634,30 @@ html.dark .topbar--auth {
   background: var(--a-color-surface-muted);
 }
 
+/* Signed-in users have a wider account action group. Compact the module row
+   first, then allow only the leading tabs to scroll, never the final pair. */
+@media (min-width: 721px) and (max-width: 1600px) {
+  .topbar:has(.user-btn) .nav { gap: 0.2rem; }
+  .topbar:has(.user-btn) .nav-link { padding-inline: 0.35rem; font-size: 0.8125rem; }
+}
+@media (min-width: 721px) and (max-width: 1130px) {
+  .nav { gap: 0.2rem; }
+  .nav-link { padding-inline: 0.35rem; font-size: 0.8rem; }
+}
+@media (min-width: 721px) and (max-width: 1280px) {
+  .topbar:has(.user-btn) .topbar-search-slot { flex: 0 0 2.25rem; }
+  .topbar:has(.user-btn) .topbar-search-slot :deep(.search-pill) {
+    width: 2.25rem;
+    min-width: 2.25rem;
+    padding: 0;
+    gap: 0;
+    justify-content: center;
+  }
+  .topbar:has(.user-btn) .topbar-search-slot :deep(.search-pill-text),
+  .topbar:has(.user-btn) .topbar-search-slot :deep(.search-pill-kbd) {
+    display: none;
+  }
+}
 @media (max-width: 420px) {
   .topbar-collapse-btn {
     margin-left: 0;

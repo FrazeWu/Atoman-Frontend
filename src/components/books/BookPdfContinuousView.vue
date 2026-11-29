@@ -23,6 +23,7 @@ const emit = defineEmits<{ 'position-change': [page: number, offset: number, adv
 const container = ref<HTMLDivElement>()
 const viewerRoot = ref<HTMLDivElement>()
 let pdfViewer: any = null
+let resizeObserver: ResizeObserver | null = null
 let disposed = false
 let initialized = false
 let deliberateJump = false
@@ -31,6 +32,7 @@ let suppressNaturalProgress = true
 let restoration: { page: number; offset: number } | null = null
 let lastEmitted = { page: 0, offset: -1, advanced: false }
 let pendingFrame = 0
+let lastViewport = { width: 0, height: 0 }
 const abort = new AbortController()
 const clamp = (value: number) => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0
 function markScrollInteraction() { suppressNaturalProgress = false }
@@ -47,7 +49,14 @@ function applyReaderScale(percent: number) {
 
 function handleViewportResize() {
   if (!initialized || disposed || !pdfViewer) return
-  restoration = visiblePosition()
+  const root = container.value
+  if (!root) return
+  const width = root.clientWidth, height = root.clientHeight
+  if (!width || !height || (width === lastViewport.width && height === lastViewport.height)) return
+  lastViewport = { width, height }
+  // ResizeObserver may fire during startup before the saved anchor is
+  // restored. Never replace a pending restore with the default top page.
+  restoration = restoration || visiblePosition()
   suppressNaturalProgress = true
   applyReaderScale(props.zoom)
   requestAnimationFrame(restoreAnchor)
@@ -176,10 +185,17 @@ onMounted(async () => {
     const viewer = new PDFViewer(options)
     pdfViewer = viewer
     window.addEventListener('resize', handleViewportResize)
+    if (typeof ResizeObserver !== 'undefined' && root) {
+      resizeObserver = new ResizeObserver(() => {
+        handleViewportResize()
+      })
+      resizeObserver.observe(root)
+    }
     linkService.setViewer(viewer)
     eventBus.on('pagesinit', () => {
       if (disposed) return
       viewer.scrollMode = ScrollMode.VERTICAL
+      lastViewport = { width: root.clientWidth, height: root.clientHeight }
       applyReaderScale(props.zoom)
       const page = Math.min(props.document.numPages, Math.max(1, props.initialPage))
       restoration = { page, offset: clamp(props.initialOffset || 0) }
@@ -187,10 +203,13 @@ onMounted(async () => {
       initialized = true
       requestAnimationFrame(restoreAnchor)
     })
-    eventBus.on('pagechanging', ({ pageNumber }: { pageNumber: number }) => {
+    eventBus.on('pagechanging', () => {
       if (disposed || !initialized || restoration) return
+      // PDF.js chooses the most visible page, which can differ from the
+      // page intersecting the top of the viewport. Preserve the same exact
+      // page/offset anchor as onScroll rather than resetting it to zero.
       const position = visiblePosition()
-      sendPosition(pageNumber, position.page === pageNumber ? position.offset : 0, !deliberateJump && !suppressNaturalProgress)
+      sendPosition(position.page, position.offset, !deliberateJump && !suppressNaturalProgress)
       deliberateJump = false
     })
     eventBus.on('pagerendered', ({ pageNumber }: { pageNumber: number }) => {
@@ -206,6 +225,8 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => {
   window.removeEventListener('resize', handleViewportResize)
+  resizeObserver?.disconnect()
+  resizeObserver = null
   disposed = true
   if (pendingFrame) cancelAnimationFrame(pendingFrame)
   abort.abort()
@@ -216,12 +237,46 @@ defineExpose({ goToPage })
 </script>
 
 <style scoped>
-.book-pdf-continuous { position: relative; width: 100%; min-width: 0; height: min(72vh, 800px); }
-.book-pdf-continuous__scroll { position: absolute; inset: 0; overflow: auto; background: var(--book-reader-canvas, #ebeef2); }
+.book-pdf-continuous {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 100% !important;
+  max-height: 100% !important;
+  flex: 1 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.book-pdf-continuous__scroll {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain !important;
+  background: var(--book-reader-canvas, #ebeef2);
+}
+
+.book-pdf-continuous__scroll :deep(.pdfViewer) {
+  width: 100%;
+  max-width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
 .book-pdf-continuous__scroll :deep(.pdfViewer .page) {
   margin: 1.5rem auto;
+  max-width: calc(100% - 2rem);
+  box-sizing: border-box;
   border: 0 !important;
-  border-radius: 3px;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12), 0 1px 4px rgba(0, 0, 0, 0.05) !important;
+  border-radius: var(--a-radius-card, 4px);
+  box-shadow: none !important;
+}
+
+.book-pdf-continuous__scroll :deep(.pdfViewer .page canvas) {
+  max-width: 100%;
+  height: auto !important;
+  box-sizing: border-box;
 }
 </style>

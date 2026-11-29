@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { buildStaticPageHtml, isKnownPagePath } from "../../../functions/_lib/pageSeo";
 import { onRequest as pageMiddleware } from "../../../functions/_middleware";
+import { sitePolicyDocuments, sitePolicyUpdated } from "../../../src/components/system/footer/sitePolicyDocuments";
 
 const shell =
 	'<!doctype html><html><head><title>Atoman</title><meta data-default-meta name="description" content="old"><link data-default-meta rel="canonical" href="https://www.atoman.org/"></head><body></body></html>';
@@ -24,6 +25,24 @@ describe("static page SEO", () => {
 			.toContain("<title data-default-meta>关于 Atoman | 平台与社区介绍</title>");
 	});
 
+  it.each(["terms", "privacy"] as const)("renders the actual %s document in initial HTML", (kind) => {
+    const pageShell = '<html><head><title>Home</title></head><body><div id="app"><!-- seo-prerender-start --><p>HOME ONLY</p><!-- seo-prerender-end --></div></body></html>';
+    const result = buildStaticPageHtml(pageShell, `/${kind}`, "www.atoman.org");
+    const document = sitePolicyDocuments[kind];
+    expect(result).toContain(`<h1>${document.title}</h1>`);
+    expect(result).toContain(`更新日期：${sitePolicyUpdated}`);
+    expect(result).toContain(document.intro);
+    for (const section of document.sections) {
+      expect(result).toContain(`<h2>${section.title}</h2>`);
+      for (const paragraph of section.paragraphs || []) expect(result).toContain(paragraph);
+      for (const bullet of section.bullets || []) expect(result).toContain(bullet.text);
+    }
+    expect(result.match(/name="description" content="([^"]+)"/)?.[1].length).toBeGreaterThan(50);
+    expect(result).toContain(`rel="canonical" href="https://www.atoman.org/${kind}"`);
+    expect(result).not.toContain("HOME ONLY");
+    expect(result).not.toContain('name="robots" content="noindex');
+  });
+
 	it("renders the home page title and description", () => {
 		const html = buildStaticPageHtml(shell, "/", "www.atoman.org");
 
@@ -39,6 +58,26 @@ describe("static page SEO", () => {
 		expect(html).toContain(
 			'name="twitter:title" content="Atoman | 订阅与内容｜求真与开放"',
 		);
+	});
+
+	it("publishes the verified open-source community identity without a duplicate WebSite node", () => {
+		const withOldSchema = shell.replace("</head>", '<script data-default-meta type="application/ld+json">{"@type":"WebSite","name":"old"}</script></head>');
+		const html = buildStaticPageHtml(withOldSchema, "/", "www.atoman.org");
+		const scripts = [...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)];
+		expect(scripts).toHaveLength(1);
+		const graph = JSON.parse(scripts[0][1])["@graph"];
+		const organization = graph.find((node: Record<string, unknown>) => node["@type"] === "Organization");
+		const website = graph.find((node: Record<string, unknown>) => node["@type"] === "WebSite");
+		expect(organization.name).toBe("Atoman");
+		expect(organization.alternateName).toBe("凹凸庵");
+		expect(organization.url).toBe("https://www.atoman.org/");
+		expect(organization.logo).toBe("https://www.atoman.org/atoman-house.svg");
+		expect(organization.email).toBe("support@atoman.org");
+		expect(website.publisher["@id"]).toBe(organization["@id"]);
+		expect(organization).not.toHaveProperty("legalName");
+		expect(organization).not.toHaveProperty("address");
+		expect(organization).not.toHaveProperty("aggregateRating");
+		expect(buildStaticPageHtml(withOldSchema, "/music", "www.atoman.org")).not.toContain("#organization");
 	});
 
 	it("renders independent metadata and a www canonical for public module pages", () => {
@@ -83,6 +122,7 @@ describe("static page SEO", () => {
 		expect(books).toContain('<main class="seo-static-fallback" data-seo-fallback="section">');
 		expect(books).toContain('<h1>图书馆</h1>');
 		expect(books).toContain('href="/books/lists"');
+		expect(books).toContain('href="/timeline"');
 		expect(books).not.toContain('HOME ONLY');
 		expect(music).toContain('<h1>音乐档案</h1>');
 		expect(music).toContain('href="/podcasts"');

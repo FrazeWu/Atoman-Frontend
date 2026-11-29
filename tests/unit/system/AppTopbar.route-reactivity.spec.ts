@@ -13,6 +13,7 @@ const makeRouter = async () => {
 		routes: [
 			{ path: "/", component: { template: "<div />" } },
 			{ path: "/feed", component: { template: "<div />" } },
+			{ path: "/papers", component: { template: "<div />" } },
 			{ path: "/music", component: { template: "<div />" } },
 			{ path: "/music/song/:id", component: { template: "<div />" } },
 			{ path: "/studio/video/content", component: { template: "<div />" } },
@@ -35,6 +36,22 @@ describe("AppTopbar route reactivity", () => {
 
 	afterEach(() => {
 		vi.unstubAllGlobals();
+	});
+
+	it("keeps Papers at the end of the main navigation and OracleGraph out of the topbar", async () => {
+		const router = await makeRouter();
+		const wrapper = mount(AppTopbar, { global: { plugins: [router] } });
+		const tabs = wrapper.findAll(".nav .nav-link");
+		const last = tabs[tabs.length - 1]!;
+		expect(last.text()).toBe("论文");
+		expect(last.attributes("href")).toBe("/papers");
+		expect(wrapper.get(".nav-tail").findAll(".nav-link")).toHaveLength(1);
+		expect(wrapper.get(".nav-tail .nav-link").text()).toBe("论文");
+		expect(wrapper.find('a[href="https://oracle.atoman.org/"]').exists()).toBe(false);
+		await router.push("/papers");
+		await flushPromises();
+		expect(activeNavText(wrapper)).toEqual(["论文"]);
+		wrapper.unmount();
 	});
 
 	it("updates the active room after SPA navigation changes route path", async () => {

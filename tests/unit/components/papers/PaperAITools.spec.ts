@@ -447,3 +447,84 @@ describe('custom compatible providers and model discovery',()=>{
   }finally{w.unmount()}
  })
 })
+
+describe('chat-first composer and multi-turn context',()=>{
+ const connection={accountId:'owner',projectId:'project',baseURL:'https://api.openai.com/v1',key,model:'test-model',models:['test-model']}
+ const create=()=>mount(PaperAITools,{props:{projectId:'project',accountId:'owner',file,source:file.content,files:[file,extra],disabled:false,externalSettings:true,savedConnection:connection,captureSelection:()=>null,applyEdit:vi.fn(()=>true)}})
+ const send=(w:ReturnType<typeof create>)=>w.findAll('button').find(b=>b.text()==='发送')!
+ beforeEach(()=>{vi.resetAllMocks();vi.mocked(getPaperAICapability).mockResolvedValue({...cap,max_history_turns:6,max_history_bytes:16384})})
+ it('shows a single idle suggestion, accepts with Tab without sending, and never suggests during typing',async()=>{
+  const w=create()
+  try{
+   await flushPromises()
+   const input=w.get('[aria-label="AI 修改指令"]')
+   const accept=()=>w.find('[aria-label="接受提示词建议"]')
+   expect(accept().exists()).toBe(true)
+   const hint=input.attributes('placeholder')
+   expect(hint).toContain('检查当前论文内容')
+   expect((input.element as HTMLTextAreaElement).value).toBe('')
+   await input.setValue('帮我润')
+   expect(accept().exists()).toBe(false)
+   expect(input.attributes('placeholder')).toBe('给 AI 发消息…')
+   await input.trigger('keydown',{key:'Tab'})
+   expect((input.element as HTMLTextAreaElement).value).toBe('帮我润')
+   await input.setValue('')
+   await input.trigger('keydown',{key:'Tab',shiftKey:true})
+   expect((input.element as HTMLTextAreaElement).value).toBe('')
+   await input.trigger('keydown',{key:'Tab',isComposing:true})
+   expect((input.element as HTMLTextAreaElement).value).toBe('')
+   await input.trigger('keydown',{key:'Tab'})
+   expect((input.element as HTMLTextAreaElement).value).toBe(hint)
+   expect(accept().exists()).toBe(false)
+   expect(requestPaperAISuggestion).not.toHaveBeenCalled()
+   await input.setValue('')
+   expect(accept().exists()).toBe(false)
+  }finally{w.unmount()}
+ })
+ it('prioritizes a current compiler diagnostic and allows dismissing the idle suggestion',async()=>{
+  const w=create()
+  try{
+   await flushPromises()
+   await w.setProps({promptDiagnostics:'第 3 行：Undefined control sequence.'})
+   const input=w.get('[aria-label="AI 修改指令"]')
+   expect(input.attributes('placeholder')).toContain('编译错误')
+   expect(w.get('[aria-label="接受提示词建议"]').text()).toContain('可能存在问题')
+   await input.trigger('keydown',{key:'Escape'})
+   expect(w.find('[aria-label="接受提示词建议"]').exists()).toBe(false)
+   await input.trigger('keydown',{key:'Tab'})
+   expect((input.element as HTMLTextAreaElement).value).toBe('')
+   await w.setProps({promptDiagnostics:'第 4 行：Missing brace.'})
+   await w.get('[aria-label="接受提示词建议"]').trigger('click')
+   expect((input.element as HTMLTextAreaElement).value).toContain('第 4 行：Missing brace.')
+   expect(requestPaperAISuggestion).not.toHaveBeenCalled()
+  }finally{w.unmount()}
+ })
+ it('shows the submitted message while waiting, renders answers in the transcript, and sends bounded history',async()=>{
+  const w=create()
+  try{
+   await flushPromises()
+   let reply!:(value:{text:string;model:string})=>void
+   vi.mocked(requestPaperAISuggestion).mockImplementationOnce(()=>new Promise(resolve=>{reply=resolve}))
+   const input=w.get('[aria-label="AI 修改指令"]')
+   await input.setValue('解释当前论文')
+   await send(w).trigger('click')
+   expect(w.get('[aria-label="当前对话请求"]').text()).toContain('解释当前论文')
+   expect(w.text()).toContain('正在思考')
+   reply({text:'**First answer**',model:'test-model'});await flushPromises()
+   expect(w.get('[role="log"]').text()).toContain('First answer')
+   expect(w.find('.paper-ai__result').exists()).toBe(false)
+   expect((input.element as HTMLTextAreaElement).value).toBe('')
+   vi.mocked(requestPaperAISuggestion).mockResolvedValue({text:'Follow-up answer',model:'test-model'})
+   for(let i=0;i<7;i++){
+    await input.setValue('进一步解释第 '+i+' 个问题')
+    await send(w).trigger('click');await flushPromises()
+   }
+   expect(w.findAll('.paper-ai__chat-user')).toHaveLength(8)
+   expect(vi.mocked(requestPaperAISuggestion).mock.calls[1]?.[1].history).toEqual([{task:'explain',instruction:'解释当前论文',reply:'**First answer**'}])
+   expect(vi.mocked(requestPaperAISuggestion).mock.calls.at(-1)?.[1].history).toHaveLength(6)
+   expect(w.props('applyEdit')).not.toHaveBeenCalled()
+   await w.findAll('button').find(b=>b.text()==='新对话')!.trigger('click')
+   expect(w.findAll('.paper-ai__chat-user')).toHaveLength(0)
+  }finally{w.unmount()}
+ })
+})

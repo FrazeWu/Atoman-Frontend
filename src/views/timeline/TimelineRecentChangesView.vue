@@ -57,7 +57,7 @@
             size="sm"
             variant="secondary"
             :disabled="revertingId === item.id"
-            @click="revertItem(item)"
+            @click="openRevertModal(item)"
           >
             {{ revertingId === item.id ? '回退中…' : '回退到此版本' }}
           </PButton>
@@ -69,7 +69,7 @@
     <PSheet
       :show="Boolean(previewDiffItem)"
       mode="partial"
-      partial-width="42rem"
+      partial-width="var(--a-comment-sheet-width)"
       close-type="header"
       :title="`边界变更对照 · ${previewDiffItem?.target_title || ''}`"
       @close="previewDiffItem = null"
@@ -95,29 +95,54 @@
     <PSheet
       :show="showMergeSheet"
       mode="partial"
-      partial-width="36rem"
+      partial-width="var(--a-comment-sheet-width)"
       close-type="header"
       title="无损合并重复词条"
       @close="showMergeSheet = false"
     >
       <div class="tl-merge-form">
         <p class="tl-muted">合并后源词条将自动设置无损跳转至目标词条，关联别名与引用保持完整。</p>
-        <select v-model="mergeForm.target_kind" class="tl-select">
-          <option value="person">历史人物</option>
-          <option value="event">历史事件</option>
-          <option value="place">古今地名</option>
-          <option value="polity">历史政权</option>
-        </select>
+        <PSelect
+          v-model="mergeForm.target_kind"
+          label="词条类型 *"
+          :options="mergeKindOptions"
+        />
         <PInput v-model="mergeForm.source_id" label="待合并源词条编号 *" placeholder="源词条编号" />
         <PInput v-model="mergeForm.target_id" label="保留目标词条编号 *" placeholder="目标词条编号" />
         <PInput v-model="mergeForm.reason" label="合并原因 *" placeholder="如：同一人物不同称呼重复创建" />
-        <p v-if="mergeError" class="tl-error">{{ mergeError }}</p>
+        <p v-if="mergeError" class="tl-error" role="alert">{{ mergeError }}</p>
         <div class="tl-merge-actions">
           <PButton variant="secondary" @click="showMergeSheet = false">取消</PButton>
           <PButton :disabled="merging" @click="submitMerge">{{ merging ? '合并中…' : '确认合并' }}</PButton>
         </div>
       </div>
     </PSheet>
+
+    <PModal
+      v-if="pendingRevertItem"
+      :show="Boolean(pendingRevertItem)"
+      size="sm"
+      title="回退修订版本"
+      @close="closeRevertModal"
+    >
+      <div class="tl-revert-modal">
+        <p class="tl-revert-modal__desc">
+          确认将「{{ pendingRevertItem.target_title || '词条记录' }}」回退至版本 <strong>v{{ pendingRevertItem.version_number }}</strong>？
+        </p>
+        <PInput
+          v-model="revertReason"
+          label="修改原因 *"
+          placeholder="请简要说明回退依据"
+        />
+        <p v-if="revertError" class="tl-error" role="alert">{{ revertError }}</p>
+      </div>
+      <template #footer>
+        <PButton variant="secondary" :disabled="Boolean(revertingId)" @click="closeRevertModal">取消</PButton>
+        <PButton :disabled="Boolean(revertingId)" @click="confirmRevert">
+          {{ revertingId ? '回退中…' : '确认回退' }}
+        </PButton>
+      </template>
+    </PModal>
   </div>
 </template>
 
@@ -126,16 +151,20 @@ import { computed, onMounted, ref } from 'vue'
 import PButton from '@/components/ui/PButton.vue'
 import PEmpty from '@/components/ui/PEmpty.vue'
 import PInput from '@/components/ui/PInput.vue'
+import PModal from '@/components/ui/PModal.vue'
 import PPageHeader from '@/components/ui/PPageHeader.vue'
+import PSelect from '@/components/ui/PSelect.vue'
 import PSheet from '@/components/ui/PSheet.vue'
 import PSkeleton from '@/components/ui/PSkeleton.vue'
 import TimelineMapCanvas from '@/components/timeline/TimelineMapCanvas.vue'
 import { timelineWikiApi } from '@/api/timeline/wiki'
+import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
 import { isModeratorRole } from '@/utils/roles'
 import type { TimelineRecentChangeItem } from '@/types/timeline'
 
 const authStore = useAuthStore()
+const toast = useToast()
 const isModerator = computed(() => isModeratorRole(authStore.user?.role))
 
 const kindTabs = [
@@ -148,11 +177,22 @@ const kindTabs = [
   { value: 'import', label: '批量导入' },
 ]
 
+const mergeKindOptions = [
+  { value: 'person', label: '历史人物' },
+  { value: 'event', label: '历史事件' },
+  { value: 'place', label: '古今地名' },
+  { value: 'polity', label: '历史政权' },
+]
+
 const activeKind = ref('all')
 const loading = ref(false)
 const items = ref<TimelineRecentChangeItem[]>([])
 const revertingId = ref('')
 const previewDiffItem = ref<TimelineRecentChangeItem | null>(null)
+
+const pendingRevertItem = ref<TimelineRecentChangeItem | null>(null)
+const revertReason = ref('')
+const revertError = ref('')
 
 const showMergeSheet = ref(false)
 const merging = ref(false)
@@ -183,20 +223,39 @@ function selectKind(kind: string) {
   void loadChanges()
 }
 
-async function revertItem(item: TimelineRecentChangeItem) {
-  const reason = window.prompt('请填写回退原因：', `回退「${item.target_title}」至 v${item.version_number}`)
-  if (reason === null) return
+function openRevertModal(item: TimelineRecentChangeItem) {
+  pendingRevertItem.value = item
+  revertReason.value = `回退「${item.target_title || '词条记录'}」至 v${item.version_number}`
+  revertError.value = ''
+}
+
+function closeRevertModal() {
+  if (revertingId.value) return
+  pendingRevertItem.value = null
+  revertError.value = ''
+}
+
+async function confirmRevert() {
+  if (!pendingRevertItem.value) return
+  if (!revertReason.value.trim()) {
+    revertError.value = '请填写修改原因。'
+    return
+  }
+  const item = pendingRevertItem.value
   revertingId.value = item.id
+  revertError.value = ''
   try {
     await timelineWikiApi.revertEntityRevision(
       item.target_kind,
       item.target_id,
       item.id,
-      reason.trim() || `回退至 v${item.version_number}`,
+      revertReason.value.trim(),
     )
+    pendingRevertItem.value = null
+    toast.success(`已回退至版本 v${item.version_number}。`)
     await loadChanges()
   } catch (err) {
-    window.alert(err instanceof Error ? err.message : '回退失败。')
+    revertError.value = err instanceof Error ? err.message : '回退失败，请稍后重试。'
   } finally {
     revertingId.value = ''
   }
@@ -211,13 +270,14 @@ async function submitMerge() {
   merging.value = true
   try {
     await timelineWikiApi.adminMerge({
-      target_kind: mergeForm.value.target_kind,
+      target_kind: String(mergeForm.value.target_kind),
       source_id: mergeForm.value.source_id.trim(),
       target_id: mergeForm.value.target_id.trim(),
       reason: mergeForm.value.reason.trim(),
     })
     showMergeSheet.value = false
     mergeForm.value = { target_kind: 'person', source_id: '', target_id: '', reason: '' }
+    toast.success('已完成重复词条无损合并。')
     await loadChanges()
   } catch (err) {
     mergeError.value = err instanceof Error ? err.message : '合并失败，请检查编号。'
@@ -253,9 +313,10 @@ onMounted(() => {
 .tl-diff-after { color: #16a34a; }
 .tl-diff-map { height: 28rem; }
 .tl-merge-form { padding: 1.25rem; display: flex; flex-direction: column; gap: 0.85rem; }
-.tl-select { height: var(--a-control-height-sm, 2.25rem); padding: 0 0.7rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: var(--a-color-bg); font-size: 0.82rem; }
 .tl-merge-actions { display: flex; justify-content: flex-end; gap: 0.6rem; }
 .tl-error { margin: 0; color: var(--a-color-danger); font-size: 0.8rem; }
+.tl-revert-modal { display: flex; flex-direction: column; gap: 0.75rem; }
+.tl-revert-modal__desc { margin: 0; font-size: 0.85rem; color: var(--a-color-muted); line-height: 1.55; }
 @media (max-width: 768px) {
   .tl-change-row { flex-direction: column; }
 }

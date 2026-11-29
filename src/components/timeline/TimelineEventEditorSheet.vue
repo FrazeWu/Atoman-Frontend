@@ -52,20 +52,20 @@
           <div class="tl-field-row">
             <div class="tl-field">
               <label class="tl-field__label">一级分类 <span class="tl-req">*</span></label>
-              <select v-model="draft.category" class="tl-select">
-                <option v-for="cat in TIMELINE_CATEGORIES" :key="cat.key" :value="cat.key">
-                  {{ cat.label }}
-                </option>
-              </select>
+              <PSelect
+                :model-value="draft.category"
+                :options="categoryOptions"
+                @update:model-value="(val) => (draft.category = String(val))"
+              />
             </div>
             <div class="tl-field">
               <label class="tl-field__label">主要政权（选填）</label>
-              <select v-model="draft.polity_id" class="tl-select">
-                <option value="">不指定政权</option>
-                <option v-for="pol in polities" :key="pol.id" :value="pol.id">
-                  {{ pol.name }}
-                </option>
-              </select>
+              <PSelect
+                :model-value="draft.polity_id"
+                :options="polityOptions"
+                placeholder="不指定政权"
+                @update:model-value="(val) => (draft.polity_id = String(val || ''))"
+              />
             </div>
           </div>
 
@@ -89,12 +89,12 @@
         <div class="tl-editor-col">
           <div class="tl-field">
             <label class="tl-field__label">关联古今地名（选填，选择后自动填入坐标）</label>
-            <select v-model="draft.place_id" class="tl-select" @change="onPlacePicked">
-              <option value="">手动填写地点</option>
-              <option v-for="pl in places" :key="pl.id" :value="pl.id">
-                {{ pl.canonical_name }} · 今{{ pl.modern_name }}
-              </option>
-            </select>
+            <PSelect
+              :model-value="draft.place_id"
+              :options="placeOptions"
+              placeholder="手动填写地点"
+              @update:model-value="(val) => { draft.place_id = String(val || ''); onPlacePicked() }"
+            />
           </div>
 
           <div class="tl-field">
@@ -136,10 +136,14 @@
               <PButton size="sm" variant="secondary" @click="addParticipant">添加人物</PButton>
             </div>
             <div v-for="(pt, idx) in draft.participants" :key="idx" class="tl-participant-row">
-              <select v-model="pt.participant_id" class="tl-select">
-                <option value="">选择人物</option>
-                <option v-for="p in persons" :key="p.id" :value="p.id">{{ p.name }}</option>
-              </select>
+              <div class="tl-participant-select">
+                <PSelect
+                  :model-value="pt.participant_id"
+                  :options="personOptions"
+                  placeholder="选择人物"
+                  @update:model-value="(val) => (pt.participant_id = String(val || ''))"
+                />
+              </div>
               <input v-model="pt.role" type="text" class="tl-inline-input" placeholder="角色（如：主帅、倡议者）" />
               <button type="button" class="tl-remove-btn" @click="draft.participants.splice(idx, 1)">移除</button>
             </div>
@@ -175,6 +179,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import PButton from '@/components/ui/PButton.vue'
 import PInput from '@/components/ui/PInput.vue'
+import PSelect from '@/components/ui/PSelect.vue'
 import PSheet from '@/components/ui/PSheet.vue'
 import PTextarea from '@/components/ui/PTextarea.vue'
 import PHistoricalDateInput from '@/components/timeline/PHistoricalDateInput.vue'
@@ -377,6 +382,22 @@ onMounted(async () => {
     // non-fatal lookup preload
   }
 })
+
+const categoryOptions = computed(() =>
+  TIMELINE_CATEGORIES.map((cat) => ({ label: cat.label, value: cat.key })),
+)
+const polityOptions = computed(() => [
+  { label: '不指定政权', value: '' },
+  ...polities.value.map((pol) => ({ label: pol.name, value: pol.id })),
+])
+const placeOptions = computed(() => [
+  { label: '手动填写地点', value: '' },
+  ...places.value.map((pl) => ({ label: `${pl.canonical_name} · 今${pl.modern_name}`, value: pl.id })),
+])
+const personOptions = computed(() => [
+  { label: '选择人物', value: '' },
+  ...persons.value.map((p) => ({ label: p.name, value: p.id })),
+])
 
 function onPlacePicked() {
   const pl = places.value.find((item) => item.id === draft.value.place_id)

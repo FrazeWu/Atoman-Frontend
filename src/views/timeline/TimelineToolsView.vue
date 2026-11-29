@@ -86,55 +86,104 @@
       <div class="tl-tool-head">
         <div>
           <h2 class="tl-tool-card__title">人物交集关系网</h2>
-          <p class="tl-tool-card__desc">依据共同参与的历史事件与同国君臣脉络，自动梳理历史人物交游网络。</p>
+          <p class="tl-tool-card__desc">依据共同参与的历史事件与同国君臣脉络，自动梳理历史人物交游网络；点击图谱节点可聚焦该人物。</p>
         </div>
-        <select v-model="centerPersonId" class="tl-select" @change="loadPersonGraph">
-          <option value="">默认精选网络</option>
-          <option v-for="p in persons" :key="p.id" :value="p.id">{{ p.name }}</option>
-        </select>
+        <div class="tl-tool-controls">
+          <div class="tl-person-select-wrap">
+            <PSelect
+              :model-value="centerPersonId"
+              :options="personSelectOptions"
+              placeholder="默认精选网络"
+              @update:model-value="onSelectCenterPerson"
+            />
+          </div>
+          <div class="tl-view-seg" role="group" aria-label="关系网展示方式">
+            <button
+              type="button"
+              class="tl-view-seg__btn"
+              :class="{ 'is-active': graphViewMode === 'canvas' }"
+              @click="graphViewMode = 'canvas'"
+            >
+              关系图谱
+            </button>
+            <button
+              type="button"
+              class="tl-view-seg__btn"
+              :class="{ 'is-active': graphViewMode === 'list' }"
+              @click="graphViewMode = 'list'"
+            >
+              脉络列表
+            </button>
+          </div>
+          <PButton
+            v-if="centerPersonId"
+            size="sm"
+            variant="secondary"
+            @click="onSelectCenterPerson('')"
+          >
+            重置全景
+          </PButton>
+        </div>
       </div>
 
-      <PEmpty v-if="graph && !graph.nodes.length" title="暂未生成人物关系" description="为事件关联更多参与人物后，这里会自动展示人物交集网络。" />
-      <div v-else-if="graph" class="tl-graph-grid">
-        <div class="tl-graph-col">
-          <div class="tl-subsec__title">网络人物（{{ graph.nodes.length }}）</div>
-          <div class="tl-chips">
-            <RouterLink
-              v-for="n in graph.nodes"
-              :key="n.id"
-              :to="`/timeline/person/${n.id}`"
-              class="tl-chip"
-            >
-              {{ n.name }}
-              <span v-if="n.birth_year" class="tl-muted">（{{ formatHistoricalYear(n.birth_year) }}）</span>
-            </RouterLink>
+      <PEmpty
+        v-if="!graphLoading && graph && !graph.nodes.length"
+        title="暂未生成人物关系"
+        description="为事件关联更多参与人物后，这里会自动展示人物交集网络。"
+      />
+      <template v-else-if="graph">
+        <TimelinePersonGraphCanvas
+          v-if="graphViewMode === 'canvas'"
+          :graph="graph"
+          :center-person-id="centerPersonId"
+          :polities="polities"
+          :loading="graphLoading"
+          @focus-person="onFocusPersonNode"
+        />
+        <div v-else class="tl-graph-grid">
+          <div class="tl-graph-col">
+            <div class="tl-subsec__title">网络人物（{{ graph.nodes.length }}）</div>
+            <div class="tl-chips">
+              <RouterLink
+                v-for="n in graph.nodes"
+                :key="n.id"
+                :to="`/timeline/person/${n.id}`"
+                class="tl-chip"
+              >
+                {{ n.name }}
+                <span v-if="n.birth_year" class="tl-muted">（{{ formatHistoricalYear(n.birth_year) }}）</span>
+              </RouterLink>
+            </div>
           </div>
-        </div>
-        <div class="tl-graph-col">
-          <div class="tl-subsec__title">关联脉络（{{ graph.edges.length }}）</div>
-          <div class="tl-result-list">
-            <div v-for="e in graph.edges" :key="e.id" class="tl-result-item">
-              <span>{{ nodeName(e.source) }} ↔ {{ nodeName(e.target) }}</span>
-              <span class="tl-muted">{{ e.label }}</span>
+          <div class="tl-graph-col">
+            <div class="tl-subsec__title">关联脉络（{{ graph.edges.length }}）</div>
+            <div class="tl-result-list">
+              <div v-for="e in graph.edges" :key="e.id" class="tl-result-item">
+                <span>{{ nodeName(e.source) }} ↔ {{ nodeName(e.target) }}</span>
+                <span class="tl-muted">{{ e.label }}</span>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      </template>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import PButton from '@/components/ui/PButton.vue'
 import PEmpty from '@/components/ui/PEmpty.vue'
 import PInput from '@/components/ui/PInput.vue'
 import PPageHeader from '@/components/ui/PPageHeader.vue'
+import PSelect from '@/components/ui/PSelect.vue'
+import TimelinePersonGraphCanvas from '@/components/timeline/TimelinePersonGraphCanvas.vue'
 import { timelineWikiApi } from '@/api/timeline/wiki'
 import type {
   TimelineEraConvertResult,
   TimelinePerson,
   TimelinePersonGraph,
+  TimelinePolity,
   TimelineYearCrossSection,
 } from '@/types/timeline'
 import { formatHistoricalYear } from '@/utils/historicalDate'
@@ -149,8 +198,16 @@ const crossLoading = ref(false)
 const crossSection = ref<TimelineYearCrossSection | null>(null)
 
 const persons = ref<TimelinePerson[]>([])
+const polities = ref<TimelinePolity[]>([])
 const centerPersonId = ref('')
+const graphLoading = ref(false)
+const graphViewMode = ref<'canvas' | 'list'>('canvas')
 const graph = ref<TimelinePersonGraph | null>(null)
+
+const personSelectOptions = computed(() => [
+  { label: '默认精选网络', value: '' },
+  ...persons.value.map((p) => ({ label: p.name, value: p.id })),
+])
 
 function nodeName(id: string) {
   return graph.value?.nodes.find((n) => n.id === id)?.name || '历史人物'
@@ -187,11 +244,24 @@ async function loadCrossSection() {
 }
 
 async function loadPersonGraph() {
+  graphLoading.value = true
   try {
     graph.value = await timelineWikiApi.getPersonGraph(centerPersonId.value || undefined)
   } catch {
     graph.value = null
+  } finally {
+    graphLoading.value = false
   }
+}
+
+function onSelectCenterPerson(val: string | number) {
+  centerPersonId.value = String(val || '')
+  void loadPersonGraph()
+}
+
+function onFocusPersonNode(personId: string) {
+  centerPersonId.value = personId === centerPersonId.value ? '' : personId
+  void loadPersonGraph()
 }
 
 onMounted(async () => {
@@ -199,7 +269,8 @@ onMounted(async () => {
     runEraConvert(),
     loadCrossSection(),
     loadPersonGraph(),
-    timelineWikiApi.listPersons({ limit: 50 }).then((r) => (persons.value = r.data || [])).catch(() => {}),
+    timelineWikiApi.listPersons({ limit: 80 }).then((r) => (persons.value = r.data || [])).catch(() => {}),
+    timelineWikiApi.listPolities({ limit: 80 }).then((r) => (polities.value = r.data || [])).catch(() => {}),
   ])
 })
 </script>
@@ -212,7 +283,11 @@ onMounted(async () => {
 .tl-tool-card__desc { margin: 0; font-size: 0.82rem; color: var(--a-color-muted); line-height: 1.5; }
 .tl-tool-row { display: flex; gap: 0.5rem; align-items: center; }
 .tl-tool-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
-.tl-select { height: var(--a-control-height-sm, 2.25rem); padding: 0 0.7rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: var(--a-color-bg); font-size: 0.82rem; }
+.tl-tool-controls { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.tl-person-select-wrap { min-width: 11.5rem; }
+.tl-view-seg { display: inline-flex; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); overflow: hidden; }
+.tl-view-seg__btn { border: none; background: var(--a-color-bg); color: var(--a-color-muted); padding: 0.42rem 0.75rem; font-size: 0.78rem; font-weight: 500; cursor: pointer; }
+.tl-view-seg__btn.is-active { background: var(--a-color-fg); color: var(--a-color-bg); }
 .tl-quick-tags, .tl-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .tl-chip { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.25rem 0.6rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: var(--a-color-bg); color: var(--a-color-fg); font-size: 0.78rem; text-decoration: none; cursor: pointer; }
 .tl-chip:hover { border-color: var(--a-color-fg); }

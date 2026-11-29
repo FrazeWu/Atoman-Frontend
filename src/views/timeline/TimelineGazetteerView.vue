@@ -82,7 +82,7 @@
     <PSheet
       :show="editorOpen"
       mode="partial"
-      partial-width="42rem"
+      partial-width="var(--a-comment-sheet-width)"
       close-type="header"
       :title="editorTitle"
       @close="editorOpen = false"

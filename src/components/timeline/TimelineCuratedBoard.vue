@@ -3,14 +3,14 @@
     <div class="tl-curated-head">
       <div class="tl-curated-head__left">
         <span class="tl-curated-kicker">专题编年</span>
-        <select
-          v-model="selectedCollectionId"
-          class="tl-curated-select"
-          aria-label="切换专题年表"
-          @change="loadSelectedCollection"
-        >
-          <option v-for="c in collections" :key="c.id" :value="c.id">{{ c.title }}</option>
-        </select>
+        <div class="tl-curated-select-wrap">
+          <PSelect
+            :model-value="selectedCollectionId"
+            :options="collectionOptions"
+            placeholder="切换专题年表"
+            @update:model-value="onCollectionSelect"
+          />
+        </div>
         <span v-if="activeCollection?.subtitle" class="tl-curated-sub">
           {{ activeCollection.subtitle }}
         </span>
@@ -140,6 +140,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import PSelect from '@/components/ui/PSelect.vue'
 import { timelineWikiApi } from '@/api/timeline/wiki'
 import type { TimelineCollection, TimelineEvent } from '@/types/timeline'
 import {
@@ -159,6 +160,14 @@ const emit = defineEmits<{
 const route = useRoute()
 const collections = ref<TimelineCollection[]>([])
 const selectedCollectionId = ref('')
+const collectionOptions = computed(() =>
+  collections.value.map((c) => ({ label: c.title, value: c.id })),
+)
+
+function onCollectionSelect(val: string | number) {
+  selectedCollectionId.value = String(val || '')
+  void loadSelectedCollection()
+}
 const activeCollection = ref<TimelineCollection | null>(null)
 const loadingDetail = ref(false)
 const hoveredEventId = ref<string | null>(null)
@@ -264,15 +273,8 @@ onMounted(async () => {
   border-radius: var(--a-radius-control);
 }
 
-.tl-curated-select {
-  height: var(--a-control-height-sm, 2.25rem);
-  padding: 0 0.7rem;
-  border: 1px solid var(--a-color-border-soft);
-  border-radius: var(--a-radius-control);
-  background: var(--a-color-bg);
-  color: var(--a-color-fg);
-  font-size: 0.86rem;
-  font-weight: 500;
+.tl-curated-select-wrap {
+  min-width: 14rem;
 }
 
 .tl-curated-sub {

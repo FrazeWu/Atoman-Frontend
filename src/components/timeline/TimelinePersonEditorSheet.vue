@@ -23,13 +23,11 @@
               例如为“晋文公”添加“重耳（本名）”“姬重耳”，检索任意别称皆可直达此人。
             </div>
             <div v-for="(al, idx) in draft.aliases" :key="idx" class="tl-alias-row">
-              <select v-model="al.alias_type" class="tl-select">
-                <option value="given">本名</option>
-                <option value="courtesy">字</option>
-                <option value="posthumous">谥号</option>
-                <option value="title">封号/尊称</option>
-                <option value="other">其他别称</option>
-              </select>
+              <PSelect
+                :model-value="al.alias_type"
+                :options="aliasTypeOptions"
+                @update:model-value="(val) => (al.alias_type = String(val) as TimelinePersonAlias['alias_type'])"
+              />
               <input v-model="al.alias" type="text" class="tl-inline-input" placeholder="如：重耳、仲尼" />
               <button type="button" class="tl-remove-btn" @click="draft.aliases.splice(idx, 1)">移除</button>
             </div>
@@ -37,10 +35,12 @@
 
           <div class="tl-field">
             <label class="tl-field__label">所属政权（选填）</label>
-            <select v-model="draft.polity_id" class="tl-select">
-              <option value="">不指定政权</option>
-              <option v-for="pol in polities" :key="pol.id" :value="pol.id">{{ pol.name }}</option>
-            </select>
+            <PSelect
+              :model-value="draft.polity_id"
+              :options="polityOptions"
+              placeholder="不指定政权"
+              @update:model-value="(val) => (draft.polity_id = String(val || ''))"
+            />
           </div>
 
           <div class="tl-field">
@@ -93,6 +93,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import PButton from '@/components/ui/PButton.vue'
 import PInput from '@/components/ui/PInput.vue'
+import PSelect from '@/components/ui/PSelect.vue'
 import PSheet from '@/components/ui/PSheet.vue'
 import PTextarea from '@/components/ui/PTextarea.vue'
 import PHistoricalDateInput from '@/components/timeline/PHistoricalDateInput.vue'
@@ -207,6 +208,19 @@ onMounted(async () => {
     // non-fatal
   }
 })
+
+const aliasTypeOptions = [
+  { value: 'given', label: '本名' },
+  { value: 'courtesy', label: '字' },
+  { value: 'posthumous', label: '谥号' },
+  { value: 'title', label: '封号/尊称' },
+  { value: 'other', label: '其他别称' },
+]
+
+const polityOptions = computed(() => [
+  { label: '不指定政权', value: '' },
+  ...polities.value.map((pol) => ({ label: pol.name, value: pol.id })),
+])
 
 function addAlias() {
   draft.value.aliases.push({ alias: '', alias_type: 'given' })

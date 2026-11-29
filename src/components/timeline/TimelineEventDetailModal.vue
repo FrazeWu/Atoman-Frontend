@@ -115,7 +115,7 @@
             v-if="authStore?.isAuthenticated"
             size="sm"
             variant="secondary"
-            @click="reportDuplicatePrompt"
+            @click="openDuplicateModal"
           >
             反馈重复词条
           </PButton>
@@ -136,6 +136,61 @@
       </div>
     </template>
   </PModal>
+
+  <PModal
+    v-if="dupModalOpen"
+    :show="dupModalOpen"
+    size="md"
+    title="反馈重复词条"
+    @close="dupModalOpen = false"
+  >
+    <div class="tl-dup-modal">
+      <p class="tl-muted tl-small">搜索并选择要合并到的目标事件词条，管理员核实后将保留两边的别名与关联记录。</p>
+      <div class="tl-dup-search-row">
+        <PInput
+          v-model="dupSearch"
+          placeholder="输入事件标题搜索目标词条…"
+          @keydown.enter.prevent="searchDuplicateCandidates"
+        />
+        <PButton size="sm" variant="secondary" :disabled="dupSearching" @click="searchDuplicateCandidates">
+          搜索
+        </PButton>
+      </div>
+
+      <div v-if="dupCandidates.length" class="tl-dup-candidates">
+        <button
+          v-for="cand in dupCandidates"
+          :key="cand.id"
+          type="button"
+          class="tl-dup-candidate"
+          :class="{ 'is-selected': dupTargetId === cand.id }"
+          @click="selectDuplicateCandidate(cand)"
+        >
+          <span class="tl-dup-candidate__title">{{ cand.title }}</span>
+          <span class="tl-muted tl-small">{{ extractEventDisplayDate(cand) }}</span>
+        </button>
+      </div>
+
+      <PInput
+        v-model="dupTargetId"
+        label="目标事件编号 *"
+        placeholder="点选上方搜索结果，或直接粘贴目标事件编号"
+      />
+      <PInput
+        v-model="dupReason"
+        label="重复原因 *"
+        placeholder="如：与现有事件词条记录同一史实"
+      />
+      <p v-if="dupError" class="tl-dup-error" role="alert">{{ dupError }}</p>
+    </div>
+
+    <template #footer>
+      <PButton variant="secondary" :disabled="dupSubmitting" @click="dupModalOpen = false">取消</PButton>
+      <PButton :disabled="dupSubmitting" @click="submitDuplicateReport">
+        {{ dupSubmitting ? '提交中…' : '提交反馈' }}
+      </PButton>
+    </template>
+  </PModal>
 </template>
 
 <script setup lang="ts">
@@ -145,9 +200,11 @@ import DOMPurify from 'dompurify'
 import { marked } from 'marked'
 import type { TimelineBacklinkItem, TimelineEvent, TimelineSourceItem } from '@/types'
 import PButton from '@/components/ui/PButton.vue'
+import PInput from '@/components/ui/PInput.vue'
 import PModal from '@/components/ui/PModal.vue'
 import TimelineRevisionProposal from '@/components/timeline/TimelineRevisionProposal.vue'
 import { timelineWikiApi } from '@/api/timeline/wiki'
+import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
 import { isModeratorRole } from '@/utils/roles'
 import { extractEventDisplayDate, formatHistoricalYear, resolveCategoryMeta } from '@/utils/historicalDate'
@@ -168,9 +225,19 @@ const emit = defineEmits<{
 }>()
 
 const authStore = getActivePinia() ? useAuthStore() : null
+const toast = useToast()
 const isModerator = computed(() => isModeratorRole(authStore?.user?.role))
 const backlinks = ref<TimelineBacklinkItem[]>([])
 const copiedCitation = ref(false)
+
+const dupModalOpen = ref(false)
+const dupSearch = ref('')
+const dupSearching = ref(false)
+const dupCandidates = ref<TimelineEvent[]>([])
+const dupTargetId = ref('')
+const dupReason = ref('与现有事件词条重复')
+const dupError = ref('')
+const dupSubmitting = ref(false)
 
 const displayDate = computed(() =>
   props.event.date_display ||
@@ -219,25 +286,72 @@ async function copyCitation() {
       copiedCitation.value = false
     }, 1800)
   } catch {
-    window.prompt('复制引用标记：', token)
+    const el = document.createElement('textarea')
+    el.value = token
+    el.style.position = 'fixed'
+    el.style.opacity = '0'
+    document.body.appendChild(el)
+    el.select()
+    document.execCommand('copy')
+    document.body.removeChild(el)
+    copiedCitation.value = true
+    toast.info(`已复制引用标记：${token}`)
   }
 }
 
-async function reportDuplicatePrompt() {
-  const targetId = window.prompt('请输入需要合并入的目标事件编号：')
-  if (!targetId?.trim()) return
-  const reason = window.prompt('请填写重复原因：', '与现有事件词条重复')
-  if (!reason?.trim()) return
+function openDuplicateModal() {
+  dupModalOpen.value = true
+  dupSearch.value = props.event.title
+  dupTargetId.value = ''
+  dupReason.value = '与现有事件词条重复'
+  dupError.value = ''
+  void searchDuplicateCandidates()
+}
+
+async function searchDuplicateCandidates() {
+  if (!dupSearch.value.trim()) {
+    dupCandidates.value = []
+    return
+  }
+  dupSearching.value = true
+  try {
+    const res = await timelineWikiApi.listEvents({ search: dupSearch.value.trim(), limit: 8 })
+    dupCandidates.value = (res.data || []).filter((item) => item.id !== props.event.id)
+  } catch {
+    dupCandidates.value = []
+  } finally {
+    dupSearching.value = false
+  }
+}
+
+function selectDuplicateCandidate(cand: TimelineEvent) {
+  dupTargetId.value = cand.id
+}
+
+async function submitDuplicateReport() {
+  dupError.value = ''
+  if (!dupTargetId.value.trim()) {
+    dupError.value = '请选择或输入需要合并到的目标事件编号。'
+    return
+  }
+  if (!dupReason.value.trim()) {
+    dupError.value = '请填写重复原因。'
+    return
+  }
+  dupSubmitting.value = true
   try {
     await timelineWikiApi.reportDuplicate({
       target_kind: 'event',
       source_entity_id: props.event.id,
-      target_entity_id: targetId.trim(),
-      reason: reason.trim(),
+      target_entity_id: dupTargetId.value.trim(),
+      reason: dupReason.value.trim(),
     })
-    window.alert('已提交重复词条反馈。')
+    dupModalOpen.value = false
+    toast.success('已提交重复词条反馈。')
   } catch (err) {
-    window.alert(err instanceof Error ? err.message : '提交失败，请检查目标编号后重试。')
+    dupError.value = err instanceof Error ? err.message : '提交失败，请检查目标编号后重试。'
+  } finally {
+    dupSubmitting.value = false
   }
 }
 
@@ -245,9 +359,10 @@ async function toggleProtection() {
   const next = props.event.protection_level === 'protected' ? 'open' : 'protected'
   try {
     await timelineWikiApi.adminSetProtection('event', props.event.id, next)
+    toast.success(next === 'protected' ? '已开启词条保护。' : '已解除词条保护。')
     emit('decided')
   } catch (err) {
-    window.alert(err instanceof Error ? err.message : '更新保护状态失败。')
+    toast.error(err instanceof Error ? err.message : '更新保护状态失败。')
   }
 }
 </script>
@@ -276,4 +391,11 @@ async function toggleProtection() {
 .tl-link { margin-left: 0.4rem; color: var(--a-color-fg); text-decoration: underline; }
 .tl-muted { color: var(--a-color-muted); }
 .tl-small { font-size: 0.76rem; }
+.tl-dup-modal { display: flex; flex-direction: column; gap: 0.75rem; }
+.tl-dup-search-row { display: flex; gap: 0.5rem; align-items: center; }
+.tl-dup-candidates { display: flex; flex-direction: column; gap: 0.35rem; max-height: 11rem; overflow-y: auto; }
+.tl-dup-candidate { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.5rem 0.65rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: var(--a-color-bg); color: var(--a-color-fg); text-align: left; cursor: pointer; }
+.tl-dup-candidate.is-selected { border-color: var(--a-color-fg); }
+.tl-dup-candidate__title { font-size: 0.82rem; font-weight: 500; }
+.tl-dup-error { margin: 0; font-size: 0.8rem; color: var(--a-color-danger); }
 </style>

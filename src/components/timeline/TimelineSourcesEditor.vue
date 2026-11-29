@@ -14,13 +14,14 @@
     <div class="tl-sources-editor__list">
       <div v-for="(item, idx) in items" :key="idx" class="tl-sources-editor__row">
         <div class="tl-sources-editor__row-top">
-          <select v-model="item.source_type" class="tl-sources-editor__select" @change="emitList">
-            <option value="classical">古籍典籍</option>
-            <option value="atlas">历史地图集</option>
-            <option value="paper">学术论文</option>
-            <option value="archaeology">考古报告</option>
-            <option value="web">公开资料</option>
-          </select>
+          <div class="tl-sources-editor__type-wrap">
+            <PSelect
+              :model-value="item.source_type"
+              :options="sourceTypeOptions"
+              placeholder="出处类型"
+              @update:model-value="(val) => { item.source_type = String(val); emitList() }"
+            />
+          </div>
           <input
             v-model="item.title"
             type="text"
@@ -68,7 +69,16 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import PButton from '@/components/ui/PButton.vue'
+import PSelect from '@/components/ui/PSelect.vue'
 import type { TimelineSourceItem } from '@/types/timeline'
+
+const sourceTypeOptions = [
+  { value: 'classical', label: '古籍典籍' },
+  { value: 'atlas', label: '历史地图集' },
+  { value: 'paper', label: '学术论文' },
+  { value: 'archaeology', label: '考古报告' },
+  { value: 'web', label: '公开资料' },
+]
 
 const props = withDefaults(
   defineProps<{
@@ -192,7 +202,10 @@ function emitList() {
   gap: 0.45rem;
 }
 
-.tl-sources-editor__select,
+.tl-sources-editor__type-wrap {
+  min-width: 8rem;
+}
+
 .tl-sources-editor__input {
   height: var(--a-control-height-sm, 2.25rem);
   padding: 0 0.65rem;

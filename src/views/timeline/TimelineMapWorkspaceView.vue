@@ -176,12 +176,18 @@
       />
 
       <div class="tl-scrubber-window">
-        <select v-model.number="windowYears" class="tl-window-select" aria-label="事件时间窗" @change="loadSnapshot">
-          <option :value="0">仅当年</option>
-          <option :value="5">±5 年</option>
-          <option :value="10">±10 年</option>
-          <option :value="30">±30 年</option>
-        </select>
+        <div class="tl-seg" role="group" aria-label="事件时间窗">
+          <button
+            v-for="opt in windowYearOptions"
+            :key="opt.value"
+            type="button"
+            class="tl-seg__btn"
+            :class="{ 'is-active': windowYears === opt.value }"
+            @click="setWindowYears(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
         <PButton size="sm" variant="secondary" @click="jumpYear(-632)">前632 城濮</PButton>
         <PButton size="sm" variant="secondary" @click="jumpYear(-403)">前403 三家分晋</PButton>
       </div>
@@ -191,7 +197,7 @@
     <PSheet
       :show="drawerOpen"
       mode="partial"
-      partial-width="42rem"
+      partial-width="var(--a-comment-sheet-width)"
       close-type="header"
       allow-background-interaction
       :title="drawerTitle"
@@ -280,11 +286,11 @@
             </div>
             <div class="tl-field">
               <label class="tl-field__label">生效方式</label>
-              <select v-model="boundaryForm.effective_mode" class="tl-select">
-                <option value="current">仅修正当前阶段轮廓</option>
-                <option value="split_from_year">从 {{ formatHistoricalYear(year) }} 起拆分新阶段</option>
-                <option value="custom">自定义起止年份</option>
-              </select>
+              <PSelect
+                :model-value="boundaryForm.effective_mode"
+                :options="boundaryEffectiveOptions"
+                @update:model-value="(val) => (boundaryForm.effective_mode = String(val) as 'current' | 'split_from_year' | 'custom')"
+              />
             </div>
             <div v-if="boundaryForm.effective_mode === 'custom'" class="tl-field-row">
               <PInput v-model="boundaryForm.valid_from_year" type="number" placeholder="起始年（前为负）" />
@@ -426,6 +432,7 @@ import { useRoute } from 'vue-router'
 import PButton from '@/components/ui/PButton.vue'
 import PEmpty from '@/components/ui/PEmpty.vue'
 import PInput from '@/components/ui/PInput.vue'
+import PSelect from '@/components/ui/PSelect.vue'
 import PSheet from '@/components/ui/PSheet.vue'
 import TimelineEntityHistorySheet from '@/components/timeline/TimelineEntityHistorySheet.vue'
 import TimelineMapCanvas, {
@@ -456,6 +463,22 @@ const authStore = useAuthStore()
 
 const year = ref(-632)
 const windowYears = ref(5)
+const windowYearOptions = [
+  { label: '仅当年', value: 0 },
+  { label: '±5 年', value: 5 },
+  { label: '±10 年', value: 10 },
+  { label: '±30 年', value: 30 },
+]
+const boundaryEffectiveOptions = computed(() => [
+  { label: '仅修正当前阶段轮廓', value: 'current' },
+  { label: `从 ${formatHistoricalYear(year.value)} 起拆分新阶段`, value: 'split_from_year' },
+  { label: '自定义起止年份', value: 'custom' },
+])
+
+function setWindowYears(val: number) {
+  windowYears.value = val
+  void loadSnapshot()
+}
 const projectionMode = ref<MapProjectionMode>('mercator')
 const placeLabelMode = ref<PlaceLabelMode>('dual')
 const interactionMode = ref<MapInteractionMode>('browse')

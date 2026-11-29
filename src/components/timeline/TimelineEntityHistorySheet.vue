@@ -2,8 +2,9 @@
   <PSheet
     :show="show"
     mode="partial"
-    partial-width="42rem"
+    partial-width="var(--a-comment-sheet-width)"
     close-type="header"
+    :above-player="abovePlayer"
     :title="sheetTitle"
     @close="emit('close')"
   >
@@ -57,7 +58,7 @@
               size="sm"
               variant="secondary"
               :disabled="revertingId === rev.id"
-              @click="requestRevert(rev)"
+              @click="openRevertModal(rev)"
             >
               {{ revertingId === rev.id ? '回退中…' : '回退到此版本' }}
             </PButton>
@@ -68,23 +69,60 @@
       <p v-if="errorMessage" class="tl-history-sheet__error" role="alert">{{ errorMessage }}</p>
     </div>
   </PSheet>
+
+  <PModal
+    v-if="pendingRevert"
+    :show="Boolean(pendingRevert)"
+    size="sm"
+    title="回退历史版本"
+    :above-player="abovePlayer"
+    @close="closeRevertModal"
+  >
+    <div class="tl-revert-modal">
+      <p class="tl-revert-modal__desc">
+        确认将当前词条回退至版本 <strong>v{{ pendingRevert.version_number }}</strong>？回退会保留一条新的修订记录。
+      </p>
+      <PInput
+        v-model="revertReason"
+        label="修改原因 *"
+        placeholder="请简要说明回退依据"
+      />
+      <p v-if="revertModalError" class="tl-history-sheet__error" role="alert">{{ revertModalError }}</p>
+    </div>
+    <template #footer>
+      <PButton variant="secondary" :disabled="Boolean(revertingId)" @click="closeRevertModal">取消</PButton>
+      <PButton :disabled="Boolean(revertingId)" @click="confirmRevert">
+        {{ revertingId ? '回退中…' : '确认回退' }}
+      </PButton>
+    </template>
+  </PModal>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import PButton from '@/components/ui/PButton.vue'
 import PEmpty from '@/components/ui/PEmpty.vue'
+import PInput from '@/components/ui/PInput.vue'
+import PModal from '@/components/ui/PModal.vue'
 import PSheet from '@/components/ui/PSheet.vue'
 import { timelineWikiApi } from '@/api/timeline/wiki'
+import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
 import type { TimelineEntityRevision } from '@/types/timeline'
 
-const props = defineProps<{
-  show: boolean
-  targetKind: 'event' | 'person' | 'place' | 'polity' | 'collection' | 'geo_feature'
-  targetId: string
-  targetTitle?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    show: boolean
+    targetKind: 'event' | 'person' | 'place' | 'polity' | 'collection' | 'geo_feature'
+    targetId: string
+    targetTitle?: string
+    abovePlayer?: boolean
+  }>(),
+  {
+    targetTitle: '',
+    abovePlayer: false,
+  },
+)
 
 const emit = defineEmits<{
   close: []
@@ -93,10 +131,15 @@ const emit = defineEmits<{
 }>()
 
 const authStore = useAuthStore()
+const toast = useToast()
 const loading = ref(false)
 const revisions = ref<TimelineEntityRevision[]>([])
 const revertingId = ref('')
 const errorMessage = ref('')
+
+const pendingRevert = ref<TimelineEntityRevision | null>(null)
+const revertReason = ref('')
+const revertModalError = ref('')
 
 const canRevert = computed(() => authStore.isAuthenticated)
 const sheetTitle = computed(() =>
@@ -140,22 +183,41 @@ async function loadRevisions() {
   }
 }
 
-async function requestRevert(rev: TimelineEntityRevision) {
-  const reason = window.prompt('请填写回退原因：', `回退至 v${rev.version_number}`)
-  if (reason === null) return
+function openRevertModal(rev: TimelineEntityRevision) {
+  pendingRevert.value = rev
+  revertReason.value = `回退至 v${rev.version_number}`
+  revertModalError.value = ''
+}
+
+function closeRevertModal() {
+  if (revertingId.value) return
+  pendingRevert.value = null
+  revertModalError.value = ''
+}
+
+async function confirmRevert() {
+  if (!pendingRevert.value) return
+  if (!revertReason.value.trim()) {
+    revertModalError.value = '请填写修改原因。'
+    return
+  }
+  const rev = pendingRevert.value
   revertingId.value = rev.id
+  revertModalError.value = ''
   errorMessage.value = ''
   try {
     await timelineWikiApi.revertEntityRevision(
       props.targetKind,
       props.targetId,
       rev.id,
-      reason.trim() || `回退至 v${rev.version_number}`,
+      revertReason.value.trim(),
     )
+    pendingRevert.value = null
+    toast.success(`已回退至版本 v${rev.version_number}。`)
     await loadRevisions()
     emit('reverted')
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : '回退失败，请稍后重试。'
+    revertModalError.value = err instanceof Error ? err.message : '回退失败，请稍后重试。'
   } finally {
     revertingId.value = ''
   }
@@ -288,5 +350,18 @@ watch(
   margin: 0;
   color: var(--a-color-danger);
   font-size: 0.8rem;
+}
+
+.tl-revert-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.tl-revert-modal__desc {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--a-color-muted);
+  line-height: 1.55;
 }
 </style>

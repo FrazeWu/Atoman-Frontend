@@ -52,6 +52,19 @@ describe('timeline wiki production copy and style contract', () => {
     }
   })
 
+  it('replaces all browser native dialogs and <select> controls with design system components', () => {
+    const nativeDialog = /window\.(prompt|alert|confirm)\s*\(/
+    const nativeSelect = /<select\b/
+    const hardcodedPartialWidth = /partial-width="(?!var\(--a-comment-sheet-width\)")/
+
+    for (const file of timelineVueFiles) {
+      const content = readFileSync(resolve(root, file), 'utf8')
+      expect(content, `${file} still calls browser native dialog`).not.toMatch(nativeDialog)
+      expect(content, `${file} still renders native <select>`).not.toMatch(nativeSelect)
+      expect(content, `${file} hardcodes PSheet partial-width instead of shared token`).not.toMatch(hardcodedPartialWidth)
+    }
+  })
+
   it('does not retain any legacy OpenLayers imports in timeline code', () => {
     for (const file of timelineVueFiles) {
       const content = readFileSync(resolve(root, file), 'utf8')

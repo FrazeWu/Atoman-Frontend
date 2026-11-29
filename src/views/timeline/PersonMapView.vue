@@ -62,7 +62,7 @@
             <div v-if="stop.note" class="stop-note">{{ stop.note }}</div>
             <div v-if="stop.source" class="stop-source">出处：{{ stop.source }}</div>
             <div v-if="stop.source_kind === 'manual' && authStore.isAuthenticated" class="stop-actions">
-              <button type="button" class="danger-btn" @click.stop="deleteStop(stop.id)">移除</button>
+              <button type="button" class="danger-btn" @click.stop="requestDeleteStop(stop.id)">移除</button>
             </div>
           </article>
         </div>
@@ -105,7 +105,7 @@
     <PSheet
       :show="showStopSheet"
       mode="partial"
-      partial-width="40rem"
+      partial-width="var(--a-comment-sheet-width)"
       close-type="header"
       title="添加人物行迹"
       @close="showStopSheet = false"
@@ -142,6 +142,32 @@
       @close="showHistorySheet = false"
       @reverted="loadPerson"
     />
+
+    <PConfirm
+      :show="Boolean(pendingStopDeleteId)"
+      title="移除行迹记录"
+      message="确认移除这条手动录入的行迹记录吗？"
+      confirm-text="确认移除"
+      danger
+      :loading="deletingStop"
+      loading-text="移除中…"
+      :error="confirmError"
+      @confirm="executeDeleteStop"
+      @cancel="cancelConfirm"
+    />
+
+    <PConfirm
+      :show="showDeletePersonConfirm"
+      title="删除历史人物"
+      :message="person ? `确认删除「${person.name}」吗？` : ''"
+      confirm-text="确认删除"
+      danger
+      :loading="deletingPerson"
+      loading-text="删除中…"
+      :error="confirmError"
+      @confirm="executeDeletePerson"
+      @cancel="cancelConfirm"
+    />
   </div>
 </template>
 
@@ -149,6 +175,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PButton from '@/components/ui/PButton.vue'
+import PConfirm from '@/components/ui/PConfirm.vue'
 import PInput from '@/components/ui/PInput.vue'
 import PSheet from '@/components/ui/PSheet.vue'
 import PTextarea from '@/components/ui/PTextarea.vue'
@@ -158,6 +185,7 @@ import TimelineMapCanvas, { type MapProjectionMode } from '@/components/timeline
 import TimelinePersonEditorSheet from '@/components/timeline/TimelinePersonEditorSheet.vue'
 import TimelineSourcesEditor from '@/components/timeline/TimelineSourcesEditor.vue'
 import { timelineWikiApi } from '@/api/timeline/wiki'
+import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
 import { isModeratorRole } from '@/utils/roles'
 import type {
@@ -172,6 +200,7 @@ import { formatHistoricalYear, historicalDateToLegacyISO } from '@/utils/histori
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const toast = useToast()
 
 const person = ref<TimelinePerson | null>(null)
 const projectionMode = ref<MapProjectionMode>('mercator')
@@ -303,24 +332,59 @@ async function submitStop() {
   }
 }
 
-async function deleteStop(id: string) {
-  if (!window.confirm('确认移除这条行迹记录吗？')) return
+const pendingStopDeleteId = ref('')
+const deletingStop = ref(false)
+const showDeletePersonConfirm = ref(false)
+const deletingPerson = ref(false)
+const confirmError = ref('')
+
+function cancelConfirm() {
+  if (deletingStop.value || deletingPerson.value) return
+  pendingStopDeleteId.value = ''
+  showDeletePersonConfirm.value = false
+  confirmError.value = ''
+}
+
+function requestDeleteStop(id: string) {
+  pendingStopDeleteId.value = id
+  confirmError.value = ''
+}
+
+async function executeDeleteStop() {
+  if (!pendingStopDeleteId.value) return
+  deletingStop.value = true
+  confirmError.value = ''
   try {
-    await timelineWikiApi.deletePersonLocation(id)
+    await timelineWikiApi.deletePersonLocation(pendingStopDeleteId.value)
+    pendingStopDeleteId.value = ''
+    toast.success('已移除该行迹记录。')
     await loadPerson()
-  } catch {
-    // ignore
+  } catch (err) {
+    confirmError.value = err instanceof Error ? err.message : '移除行迹失败。'
+  } finally {
+    deletingStop.value = false
   }
 }
 
-async function confirmDeletePerson() {
+function confirmDeletePerson() {
   if (!person.value) return
-  if (!window.confirm(`确认删除「${person.value.name}」吗？`)) return
+  showDeletePersonConfirm.value = true
+  confirmError.value = ''
+}
+
+async function executeDeletePerson() {
+  if (!person.value) return
+  deletingPerson.value = true
+  confirmError.value = ''
   try {
     await timelineWikiApi.deletePerson(person.value.id)
+    showDeletePersonConfirm.value = false
+    toast.success('已删除该历史人物词条。')
     void router.push('/timeline/persons')
   } catch (err) {
-    window.alert(err instanceof Error ? err.message : '删除失败。')
+    confirmError.value = err instanceof Error ? err.message : '删除失败。'
+  } finally {
+    deletingPerson.value = false
   }
 }
 

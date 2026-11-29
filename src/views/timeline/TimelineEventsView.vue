@@ -8,14 +8,18 @@
 
     <section class="tl-filter-bar">
       <PInput v-model="filters.search" placeholder="搜索标题、地点或内容…" @keydown.enter="reloadPage(1)" />
-      <select v-model="filters.category" class="tl-select" @change="reloadPage(1)">
-        <option value="">全部分类</option>
-        <option v-for="cat in TIMELINE_CATEGORIES" :key="cat.key" :value="cat.key">{{ cat.label }}</option>
-      </select>
-      <select v-model="filters.polity_id" class="tl-select" @change="reloadPage(1)">
-        <option value="">全部政权</option>
-        <option v-for="pol in polities" :key="pol.id" :value="pol.id">{{ pol.name }}</option>
-      </select>
+      <PSelect
+        :model-value="filters.category"
+        :options="categoryOptions"
+        placeholder="全部分类"
+        @update:model-value="(val) => { filters.category = String(val || ''); reloadPage(1) }"
+      />
+      <PSelect
+        :model-value="filters.polity_id"
+        :options="polityOptions"
+        placeholder="全部政权"
+        @update:model-value="(val) => { filters.polity_id = String(val || ''); reloadPage(1) }"
+      />
       <PInput v-model="filters.year_start" type="number" placeholder="起始年（如 -770）" />
       <PInput v-model="filters.year_end" type="number" placeholder="结束年（如 -403）" />
       <PButton variant="secondary" size="sm" @click="reloadPage(1)">筛选</PButton>
@@ -91,26 +95,43 @@
       @close="historyEvent = null"
       @reverted="reloadPage(page)"
     />
+
+    <PConfirm
+      :show="Boolean(pendingDeleteEvent)"
+      title="删除历史事件"
+      :message="pendingDeleteEvent ? `确认删除「${pendingDeleteEvent.title}」吗？` : ''"
+      confirm-text="确认删除"
+      danger
+      :loading="deletingEvent"
+      loading-text="删除中…"
+      :error="deleteError"
+      @confirm="confirmDeleteEvent"
+      @cancel="cancelDeleteEvent"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import PButton from '@/components/ui/PButton.vue'
+import PConfirm from '@/components/ui/PConfirm.vue'
 import PEmpty from '@/components/ui/PEmpty.vue'
 import PInput from '@/components/ui/PInput.vue'
 import PPageHeader from '@/components/ui/PPageHeader.vue'
+import PSelect from '@/components/ui/PSelect.vue'
 import PSkeleton from '@/components/ui/PSkeleton.vue'
 import TimelineEntityHistorySheet from '@/components/timeline/TimelineEntityHistorySheet.vue'
 import TimelineEventDetailModal from '@/components/timeline/TimelineEventDetailModal.vue'
 import TimelineEventEditorSheet from '@/components/timeline/TimelineEventEditorSheet.vue'
 import { timelineWikiApi } from '@/api/timeline/wiki'
+import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
 import { isModeratorRole } from '@/utils/roles'
 import type { TimelineEvent, TimelinePolity } from '@/types/timeline'
 import { TIMELINE_CATEGORIES, extractEventDisplayDate, resolveCategoryMeta } from '@/utils/historicalDate'
 
 const authStore = useAuthStore()
+const toast = useToast()
 const loading = ref(false)
 const events = ref<TimelineEvent[]>([])
 const polities = ref<TimelinePolity[]>([])
@@ -126,10 +147,23 @@ const filters = ref({
   year_end: '',
 })
 
+const categoryOptions = computed(() => [
+  { label: '全部分类', value: '' },
+  ...TIMELINE_CATEGORIES.map((cat) => ({ label: cat.label, value: cat.key })),
+])
+
+const polityOptions = computed(() => [
+  { label: '全部政权', value: '' },
+  ...polities.value.map((pol) => ({ label: pol.name, value: pol.id })),
+])
+
 const detailEvent = ref<TimelineEvent | null>(null)
 const editorOpen = ref(false)
 const editingEvent = ref<TimelineEvent | null>(null)
 const historyEvent = ref<TimelineEvent | null>(null)
+const pendingDeleteEvent = ref<TimelineEvent | null>(null)
+const deletingEvent = ref(false)
+const deleteError = ref('')
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 
@@ -194,14 +228,31 @@ function openHistory(ev: TimelineEvent) {
   historyEvent.value = ev
 }
 
-async function deleteEvent(ev: TimelineEvent) {
-  if (!window.confirm(`确认删除「${ev.title}」吗？`)) return
+function deleteEvent(ev: TimelineEvent) {
+  pendingDeleteEvent.value = ev
+  deleteError.value = ''
+}
+
+function cancelDeleteEvent() {
+  if (deletingEvent.value) return
+  pendingDeleteEvent.value = null
+  deleteError.value = ''
+}
+
+async function confirmDeleteEvent() {
+  if (!pendingDeleteEvent.value) return
+  deletingEvent.value = true
+  deleteError.value = ''
   try {
-    await timelineWikiApi.deleteEvent(ev.id)
+    await timelineWikiApi.deleteEvent(pendingDeleteEvent.value.id)
+    pendingDeleteEvent.value = null
     detailEvent.value = null
+    toast.success('已删除该历史事件词条。')
     await reloadPage(page.value)
   } catch (err) {
-    window.alert(err instanceof Error ? err.message : '删除失败。')
+    deleteError.value = err instanceof Error ? err.message : '删除失败，请稍后重试。'
+  } finally {
+    deletingEvent.value = false
   }
 }
 

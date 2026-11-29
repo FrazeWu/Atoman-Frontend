@@ -54,16 +54,14 @@
         @blur="onMaskBlur"
       />
 
-      <select
-        v-model="season"
-        class="tl-hist-date__select"
-        aria-label="季候"
-        @change="emitParsed"
-      >
-        <option v-for="opt in SEASON_OPTIONS" :key="opt.value" :value="opt.value">
-          {{ opt.label }}
-        </option>
-      </select>
+      <div class="tl-hist-date__season-wrap">
+        <PSelect
+          :model-value="season"
+          :options="SEASON_OPTIONS"
+          placeholder="季候"
+          @update:model-value="onSeasonChange"
+        />
+      </div>
 
       <label class="tl-hist-date__circa">
         <input v-model="circa" type="checkbox" @change="emitParsed" />
@@ -166,6 +164,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import PButton from '@/components/ui/PButton.vue'
+import PSelect from '@/components/ui/PSelect.vue'
 import { timelineWikiApi } from '@/api/timeline/wiki'
 import type {
   TimelineAlternativeDate,
@@ -279,6 +278,11 @@ function onMaskBlur() {
     const [y, m] = trimmed.split('/')
     maskText.value = `${y.padStart(4, '0')}/${m.padStart(2, '0')}/--`
   }
+  emitParsed()
+}
+
+function onSeasonChange(val: string | number) {
+  season.value = String(val || '')
   emitParsed()
 }
 
@@ -435,14 +439,8 @@ function emitAlternatives() {
   font-variant-numeric: tabular-nums;
 }
 
-.tl-hist-date__select {
-  height: var(--a-control-height-sm, 2.25rem);
-  padding: 0 0.6rem;
-  border: 1px solid var(--a-color-border-soft);
-  border-radius: var(--a-radius-control);
-  background: var(--a-color-bg);
-  color: var(--a-color-fg);
-  font-size: 0.8rem;
+.tl-hist-date__season-wrap {
+  min-width: 6.75rem;
 }
 
 .tl-hist-date__circa {

@@ -99,7 +99,7 @@
               </div>
               <div class="tl-muted">{{ new Date(b.created_at).toLocaleString('zh-CN') }}</div>
               <div v-if="b.status === 'committed' && authStore.isAuthenticated" class="tl-batch-item__act">
-                <PButton size="sm" variant="secondary" :disabled="rollingBackId === b.id" @click="rollbackBatch(b.id)">
+                <PButton size="sm" variant="secondary" :disabled="rollingBackId === b.id" @click="requestRollbackBatch(b)">
                   {{ rollingBackId === b.id ? '撤销中…' : '整批撤销' }}
                 </PButton>
               </div>
@@ -108,21 +108,37 @@
         </section>
       </div>
     </div>
+
+    <PConfirm
+      :show="Boolean(pendingRollbackBatch)"
+      title="整批撤销导入记录"
+      :message="pendingRollbackBatch ? `确认撤销批次「${pendingRollbackBatch.title}」导入的所有词条吗？` : ''"
+      confirm-text="确认撤销"
+      danger
+      :loading="Boolean(rollingBackId)"
+      loading-text="撤销中…"
+      :error="rollbackError"
+      @confirm="confirmRollbackBatch"
+      @cancel="cancelRollbackBatch"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import PButton from '@/components/ui/PButton.vue'
+import PConfirm from '@/components/ui/PConfirm.vue'
 import PEmpty from '@/components/ui/PEmpty.vue'
 import PInput from '@/components/ui/PInput.vue'
 import PPageHeader from '@/components/ui/PPageHeader.vue'
 import PTextarea from '@/components/ui/PTextarea.vue'
 import { timelineWikiApi } from '@/api/timeline/wiki'
+import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
 import type { TimelineImportBatch, TimelineImportValidation } from '@/types/timeline'
 
 const authStore = useAuthStore()
+const toast = useToast()
 const batchTitle = ref('')
 const format = ref<'json' | 'csv'>('json')
 const rawInput = ref('')
@@ -135,6 +151,8 @@ const statusMessage = ref('')
 const errorMessage = ref('')
 const batches = ref<TimelineImportBatch[]>([])
 const rollingBackId = ref('')
+const pendingRollbackBatch = ref<TimelineImportBatch | null>(null)
+const rollbackError = ref('')
 
 const jsonPlaceholder = `{
   "events": [
@@ -209,12 +227,29 @@ async function loadBatches() {
   }
 }
 
-async function rollbackBatch(id: string) {
-  if (!window.confirm('确认撤销该批次导入的所有词条吗？')) return
+function requestRollbackBatch(batch: TimelineImportBatch) {
+  pendingRollbackBatch.value = batch
+  rollbackError.value = ''
+}
+
+function cancelRollbackBatch() {
+  if (rollingBackId.value) return
+  pendingRollbackBatch.value = null
+  rollbackError.value = ''
+}
+
+async function confirmRollbackBatch() {
+  if (!pendingRollbackBatch.value) return
+  const id = pendingRollbackBatch.value.id
   rollingBackId.value = id
+  rollbackError.value = ''
   try {
     await timelineWikiApi.rollbackImportBatch(id)
+    pendingRollbackBatch.value = null
+    toast.success('已撤销该导入批次。')
     await loadBatches()
+  } catch (err) {
+    rollbackError.value = err instanceof Error ? err.message : '撤销失败，请稍后重试。'
   } finally {
     rollingBackId.value = ''
   }

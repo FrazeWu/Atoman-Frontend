@@ -1,6 +1,6 @@
 <template>
   <main class="a-page-md papers-home">
-    <PPageHeader title="Papers" sub="在线 LaTeX 编辑与编译 · 申请审核制" />
+    <PPageHeader title="Papers" sub="LaTeX 写作与项目管理" />
     <p v-if="loading" aria-live="polite">正在加载论文项目...</p>
     <section v-else-if="!allowed" class="papers-home__notice">
       <h2>{{ application?.status === 'pending' ? '申请审核中' : application?.status === 'rejected' ? '申请未通过' : application?.status === 'approved' ? '访问权限暂未开放' : '申请使用 Atoman Papers' }}</h2>
@@ -24,11 +24,17 @@
       <div class="papers-home__dashboard" :class="{'templates-open':showTemplates}">
        <section class="papers-home__library" aria-label="我的论文项目">
       <div class="papers-home__list-heading">
-        <div class="papers-home__list-title"><h2>我的论文</h2><small>{{showTrash?trashed.length:visibleProjects.length}} 个项目</small></div>
+        <div class="papers-home__list-title"><h2>{{showTrash?'回收站':'我的论文'}}</h2></div>
         <PInput v-model.trim="query" aria-label="搜索论文项目" placeholder="搜索项目名称" />
+        <PSelect v-if="!showTrash" v-model="sortBy" label="排序" size="sm" :options="sortOptions"/>
+        <PButton size="sm" variant="secondary" type="button" @click="focusImport">导入项目</PButton>
         <PButton size="sm" type="button" @click="focusCreate">新建项目</PButton>
         <PButton size="sm" variant="secondary" @click="toggleTrash">{{ showTrash?'返回项目':'回收站' }}</PButton>
       </div>
+      <nav v-if="!showTrash" class="papers-home__filters" aria-label="论文项目分类">
+       <PButton size="sm" variant="ghost" type="button" :aria-pressed="projectFilter==='all'" @click="projectFilter='all'">全部</PButton>
+       <PButton size="sm" variant="ghost" type="button" :aria-pressed="projectFilter==='shared'" @click="projectFilter='shared'">与我共享</PButton>
+      </nav>
       <section v-if="showTrash" class="papers-home__create">
         <h3>回收站</h3>
         <p>项目删除后保留在这里，可恢复；暂不自动清理。</p>
@@ -45,7 +51,7 @@
         <article v-for="project in visibleProjects" :key="project.id" class="papers-home__card">
           <RouterLink :to="'/papers/' + project.id" class="papers-home__project-link">
             <div class="papers-home__project-icon"><FileText :size="19" aria-hidden="true" /></div>
-            <div class="papers-home__project-info"><strong>{{ project.name }}</strong><span>项目版本 {{ project.head_revision }} · {{ projectRoleLabel(project) }}</span><time :datetime="project.updated_at">{{ new Date(project.updated_at).toLocaleString() }}</time></div>
+            <div class="papers-home__project-info"><strong>{{ project.name }}</strong><span>{{ projectRoleLabel(project) }}</span><time :datetime="project.updated_at">{{ new Date(project.updated_at).toLocaleString() }}</time></div>
             <ChevronRight :size="17" aria-hidden="true" class="papers-home__project-chevron" />
           </RouterLink>
           <div v-if="isOwner(project)&&renaming===project.id" class="papers-home__rename">
@@ -53,11 +59,11 @@
             <PButton size="sm" :disabled="!renameValue||!!managing" @click="rename(project)">确认</PButton>
             <PButton size="sm" variant="secondary" :disabled="!!managing" @click="renaming=''">取消</PButton>
           </div>
-          <div v-if="isOwner(project)" class="papers-home__project-actions">
+          <details v-if="isOwner(project)" class="papers-home__project-menu"><summary :aria-label="'更多操作：'+project.name" title="更多操作"><Ellipsis :size="20"/></summary><div class="papers-home__project-actions">
             <PButton type="button" size="sm" variant="secondary" :disabled="!!exporting" @click="exportProject(project)">{{ exporting === project.id ? '正在导出…' : '导出 ZIP' }}</PButton>
             <PButton size="sm" variant="secondary" :disabled="!!managing" @click="renaming=project.id;renameValue=project.name">重命名</PButton>
             <PButton size="sm" variant="secondary" :disabled="!!managing" @click="deleteProject(project)">删除</PButton>
-          </div>
+          </div></details>
         </article>
       </div>
       </template>
@@ -117,7 +123,8 @@
 import PInput from '@/components/ui/PInput.vue'
 import PTextarea from '@/components/ui/PTextarea.vue'
 import { onMounted, ref, computed, nextTick } from 'vue'
-import { FileText, ChevronRight } from 'lucide-vue-next'
+import { FileText, ChevronRight, Ellipsis } from 'lucide-vue-next'
+import PSelect from '@/components/ui/PSelect.vue'
 import { useRouter } from 'vue-router'
 import PPageHeader from '@/components/ui/PPageHeader.vue'
 import PConfirm from '@/components/ui/PConfirm.vue'
@@ -143,13 +150,17 @@ function isOwner(p:PaperProject){return p.access_role===undefined||p.access_role
 function projectRoleLabel(p:PaperProject){return isOwner(p)?'所有者':p.access_role==='editor'?'编辑者':'阅读者'}
 
 const query=ref('')
+const projectFilter=ref<'all'|'shared'>('all')
+const sortBy=ref('updated')
+const sortOptions=[{value:'updated',label:'最近修改'},{value:'name',label:'名称'},{value:'created',label:'创建时间'}]
+async function focusImport(){await focusCreate();zipInput.value?.click()}
 const createPanel=ref<HTMLElement|null>(null)
 async function focusCreate(){
  await nextTick()
  createPanel.value?.scrollIntoView?.({block:'start',behavior:'smooth'})
  createPanel.value?.querySelector<HTMLInputElement>('#paper-project-name')?.focus({preventScroll:true})
 }
-const visibleProjects=computed(()=>projects.value.filter(p=>p.name.toLocaleLowerCase().includes(query.value.toLocaleLowerCase())))
+const visibleProjects=computed(()=>projects.value.filter(p=>(projectFilter.value==='all'||!isOwner(p))&&p.name.toLocaleLowerCase().includes(query.value.toLocaleLowerCase())).sort((a,b)=>sortBy.value==='name'?a.name.localeCompare(b.name):sortBy.value==='created'?b.created_at.localeCompare(a.created_at):b.updated_at.localeCompare(a.updated_at)))
 const showTrash=ref(false),trashLoading=ref(false)
 const trashed=ref<TrashedPaperProject[]>([])
 const managing=ref(''),renaming=ref(''),renameValue=ref('')
@@ -367,4 +378,17 @@ onMounted(load)
 @container(max-width:930px) {.papers-home__card {flex-wrap:wrap;gap:6px}.papers-home__project-link{flex-basis:100%}.papers-home__project-actions{padding-left:48px}}
 @container(max-width:720px) {.papers-home__dashboard {grid-template-columns:minmax(0,1fr)}.papers-home__list-heading :deep(.p-field){flex:1 1 100%;order:2}.papers-home__card {padding:10px}.papers-home__project-actions {padding-left:0}.papers-home__import-actions button {flex:0 1 auto}}
 @media(max-width:480px) {.papers-home {padding-top:16px}.papers-home__actions {flex-direction:column;align-items:stretch}.papers-home__actions>button {width:100%}}
+.papers-home__grid{gap:0;border-top:1px solid var(--a-color-border-soft,#ddd)}
+.papers-home__card{border-width:0 0 1px;border-radius:0;padding:12px 6px;gap:8px;background:transparent}
+.papers-home__card:hover{background:var(--a-color-bg-soft,#f4f6f8);border-color:var(--a-color-border-soft,#ddd)}
+.papers-home__project-icon{border:0;background:none;width:28px;height:30px}
+.papers-home__filters{display:flex;gap:8px}
+.papers-home__filters button[aria-pressed="true"]{color:var(--a-color-primary);background:var(--a-color-bg-soft)}
+.papers-home__project-menu{position:relative;flex:none}
+.papers-home__project-menu summary{list-style:none;cursor:pointer;padding:6px;color:var(--a-color-text-secondary)}
+.papers-home__project-menu summary::-webkit-details-marker{display:none}
+.papers-home__project-menu .papers-home__project-actions{position:absolute;right:0;top:100%;z-index:4;min-width:128px;padding:5px;background:var(--a-color-bg,#fff);border:1px solid var(--a-color-border-soft,#ddd);border-radius:4px;display:grid}
+.papers-home__project-menu .papers-home__project-actions button{justify-content:flex-start}
+.papers-home__list-heading :deep(.p-select){max-width:140px}
+@container(max-width:930px){.papers-home__project-link{flex-basis:auto}.papers-home__card{flex-wrap:nowrap}}
 </style>

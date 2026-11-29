@@ -136,6 +136,7 @@ export const useAuthStore = defineStore('auth', () => {
   const isAuthenticated = ref(false)
   const lastAuthError = ref<string | null>(null)
   let restoreSessionInFlight: Promise<boolean> | null = null
+  let sessionChecked = false
   let sessionGeneration = 0
   let credentialGeneration = 0
   let sessionActionGeneration = 0
@@ -161,6 +162,7 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = session.user
     token.value = 'cookie-session'
     isAuthenticated.value = true
+    sessionChecked = true
     lastAuthError.value = null
     setCSRFToken(session.csrfToken)
   }
@@ -174,6 +176,9 @@ export const useAuthStore = defineStore('auth', () => {
     token.value = null
     user.value = null
     isAuthenticated.value = false
+    if (forceDependentReset) {
+      sessionChecked = false
+    }
     clearCSRFToken()
     clearLegacyStoredAuth()
   }
@@ -282,7 +287,9 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   const restoreSession = async (force = false) => {
-    if (!force && isAuthenticated.value && user.value) return true
+    if (!force && ((isAuthenticated.value && user.value) || sessionChecked)) {
+      return isAuthenticated.value && Boolean(user.value)
+    }
     if (restoreSessionInFlight) return restoreSessionInFlight
     sessionActionGeneration += 1
     const restoreGeneration = sessionGeneration
@@ -293,6 +300,7 @@ export const useAuthStore = defineStore('auth', () => {
         if (restoreGeneration !== sessionGeneration) return false
         if (response.status === 204) {
           clearSessionState()
+          sessionChecked = true
           lastAuthError.value = null
           return false
         }
@@ -302,6 +310,7 @@ export const useAuthStore = defineStore('auth', () => {
         if (!response.ok) {
           if (isAuthInvalidationCode(authError.code)) {
             clearSessionState()
+            sessionChecked = true
             lastAuthError.value = authErrorMessage(authError, '登录状态已失效，请重新登录')
           }
           return false

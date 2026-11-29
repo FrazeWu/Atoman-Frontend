@@ -11,8 +11,9 @@
       <PButton size="sm" variant="secondary" type="button" title="缩小" aria-label="缩小" :disabled="!pageCount" @click="adjustZoom(-1)">−</PButton>
       <PSelect :model-value="zoom" placeholder="PDF 缩放" size="sm" :options="[{value:'width',label:'适合宽度'},{value:'page',label:'适合页面'},...zoomLevels.map(n=>({value:String(n),label:n+'%'}))]" @update:model-value="zoom=String($event);resizePages(true)" />
       <PButton size="sm" variant="secondary" type="button" title="放大" aria-label="放大" :disabled="!pageCount" @click="adjustZoom(1)">+</PButton>
-      </div><PButton size="sm" variant="secondary" type="button" class="paper-pdf__download paper-pdf__icon" :disabled="!documentBlob" aria-label="下载 PDF" title="下载 PDF" @click="download"><Download :size="15" aria-hidden="true" /><span class="paper-pdf__sr">下载 PDF</span></PButton>
+      </div><PButton size="sm" variant="secondary" type="button" class="paper-pdf__download paper-pdf__icon" :disabled="!documentBlob||previewOnly||displayedPreviewOnly" aria-label="下载 PDF" :title="previewOnly||displayedPreviewOnly?'请先完整编译以下载正式 PDF':'下载 PDF'" @click="download"><Download :size="15" aria-hidden="true" /><span class="paper-pdf__sr">下载 PDF</span></PButton>
     </div>
+    <div v-if="previewOnly||displayedPreviewOnly" class="paper-pdf__notice" role="status">快速预览 · 仅供校对，不可作为完整编译 PDF 下载。</div>
     <div v-if="outlineOpen" class="paper-pdf__outline" aria-label="PDF 目录">
       <p v-if="outlineLoading">正在读取 PDF 书签…</p>
       <p v-else-if="!outline.length">此 PDF 没有内嵌目录。</p>
@@ -45,7 +46,7 @@ import type { PDFDocumentProxy, PDFDocumentLoadingTask, RenderTask, TextLayer } 
 import { getPaperCompilePDF } from '@/api/papers'
 import { loadPdfEngine } from '@/utils/bookReaderEngines'
 
-const props=defineProps<{projectId:string;jobId:string;revision:number;assetBlob?:Blob;assetName?:string}>()
+const props=defineProps<{projectId:string;jobId:string;revision:number;assetBlob?:Blob;assetName?:string;previewOnly?:boolean}>()
 const emit=defineEmits<{ 'pdf-position':[value:{jobId:string;page:number;x:number;y:number}]; 'displayed-job':[jobId:string] ; 'page-count':[meta:{jobId:string;revision:number;pages:number}] }>()
 const textMode=ref(false)
 const outlineOpen=ref(false),outlineLoading=ref(false)
@@ -140,7 +141,7 @@ let preferredPage=0
 const zoom=ref('width')
 const zoomLevels=[50,75,100,125,150,200]
 const documentBlob=shallowRef<Blob>()
-const displayedAssetName=ref('')
+const displayedAssetName=ref(''),displayedPreviewOnly=ref(false)
 const displayedRevision=ref(0)
 const loading=ref(false),error=ref('')
 let task:PDFDocumentLoadingTask|undefined
@@ -300,7 +301,7 @@ async function pump(){
 async function load(){
  if(disposed)return
  const serial=++loadSerial
- const pid=props.projectId,jid=props.jobId,revision=props.revision,assetName=props.assetName
+ const pid=props.projectId,jid=props.jobId,revision=props.revision,assetName=props.assetName,previewOnly=Boolean(props.previewOnly)
  abort?.abort();abort=new AbortController()
  void pendingTask?.destroy().catch(()=>{})
  pendingTask=undefined
@@ -331,7 +332,7 @@ async function load(){
   if(markerTimer)clearTimeout(markerTimer)
   markerTimer=undefined;marker.value=null
   outlineEpoch++;outlineLoaded=false;outline.value=[];outlineOpen.value=false;outlineLoading.value=false
-  documentBlob.value=blob;displayedAssetName.value=assetName||'';displayedRevision.value=revision;displayedJob.value=jid
+  documentBlob.value=blob;displayedPreviewOnly.value=previewOnly;displayedAssetName.value=assetName||'';displayedRevision.value=revision;displayedJob.value=jid
   pages.value=Array.from({length:incoming.numPages},(_,i)=>({number:i+1,naturalWidth:natural.width,naturalHeight:natural.height,width:1,height:1,ready:false,error:false,hasPixels:false}))
   page.value=Math.min(incoming.numPages,a.page);pageInput.value=String(page.value)
   editingPageInput.value=false
@@ -369,7 +370,7 @@ function adjustZoom(direction:number){
 }
 function retryPage(n:number){const p=pages.value[n-1];if(p){p.error=false;pending.add(n);void pump()}}
 function download(){
- if(!documentBlob.value)return
+ if(!documentBlob.value||props.previewOnly||displayedPreviewOnly.value)return
  const url=URL.createObjectURL(documentBlob.value),a=document.createElement('a')
  a.href=url;a.download=displayedAssetName.value||'paper.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }

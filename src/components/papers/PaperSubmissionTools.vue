@@ -10,7 +10,7 @@
   <template v-if="report&&report.revision===revision&&report.fence===manifestFence&&!disabled">
    <strong>项目 v{{report.revision}} · {{report.texCount}} 个 TeX 文件 · {{report.bibCount}} 条 BibTeX 记录</strong>
    <p v-if="currentPDF">已加载当前版本编译 PDF：{{currentPDF.pages}} 页<span v-if="pageLimit"> · {{currentPDF.pages<=pageLimit?'未超过设置的总页数上限':'超过设置的总页数上限'}}</span></p>
-   <p v-else>尚未加载与当前版本匹配的成功编译 PDF，无法确认页数。</p>
+   <p v-else>尚未加载与当前版本匹配的完整编译 PDF，无法确认页数。</p>
    <p v-if="!report.findings.length">静态规则未发现问题；仍需检查 PDF、官方格式、匿名性及文献真实性。</p>
    <p v-else>发现 {{report.findings.length}}{{report.truncated?' +':''}} 项需核对的问题：</p>
    <div v-for="(finding,index) in report.findings" :key="index" class="paper-submission__finding">
@@ -35,7 +35,7 @@ const props=defineProps<{projectId:string;accountId:string;revision:number;files
 const anonymous=ref(true),limit=ref(''),message=ref(''),loading=ref(false)
 const report=shallowRef<(ReturnType<typeof checkSubmissionSource>&{revision:number;fence:string;anonymous:boolean})|null>(null)
 const manifestFence=computed(()=>projectFileFence(props.files))
-const currentPDF=computed(()=>props.compileJob?.status==='succeeded'&&props.compileJob.pdf_available&&props.compileJob.source_revision===props.revision&&props.compileJob.id===props.pdf?.jobId&&props.pdf.revision===props.revision&&props.pdf.pages>0?props.pdf:null)
+const currentPDF=computed(()=>props.compileJob?.status==='succeeded'&&props.compileJob.compile_mode!=='fast'&&props.compileJob.pdf_available&&props.compileJob.source_revision===props.revision&&props.compileJob.id===props.pdf?.jobId&&props.pdf.revision===props.revision&&props.pdf.pages>0?props.pdf:null)
 const pageLimit=computed(()=>/^\d{1,4}$/.test(limit.value)&&Number(limit.value)>0?Number(limit.value):null)
 let serial=0,disposed=false
 const scope=()=>props.accountId+':'+props.projectId

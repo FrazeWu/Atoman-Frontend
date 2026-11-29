@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiErrorResponseError } from '@/api/client'
 import { useMusicDrawers } from '@/composables/useMusicDrawers'
+import * as musicV1Api from '@/api/musicV1'
 import {
   createArtistBookmark,
   deleteArtistBookmark,
@@ -90,6 +91,18 @@ async function fetchBookmarks() {
     return
   }
   try {
+    const getIds = (musicV1Api as { getMusicBookmarkIds?: () => Promise<{ artist_ids?: string[] }> }).getMusicBookmarkIds
+    if (typeof getIds === 'function') {
+      const result = await getIds()
+      if (result?.artist_ids) {
+        starredArtistIds.value = result.artist_ids.map(String)
+        return
+      }
+    }
+  } catch {
+    // Fallback to paginated bookmarks below
+  }
+  try {
     const bookmarks = [] as Awaited<ReturnType<typeof listArtistBookmarks>>['data']
     let page = 1
     let hasMore = true
@@ -166,11 +179,11 @@ async function fetchArtists(page = 1) {
     }
 
     searchResults.value = []
-    await fetchBookmarks()
-    if (requestId !== activeRequestId) return
-
     if (activeTab.value === 'subscribed') {
-      const response = await listMusicLibrary<MusicArtistBookmark>('artist', { page, page_size: 48 })
+      const [, response] = await Promise.all([
+        fetchBookmarks(),
+        listMusicLibrary<MusicArtistBookmark>('artist', { page, page_size: 48 }),
+      ])
       if (requestId !== activeRequestId) return
       artists.value = response.data
         .map((bookmark) => bookmark.artist)
@@ -179,7 +192,8 @@ async function fetchArtists(page = 1) {
       return
     }
 
-    const [recommendedResult, ownedDraftResult] = await Promise.allSettled([
+    const [, recommendedResult, ownedDraftResult] = await Promise.allSettled([
+      fetchBookmarks(),
       listRecommendedArtists(recommendationMode.value, { page, page_size: 48 }),
       authStore.isAuthenticated && page === 1
         ? listMusicArtists({ page: 1, page_size: 48 })

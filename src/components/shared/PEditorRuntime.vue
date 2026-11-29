@@ -184,7 +184,7 @@ import {
 } from './editor/resourceReferenceExtension'
 import { enhancePreviewCodeBlocks } from './editor/previewEnhancements'
 import type { PostEditorCommand } from '@/components/blog/postEditorCommands'
-import { createLivePreviewExtensions } from './pEditorLivePreview'
+import { createLivePreviewExtensions, clearLivePreviewRenderCache } from './pEditorLivePreview'
 import * as pEditorCommands from './pEditorCommands'
 import { executeEditorCommand } from './pEditorCommands'
 import PEditorBubbleMenu from './editor/PEditorBubbleMenu.vue'
@@ -266,7 +266,7 @@ const canShowModeSwitches = computed(() => (
 ))
 const canShowModeToggle = computed(() => !props.enableCollab && props.showModeToggle)
 
-const svPreviewHtml = computed(() => renderMarkdown(props.modelValue))
+const svPreviewHtml = computed(() => effectiveMode.value === 'split' ? renderMarkdown(props.modelValue) : '')
 
 const cmContainerRef = ref<HTMLElement | null>(null)
 const previewPaneRef = ref<HTMLElement | null>(null)
@@ -321,25 +321,14 @@ const collaboration = useEditorCollaboration({
 })
 const collabPeers = collaboration.peers
 
-function findActiveHeadingLine(docText: string, position: number): number | null {
-  const lines = docText.split('\n')
-  let offset = 0
-  let active: number | null = null
-
-  for (let index = 0; index < lines.length; index += 1) {
-    const lineNumber = index + 1
-    const lineText = lines[index]
-    const lineStart = offset
-    const lineEnd = offset + lineText.length
-
-    if (/^#{1,6}\s+.+/.test(lineText) && lineStart <= position) {
-      active = lineNumber
+function findActiveHeadingLine(doc: EditorState['doc'], position: number): number | null {
+  const headLineNumber = doc.lineAt(Math.max(0, Math.min(position, doc.length))).number
+  for (let lineNumber = headLineNumber; lineNumber >= 1; lineNumber -= 1) {
+    if (/^#{1,6}\s+.+/.test(doc.line(lineNumber).text)) {
+      return lineNumber
     }
-    if (position <= lineEnd) break
-    offset = lineEnd + 1
   }
-
-  return active
+  return null
 }
 
 function getDocOffsetByLine(targetLine: number): number {
@@ -477,7 +466,7 @@ function livePreviewExtensions() {
   return createLivePreviewExtensions(renderMarkdown)
 }
 
-function initCodeMirror() {
+async function initCodeMirror() {
   if (!cmContainerRef.value || cmView) return
 
   const bindings = [...defaultKeymap, ...historyKeymap, indentWithTab] as unknown as Parameters<typeof keymap.of>[0]
@@ -519,9 +508,8 @@ function initCodeMirror() {
         emit('update:modelValue', update.state.doc.toString())
       }
       if (update.docChanged || update.selectionSet || update.focusChanged) {
-        const docText = update.state.doc.toString()
         const head = update.state.selection.main.head
-        emit('active-heading-change', findActiveHeadingLine(docText, head))
+        emit('active-heading-change', findActiveHeadingLine(update.state.doc, head))
       }
       if (props.enableMentions && (update.docChanged || update.selectionSet || update.viewportChanged || update.focusChanged)) {
         const pos = update.state.selection.main.head
@@ -634,7 +622,8 @@ function initCodeMirror() {
   if (props.enableCollab && props.collabRoomId) {
     collabReady = false
     pendingCollabDocument = null
-    const session = collaboration.start(props.collabRoomId)
+    const session = await collaboration.start(props.collabRoomId)
+    if (!session || !cmContainerRef.value || cmView) return
     extensions.push(session.extension)
     cmView = new EditorView({
       state: EditorState.create({
@@ -664,7 +653,7 @@ function initCodeMirror() {
 async function syncEditorByMode() {
   teardownEditor()
   await nextTick()
-  initCodeMirror()
+  await initCodeMirror()
 }
 
 onMounted(() => {
@@ -698,7 +687,9 @@ watch(() => props.livePreview, enabled => {
 })
 
 watch(markdownRuntimeState, state => {
-  if (state !== 'ready' || !props.livePreview || !cmView) return
+  if (state !== 'ready') return
+  clearLivePreviewRenderCache()
+  if (!props.livePreview || !cmView) return
   cmView.dispatch({
     effects: livePreviewCompartment.reconfigure(livePreviewExtensions()),
   })

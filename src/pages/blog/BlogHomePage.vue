@@ -337,17 +337,27 @@ const recordPostImpressions = (items: BlogHomeListItem[]) => {
   const source = isSearchMode.value
     ? 'blog_search'
     : `blog_home:${recommendationMode.value}`
+  const batch: Array<{ module: 'blog'; content_id: string; event: 'impression'; source: string }> = []
   for (const item of items) {
     if (item.source !== 'post') continue
     const key = `${source}:${item.id}`
     if (recordedImpressions.has(key)) continue
     recordedImpressions.add(key)
-    void lifecycle.recordEvent({
+    batch.push({
       module: 'blog',
       content_id: item.id,
       event: 'impression',
       source,
-    }).catch(() => undefined)
+    })
+  }
+  if (!batch.length) return
+  const client = lifecycle as ReturnType<typeof useContentLifecycle>
+  if (typeof client.recordEventsBatch === 'function') {
+    void client.recordEventsBatch(batch).catch(() => undefined)
+    return
+  }
+  for (const event of batch) {
+    void client.recordEvent(event).catch(() => undefined)
   }
 }
 
@@ -710,9 +720,13 @@ onMounted(() => {
   void Promise.all([fetchChannels(), fetchSearchCollections(searchChannelID.value), fetchDigest()])
   if (authStore.isAuthenticated) {
     void loadRecommendationPreference()
-    void feedStore.fetchBookmarkedPostIds()
-    void feedStore.fetchStarredIds()
-    void feedStore.fetchReadingListIds()
+    if (typeof (feedStore as { fetchAllMembershipIds?: () => Promise<void> }).fetchAllMembershipIds === 'function') {
+      void (feedStore as { fetchAllMembershipIds: () => Promise<void> }).fetchAllMembershipIds()
+    } else {
+      void feedStore.fetchBookmarkedPostIds()
+      void feedStore.fetchStarredIds()
+      void feedStore.fetchReadingListIds()
+    }
   }
 })
 

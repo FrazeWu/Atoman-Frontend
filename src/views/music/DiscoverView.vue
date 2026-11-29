@@ -11,6 +11,7 @@ import ModuleSearch from '@/components/search/ModuleSearch.vue'
 import { unifiedSearchEnabled } from '@/utils/searchUrl'
 import PButton from '@/components/ui/PButton.vue'
 import PaginationBar from '@/components/ui/PaginationBar.vue'
+import * as musicV1Api from '@/api/musicV1'
 import {
   createAlbumBookmark,
   createArtistBookmark,
@@ -124,6 +125,9 @@ const albumIndexRequests = useRequestGeneration()
 const starredAlbumIds = ref<string[]>([])
 const starredArtistIds = ref<string[]>([])
 const starredPlaylistIds = ref<string[]>([])
+const starredAlbumSet = computed(() => new Set(starredAlbumIds.value))
+const starredArtistSet = computed(() => new Set(starredArtistIds.value))
+const starredPlaylistSet = computed(() => new Set(starredPlaylistIds.value))
 
 function isDefaultReason(reason?: string): boolean {
   if (!reason) return true
@@ -181,10 +185,50 @@ const recentPlaybackItems = computed(() => {
   ]
 })
 
+async function fetchAllBookmarks(requestId = bookmarkRequestId) {
+  if (!authStore?.isAuthenticated) {
+    starredAlbumIds.value = []
+    starredArtistIds.value = []
+    starredPlaylistIds.value = []
+    return
+  }
+  try {
+    const getIds = (musicV1Api as { getMusicBookmarkIds?: () => Promise<{ album_ids?: string[]; artist_ids?: string[]; playlist_ids?: string[] }> }).getMusicBookmarkIds
+    if (typeof getIds === 'function') {
+      const result = await getIds()
+      if (requestId === bookmarkRequestId && result) {
+        starredAlbumIds.value = (result.album_ids ?? []).map(String)
+        starredArtistIds.value = (result.artist_ids ?? []).map(String)
+        starredPlaylistIds.value = (result.playlist_ids ?? []).map(String)
+        return
+      }
+    }
+  } catch {
+    // Fallback to individual paginated requests if unavailable in test mocks.
+  }
+  await Promise.all([
+    fetchAlbumBookmarks(requestId),
+    fetchArtistBookmarks(requestId),
+    fetchPlaylistBookmarks(requestId),
+  ])
+}
+
 async function fetchAlbumBookmarks(requestId = bookmarkRequestId) {
   if (!authStore?.isAuthenticated) {
     starredAlbumIds.value = []
     return
+  }
+  try {
+    const getIds = (musicV1Api as { getMusicBookmarkIds?: () => Promise<{ album_ids?: string[] }> }).getMusicBookmarkIds
+    if (typeof getIds === 'function') {
+      const result = await getIds()
+      if (requestId === bookmarkRequestId && result) {
+        starredAlbumIds.value = (result.album_ids ?? []).map(String)
+        return
+      }
+    }
+  } catch {
+    // Fallback below
   }
   try {
     const bookmarks = [] as Awaited<ReturnType<typeof listAlbumBookmarks>>['data']
@@ -263,7 +307,7 @@ function updateAlbumBookmarkCount(albumId: string, delta: number) {
 
 async function handleToggleAlbumBookmark(albumId: string) {
   if (!requireLogin()) return
-  const isCurrentlyBookmarked = starredAlbumIds.value.includes(albumId)
+  const isCurrentlyBookmarked = starredAlbumSet.value.has(albumId)
   try {
     if (isCurrentlyBookmarked) {
       await deleteAlbumBookmark(albumId)
@@ -282,7 +326,7 @@ async function handleToggleAlbumBookmark(albumId: string) {
 
 async function handleToggleArtistBookmark(artistId: string) {
   if (!requireLogin()) return
-  const isCurrentlyBookmarked = starredArtistIds.value.includes(artistId)
+  const isCurrentlyBookmarked = starredArtistSet.value.has(artistId)
   try {
     if (isCurrentlyBookmarked) {
       await deleteArtistBookmark(artistId)
@@ -307,7 +351,7 @@ async function handleToggleArtistBookmark(artistId: string) {
 
 async function handleTogglePlaylistBookmark(playlistId: string) {
   if (!requireLogin()) return
-  const isCurrentlyBookmarked = starredPlaylistIds.value.includes(playlistId)
+  const isCurrentlyBookmarked = starredPlaylistSet.value.has(playlistId)
   try {
     if (isCurrentlyBookmarked) {
       await deletePlaylistBookmark(playlistId)
@@ -386,9 +430,7 @@ async function fetchPersonalizedHome() {
       })
       recordPersonalizedAlbumImpressions(response.for_you, requestId, 0)
     }
-    void fetchAlbumBookmarks(currentBookmarkRequestId)
-    void fetchArtistBookmarks(currentBookmarkRequestId)
-    void fetchPlaylistBookmarks(currentBookmarkRequestId)
+    void fetchAllBookmarks(currentBookmarkRequestId)
   } catch (error) {
     if (!request.isCurrent()) return
     reportError(error, 'Failed to fetch personalized music home:')
@@ -955,7 +997,7 @@ const hasSearchResults = computed(() => searchSongs.value.length > 0 || searchAl
             <MusicAlbumCard
               class="discover-layout__item"
               :album="album"
-              :is-bookmarked="starredAlbumIds.includes(String(album.id))"
+              :is-bookmarked="starredAlbumSet.has(String(album.id))"
               data-testid="personalized-album-card"
               @click="openPersonalizedAlbum(album, forYouBatchIndex * forYouBatchSize + index + 1)"
               @click-artist="openArtist"
@@ -994,7 +1036,7 @@ const hasSearchResults = computed(() => searchSongs.value.length > 0 || searchAl
           v-for="album in localFilteredAlbums"
           :key="album.id"
           :album="album"
-          :is-bookmarked="starredAlbumIds.includes(String(album.id))"
+          :is-bookmarked="starredAlbumSet.has(String(album.id))"
           data-testid="discover-album-card"
           @click="router.push(`/music/album/${album.id}`)"
           @click-artist="openArtist"
@@ -1019,7 +1061,7 @@ const hasSearchResults = computed(() => searchSongs.value.length > 0 || searchAl
             <MusicAlbumCard
             class="discover-layout__item"
             :album="item"
-            :is-bookmarked="starredAlbumIds.includes(String(item.id))"
+            :is-bookmarked="starredAlbumSet.has(String(item.id))"
             data-testid="discover-album-card"
             @click="openDiscoverAlbum(item)"
             @click-artist="openArtist"
@@ -1048,7 +1090,7 @@ const hasSearchResults = computed(() => searchSongs.value.length > 0 || searchAl
             <MusicPlaylistCard
             class="discover-layout__item"
             :playlist="playlistCardItem(item)"
-            :is-bookmarked="starredPlaylistIds.includes(String(item.id))"
+            :is-bookmarked="starredPlaylistSet.has(String(item.id))"
             data-testid="discover-playlist-card"
             @click="openDiscoverPlaylist(item)"
             @toggle-bookmark="handleTogglePlaylistBookmark(String(item.id))"
@@ -1076,7 +1118,7 @@ const hasSearchResults = computed(() => searchSongs.value.length > 0 || searchAl
             <MusicArtistCard
             class="discover-layout__item discover-layout__item--artist"
             :artist="artistCardItem(item)"
-            :is-bookmarked="starredArtistIds.includes(String(item.id))"
+            :is-bookmarked="starredArtistSet.has(String(item.id))"
             data-testid="discover-artist-card"
             @click="openDiscoverArtist(item)"
             @toggle-bookmark="handleToggleArtistBookmark(String(item.id))"

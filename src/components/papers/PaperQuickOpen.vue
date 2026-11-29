@@ -5,7 +5,7 @@
    <small>{{query.trim()?'匹配文件':'最近打开的文件优先'}} · {{matches.length}} 个结果</small>
    <div ref="results" class="paper-quick-open__results" aria-label="快速打开结果">
     <PButton v-for="(file,index) in matches" :key="file.id" type="button" variant="ghost" size="sm" :disabled="disabled" :class="{highlight:index===cursor}" :title="file.path" @click="choose(file)">
-     <FileCode2 v-if="file.kind==='text'" :size="17" aria-hidden="true"/><Image v-else :size="17" aria-hidden="true"/>
+     <PaperFileIcon :path="file.path"/>
      <span><strong>{{file.path.split('/').at(-1)}}</strong><small>{{file.path}}</small></span>
      <small v-if="file.id===activeId">当前</small>
     </PButton>
@@ -17,7 +17,7 @@
 </template>
 <script setup lang="ts">
 import {computed,nextTick,ref,watch} from 'vue'
-import {FileCode2,Image} from 'lucide-vue-next'
+import PaperFileIcon from './PaperFileIcon.vue'
 import PButton from '@/components/ui/PButton.vue'
 import PInput from '@/components/ui/PInput.vue'
 import PModal from '@/components/ui/PModal.vue'

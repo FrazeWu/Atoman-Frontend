@@ -22,9 +22,17 @@ vi.mock("@/composables/useApi", () => ({
 	useApiUrl: () => "/api/v1",
 }));
 
-vi.mock("chart.js/auto", () => ({
-	default: vi.fn(() => ({ destroy: vi.fn() })),
-}));
+vi.mock("chart.js", () => {
+	const Chart = Object.assign(vi.fn(() => ({ destroy: vi.fn() })), { register: vi.fn() });
+	return {
+		Chart,
+		BarController: {},
+		BarElement: {},
+		CategoryScale: {},
+		LinearScale: {},
+		Tooltip: {},
+	};
+});
 
 vi.mock("vue-router", () => ({
 	RouterLink: {

@@ -82,10 +82,24 @@ export function installRouteGuards(router: Router) {
 			(to.query.editor === "artist-create" || to.query.editor === "album-edit");
 		const requiresAuth = Boolean(to.meta.requiresAuth) || requiresMusicEditorAuth;
 		const isPortalHome = to.meta.portalHome === true;
-		const hasValidSession =
-			authStore.validateSession() ||
-			(requiresAuth || isGuestOnlyRoute || isPortalHome || to.meta.restoreSession === true
-				? await authStore.restoreSession() : false);
+		const needsRestore =
+			!authStore.validateSession() &&
+			(requiresAuth || isGuestOnlyRoute || isPortalHome || to.meta.restoreSession === true);
+		const needsSiteAccess =
+			!isPortalHome &&
+			!isSettingRoute &&
+			!isPublicSystemRoute &&
+			!siteAccessStore.loaded;
+		const [restoredSession] = await Promise.all([
+			needsRestore ? authStore.restoreSession() : Promise.resolve(authStore.validateSession()),
+			needsSiteAccess
+				? siteAccessStore.load().catch(() => {
+					// Fail open with the default access config so a transient settings API
+					// failure does not make the whole site unreachable.
+				})
+				: Promise.resolve(),
+		]);
+		const hasValidSession = restoredSession;
 
 		if (hasValidSession) {
 			onboardingStore.initialize(authStore.user);
@@ -95,20 +109,6 @@ export function installRouteGuards(router: Router) {
 
 		if (isPortalHome && hasValidSession) {
 			return "/feed";
-		}
-
-		if (
-			!isPortalHome &&
-			!isSettingRoute &&
-			!isPublicSystemRoute &&
-			!siteAccessStore.loaded
-		) {
-			try {
-				await siteAccessStore.load();
-			} catch {
-				// Fail open with the default access config so a transient settings API
-				// failure does not make the whole site unreachable.
-			}
 		}
 
 		if (requiresAuth && !hasValidSession) {

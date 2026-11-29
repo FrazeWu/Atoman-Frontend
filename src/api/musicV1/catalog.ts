@@ -408,6 +408,16 @@ export async function listMusicAlbumLinkSuggestions(
 	);
 }
 
+export interface MusicBookmarkIdsResponse {
+	album_ids: string[];
+	artist_ids: string[];
+	playlist_ids: string[];
+}
+
+export async function getMusicBookmarkIds(): Promise<MusicBookmarkIdsResponse> {
+	return apiGet<MusicBookmarkIdsResponse>(musicV1Endpoints.bookmarkIds());
+}
+
 export async function listArtistBookmarks(
 	filters: Pick<MusicListFilters, "sort" | "page" | "page_size"> = {},
 ) {

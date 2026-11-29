@@ -1,10 +1,10 @@
 import {afterEach,beforeEach,describe,it,expect,vi} from 'vitest'
 import {mount,flushPromises} from '@vue/test-utils'
 import PaperAITools from '@/components/papers/PaperAITools.vue'
-import {getPaperAICapability,requestPaperAISuggestion,discoverPaperAIModels} from '@/api/papersAI'
+import {getPaperAICapability,requestPaperAISuggestion,discoverPaperAIModels,testPaperAIConnection} from '@/api/papersAI'
 import {getPaperFile,type PaperFile} from '@/api/papers'
 
-vi.mock('@/api/papersAI',()=>({getPaperAICapability:vi.fn(),requestPaperAISuggestion:vi.fn(),discoverPaperAIModels:vi.fn()}))
+vi.mock('@/api/papersAI',()=>({getPaperAICapability:vi.fn(),requestPaperAISuggestion:vi.fn(),discoverPaperAIModels:vi.fn(),testPaperAIConnection:vi.fn()}))
 vi.mock('@/api/papers',()=>({getPaperFile:vi.fn()}))
 const file:PaperFile={id:'main',path:'main.tex',kind:'text',content:'Before Original After',revision:1,sha256:'',created_at:'',updated_at:''}
 const extra:PaperFile={...file,id:'refs',path:'refs.bib',content:'Approved references'}
@@ -22,6 +22,7 @@ describe('Papers AI review workflow',()=>{
  const button=(w:ReturnType<typeof create>,name:string)=>w.findAll('button').find(b=>b.text()===name)!
  async function configure(w:ReturnType<typeof create>){
   await flushPromises()
+  await button(w,'高级工具').trigger('click')
   await w.get('[aria-label="AI API Key"]').setValue(key)
   await w.get('[aria-label="AI 模型"]').setValue('test-model')
   await button(w,'学术润色').trigger('click')
@@ -162,6 +163,7 @@ describe('multi-file Agent review and temporary dialogue',()=>{
  const button=(w:ReturnType<typeof create>,name:string)=>w.findAll('button').find(b=>b.text()===name)!
  async function prepare(w:ReturnType<typeof create>){
   await flushPromises()
+  await button(w,'高级工具').trigger('click')
   await w.get('[aria-label="AI API Key"]').setValue('synthetic-test-key')
   await w.get('[aria-label="AI 模型"]').setValue('test-model')
   await button(w,'使用整个文件').trigger('click')
@@ -236,6 +238,7 @@ describe('custom compatible providers and model discovery',()=>{
  })
  async function configure(w:ReturnType<typeof create>){
   await flushPromises()
+  await button(w,'高级工具').trigger('click')
   await w.get('[aria-label="AI API 地址"]').setValue(custom)
   await w.get('[aria-label="AI API Key"]').setValue(key)
  }
@@ -260,6 +263,7 @@ describe('custom compatible providers and model discovery',()=>{
   const w=create()
   try{
    await flushPromises()
+   await button(w,'高级工具').trigger('click')
    await w.get('[aria-label="AI API 地址"]').setValue(custom+'/chat/completions')
    await w.get('[aria-label="AI API Key"]').setValue(key)
    await button(w,'获取模型列表').trigger('click');await flushPromises()
@@ -272,6 +276,7 @@ describe('custom compatible providers and model discovery',()=>{
   vi.mocked(discoverPaperAIModels).mockResolvedValue({models:['model/chat'],truncated:false,resolved_base_url:custom})
   try{
    await flushPromises()
+   await button(w,'高级工具').trigger('click')
    await w.get('[aria-label="AI API 地址"]').setValue(entered)
    await w.get('[aria-label="AI API Key"]').setValue(key)
    await button(w,'获取模型列表').trigger('click');await flushPromises()
@@ -307,12 +312,12 @@ describe('custom compatible providers and model discovery',()=>{
    }finally{w.unmount()}
   }
  })
- it('starts with two connection fields, picks a listed chat model and remembers the validated config',async()=>{
+ it('starts with a visible manual model field, picks a listed chat model and remembers the validated config',async()=>{
   const w=create()
   vi.mocked(discoverPaperAIModels).mockResolvedValue({models:['text-embedding-3-small','gpt-4o-mini'],truncated:false,resolved_base_url:custom})
   try{
    await configure(w)
-   expect((w.get('[aria-label="AI 模型"]').element as HTMLInputElement).closest<HTMLElement>('.p-field')?.style.display).toBe('none')
+   expect((w.get('[aria-label="AI 模型"]').element as HTMLInputElement).closest<HTMLElement>('.p-field')?.style.display).not.toBe('none')
    expect(w.find('[aria-label="可用模型"]').exists()).toBe(false)
    await button(w,'获取模型列表').trigger('click');await flushPromises()
    expect((w.get('[aria-label="AI 模型"]').element as HTMLInputElement).value).toBe('gpt-4o-mini')
@@ -323,6 +328,60 @@ describe('custom compatible providers and model discovery',()=>{
    await button(w,'清除配置').trigger('click')
    expect((w.get('[aria-label="AI API Key"]').element as HTMLInputElement).value).toBe('')
    expect(w.emitted('connection')?.at(-1)?.[0]).toBeNull()
+  }finally{w.unmount()}
+ })
+ it('advances after discovery, explains blockers, and tests chat only on an explicit click',async()=>{
+  vi.mocked(getPaperAICapability).mockResolvedValue({...capability,connection_test:true})
+  vi.mocked(discoverPaperAIModels).mockResolvedValue({models:['gpt-4o-mini','provider/chat'],truncated:false,resolved_base_url:custom})
+  vi.mocked(testPaperAIConnection).mockResolvedValue({connected:true})
+  const w=create()
+  try{
+   await flushPromises()
+   expect(w.find('.paper-ai__generation-blocker').text()).toContain('API Key')
+   await configure(w)
+   expect(w.find('.paper-ai__generation-blocker').text()).toContain('聊天模型')
+   await button(w,'获取模型列表').trigger('click');await flushPromises()
+   expect(w.get('.paper-ai__settings').attributes('open')).toBeUndefined()
+   expect(w.get('.paper-ai__settings > summary').text()).toContain('gpt-4o-mini')
+   expect(testPaperAIConnection).not.toHaveBeenCalled()
+   expect(requestPaperAISuggestion).not.toHaveBeenCalled()
+   await button(w,'测试聊天（可能计费）').trigger('click');await flushPromises()
+   expect(testPaperAIConnection).toHaveBeenCalledTimes(1)
+   expect(testPaperAIConnection).toHaveBeenCalledWith('project',{base_url:custom,api_key:key,model:'gpt-4o-mini',consent:true},expect.any(AbortSignal))
+   expect(w.get('.paper-ai__settings > summary').text()).toContain('聊天已验证')
+   expect(w.emitted('connection')?.at(-1)?.[0]).toMatchObject({chatTested:true,key,model:'gpt-4o-mini'})
+   expect(requestPaperAISuggestion).not.toHaveBeenCalled()
+   await button(w,'使用整个文件').trigger('click')
+   expect(w.find('.paper-ai__generation-blocker').text()).toContain('任务指令')
+   await w.get('[aria-label="AI 修改指令"]').setValue('Review this fixture')
+   expect(w.find('.paper-ai__generation-blocker').text()).toContain('发送范围确认')
+   expect(button(w,'生成建议').attributes('disabled')).toBeDefined()
+   await w.get('.paper-ai__consent input').setValue(true)
+   expect(button(w,'生成建议').attributes('disabled')).toBeUndefined()
+   await w.get('[aria-label="AI 模型"]').setValue('provider/chat')
+   expect(w.get('.paper-ai__settings > summary').text()).not.toContain('聊天已验证')
+   expect(w.emitted('connection')?.at(-1)?.[0]).not.toHaveProperty('chatTested')
+   expect(button(w,'生成建议').attributes('disabled')).toBeDefined()
+  }finally{w.unmount()}
+ })
+ it('cancels stale chat tests when the endpoint or credential changes',async()=>{
+  vi.mocked(getPaperAICapability).mockResolvedValue({...capability,connection_test:true})
+  vi.mocked(discoverPaperAIModels).mockResolvedValue({models:['gpt-4o-mini'],truncated:false,resolved_base_url:custom})
+  let finish!:(value:{connected:boolean})=>void
+  vi.mocked(testPaperAIConnection).mockImplementation(()=>new Promise(resolve=>{finish=resolve}))
+  const w=create()
+  try{
+   await configure(w)
+   await button(w,'获取模型列表').trigger('click');await flushPromises()
+   await button(w,'测试聊天（可能计费）').trigger('click')
+   const signal=vi.mocked(testPaperAIConnection).mock.calls[0]![2]!
+   await w.get('[aria-label="AI API Key"]').setValue('replacement-synthetic-key')
+   expect(signal.aborted).toBe(true)
+   finish({connected:true});await flushPromises()
+   expect(w.get('.paper-ai__settings > summary').text()).not.toContain('聊天已验证')
+   expect(w.text()).not.toContain('聊天连接测试成功')
+   expect(w.emitted('connection')?.at(-1)?.[0]).toBeNull()
+   expect(requestPaperAISuggestion).not.toHaveBeenCalled()
   }finally{w.unmount()}
  })
  it('restores only a matching in-memory project connection, without repeating discovery',async()=>{
@@ -385,6 +444,87 @@ describe('custom compatible providers and model discovery',()=>{
    vi.mocked(requestPaperAISuggestion).mockResolvedValue({text:'Suggested source',model:'manual-chat'})
    await button(w,'生成建议').trigger('click');await flushPromises()
    expect(requestPaperAISuggestion).toHaveBeenCalledWith('project',expect.objectContaining({base_url:custom,model:'manual-chat',api_key:key}),expect.any(AbortSignal))
+  }finally{w.unmount()}
+ })
+})
+
+describe('chat-first composer and multi-turn context',()=>{
+ const connection={accountId:'owner',projectId:'project',baseURL:'https://api.openai.com/v1',key,model:'test-model',models:['test-model']}
+ const create=()=>mount(PaperAITools,{props:{projectId:'project',accountId:'owner',file,source:file.content,files:[file,extra],disabled:false,externalSettings:true,savedConnection:connection,captureSelection:()=>null,applyEdit:vi.fn(()=>true)}})
+ const send=(w:ReturnType<typeof create>)=>w.findAll('button').find(b=>b.text()==='发送')!
+ beforeEach(()=>{vi.resetAllMocks();vi.mocked(getPaperAICapability).mockResolvedValue({...cap,max_history_turns:6,max_history_bytes:16384})})
+ it('shows a single idle suggestion, accepts with Tab without sending, and never suggests during typing',async()=>{
+  const w=create()
+  try{
+   await flushPromises()
+   const input=w.get('[aria-label="AI 修改指令"]')
+   const accept=()=>w.find('[aria-label="接受提示词建议"]')
+   expect(accept().exists()).toBe(true)
+   const hint=input.attributes('placeholder')
+   expect(hint).toContain('检查当前论文内容')
+   expect((input.element as HTMLTextAreaElement).value).toBe('')
+   await input.setValue('帮我润')
+   expect(accept().exists()).toBe(false)
+   expect(input.attributes('placeholder')).toBe('给 AI 发消息…')
+   await input.trigger('keydown',{key:'Tab'})
+   expect((input.element as HTMLTextAreaElement).value).toBe('帮我润')
+   await input.setValue('')
+   await input.trigger('keydown',{key:'Tab',shiftKey:true})
+   expect((input.element as HTMLTextAreaElement).value).toBe('')
+   await input.trigger('keydown',{key:'Tab',isComposing:true})
+   expect((input.element as HTMLTextAreaElement).value).toBe('')
+   await input.trigger('keydown',{key:'Tab'})
+   expect((input.element as HTMLTextAreaElement).value).toBe(hint)
+   expect(accept().exists()).toBe(false)
+   expect(requestPaperAISuggestion).not.toHaveBeenCalled()
+   await input.setValue('')
+   expect(accept().exists()).toBe(false)
+  }finally{w.unmount()}
+ })
+ it('prioritizes a current compiler diagnostic and allows dismissing the idle suggestion',async()=>{
+  const w=create()
+  try{
+   await flushPromises()
+   await w.setProps({promptDiagnostics:'第 3 行：Undefined control sequence.'})
+   const input=w.get('[aria-label="AI 修改指令"]')
+   expect(input.attributes('placeholder')).toContain('编译错误')
+   expect(w.get('[aria-label="接受提示词建议"]').text()).toContain('可能存在问题')
+   await input.trigger('keydown',{key:'Escape'})
+   expect(w.find('[aria-label="接受提示词建议"]').exists()).toBe(false)
+   await input.trigger('keydown',{key:'Tab'})
+   expect((input.element as HTMLTextAreaElement).value).toBe('')
+   await w.setProps({promptDiagnostics:'第 4 行：Missing brace.'})
+   await w.get('[aria-label="接受提示词建议"]').trigger('click')
+   expect((input.element as HTMLTextAreaElement).value).toContain('第 4 行：Missing brace.')
+   expect(requestPaperAISuggestion).not.toHaveBeenCalled()
+  }finally{w.unmount()}
+ })
+ it('shows the submitted message while waiting, renders answers in the transcript, and sends bounded history',async()=>{
+  const w=create()
+  try{
+   await flushPromises()
+   let reply!:(value:{text:string;model:string})=>void
+   vi.mocked(requestPaperAISuggestion).mockImplementationOnce(()=>new Promise(resolve=>{reply=resolve}))
+   const input=w.get('[aria-label="AI 修改指令"]')
+   await input.setValue('解释当前论文')
+   await send(w).trigger('click')
+   expect(w.get('[aria-label="当前对话请求"]').text()).toContain('解释当前论文')
+   expect(w.text()).toContain('正在思考')
+   reply({text:'**First answer**',model:'test-model'});await flushPromises()
+   expect(w.get('[role="log"]').text()).toContain('First answer')
+   expect(w.find('.paper-ai__result').exists()).toBe(false)
+   expect((input.element as HTMLTextAreaElement).value).toBe('')
+   vi.mocked(requestPaperAISuggestion).mockResolvedValue({text:'Follow-up answer',model:'test-model'})
+   for(let i=0;i<7;i++){
+    await input.setValue('进一步解释第 '+i+' 个问题')
+    await send(w).trigger('click');await flushPromises()
+   }
+   expect(w.findAll('.paper-ai__chat-user')).toHaveLength(8)
+   expect(vi.mocked(requestPaperAISuggestion).mock.calls[1]?.[1].history).toEqual([{task:'explain',instruction:'解释当前论文',reply:'**First answer**'}])
+   expect(vi.mocked(requestPaperAISuggestion).mock.calls.at(-1)?.[1].history).toHaveLength(6)
+   expect(w.props('applyEdit')).not.toHaveBeenCalled()
+   await w.findAll('button').find(b=>b.text()==='新对话')!.trigger('click')
+   expect(w.findAll('.paper-ai__chat-user')).toHaveLength(0)
   }finally{w.unmount()}
  })
 })

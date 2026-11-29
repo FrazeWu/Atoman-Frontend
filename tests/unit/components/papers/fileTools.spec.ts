@@ -5,8 +5,12 @@ import {latexHeadings} from '@/components/papers/latexLanguage'
 describe('Papers file tools',()=>{
  it('creates a directory tree with independent nested collapse',()=>{
   const files=[{id:'a',path:'chapters/a.tex'},{id:'b',path:'chapters/sub/b.tex'},{id:'c',path:'main.tex'}] as never
-  expect(paperFileTree(files,new Set()).map(r=>r.path)).toEqual(['chapters','chapters/a.tex','chapters/sub','chapters/sub/b.tex','main.tex'])
+  expect(paperFileTree(files,new Set()).map(r=>r.path)).toEqual(['chapters','chapters/sub','chapters/sub/b.tex','chapters/a.tex','main.tex'])
   expect(paperFileTree(files,new Set(['chapters'])).map(r=>r.path)).toEqual(['chapters','main.tex'])
+ })
+ it('sorts folders first and compares numeric file names naturally',()=>{
+  const files=[{id:'a',path:'a10.tex'},{id:'b',path:'a2.tex'},{id:'c',path:'z/x.tex'}] as never
+  expect(paperFileTree(files,new Set()).map(r=>r.path)).toEqual(['z','z/x.tex','a2.tex','a10.tex'])
  })
  it('never treats an HTML payload with a graphics extension as an image',()=>{
   expect(paperResourceBlob({kind:'binary',path:'figure.png',content:btoa('<html>')} as never)).toBeNull()

@@ -13,6 +13,7 @@ import {
 	deleteMusicPlaylist,
 	getMusicPlaylist,
 	listMusicStarred,
+	getMusicBookmarkIds,
 	mergeMusicArtists,
 	mergeMusicAlbums,
 	musicV1Endpoints,
@@ -57,6 +58,9 @@ describe("music v1 starred and playlist adapters", () => {
 	});
 
 	it("builds starred and playlist endpoint paths", () => {
+		expect(musicV1Endpoints.bookmarkIds()).toBe(
+			"/api/v1/music/bookmarks/ids",
+		);
 		expect(musicV1Endpoints.artistBookmarks()).toBe(
 			"/api/v1/music/bookmarks/artists",
 		);
@@ -85,6 +89,31 @@ describe("music v1 starred and playlist adapters", () => {
 		expect(musicV1Endpoints.albumDiscussions("album-1")).toBe(
 			"/api/v1/discussions/music_album/album-1/comments",
 		);
+	});
+
+	it("loads all music bookmark ids in a single call", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: RequestInfo | URL) => {
+				expect(String(input)).toBe("/api/v1/music/bookmarks/ids");
+				return new Response(
+					JSON.stringify({
+						data: {
+							album_ids: ["album-1"],
+							artist_ids: ["artist-1"],
+							playlist_ids: ["playlist-1"],
+						},
+					}),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				);
+			}),
+		);
+
+		await expect(getMusicBookmarkIds()).resolves.toEqual({
+			album_ids: ["album-1"],
+			artist_ids: ["artist-1"],
+			playlist_ids: ["playlist-1"],
+		});
 	});
 
 	it("queries and mutates playlist song membership", async () => {

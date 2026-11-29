@@ -48,6 +48,33 @@ async function loadPagedMembershipIds(
   return entries.map(idOf).filter(Boolean)
 }
 
+export type FeedMembershipIds = {
+  starred_item_ids: string[]
+  reading_list_post_ids: string[]
+  reading_list_item_ids: string[]
+  bookmarked_post_ids: string[]
+}
+
+export async function loadFeedMembershipIds(
+  baseURL: string,
+  token: string | null | undefined,
+): Promise<FeedMembershipIds | null> {
+  const payload = await apiGetRaw<{ data?: Partial<FeedMembershipIds> }>(
+    `${baseURL}/feed/membership-ids`,
+    authInit(token),
+  )
+  const data = payload?.data
+  if (!data || !Array.isArray(data.starred_item_ids) || !Array.isArray(data.bookmarked_post_ids)) {
+    return null
+  }
+  return {
+    starred_item_ids: data.starred_item_ids.filter(Boolean),
+    reading_list_post_ids: Array.isArray(data.reading_list_post_ids) ? data.reading_list_post_ids.filter(Boolean) : [],
+    reading_list_item_ids: Array.isArray(data.reading_list_item_ids) ? data.reading_list_item_ids.filter(Boolean) : [],
+    bookmarked_post_ids: data.bookmarked_post_ids.filter(Boolean),
+  }
+}
+
 export async function loadStarredFeedItemIds(baseURL: string, token: string | null | undefined): Promise<string[]> {
   return loadPagedMembershipIds(
     (page, pageSize) => `${baseURL}/feed/stars?page=${page}&limit=${pageSize}`,

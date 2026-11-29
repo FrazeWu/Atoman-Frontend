@@ -122,9 +122,10 @@ const canRetry = ref(false)
 const progressPercent = ref(0)
 
 const currentPost = computed(() => props.post || loadedPost.value)
-const { renderMarkdown } = useMarkdownRenderer()
+const { renderMarkdown, runtimeState } = useMarkdownRenderer()
 
 const renderedMarkdown = computed(() => {
+  void runtimeState.value
   const raw = currentPost.value?.content || ''
   if (!raw) return ''
   try {

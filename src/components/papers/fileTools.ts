@@ -2,17 +2,30 @@ import type {PaperFile,PaperUpload} from '@/api/papers'
 
 export type FileTreeRow={kind:'folder';key:string;name:string;path:string;depth:number}|{kind:'file';key:string;name:string;path:string;depth:number;file:PaperFile}
 export function paperFileTree(files:PaperFile[],closed:Set<string>):FileTreeRow[]{
- const rows:FileTreeRow[]=[];const seen=new Set<string>()
- for(const file of [...files].sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0)){
+ const rows:FileTreeRow[]=[]
+ type Node={folders:Map<string,Node>;files:PaperFile[]}
+ const root:Node={folders:new Map(),files:[]}
+ for(const file of files){
   const parts=file.path.split('/')
-  let hidden=false
-  for(let i=0;i<parts.length-1;i++){
-   const path=parts.slice(0,i+1).join('/')
-   if(!hidden&&!seen.has(path)){seen.add(path);rows.push({kind:'folder',key:'folder:'+path,name:parts[i]!,path,depth:i})}
-   if(closed.has(path))hidden=true
+  let node=root
+  for(const name of parts.slice(0,-1)){
+   let child=node.folders.get(name)
+   if(!child){child={folders:new Map(),files:[]};node.folders.set(name,child)}
+   node=child
   }
-  if(!hidden)rows.push({kind:'file',key:'file:'+file.id,name:parts[parts.length-1]!,path:file.path,depth:parts.length-1,file})
+  node.files.push(file)
  }
+ const collator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'})
+ const cmp=(a:string,b:string)=>collator.compare(a,b)||(a<b?-1:a>b?1:0)
+ function visit(node:Node,parent:string,depth:number){
+  for(const [name,child] of [...node.folders].sort(([a],[b])=>cmp(a,b))){
+   const path=parent?parent+'/'+name:name
+   rows.push({kind:'folder',key:'folder:'+path,name,path,depth})
+   if(!closed.has(path))visit(child,path,depth+1)
+  }
+  for(const file of [...node.files].sort((a,b)=>cmp(a.path,b.path)))rows.push({kind:'file',key:'file:'+file.id,name:file.path.split('/').at(-1)!,path:file.path,depth,file})
+ }
+ visit(root,'',0)
  return rows
 }
 const textTypes=/\.(tex|bib|sty|cls|txt|md|bst|bbl|cfg|def|clo|bbx|cbx|lbx|fd|dtx|ins)$/i

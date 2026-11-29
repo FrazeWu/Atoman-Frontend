@@ -29,6 +29,7 @@ const environments=['document','abstract','figure','figure*','table','table*','t
 type CompletionKind='command'|'environment'|'label'|'citation'|'path'
 interface LatexCompletionQuery{kind:CompletionKind;from:number;start:number;prefix:string;command?:string;insertSlash?:boolean}
 export interface LatexCompletionOptions{
+ activateOnTyping?:boolean
  citations?:()=>readonly string[]
  files?:()=>readonly LatexFile[]
  path?:()=>string
@@ -151,7 +152,7 @@ export function latexExtensionsFor(input:LatexCompletionOptions|(()=>readonly st
  }
  return [
   language,syntaxHighlighting(highlights),bracketMatching(),closeBrackets(),indentOnInput(),
-  autocompletion({override:[source],activateOnTyping:true,maxRenderedOptions:60}),search({top:true}),
+  autocompletion({override:[source],activateOnTyping:options.activateOnTyping!==false,maxRenderedOptions:60}),search({top:true}),
   keymap.of([...closeBracketsKeymap,...searchKeymap])
  ]
 }

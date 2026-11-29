@@ -1,10 +1,12 @@
 <template>
- <details class="paper-ai-vault">
-  <summary>高级 · 加密保存与会话</summary>
-  <p>可选：需要跨刷新保存 API 配置或对话时使用。数据仅在此浏览器加密保存，不上传服务器；遗失口令无法恢复。</p>
+ <details class="paper-ai-vault" :open="!advanced">
+  <summary>长期保存 API 配置</summary>
+  <p>将 API 地址、Key 和模型加密保存在此浏览器，刷新、重新登录或切换项目后可解锁复用。配置不保存到服务器；连接模型时仍会发送密钥。请记住口令。</p>
   <template v-if="!vault">
    <PInput v-model="password" type="password" autocomplete="new-password" label="保险库口令" aria-label="保险库口令" maxlength="128" :disabled="working||disabled" placeholder="至少 12 个字符" />
-   <PButton type="button" size="sm" variant="secondary" :disabled="working||disabled||password.length<12||!available" @click="unlock">{{exists?'解锁保险库':'创建加密保险库'}}</PButton>
+   <PButton type="button" size="sm" variant="secondary" :disabled="working||disabled||password.length<12||!available" @click="unlock()">{{exists?'解锁保险库':'创建加密保险库'}}</PButton>
+   <PButton v-if="validCurrent" type="button" size="sm" :disabled="working||disabled||password.length<12||!available" @click="unlock(true)">{{exists?'解锁并保存当前配置':'创建并保存当前配置'}}</PButton>
+   <small v-if="!available">当前浏览器不支持安全加密保存，请使用正常 HTTPS 页面。</small>
   </template>
   <template v-else>
    <div class="paper-ai-vault__row">
@@ -16,8 +18,9 @@
     <PButton type="button" size="sm" variant="secondary" :disabled="working||disabled" @click="useProfile">使用配置</PButton>
     <PButton type="button" size="sm" variant="secondary" :disabled="working||disabled" @click="removeProfile">删除所选配置</PButton>
    </div>
-   <PInput v-model.trim="name" label="新配置名称" maxlength="60" :disabled="working||disabled" placeholder="例如：科研主力模型" />
-   <PButton type="button" size="sm" variant="secondary" :disabled="working||disabled||!validCurrent||!name.trim()||vault.data.profiles.length>=10" @click="saveProfile">保存当前 API 配置</PButton>
+   <PInput v-model.trim="name" label="新配置名称" maxlength="60" :disabled="working||disabled" placeholder="可选，默认使用模型名称" />
+   <PButton type="button" size="sm" variant="secondary" :disabled="working||disabled||!validCurrent||(!matchingCurrent&&vault.data.profiles.length>=10)" @click="saveProfile()">保存当前 API 配置</PButton>
+   <template v-if="advanced">
    <PCheckbox v-model="autoSave" :disabled="working||disabled">每次收到模型回复后加密保存本项目会话</PCheckbox>
    <div class="paper-ai-vault__row">
     <PButton type="button" size="sm" variant="secondary" :disabled="working||disabled||!validSession" @click="saveSession">保存当前会话</PButton>
@@ -25,6 +28,7 @@
     <PButton v-if="savedSession" type="button" size="sm" variant="secondary" :disabled="working||disabled" @click="removeSession">删除项目会话</PButton>
    </div>
    <small v-if="savedSession">已保存 {{new Date(savedSession.updatedAt).toLocaleString()}} · {{savedSession.history.length}} 轮对话。恢复后需重新选择源码和审批，不自动重发请求或应用旧建议。</small>
+   </template>
   </template>
   <p v-if="message" role="status">{{message}}</p>
  </details>
@@ -36,8 +40,9 @@ import PInput from '@/components/ui/PInput.vue'
 import PSelect from '@/components/ui/PSelect.vue'
 import PCheckbox from '@/components/ui/PCheckbox.vue'
 import type {PaperAIHistoryTurn,PaperAITask} from '@/api/papersAI'
+import {normalizePaperAIBase} from './aiProvider'
 import {aiVaultStorageKey,openAIVault,commitAIVault,validAIProfile,validAICheckpoint,type AIProfile,type AISessionCheckpoint,type AIVaultData,type UnlockedAIVault} from './aiVault'
-const props=defineProps<{accountId:string;projectId:string;fileId:string;revision:number;baseURL:string;model:string;apiKey:string;task:PaperAITask;instruction:string;history:PaperAIHistoryTurn[];disabled:boolean}>()
+const props=defineProps<{advanced?:boolean;accountId:string;projectId:string;fileId:string;revision:number;baseURL:string;model:string;apiKey:string;task:PaperAITask;instruction:string;history:PaperAIHistoryTurn[];disabled:boolean}>()
 const emit=defineEmits<{profile:[AIProfile];restore:[AISessionCheckpoint,AIProfile|undefined];lock:[]}>()
 const vault=shallowRef<UnlockedAIVault|null>(null)
 const password=ref(''),name=ref(''),selected=ref(''),message=ref(''),working=ref(false),autoSave=ref(false),exists=ref(false),available=ref(false)
@@ -48,20 +53,25 @@ function refresh(){
 }
 const selectedProfile=computed(()=>vault.value?.data.profiles.find(p=>p.id===selected.value))
 const savedSession=computed(()=>vault.value?.data.sessions.find(s=>s.projectId===props.projectId))
-function currentProfile(id:string):AIProfile{return {id,name:name.value.trim(),baseURL:props.baseURL,model:props.model,key:props.apiKey.trim()}}
+function currentProfile(id:string):AIProfile{return {id,name:name.value.trim()||props.model.slice(0,60),baseURL:normalizePaperAIBase(props.baseURL),model:props.model,key:props.apiKey.trim()}}
 const validCurrent=computed(()=>validAIProfile(currentProfile('new')))
+const matchingCurrent=computed(()=>vault.value?.data.profiles.find(p=>normalizePaperAIBase(p.baseURL)===normalizePaperAIBase(props.baseURL)&&p.model===props.model&&p.key===props.apiKey.trim()))
 function checkpoint():AISessionCheckpoint{return {projectId:props.projectId,fileId:props.fileId,revision:props.revision,baseURL:props.baseURL,model:props.model,task:props.task,instruction:props.instruction,history:[...props.history],updatedAt:Date.now()}}
 const validSession=computed(()=>validAICheckpoint(checkpoint())&&!!(props.instruction.trim()||props.history.length))
 function reset(){serial++;vault.value=null;password.value='';name.value='';selected.value='';autoSave.value=false;working.value=false;message.value='';refresh()}
 function lock(){if(working.value||props.disabled)return;reset();emit('lock');message.value='保险库已锁定。'}
-async function unlock(){
+async function unlock(saveCurrent=false){
  if(working.value||props.disabled||!available.value||disposed)return
  const initial=scope(),n=++serial,secret=password.value,owner=props.accountId
+ const pending=saveCurrent&&validCurrent.value?currentProfile(crypto.randomUUID()):null
  password.value='';working.value=true;message.value=''
  const valid=()=>!disposed&&initial===scope()&&n===serial
- try{const opened=await openAIVault(localStorage,owner,secret,valid);if(valid()){vault.value=opened;exists.value=true;message.value='保险库已解锁。'}}
+ try{const opened=await openAIVault(localStorage,owner,secret,valid);if(valid()){vault.value=opened;exists.value=true;selected.value=opened.data.profiles.at(-1)?.id||'';message.value='保险库已解锁。'}}
  catch{if(valid())message.value='无法解锁或创建：请核对口令、浏览器存储与安全环境。'}
  finally{if(valid())working.value=false}
+ if(!valid()||!vault.value)return
+ if(pending)await saveProfile(pending)
+ else if(!props.apiKey.trim()&&vault.value.data.profiles.length===1)useProfile()
 }
 async function mutate(data:AIVaultData,success:string){
  const prior=vault.value
@@ -73,9 +83,13 @@ async function mutate(data:AIVaultData,success:string){
  catch{if(valid())message.value='未保存。保险库可能已被其他窗口更新，或浏览器空间不足；请锁定后重新解锁。';return false}
  finally{if(!disposed&&initial===scope()&&n===serial)working.value=false}
 }
-async function saveProfile(){
- const prior=vault.value;if(!prior||!validCurrent.value||prior.data.profiles.length>=10)return
- const p=currentProfile(crypto.randomUUID())
+async function saveProfile(pending?:AIProfile){
+ const prior=vault.value;if(!prior||working.value||props.disabled)return
+ const p=pending||currentProfile(crypto.randomUUID())
+ if(!validAIProfile(p))return
+ const match=prior.data.profiles.find(x=>normalizePaperAIBase(x.baseURL)===p.baseURL&&x.model===p.model&&x.key===p.key)
+ if(match){selected.value=match.id;message.value='此 API 配置已加密保存。';return}
+ if(prior.data.profiles.length>=10){message.value='已达配置上限，请删除不再使用的配置。';return}
  if(await mutate({...prior.data,profiles:[...prior.data.profiles,p]},'API 配置已加密保存。')){selected.value=p.id;name.value=''}
 }
 function useProfile(){if(!working.value&&!props.disabled&&selectedProfile.value)emit('profile',{...selectedProfile.value})}

@@ -176,49 +176,90 @@ function mapVideoEmbed(id: string, video: Video): EmbedData {
   }
 }
 
+const MAX_EMBED_CACHE_ENTRIES = 200
+
 export function useBlogMediaEmbeds() {
   const api = useApi()
   const postEmbeds = ref<Record<string, EmbedData>>({})
   const musicEmbeds = ref<Record<string, EmbedData>>({})
   const videoEmbeds = ref<Record<string, EmbedData>>({})
+  const embedResultCache = new Map<string, EmbedData | null>()
+  const embedInFlight = new Map<string, Promise<EmbedData | null>>()
   let requestSequence = 0
 
+  function rememberEmbed(key: string, value: EmbedData | null) {
+    if (embedResultCache.size >= MAX_EMBED_CACHE_ENTRIES) {
+      const oldest = embedResultCache.keys().next().value
+      if (oldest !== undefined) embedResultCache.delete(oldest)
+    }
+    embedResultCache.set(key, value)
+  }
+
+  function resolveCachedEmbed(key: string, loader: () => Promise<EmbedData | null>): Promise<EmbedData | null> {
+    if (embedResultCache.has(key)) {
+      return Promise.resolve(embedResultCache.get(key) ?? null)
+    }
+    const existing = embedInFlight.get(key)
+    if (existing) return existing
+    const pending = loader()
+      .then((result) => {
+        rememberEmbed(key, result)
+        return result
+      })
+      .finally(() => {
+        embedInFlight.delete(key)
+      })
+    embedInFlight.set(key, pending)
+    return pending
+  }
+
   async function loadPosts(content: string, token?: string) {
+    const scope = token ? `auth:${token.slice(-12)}` : 'pub'
     const entries = await Promise.all(extractBlogEmbedIds(content, 'post').map(async (id) => {
-      try {
-        const result = await apiRequestResult(api.blog.post(id), { headers: authHeaders(token) })
-        if (!result.ok) return null
-        return [id, mapPostEmbed(id, unwrap(result.data))] as const
-      } catch {
-        return null
-      }
+      const data = await resolveCachedEmbed(`${scope}:post:${id}`, async () => {
+        try {
+          const result = await apiRequestResult(api.blog.post(id), { headers: authHeaders(token) })
+          if (!result.ok) return null
+          return mapPostEmbed(id, unwrap(result.data))
+        } catch {
+          return null
+        }
+      })
+      return data ? [id, data] as const : null
     }))
     return Object.fromEntries(entries.filter((entry): entry is NonNullable<typeof entry> => entry !== null))
   }
 
   async function loadMusic(content: string) {
     const entries = await Promise.all(extractBlogEmbedIds(content, 'music').map(async (id) => {
-      try {
-        return [id, mapAlbumEmbed(id, await getMusicAlbum(id))] as const
-      } catch {
+      const data = await resolveCachedEmbed(`pub:music:${id}`, async () => {
         try {
-          const detail: MusicSongDetail = await getMusicSongDetail(id)
-          return [id, mapSongEmbed(id, detail.song)] as const
+          return mapAlbumEmbed(id, await getMusicAlbum(id))
         } catch {
-          return null
+          try {
+            const detail: MusicSongDetail = await getMusicSongDetail(id)
+            return mapSongEmbed(id, detail.song)
+          } catch {
+            return null
+          }
         }
-      }
+      })
+      return data ? [id, data] as const : null
     }))
     return Object.fromEntries(entries.filter((entry): entry is NonNullable<typeof entry> => entry !== null))
   }
 
   async function loadVideos(content: string, token?: string) {
+    const scope = token ? `auth:${token.slice(-12)}` : 'pub'
     const entries = await Promise.all(extractBlogEmbedIds(content, 'video').map(async (id) => {
-      try {
-        return [id, mapVideoEmbed(id, await getVideo(id, token))] as const
-      } catch {
-        return null
-      }
+      const data = await resolveCachedEmbed(`${scope}:video:${id}`, async () => {
+        try {
+          return mapVideoEmbed(id, await getVideo(id, token))
+        } catch {
+          return null
+        }
+      })
+      return data ? [id, data] as const : null
     }))
     return Object.fromEntries(entries.filter((entry): entry is NonNullable<typeof entry> => entry !== null))
   }

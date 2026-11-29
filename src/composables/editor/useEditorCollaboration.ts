@@ -1,8 +1,7 @@
 import { ref, type ComputedRef } from 'vue'
 import type { Extension } from '@codemirror/state'
-import * as Y from 'yjs'
-import { WebsocketProvider } from 'y-websocket'
-import { yCollab } from 'y-codemirror.next'
+import type * as Y from 'yjs'
+import type { WebsocketProvider } from 'y-websocket'
 import { useApiWebSocketUrl } from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
 
@@ -27,13 +26,22 @@ export function useEditorCollaboration(options: CollaborationOptions) {
   let provider: WebsocketProvider | null = null
   let text: Y.Text | null = null
   let readyEmitted = false
+  let sessionToken = 0
 
-  function start(roomId: string): { extension: Extension; document: string } {
+  async function start(roomId: string): Promise<{ extension: Extension; document: string } | null> {
     stop()
-    document = new Y.Doc()
+    const currentToken = ++sessionToken
+    const [YModule, { WebsocketProvider: WsProvider }, { yCollab }] = await Promise.all([
+      import('yjs'),
+      import('y-websocket'),
+      import('y-codemirror.next'),
+    ])
+    if (currentToken !== sessionToken) return null
+
+    document = new YModule.Doc()
     const authStore = useAuthStore()
     const protocols = authStore.token ? [`atoman.api.${authStore.token}`] : undefined
-    provider = new WebsocketProvider(useApiWebSocketUrl('collab/ws'), roomId, document, {
+    provider = new WsProvider(useApiWebSocketUrl('collab/ws'), roomId, document, {
       connect: true,
       protocols,
     })
@@ -71,6 +79,7 @@ export function useEditorCollaboration(options: CollaborationOptions) {
   }
 
   function stop() {
+    sessionToken += 1
     provider?.destroy()
     document?.destroy()
     provider = null

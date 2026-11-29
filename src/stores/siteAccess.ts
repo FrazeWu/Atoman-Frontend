@@ -18,7 +18,8 @@ export const useSiteAccessStore = defineStore('siteAccess', () => {
   const loading = ref(false)
   let pendingLoad: Promise<void> | null = null
 
-  async function load() {
+  async function load(force = false) {
+    if (!force && loaded.value) return
     if (pendingLoad) return pendingLoad
 
     pendingLoad = (async () => {

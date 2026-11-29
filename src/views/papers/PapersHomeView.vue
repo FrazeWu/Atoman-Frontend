@@ -1,6 +1,6 @@
 <template>
   <main class="a-page-md papers-home">
-    <PPageHeader title="我的论文" sub="LaTeX 写作与项目管理" />
+    <PPageHeader title="Papers" sub="LaTeX 写作与项目管理" />
     <p v-if="loading" aria-live="polite">正在加载论文项目...</p>
     <section v-else-if="!allowed" class="papers-home__notice">
       <h2>{{ application?.status === 'pending' ? '申请审核中' : application?.status === 'rejected' ? '申请未通过' : application?.status === 'approved' ? '访问权限暂未开放' : '申请使用 Atoman Papers' }}</h2>
@@ -24,7 +24,7 @@
       <div class="papers-home__dashboard" :class="{'templates-open':showTemplates}">
        <section class="papers-home__library" aria-label="我的论文项目">
       <div class="papers-home__list-heading">
-        <div class="papers-home__list-title"><h2>{{showTrash?'回收站':'论文项目'}}</h2></div>
+        <div class="papers-home__list-title"><h2>{{showTrash?'回收站':'我的论文'}}</h2></div>
         <PInput v-model.trim="query" aria-label="搜索论文项目" placeholder="搜索项目名称" />
         <PSelect v-if="!showTrash" v-model="sortBy" label="排序" size="sm" :options="sortOptions"/>
         <PButton size="sm" variant="secondary" type="button" @click="focusImport">导入项目</PButton>
@@ -51,7 +51,7 @@
         <article v-for="project in visibleProjects" :key="project.id" class="papers-home__card">
           <RouterLink :to="'/papers/' + project.id" class="papers-home__project-link">
             <div class="papers-home__project-icon"><FileText :size="19" aria-hidden="true" /></div>
-            <div class="papers-home__project-info"><strong>{{ project.name }}</strong><span v-if="!isOwner(project)">{{ projectRoleLabel(project) }}</span><time :datetime="project.updated_at">{{ new Date(project.updated_at).toLocaleString() }}</time></div>
+            <div class="papers-home__project-info"><strong>{{ project.name }}</strong><span>{{ projectRoleLabel(project) }}</span><time :datetime="project.updated_at">{{ new Date(project.updated_at).toLocaleString() }}</time></div>
             <ChevronRight :size="17" aria-hidden="true" class="papers-home__project-chevron" />
           </RouterLink>
           <div v-if="isOwner(project)&&renaming===project.id" class="papers-home__rename">

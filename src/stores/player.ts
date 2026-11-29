@@ -892,15 +892,17 @@ export const usePlayerStore = defineStore("player", () => {
 		schedulePlaybackStateSave(false);
 	});
 
+	const queueWatchSignature = () =>
+		queue.value.map((song) => `${song.id}:${song.audio_url || ""}`).join("|");
+
 	watch(
-		[currentSong, volume, isShuffled, repeatMode, playbackMode, queue],
+		[() => currentSong.value?.id, volume, isShuffled, repeatMode, playbackMode, queueWatchSignature],
 		() => schedulePlaybackStateSave(true),
-		{ deep: true },
 	);
 
 	let musicSessionSaveTimer: ReturnType<typeof setTimeout> | null = null;
 	watch(
-		[currentSong, queue, playbackMode],
+		[() => currentSong.value?.id, queueWatchSignature, playbackMode],
 		() => {
 			if (musicSessionSaveTimer !== null) clearTimeout(musicSessionSaveTimer);
 			musicSessionSaveTimer = setTimeout(() => {
@@ -908,7 +910,6 @@ export const usePlayerStore = defineStore("player", () => {
 				saveMusicSession(true);
 			}, 1_000);
 		},
-		{ deep: true },
 	);
 
 	const fetchSongs = async (force = false) => {

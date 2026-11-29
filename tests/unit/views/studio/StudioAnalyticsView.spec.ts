@@ -6,10 +6,11 @@ import { describe, expect, it, vi } from 'vitest'
 import StudioAnalyticsView from '../../../../src/views/studio/StudioAnalyticsView.vue'
 import { useStudioStore } from '../../../../src/stores/studio'
 
-const chartMocks = vi.hoisted(() => ({ create: vi.fn(), destroy: vi.fn() }))
+const chartMocks = vi.hoisted(() => ({ create: vi.fn(), destroy: vi.fn(), register: vi.fn() }))
 
-vi.mock('chart.js/auto', () => ({
-  default: class ChartMock {
+vi.mock('chart.js', () => {
+  class ChartMock {
+    static register = chartMocks.register
     constructor(...args: unknown[]) {
       chartMocks.create(...args)
     }
@@ -17,8 +18,17 @@ vi.mock('chart.js/auto', () => ({
     destroy() {
       chartMocks.destroy()
     }
-  },
-}))
+  }
+  return {
+    Chart: ChartMock,
+    CategoryScale: {},
+    LinearScale: {},
+    LineController: {},
+    LineElement: {},
+    PointElement: {},
+    Tooltip: {},
+  }
+})
 
 describe('StudioAnalyticsView', () => {
   it('loads 28 days by default and switches between 7, 28 and 90 days', async () => {

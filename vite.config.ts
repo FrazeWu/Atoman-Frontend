@@ -80,14 +80,15 @@ export default defineConfig(({ mode }) => {
 			chunkSizeWarningLimit: 1000,
 			rollupOptions: {
 				output: {
-					experimentalMinChunkSize: 15000,
 					manualChunks(id) {
+						if (id.includes("vite/preload-helper") || id.startsWith("\0vite/")) {
+							return "vite-preload";
+						}
 						if (id.includes("commonjsHelpers") || id.includes("dynamic-require")) {
 							return "vue-core";
 						}
 						if (id.includes("spaceConstants") || id.includes("bottomNavConstants"))
 							return "mobile-space-constants";
-						if (id.includes("lucide-vue-next")) return "ui-icons";
 						if (id.includes("node_modules/music-metadata")) return "music-metadata";
 						if (id.includes("node_modules/jszip")) return "jszip";
 						if (id.includes("node_modules/pdfjs-dist")) return "pdfjs";

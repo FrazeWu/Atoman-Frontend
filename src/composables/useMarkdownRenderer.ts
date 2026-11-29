@@ -40,31 +40,59 @@ type MarkdownRuntimeState = "idle" | "loading" | "ready";
 const renderer = new marked.Renderer();
 const markdownRuntimeState = shallowRef<MarkdownRuntimeState>("idle");
 
-let markdownRuntimePromise: Promise<void> | null = null;
-let markdownRuntimeConfigured = false;
+let katexRuntimePromise: Promise<void> | null = null;
+let katexRuntimeConfigured = false;
+let highlightCorePromise: Promise<typeof import("highlight.js/lib/core")["default"]> | null = null;
+let highlightCoreConfigured = false;
+let activeRuntimeLoads = 0;
 
-const markdownHighlightLanguages: Array<
-  [string, () => Promise<{ default: unknown }>]
-> = [
-  ["bash", () => import("highlight.js/lib/languages/bash")],
-  ["c", () => import("highlight.js/lib/languages/c")],
-  ["cpp", () => import("highlight.js/lib/languages/cpp")],
-  ["csharp", () => import("highlight.js/lib/languages/csharp")],
-  ["css", () => import("highlight.js/lib/languages/css")],
-  ["go", () => import("highlight.js/lib/languages/go")],
-  ["java", () => import("highlight.js/lib/languages/java")],
-  ["javascript", () => import("highlight.js/lib/languages/javascript")],
-  ["json", () => import("highlight.js/lib/languages/json")],
-  ["markdown", () => import("highlight.js/lib/languages/markdown")],
-  ["python", () => import("highlight.js/lib/languages/python")],
-  ["rust", () => import("highlight.js/lib/languages/rust")],
-  ["scss", () => import("highlight.js/lib/languages/scss")],
-  ["shell", () => import("highlight.js/lib/languages/shell")],
-  ["sql", () => import("highlight.js/lib/languages/sql")],
-  ["typescript", () => import("highlight.js/lib/languages/typescript")],
-  ["xml", () => import("highlight.js/lib/languages/xml")],
-  ["yaml", () => import("highlight.js/lib/languages/yaml")],
-];
+const loadedHighlightLanguages = new Set<string>();
+const pendingHighlightLanguages = new Map<string, Promise<void>>();
+
+const markdownHighlightLanguageLoaders: Record<
+  string,
+  () => Promise<{ default: unknown }>
+> = {
+  bash: () => import("highlight.js/lib/languages/bash"),
+  c: () => import("highlight.js/lib/languages/c"),
+  cpp: () => import("highlight.js/lib/languages/cpp"),
+  csharp: () => import("highlight.js/lib/languages/csharp"),
+  css: () => import("highlight.js/lib/languages/css"),
+  go: () => import("highlight.js/lib/languages/go"),
+  java: () => import("highlight.js/lib/languages/java"),
+  javascript: () => import("highlight.js/lib/languages/javascript"),
+  json: () => import("highlight.js/lib/languages/json"),
+  markdown: () => import("highlight.js/lib/languages/markdown"),
+  python: () => import("highlight.js/lib/languages/python"),
+  rust: () => import("highlight.js/lib/languages/rust"),
+  scss: () => import("highlight.js/lib/languages/scss"),
+  shell: () => import("highlight.js/lib/languages/shell"),
+  sql: () => import("highlight.js/lib/languages/sql"),
+  typescript: () => import("highlight.js/lib/languages/typescript"),
+  xml: () => import("highlight.js/lib/languages/xml"),
+  yaml: () => import("highlight.js/lib/languages/yaml"),
+};
+
+const highlightLanguageAliases: Record<string, string> = {
+  js: "javascript",
+  jsx: "javascript",
+  mjs: "javascript",
+  cjs: "javascript",
+  ts: "typescript",
+  tsx: "typescript",
+  py: "python",
+  sh: "bash",
+  zsh: "bash",
+  yml: "yaml",
+  html: "xml",
+  svg: "xml",
+  xhtml: "xml",
+  cs: "csharp",
+  md: "markdown",
+  "c++": "cpp",
+  golang: "go",
+  rs: "rust",
+};
 
 renderer.heading = ({ text, depth }) => {
   const id = text
@@ -84,81 +112,140 @@ marked.use(
   }),
 );
 
-function shouldLoadMarkdownRuntime(content: string): boolean {
-  return /```|~~~|\$\$|\\\(|\\\[|(^|[^\\])\$[^$\n]+\$/m.test(content);
+function shouldLoadKatexRuntime(content: string): boolean {
+  return /\$\$|\\\(|\\\[|(^|[^\\])\$[^$\n]+\$/m.test(content);
 }
 
-async function ensureMarkdownRuntime(): Promise<void> {
-  if (markdownRuntimeConfigured) {
+function shouldLoadHighlightRuntime(content: string): boolean {
+  return /```|~~~/.test(content);
+}
+
+function extractFenceLanguages(content: string): string[] {
+  const langs = new Set<string>();
+  const pattern = /(?:^|\n)[ \t]*(?:```|~~~)[ \t]*([^\s`~]+)/g;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(content)) !== null) {
+    const raw = (match[1] || "").toLowerCase();
+    const canonical = highlightLanguageAliases[raw] || raw;
+    if (canonical && canonical in markdownHighlightLanguageLoaders) {
+      langs.add(canonical);
+    }
+  }
+  return [...langs];
+}
+
+function updateRuntimeStateAfterLoad() {
+  if (activeRuntimeLoads === 0 && (katexRuntimeConfigured || highlightCoreConfigured)) {
     markdownRuntimeState.value = "ready";
+  }
+}
+
+async function ensureKatexRuntime(): Promise<void> {
+  if (katexRuntimeConfigured) {
+    updateRuntimeStateAfterLoad();
     return;
   }
+  if (katexRuntimePromise) return katexRuntimePromise;
 
-  if (markdownRuntimePromise) return markdownRuntimePromise;
-
+  activeRuntimeLoads += 1;
   markdownRuntimeState.value = "loading";
-  markdownRuntimePromise = Promise.all([
+  katexRuntimePromise = Promise.all([
     import("katex/dist/katex.min.css"),
-    import("highlight.js/styles/atom-one-dark.css"),
-    import("highlight.js/lib/core"),
-    import("marked-highlight"),
     import("marked-katex-extension"),
   ])
-    .then(
-      async ([
-        _katexCss,
-        _highlightCss,
-        highlightModule,
-        markedHighlightModule,
-        markedKatexModule,
-      ]) => {
-        if (markdownRuntimeConfigured) return;
+    .then(([_katexCss, markedKatexModule]) => {
+      if (katexRuntimeConfigured) return;
+      const markedKatex = markedKatexModule.default;
+      marked.use(
+        markedKatex({
+          throwOnError: false,
+          displayMode: false,
+          nonStandard: true,
+        }),
+      );
+      katexRuntimeConfigured = true;
+    })
+    .catch((error) => {
+      katexRuntimePromise = null;
+      reportError(error, "Failed to lazy-load KaTeX runtime");
+    })
+    .finally(() => {
+      activeRuntimeLoads = Math.max(0, activeRuntimeLoads - 1);
+      updateRuntimeStateAfterLoad();
+    });
 
-        const hljs = highlightModule.default;
+  return katexRuntimePromise;
+}
+
+async function ensureHighlightCore() {
+  if (!highlightCorePromise) {
+    highlightCorePromise = Promise.all([
+      import("highlight.js/styles/atom-one-dark.css"),
+      import("highlight.js/lib/core"),
+      import("marked-highlight"),
+    ]).then(([_highlightCss, highlightModule, markedHighlightModule]) => {
+      const hljs = highlightModule.default;
+      if (!highlightCoreConfigured) {
         const { markedHighlight } = markedHighlightModule;
-        const markedKatex = markedKatexModule.default;
-
-        await Promise.all(
-          markdownHighlightLanguages.map(async ([name, loader]) => {
-            const languageModule = await loader();
-            return hljs.registerLanguage(
-              name,
-              languageModule.default as Parameters<
-                typeof hljs.registerLanguage
-              >[1],
-            );
-          }),
-        );
-
         marked.use(
           markedHighlight({
             langPrefix: "hljs language-",
             highlight(code, lang) {
-              if (!hljs.getLanguage(lang)) return code;
-              return hljs.highlight(code, { language: lang }).value;
+              const normalized = lang ? (highlightLanguageAliases[lang.toLowerCase()] || lang.toLowerCase()) : "";
+              if (!normalized || !hljs.getLanguage(normalized)) return code;
+              return hljs.highlight(code, { language: normalized }).value;
             },
           }),
         );
-
-        marked.use(
-          markedKatex({
-            throwOnError: false,
-            displayMode: false,
-            nonStandard: true,
-          }),
-        );
-
-        markdownRuntimeConfigured = true;
-        markdownRuntimeState.value = "ready";
-      },
-    )
-    .catch((error) => {
-      markdownRuntimePromise = null;
-      markdownRuntimeState.value = "idle";
-      reportError(error, "Failed to lazy-load markdown runtime");
+        highlightCoreConfigured = true;
+      }
+      return hljs;
     });
+  }
+  return highlightCorePromise;
+}
 
-  return markdownRuntimePromise;
+async function ensureHighlightRuntime(languages: string[]): Promise<void> {
+  const missingLangs = languages.filter((lang) => !loadedHighlightLanguages.has(lang));
+  if (highlightCoreConfigured && missingLangs.length === 0) {
+    updateRuntimeStateAfterLoad();
+    return;
+  }
+
+  activeRuntimeLoads += 1;
+  markdownRuntimeState.value = "loading";
+  try {
+    const hljs = await ensureHighlightCore();
+    await Promise.all(
+      missingLangs.map((lang) => {
+        if (loadedHighlightLanguages.has(lang)) return Promise.resolve();
+        let pending = pendingHighlightLanguages.get(lang);
+        if (!pending) {
+          const loader = markdownHighlightLanguageLoaders[lang];
+          if (!loader) return Promise.resolve();
+          pending = loader()
+            .then((languageModule) => {
+              hljs.registerLanguage(
+                lang,
+                languageModule.default as Parameters<typeof hljs.registerLanguage>[1],
+              );
+              loadedHighlightLanguages.add(lang);
+            })
+            .finally(() => {
+              pendingHighlightLanguages.delete(lang);
+            });
+          pendingHighlightLanguages.set(lang, pending);
+        }
+        return pending;
+      }),
+    );
+  } catch (error) {
+    highlightCorePromise = null;
+    reportError(error, "Failed to lazy-load highlight runtime");
+  } finally {
+    activeRuntimeLoads = Math.max(0, activeRuntimeLoads - 1);
+    updateRuntimeStateAfterLoad();
+  }
 }
 
 export function parseBlocks(markdown: string): Token[] {
@@ -790,9 +877,14 @@ export function useMarkdownRenderer() {
   ): string {
     if (!content) return "";
 
-    const runtimeState = markdownRuntimeState.value;
-    if (runtimeState !== "ready" && shouldLoadMarkdownRuntime(content)) {
-      void ensureMarkdownRuntime();
+    if (shouldLoadKatexRuntime(content) && !katexRuntimeConfigured) {
+      void ensureKatexRuntime();
+    }
+    if (shouldLoadHighlightRuntime(content)) {
+      const langs = extractFenceLanguages(content);
+      if (!highlightCoreConfigured || langs.some((lang) => !loadedHighlightLanguages.has(lang))) {
+        void ensureHighlightRuntime(langs);
+      }
     }
 
     try {

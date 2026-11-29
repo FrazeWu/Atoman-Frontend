@@ -124,6 +124,9 @@ const albumIndexRequests = useRequestGeneration()
 const starredAlbumIds = ref<string[]>([])
 const starredArtistIds = ref<string[]>([])
 const starredPlaylistIds = ref<string[]>([])
+const starredAlbumSet = computed(() => new Set(starredAlbumIds.value))
+const starredArtistSet = computed(() => new Set(starredArtistIds.value))
+const starredPlaylistSet = computed(() => new Set(starredPlaylistIds.value))
 
 function isDefaultReason(reason?: string): boolean {
   if (!reason) return true
@@ -263,7 +266,7 @@ function updateAlbumBookmarkCount(albumId: string, delta: number) {
 
 async function handleToggleAlbumBookmark(albumId: string) {
   if (!requireLogin()) return
-  const isCurrentlyBookmarked = starredAlbumIds.value.includes(albumId)
+  const isCurrentlyBookmarked = starredAlbumSet.value.has(albumId)
   try {
     if (isCurrentlyBookmarked) {
       await deleteAlbumBookmark(albumId)
@@ -282,7 +285,7 @@ async function handleToggleAlbumBookmark(albumId: string) {
 
 async function handleToggleArtistBookmark(artistId: string) {
   if (!requireLogin()) return
-  const isCurrentlyBookmarked = starredArtistIds.value.includes(artistId)
+  const isCurrentlyBookmarked = starredArtistSet.value.has(artistId)
   try {
     if (isCurrentlyBookmarked) {
       await deleteArtistBookmark(artistId)
@@ -307,7 +310,7 @@ async function handleToggleArtistBookmark(artistId: string) {
 
 async function handleTogglePlaylistBookmark(playlistId: string) {
   if (!requireLogin()) return
-  const isCurrentlyBookmarked = starredPlaylistIds.value.includes(playlistId)
+  const isCurrentlyBookmarked = starredPlaylistSet.value.has(playlistId)
   try {
     if (isCurrentlyBookmarked) {
       await deletePlaylistBookmark(playlistId)
@@ -955,7 +958,7 @@ const hasSearchResults = computed(() => searchSongs.value.length > 0 || searchAl
             <MusicAlbumCard
               class="discover-layout__item"
               :album="album"
-              :is-bookmarked="starredAlbumIds.includes(String(album.id))"
+              :is-bookmarked="starredAlbumSet.has(String(album.id))"
               data-testid="personalized-album-card"
               @click="openPersonalizedAlbum(album, forYouBatchIndex * forYouBatchSize + index + 1)"
               @click-artist="openArtist"
@@ -994,7 +997,7 @@ const hasSearchResults = computed(() => searchSongs.value.length > 0 || searchAl
           v-for="album in localFilteredAlbums"
           :key="album.id"
           :album="album"
-          :is-bookmarked="starredAlbumIds.includes(String(album.id))"
+          :is-bookmarked="starredAlbumSet.has(String(album.id))"
           data-testid="discover-album-card"
           @click="router.push(`/music/album/${album.id}`)"
           @click-artist="openArtist"
@@ -1019,7 +1022,7 @@ const hasSearchResults = computed(() => searchSongs.value.length > 0 || searchAl
             <MusicAlbumCard
             class="discover-layout__item"
             :album="item"
-            :is-bookmarked="starredAlbumIds.includes(String(item.id))"
+            :is-bookmarked="starredAlbumSet.has(String(item.id))"
             data-testid="discover-album-card"
             @click="openDiscoverAlbum(item)"
             @click-artist="openArtist"
@@ -1048,7 +1051,7 @@ const hasSearchResults = computed(() => searchSongs.value.length > 0 || searchAl
             <MusicPlaylistCard
             class="discover-layout__item"
             :playlist="playlistCardItem(item)"
-            :is-bookmarked="starredPlaylistIds.includes(String(item.id))"
+            :is-bookmarked="starredPlaylistSet.has(String(item.id))"
             data-testid="discover-playlist-card"
             @click="openDiscoverPlaylist(item)"
             @toggle-bookmark="handleTogglePlaylistBookmark(String(item.id))"
@@ -1076,7 +1079,7 @@ const hasSearchResults = computed(() => searchSongs.value.length > 0 || searchAl
             <MusicArtistCard
             class="discover-layout__item discover-layout__item--artist"
             :artist="artistCardItem(item)"
-            :is-bookmarked="starredArtistIds.includes(String(item.id))"
+            :is-bookmarked="starredArtistSet.has(String(item.id))"
             data-testid="discover-artist-card"
             @click="openDiscoverArtist(item)"
             @toggle-bookmark="handleToggleArtistBookmark(String(item.id))"

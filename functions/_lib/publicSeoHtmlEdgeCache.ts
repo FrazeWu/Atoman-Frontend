@@ -8,7 +8,7 @@ const publicSections = new Set([
   "/music/songs", "/forum", "/debate", "/podcasts", "/videos",
   "/about", "/timeline",
 ]);
-const details = /^\/(?:music\/(?:artist|album|song)|books\/(?:work|edition)|posts\/post|forum\/topic)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const details = /^\/(?:music\/(?:artist|album|song)|books\/(?:work|edition|lists)|posts\/post|forum\/topic|debate|podcasts\/episode|videos\/(?:watch|collections))\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const archivePaths = new Set(["/posts/articles", "/music/songs"]);
 const cacheVersion = "atoman-public-seo-html-v5";
 const edgeTtlSeconds = 75;

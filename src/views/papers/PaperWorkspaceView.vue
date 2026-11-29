@@ -599,7 +599,13 @@ const searchSources=shallowRef<PaperFile[]>([]),searchBase=ref(0)
 const searchStale=computed(()=>!searchBase.value||searchBase.value!==project.value?.head_revision||(activeFile.value?.kind==='text'&&draft.value!==activeFile.value.content))
 const searchResult=computed(()=>searchProject(searchSources.value,searchQuery.value))
 const bibSources=shallowRef<PaperFile[]>([]),bibError=ref('')
-const referenceRows=computed(()=>bibtexReferences(bibSources.value.map(f=>f.id===activeFile.value?.id?{...f,content:draft.value}:f)))
+const referenceRows=computed(()=>{
+ const current=activeFile.value
+ const editingBib=!!current&&bibSources.value.some(f=>f.id===current.id)
+ if(!editingBib)return bibtexReferences(bibSources.value)
+ const liveDraft=draft.value
+ return bibtexReferences(bibSources.value.map(f=>f.id===current.id?{...f,content:liveDraft}:f))
+})
 const citationKeys=computed(()=>[...new Set(referenceRows.value.map(r=>r.key))])
 const filteredReferences=computed(()=>{const q=referenceQuery.value.trim().toLowerCase();return referenceRows.value.filter(r=>(r.key+' '+r.title).toLowerCase().includes(q))})
 const fileVersions=shallowRef<PaperVersionSummary[]>([]),selectedVersion=shallowRef<PaperFileVersion|null>(null),moreVersions=ref(false)

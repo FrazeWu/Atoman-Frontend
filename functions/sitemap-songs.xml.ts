@@ -56,7 +56,7 @@ export async function onRequest(context: SongsSitemapContext) {
   try {
     const seoFetcher = createSeoApiFetcher(context.env.SEO_ORIGIN);
     const response = await seoFetcher(
-      `${apiBase}/music/songs?page=${sourcePage}&page_size=${sourcePageSize}`,
+      `${apiBase}/music/songs?page=${sourcePage}&page_size=${sourcePageSize}&view=summary`,
       {
         headers: { Accept: "application/json" },
         signal: typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(7000) : undefined,

@@ -1,5 +1,3 @@
-import { commonmarkLanguage } from '@codemirror/lang-markdown'
-
 import type { DebateResourceKind } from '@/types'
 
 export const resourceKinds = [
@@ -41,18 +39,6 @@ const referencePattern = new RegExp(
   'g',
 )
 const candidateReferencePattern = /@[a-z_]+:[^\s`<>，。；、：！？）)》」』"'.,]+/gi
-const excludedMarkdownNodes = new Set([
-  'InlineCode',
-  'FencedCode',
-  'CodeBlock',
-  'URL',
-  'Autolink',
-  'HTMLTag',
-  'HTMLBlock',
-  'LinkTitle',
-  'CommentBlock',
-  'ProcessingInstructionBlock',
-])
 const startBoundaryCharacter = /[\p{L}\p{N}_@-]/u
 const endBoundaryCharacter = /[\p{L}\p{N}_-]/u
 
@@ -61,15 +47,232 @@ interface TextRange {
   to: number
 }
 
+const blockHtmlTags = new Set([
+  'address', 'article', 'aside', 'base', 'basefont', 'blockquote', 'body', 'caption',
+  'center', 'col', 'colgroup', 'dd', 'details', 'dialog', 'dir', 'div', 'dl', 'dt',
+  'fieldset', 'figcaption', 'figure', 'footer', 'form', 'frame', 'frameset',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'head', 'header', 'hr', 'html', 'iframe',
+  'legend', 'li', 'link', 'main', 'menu', 'menuitem', 'nav', 'noframes', 'ol',
+  'optgroup', 'option', 'p', 'param', 'pre', 'script', 'search', 'section',
+  'style', 'summary', 'table', 'tbody', 'td', 'textarea', 'tfoot', 'th', 'thead',
+  'title', 'tr', 'track', 'ul',
+])
+
+function skipQuotedTitle(content: string, start: number): number | null {
+  const quote = content[start]
+  if (quote !== '"' && quote !== '\'' && quote !== '(') return null
+  const closeChar = quote === '(' ? ')' : quote
+  let i = start + 1
+  while (i < content.length) {
+    if (content[i] === '\\' && i + 1 < content.length) {
+      i += 2
+      continue
+    }
+    if (content[i] === closeChar) return i + 1
+    if (content[i] === '\n') return null
+    i += 1
+  }
+  return null
+}
+
 function collectExcludedRanges(content: string): TextRange[] {
   const ranges: TextRange[] = []
-  commonmarkLanguage.parser.parse(content).iterate({
-    enter(node) {
-      if (!excludedMarkdownNodes.has(node.name)) return
-      ranges.push({ from: node.from, to: node.to })
-      return false
-    },
-  })
+  let i = 0
+  let lineStart = true
+  let fenceChar = ''
+  let fenceLen = 0
+  let fenceStart = -1
+
+  while (i < content.length) {
+    if (lineStart) {
+      let indent = 0
+      let j = i
+      while (j < content.length && (content[j] === ' ' || content[j] === '\t')) {
+        indent += content[j] === '\t' ? 4 : 1
+        j += 1
+      }
+
+      if (fenceChar) {
+        let closeCount = 0
+        while (j + closeCount < content.length && content[j + closeCount] === fenceChar) {
+          closeCount += 1
+        }
+        const afterFence = content.slice(j + closeCount).match(/^[^\n]*/)
+        if (indent < 4 && closeCount >= fenceLen && (!afterFence || /^[ \t]*$/.test(afterFence[0]))) {
+          const lineEnd = content.indexOf('\n', j + closeCount)
+          const to = lineEnd === -1 ? content.length : lineEnd
+          ranges.push({ from: fenceStart, to })
+          fenceChar = ''
+          fenceLen = 0
+          fenceStart = -1
+          i = lineEnd === -1 ? content.length : lineEnd + 1
+          lineStart = true
+          continue
+        }
+        const lineEnd = content.indexOf('\n', i)
+        i = lineEnd === -1 ? content.length : lineEnd + 1
+        lineStart = true
+        continue
+      }
+
+      if (indent < 4 && j < content.length && (content[j] === '`' || content[j] === '~')) {
+        const ch = content[j]
+        let count = 0
+        while (j + count < content.length && content[j + count] === ch) {
+          count += 1
+        }
+        if (count >= 3) {
+          const lineEnd = content.indexOf('\n', j + count)
+          const info = lineEnd === -1 ? content.slice(j + count) : content.slice(j + count, lineEnd)
+          if (ch !== '`' || !info.includes('`')) {
+            fenceChar = ch
+            fenceLen = count
+            fenceStart = i
+            i = lineEnd === -1 ? content.length : lineEnd + 1
+            lineStart = true
+            continue
+          }
+        }
+      }
+
+      if (indent >= 4 && j < content.length && content[j] !== '\n') {
+        const lineEnd = content.indexOf('\n', i)
+        const to = lineEnd === -1 ? content.length : lineEnd
+        ranges.push({ from: i, to })
+        i = lineEnd === -1 ? content.length : lineEnd + 1
+        lineStart = true
+        continue
+      }
+
+      if (indent < 4 && content[j] === '<') {
+        const blockTagMatch = content.slice(j).match(/^<\/?([a-zA-Z][a-zA-Z0-9-]*)(?:[\s/>]|$)/)
+        if (blockTagMatch && blockHtmlTags.has(blockTagMatch[1]!.toLowerCase())) {
+          const emptyLineIdx = content.indexOf('\n\n', j)
+          const to = emptyLineIdx === -1 ? content.length : emptyLineIdx
+          ranges.push({ from: i, to })
+          i = emptyLineIdx === -1 ? content.length : emptyLineIdx + 2
+          lineStart = true
+          continue
+        }
+      }
+    }
+
+    const ch = content[i]
+    if (ch === '\n') {
+      lineStart = true
+      i += 1
+      continue
+    }
+    lineStart = false
+
+    if (ch === '\\' && i + 1 < content.length) {
+      i += 2
+      continue
+    }
+
+    if (ch === '`') {
+      let tickLen = 0
+      while (i + tickLen < content.length && content[i + tickLen] === '`') {
+        tickLen += 1
+      }
+      const closeRe = new RegExp(`(?<!\`)\`{${tickLen}}(?!\`)`, 'g')
+      closeRe.lastIndex = i + tickLen
+      const closeMatch = closeRe.exec(content)
+      if (closeMatch) {
+        const spanEnd = closeMatch.index + tickLen
+        ranges.push({ from: i, to: spanEnd })
+        i = spanEnd
+        continue
+      }
+      i += tickLen
+      continue
+    }
+
+    if (ch === '<') {
+      if (content.startsWith('<!--', i)) {
+        const endComment = content.indexOf('-->', i + 4)
+        const to = endComment === -1 ? content.length : endComment + 3
+        ranges.push({ from: i, to })
+        i = to
+        continue
+      }
+      if (content.startsWith('<?', i)) {
+        const endPi = content.indexOf('?>', i + 2)
+        const to = endPi === -1 ? content.length : endPi + 2
+        ranges.push({ from: i, to })
+        i = to
+        continue
+      }
+      const autolinkOrTag = content.slice(i).match(/^<(?:[a-zA-Z][a-zA-Z0-9+.-]*:[^>\s]+|\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[^<>]*?)?\s*\/?)>/)
+      if (autolinkOrTag) {
+        const to = i + autolinkOrTag[0].length
+        ranges.push({ from: i, to })
+        i = to
+        continue
+      }
+    }
+
+    if (ch === ']' && content[i + 1] === '(') {
+      let pos = i + 2
+      while (pos < content.length && (content[pos] === ' ' || content[pos] === '\t')) pos += 1
+      let depth = 0
+      let validDest = false
+      while (pos < content.length) {
+        const c = content[pos]
+        if (c === '\\' && pos + 1 < content.length) {
+          pos += 2
+          continue
+        }
+        if (c === '\n') break
+        if (c === '(') depth += 1
+        if (c === ')') {
+          if (depth === 0) {
+            validDest = true
+            pos += 1
+            break
+          }
+          depth -= 1
+        }
+        if (depth === 0 && (c === ' ' || c === '\t')) {
+          let titlePos = pos
+          while (titlePos < content.length && (content[titlePos] === ' ' || content[titlePos] === '\t')) titlePos += 1
+          if (titlePos < content.length) {
+            const afterTitle = skipQuotedTitle(content, titlePos)
+            if (afterTitle !== null) {
+              pos = afterTitle
+              while (pos < content.length && (content[pos] === ' ' || content[pos] === '\t')) pos += 1
+              if (content[pos] === ')') {
+                validDest = true
+                pos += 1
+              }
+              break
+            }
+          }
+        }
+        pos += 1
+      }
+      if (validDest) {
+        ranges.push({ from: i + 1, to: pos })
+        i = pos
+        continue
+      }
+    }
+
+    if ((ch === 'h' || ch === 'H') && /^https?:\/\/[^\s<>\])"']+/.test(content.slice(i))) {
+      const urlMatch = content.slice(i).match(/^https?:\/\/[^\s<>\])"']+/)!
+      const to = i + urlMatch[0].length
+      ranges.push({ from: i, to })
+      i = to
+      continue
+    }
+
+    i += 1
+  }
+
+  if (fenceStart !== -1) {
+    ranges.push({ from: fenceStart, to: content.length })
+  }
+
   return ranges
 }
 

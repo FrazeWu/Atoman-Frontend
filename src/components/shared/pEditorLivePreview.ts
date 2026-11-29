@@ -273,6 +273,11 @@ export function buildLivePreviewDecos(view: EditorView, renderMarkdown: (source:
 }
 
 const renderCache = new Map<string, string>()
+
+export function clearLivePreviewRenderCache() {
+  renderCache.clear()
+}
+
 function cachedRenderMarkdown(source: string, renderMarkdown: (source: string) => string): string {
   let html = renderCache.get(source)
   if (html === undefined) {

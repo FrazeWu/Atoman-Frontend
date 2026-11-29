@@ -158,15 +158,13 @@ export function useFeedItemActions({
     playerStore.currentSong?.audio_url === feedItem.enclosure_url && playerStore.isPlaying
   )
 
-  watch(subscriptions, async (nextSubscriptions, previousSubscriptions) => {
+  watch(() => subscriptions.value.length, async (nextCount, previousCount) => {
     if (!authStore.isAuthenticated || !timeline.value.length) return
 
-    const previousCount = previousSubscriptions?.length || 0
-    const nextCount = nextSubscriptions.length
-    if (!nextCount || nextCount === previousCount) return
+    if (!nextCount || nextCount === (previousCount || 0)) return
 
     await applyAutomationRules(timeline.value)
-  }, { deep: true })
+  })
 
   return {
     toggleStar,

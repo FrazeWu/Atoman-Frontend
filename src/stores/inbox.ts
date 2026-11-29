@@ -149,6 +149,25 @@ export const useInboxStore = defineStore('inbox', () => {
   }
   onScopeDispose(registerSessionReset(pinia, resetStore))
 
+  const scheduleIdleReconcile = (generation: number, activeSocket: WebSocket) => {
+    const run = async () => {
+      if (generation !== lifecycleGeneration || socket !== activeSocket || disconnecting) return
+      await useDMStore().reconcileFromServer()
+    }
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      return new Promise<void>((resolve, reject) => {
+        window.requestIdleCallback(() => {
+          void run().then(resolve, reject)
+        }, { timeout: 1500 })
+      })
+    }
+    return new Promise<void>((resolve, reject) => {
+      window.setTimeout(() => {
+        void run().then(resolve, reject)
+      }, 250)
+    })
+  }
+
   const connect = async () => {
     if (!authStore.token || socket) return
     disconnecting = false
@@ -158,13 +177,15 @@ export const useInboxStore = defineStore('inbox', () => {
 
     activeSocket.onopen = () => {
       if (generation !== lifecycleGeneration || socket !== activeSocket || disconnecting) return
+      const isReconnect = reconnectAttempt > 0
       connected.value = true
       reconnectAttempt = 0
       stopPolling()
-      void (async () => {
-        if (generation !== lifecycleGeneration || socket !== activeSocket || disconnecting) return
-        await Promise.all([useDMStore().reconcileFromServer(), notificationStore.fetchUnreadCounts()])
-      })().catch(() => {
+      const tasks: Array<Promise<unknown>> = [scheduleIdleReconcile(generation, activeSocket)]
+      if (isReconnect) {
+        tasks.push(notificationStore.fetchUnreadCounts())
+      }
+      void Promise.all(tasks).catch(() => {
         if (generation === lifecycleGeneration && socket === activeSocket && !disconnecting) startPolling()
       })
     }

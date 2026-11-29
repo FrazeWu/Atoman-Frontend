@@ -25,7 +25,7 @@ type PublicListSource = {
 };
 
 const sources: Record<string, PublicListSource[]> = {
-  "/posts": [{ heading: "公开文章", endpoint: "/blog/posts?page=1&page_size=8", routePrefix: "/posts/post/", labelField: "title" }],
+  "/posts": [{ heading: "公开文章", endpoint: "/blog/posts?page=1&page_size=8&view=summary", routePrefix: "/posts/post/", labelField: "title" }],
   "/posts/articles": [{ heading: "公开博文", endpoint: "/blog/posts?page=1&page_size=20&view=summary", routePrefix: "/posts/post/", labelField: "title", maxItems: 20, paginated: true }],
   "/books": [{ heading: "公开图书作品", endpoint: "/books/works", routePrefix: "/books/work/", labelField: "title" }],
   "/books/lists": [{ heading: "公开书单", endpoint: "/books/booklists", routePrefix: "/books/lists/", labelField: "title" }],

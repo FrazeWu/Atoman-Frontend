@@ -81,12 +81,14 @@ export default defineConfig(({ mode }) => {
 			rollupOptions: {
 				output: {
 					manualChunks(id) {
+						if (id.includes("vite/preload-helper") || id.startsWith("\0vite/")) {
+							return "vite-preload";
+						}
 						if (id.includes("commonjsHelpers") || id.includes("dynamic-require")) {
 							return "vue-core";
 						}
 						if (id.includes("spaceConstants") || id.includes("bottomNavConstants"))
 							return "mobile-space-constants";
-						if (id.includes("lucide-vue-next")) return "ui-icons";
 						if (id.includes("node_modules/music-metadata")) return "music-metadata";
 						if (id.includes("node_modules/jszip")) return "jszip";
 						if (id.includes("node_modules/pdfjs-dist")) return "pdfjs";

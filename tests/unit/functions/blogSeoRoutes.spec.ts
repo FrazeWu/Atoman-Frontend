@@ -177,7 +177,7 @@ describe('blog SEO Pages Functions', () => {
     expect(xml).toContain("<loc>https://www.atoman.org/sitemap-songs.xml?page=11</loc>");
     expect(xml).not.toContain("/music/song/");
     expect(fetcher).toHaveBeenCalledWith(
-      "https://api.atoman.org/api/v1/music/songs?page=1&page_size=1",
+      "https://api.atoman.org/api/v1/music/songs?page=1&page_size=1&view=summary",
       expect.any(Object),
     );
   });
@@ -203,7 +203,7 @@ describe('blog SEO Pages Functions', () => {
     expect(xml).toContain("<lastmod>2026-11-05T10:21:39+08:00</lastmod>");
     expect(xml).not.toContain("01a000a8");
     expect(fetcher).toHaveBeenCalledWith(
-      "https://api.atoman.org/api/v1/music/songs?page=1&page_size=100",
+      "https://api.atoman.org/api/v1/music/songs?page=1&page_size=100&view=summary",
       expect.any(Object),
     );
   });

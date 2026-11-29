@@ -101,7 +101,17 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import Chart from 'chart.js/auto'
+import {
+  CategoryScale,
+  Chart,
+  LinearScale,
+  LineController,
+  LineElement,
+  PointElement,
+  Tooltip,
+} from 'chart.js'
+
+Chart.register(LineController, LineElement, PointElement, CategoryScale, LinearScale, Tooltip)
 import { Search } from 'lucide-vue-next'
 import { useRoute, RouterLink } from 'vue-router'
 

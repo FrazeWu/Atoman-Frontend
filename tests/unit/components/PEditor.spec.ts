@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mount, type VueWrapper } from "@vue/test-utils";
-import { commonmarkLanguage } from "@codemirror/lang-markdown";
+import * as resourceReferencesModule from "@/utils/resourceReferences";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { createPinia, setActivePinia } from "pinia";
@@ -905,7 +905,7 @@ describe("PEditor", () => {
 		const key = `album:${ALBUM_ID}`;
 		const parent = document.createElement("div");
 		document.body.appendChild(parent);
-		const parseSpy = vi.spyOn(commonmarkLanguage.parser, "parse");
+		const parseSpy = vi.spyOn(resourceReferencesModule, "parseResourceReferences");
 		const view = new EditorView({
 			state: EditorState.create({
 				doc: `证据：${ALBUM_REFERENCE}`,

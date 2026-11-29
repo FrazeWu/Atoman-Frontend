@@ -1,591 +1,626 @@
 <template>
   <div class="person-map-page">
-    <!-- Left panel -->
+    <!-- Left Panel: Person Bio, Aliases & Fused Trajectory -->
     <aside class="person-panel">
-      <!-- Back + person info -->
       <div class="panel-header">
-        <RouterLink to="/timeline/persons" class="back-link">← 所有人物</RouterLink>
-        <div v-if="loading && !currentPerson" style="padding:2rem;text-align:center;font-weight: 500">加载中...</div>
-        <template v-else-if="currentPerson">
-          <div class="person-name">{{ currentPerson.name }}</div>
-          <div v-if="currentPerson.birth_date || currentPerson.death_date" class="person-years">
-            {{ formatYear(currentPerson.birth_date) }}
-            <span v-if="currentPerson.birth_date && currentPerson.death_date"> — </span>
-            {{ formatYear(currentPerson.death_date) }}
+        <RouterLink to="/timeline/persons" class="back-link">← 返回人物志</RouterLink>
+
+        <template v-if="person">
+          <h1 class="person-name">{{ person.name }}</h1>
+          <div v-if="person.aliases?.length" class="person-aliases">
+            <span v-for="al in person.aliases" :key="al.alias" class="person-alias-chip">
+              {{ aliasTypeLabel(al.alias_type) }}：{{ al.alias }}
+            </span>
           </div>
-          <p v-if="currentPerson.bio" class="person-bio">{{ currentPerson.bio }}</p>
-          <div v-if="currentPerson.tags?.length" class="person-tags">
-            <span v-for="tag in currentPerson.tags" :key="tag" class="a-badge" style="margin-right:4px">{{ tag }}</span>
+          <div v-if="lifespanText" class="person-years">{{ lifespanText }}</div>
+          <p v-if="person.bio" class="person-bio">{{ person.bio }}</p>
+
+          <div v-if="person.tags?.length" class="person-tags">
+            <span v-for="tag in person.tags" :key="tag" class="a-badge">{{ tag }}</span>
           </div>
-          <div v-if="canEdit" class="person-actions">
-            <PButton size="sm" variant="secondary" @click="openEditPerson">编辑人物</PButton>
-            <button class="danger-btn" @click="confirmDeletePerson">删除</button>
+
+          <div class="person-actions">
+            <RouterLink :to="`/timeline/map?person_ids=${person.id}`">
+              <PButton size="sm" variant="secondary">在时空地图中叠加对比</PButton>
+            </RouterLink>
+            <PButton v-if="authStore.isAuthenticated" size="sm" variant="secondary" @click="showPersonEditor = true">
+              编辑人物
+            </PButton>
+            <PButton size="sm" variant="secondary" @click="showHistorySheet = true">历史版本</PButton>
+            <button v-if="canDelete" type="button" class="danger-btn" @click="confirmDeletePerson">
+              删除
+            </button>
           </div>
         </template>
       </div>
 
-      <!-- Locations list -->
-      <div class="locations-section">
+      <section class="locations-section">
         <div class="locations-header">
-          <span class="locations-title">地点轨迹</span>
-          <PButton v-if="canEdit" size="sm" @click="openAddLocation">+ 添加地点</PButton>
+          <span class="locations-title">生平行迹（{{ fusedStops.length }} 处）</span>
+          <PButton v-if="authStore.isAuthenticated" size="sm" @click="openAddStop">添加行迹</PButton>
         </div>
 
-        <div v-if="!currentPerson?.locations?.length" class="locations-empty">
-          暂无地点记录
+        <div v-if="!fusedStops.length" class="empty-stops">
+          尚未录入该人物的地理行迹，点击上方“添加行迹”或将其关联至历史事件即可自动成图。
         </div>
-
-        <div
-          v-for="(loc, idx) in sortedLocations"
-          :key="loc.id"
-          class="location-item"
-          :class="{ active: selectedLocationId === loc.id }"
-          @click="focusLocation(loc)"
-        >
-          <div class="loc-index">{{ idx + 1 }}</div>
-          <div class="loc-info">
-            <div class="loc-name">{{ loc.place_name }}</div>
-            <div class="loc-date">{{ formatDate(loc.date) }}<span v-if="loc.end_date"> — {{ formatDate(loc.end_date) }}</span></div>
-            <div v-if="loc.source" class="loc-source">来源: {{ loc.source }}</div>
-            <div v-if="loc.note" class="loc-note">{{ loc.note }}</div>
-          </div>
-          <div v-if="canEdit" class="loc-actions">
-            <button class="icon-btn" @click.stop="openEditLocation(loc)" title="编辑">✎</button>
-            <button class="icon-btn danger" @click.stop="confirmDeleteLocation(loc)" title="删除">✕</button>
-          </div>
+        <div v-else class="stops-list">
+          <article
+            v-for="(stop, idx) in fusedStops"
+            :key="stop.id"
+            class="stop-item"
+            :class="{ 'is-active': selectedStopId === stop.id }"
+            @click="selectedStopId = stop.id"
+          >
+            <div class="stop-item__top">
+              <span class="stop-idx">{{ idx + 1 }}</span>
+              <span class="stop-date">{{ stop.date_display }}</span>
+              <span v-if="stop.age_at_stop != null" class="stop-age">{{ stop.age_at_stop }}岁</span>
+              <span class="stop-kind">{{ stop.source_kind === 'event' ? '事件自动关联' : '手动行迹' }}</span>
+            </div>
+            <div class="stop-place">{{ stop.place_name }}</div>
+            <div v-if="stop.title" class="stop-note">{{ stop.title }}</div>
+            <div v-if="stop.note" class="stop-note">{{ stop.note }}</div>
+            <div v-if="stop.source" class="stop-source">出处：{{ stop.source }}</div>
+            <div v-if="stop.source_kind === 'manual' && authStore.isAuthenticated" class="stop-actions">
+              <button type="button" class="danger-btn" @click.stop="requestDeleteStop(stop.id)">移除</button>
+            </div>
+          </article>
         </div>
-      </div>
-      <TimelineRevisionProposal
-        v-if="currentPerson"
-        target-kind="person"
-        :target-id="currentPerson.id"
-        :target-owner-id="currentPerson.user_id"
-        @decided="store.fetchPerson(currentPerson.id)"
-      />
+      </section>
     </aside>
 
-    <!-- Map -->
-    <main class="map-container">
-      <!-- Pick mode banner -->
-      <div v-if="pickingCoords" class="pick-banner">
-        <span>🎯 点击地图选择坐标</span>
-        <button class="pick-cancel-btn" @click="cancelPickCoords">取消</button>
+    <!-- Right Map Area -->
+    <div class="person-map-stage">
+      <TimelineMapCanvas
+        :projection-mode="projectionMode"
+        :trajectories="trajectoryOverlay"
+        :events="person?.participated_events || []"
+        :show-territories="false"
+        :show-waterways="false"
+        :show-places="false"
+        :show-events="true"
+        @update:projection-mode="(m) => (projectionMode = m)"
+      />
+      <div class="person-map-proj">
+        <button
+          type="button"
+          class="proj-btn"
+          :class="{ 'is-active': projectionMode === 'mercator' }"
+          @click="projectionMode = 'mercator'"
+        >
+          平面地图
+        </button>
+        <button
+          type="button"
+          class="proj-btn"
+          :class="{ 'is-active': projectionMode === 'globe' }"
+          @click="projectionMode = 'globe'"
+        >
+          三维地球
+        </button>
       </div>
-      <div ref="mapEl" class="ol-map" :class="{ 'picking-cursor': pickingCoords }" />
-      <!-- Popup overlay -->
-      <div ref="popupEl" class="map-popup" :class="{ visible: popupVisible }">
-        <div class="popup-content">
-          <button class="popup-close" @click="popupVisible = false">✕</button>
-          <div class="popup-name">{{ popupData.name }}</div>
-          <div class="popup-date">{{ popupData.date }}</div>
-          <div v-if="popupData.source" class="popup-source">{{ popupData.source }}</div>
-          <div v-if="popupData.note" class="popup-note">{{ popupData.note }}</div>
-        </div>
-      </div>
-    </main>
+    </div>
 
-    <!-- Add/Edit Location Modal -->
-    <PModal v-if="showLocationForm" size="md" :title="editingLocation ? '编辑地点' : '添加地点'" @close="closeLocationForm">
-      <div class="a-modal-body">
-        <div class="form-group">
-          <label class="form-label">时间 *</label>
-          <PDatetimePicker v-model="locForm.date" placeholder="选择时间" />
+    <!-- Add Location Stop Sheet -->
+    <PSheet
+      :show="showStopSheet"
+      mode="partial"
+      partial-width="var(--a-comment-sheet-width)"
+      close-type="header"
+      title="添加人物行迹"
+      @close="showStopSheet = false"
+    >
+      <div class="stop-form">
+        <PHistoricalDateInput v-model="stopForm.start_historical" label="抵达时间" required />
+        <PInput v-model="stopForm.place_name" label="地点名称 *" placeholder="如：曲沃、齐临淄" />
+        <div class="stop-row-2">
+          <PInput v-model="stopForm.latitude" type="number" label="纬度 *" placeholder="35.35" />
+          <PInput v-model="stopForm.longitude" type="number" label="经度 *" placeholder="111.21" />
         </div>
-        <div class="form-group">
-          <label class="form-label">结束时间（可选）</label>
-          <PDatetimePicker v-model="locForm.end_date" placeholder="离开时间（可选）" />
-        </div>
-        <div class="form-group">
-          <label class="form-label">地名 *</label>
-          <PInput v-model="locForm.place_name" placeholder="如 巴黎, 法国" />
-        </div>
-        <div class="form-group">
-          <label class="form-label">来源 *</label>
-          <PInput v-model="locForm.source" placeholder="史料来源，如《史记》卷一" />
-        </div>
-
-        <!-- Coordinates -->
-        <div class="coords-section">
-          <div class="coords-header">
-            <span class="form-label" style="margin:0">坐标 *</span>
-            <button
-              type="button"
-              class="pick-map-btn"
-              :class="{ active: pickingCoords }"
-              @click="startPickCoords"
-            >
-              {{ pickingCoords ? '⏳ 等待点击地图...' : '📍 在地图上选取' }}
-            </button>
-          </div>
-          <div class="form-row" style="margin-top:0.5rem">
-            <div class="form-group" style="flex:1;margin-bottom:0">
-              <label class="form-label">纬度</label>
-              <input
-                class="a-input"
-                type="number"
-                step="any"
-                :value="locForm.latitude"
-                @input="locForm.latitude = parseFloat(($event.target as HTMLInputElement).value) || 0"
-                placeholder="48.8566"
-              />
-            </div>
-            <div class="form-group" style="flex:1;margin-bottom:0">
-              <label class="form-label">经度</label>
-              <input
-                class="a-input"
-                type="number"
-                step="any"
-                :value="locForm.longitude"
-                @input="locForm.longitude = parseFloat(($event.target as HTMLInputElement).value) || 0"
-                placeholder="2.3522"
-              />
-            </div>
-          </div>
-          <p v-if="lastPickedCoords" class="picked-coords-hint">
-            ✓ 已选取: {{ lastPickedCoords.lat.toFixed(5) }}, {{ lastPickedCoords.lng.toFixed(5) }}
-          </p>
-        </div>
-
-        <div class="form-group" style="margin-top:1rem">
-          <label class="form-label">备注</label>
-          <PTextarea v-model="locForm.note" :rows="3" placeholder="在此地的活动说明" />
+        <PTextarea v-model="stopForm.note" :rows="3" label="事迹说明" placeholder="简述在该地的活动与经历" />
+        <TimelineSourcesEditor v-model="stopForm.sources" required />
+        <p v-if="stopError" class="stop-error">{{ stopError }}</p>
+        <div class="stop-form-actions">
+          <PButton variant="secondary" @click="showStopSheet = false">取消</PButton>
+          <PButton :disabled="stopSaving" @click="submitStop">{{ stopSaving ? '保存中…' : '保存行迹' }}</PButton>
         </div>
       </div>
-      <template #footer>
-        <div class="a-modal-footer">
-          <PButton variant="secondary" @click="closeLocationForm">取消</PButton>
-          <PButton :disabled="locSubmitting" @click="submitLocation">
-            {{ locSubmitting ? '保存中...' : (editingLocation ? '保存' : '添加') }}
-          </PButton>
-        </div>
-      </template>
-    </PModal>
+    </PSheet>
 
-    <!-- Edit Person Modal -->
-    <PModal v-if="showPersonForm" size="md" title="编辑人物" @close="showPersonForm = false">
-      <div class="a-modal-body">
-        <div class="form-group">
-          <label class="form-label">姓名 *</label>
-          <PInput v-model="personForm.name" placeholder="历史人物姓名" />
-        </div>
-        <div class="form-row">
-          <div class="form-group" style="flex:1">
-            <label class="form-label">出生日期</label>
-            <PDatetimePicker v-model="personForm.birth_date" placeholder="出生日期" :show-time="false" />
-          </div>
-          <div class="form-group" style="flex:1">
-            <label class="form-label">去世日期</label>
-            <PDatetimePicker v-model="personForm.death_date" placeholder="去世日期" :show-time="false" />
-          </div>
-        </div>
-        <div class="form-group">
-          <label class="form-label">简介</label>
-          <PTextarea v-model="personForm.bio" :rows="4" placeholder="人物生平简介" />
-        </div>
-        <div class="form-group">
-          <label class="form-label">标签（逗号分隔）</label>
-          <PInput v-model="personTagsInput" placeholder="政治家, 军事家" />
-        </div>
-      </div>
-      <template #footer>
-        <div class="a-modal-footer">
-          <PButton variant="secondary" @click="showPersonForm = false">取消</PButton>
-          <PButton :disabled="personSubmitting" @click="submitEditPerson">
-            {{ personSubmitting ? '保存中...' : '保存' }}
-          </PButton>
-        </div>
-      </template>
-    </PModal>
-
-    <!-- Confirm Delete Location -->
-    <PConfirm
-      :show="!!deletingLocation"
-      title="删除地点记录"
-      :message="deletingLocation ? `确定要删除「${deletingLocation.place_name}」的地点记录吗？` : ''"
-      @confirm="doDeleteLocation"
-      @cancel="deletingLocation = null"
+    <TimelinePersonEditorSheet
+      :show="showPersonEditor"
+      :editing-person="person"
+      @close="showPersonEditor = false"
+      @saved="loadPerson"
     />
 
-    <!-- Confirm Delete Person -->
+    <TimelineEntityHistorySheet
+      :show="showHistorySheet"
+      target-kind="person"
+      :target-id="person?.id || ''"
+      :target-title="person?.name || ''"
+      @close="showHistorySheet = false"
+      @reverted="loadPerson"
+    />
+
     <PConfirm
-      :show="confirmPersonDelete"
-      title="删除人物"
-      :message="`确定要删除「${currentPerson?.name}」及其所有地点记录吗？此操作不可撤销。`"
-      @confirm="doDeletePerson"
-      @cancel="confirmPersonDelete = false"
+      :show="Boolean(pendingStopDeleteId)"
+      title="移除行迹记录"
+      message="确认移除这条手动录入的行迹记录吗？"
+      confirm-text="确认移除"
+      danger
+      :loading="deletingStop"
+      loading-text="移除中…"
+      :error="confirmError"
+      @confirm="executeDeleteStop"
+      @cancel="cancelConfirm"
+    />
+
+    <PConfirm
+      :show="showDeletePersonConfirm"
+      title="删除历史人物"
+      :message="person ? `确认删除「${person.name}」吗？` : ''"
+      confirm-text="确认删除"
+      danger
+      :loading="deletingPerson"
+      loading-text="删除中…"
+      :error="confirmError"
+      @confirm="executeDeletePerson"
+      @cancel="cancelConfirm"
     />
   </div>
 </template>
 
 <script setup lang="ts">
-import { reportError } from '@/utils/logger'
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
-import { storeToRefs } from 'pinia'
-import { useRoute, useRouter, RouterLink } from 'vue-router'
-import Map from 'ol/Map'
-import 'ol/ol.css'
-import View from 'ol/View'
-import TileLayer from 'ol/layer/Tile'
-import OSM from 'ol/source/OSM'
-import VectorLayer from 'ol/layer/Vector'
-import VectorSource from 'ol/source/Vector'
-import Feature from 'ol/Feature'
-import Point from 'ol/geom/Point'
-import LineString from 'ol/geom/LineString'
-import { fromLonLat, toLonLat } from 'ol/proj'
-import { Style, Circle as CircleStyle, Fill, Stroke } from 'ol/style'
-import Overlay from 'ol/Overlay'
-import { useTimelineStore } from '@/stores/timeline'
-import { useAuthStore } from '@/stores/auth'
-import { isAdminRole } from '@/utils/roles'
-import type { PersonLocation } from '@/types'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import PButton from '@/components/ui/PButton.vue'
-import PModal from '@/components/ui/PModal.vue'
-import PInput from '@/components/ui/PInput.vue'
-import PTextarea from '@/components/ui/PTextarea.vue'
 import PConfirm from '@/components/ui/PConfirm.vue'
-import PDatetimePicker from '@/components/ui/PDatetimePicker.vue'
-import TimelineRevisionProposal from '@/components/timeline/TimelineRevisionProposal.vue'
+import PInput from '@/components/ui/PInput.vue'
+import PSheet from '@/components/ui/PSheet.vue'
+import PTextarea from '@/components/ui/PTextarea.vue'
+import PHistoricalDateInput from '@/components/timeline/PHistoricalDateInput.vue'
+import TimelineEntityHistorySheet from '@/components/timeline/TimelineEntityHistorySheet.vue'
+import TimelineMapCanvas, { type MapProjectionMode } from '@/components/timeline/TimelineMapCanvas.vue'
+import TimelinePersonEditorSheet from '@/components/timeline/TimelinePersonEditorSheet.vue'
+import TimelineSourcesEditor from '@/components/timeline/TimelineSourcesEditor.vue'
+import { timelineWikiApi } from '@/api/timeline/wiki'
+import { useToast } from '@/composables/useToast'
+import { useAuthStore } from '@/stores/auth'
+import { isModeratorRole } from '@/utils/roles'
+import type {
+  TimelineFusedTrajectoryStop,
+  TimelineHistoricalDateInput,
+  TimelineMapTrajectoryOverlay,
+  TimelinePerson,
+  TimelineSourceItem,
+} from '@/types/timeline'
+import { formatHistoricalYear, historicalDateToLegacyISO } from '@/utils/historicalDate'
 
 const route = useRoute()
 const router = useRouter()
-const store = useTimelineStore()
 const authStore = useAuthStore()
+const toast = useToast()
 
-const { currentPerson, loading } = storeToRefs(store)
+const person = ref<TimelinePerson | null>(null)
+const projectionMode = ref<MapProjectionMode>('mercator')
+const selectedStopId = ref('')
+const showPersonEditor = ref(false)
+const showHistorySheet = ref(false)
+const showStopSheet = ref(false)
+const stopSaving = ref(false)
+const stopError = ref('')
 
-// Map refs
-const mapEl = ref<HTMLElement | null>(null)
-const popupEl = ref<HTMLElement | null>(null)
-let olMap: Map | null = null
-let vectorSource: VectorSource | null = null
-let popupOverlay: Overlay | null = null
-
-const popupVisible = ref(false)
-const popupData = ref({ name: '', date: '', source: '', note: '' })
-const selectedLocationId = ref<string | null>(null)
-
-// Coordinate picking mode
-const pickingCoords = ref(false)
-const lastPickedCoords = ref<{ lat: number; lng: number } | null>(null)
-
-const canEdit = computed(() => {
-  return authStore.isAuthenticated &&
-    (currentPerson.value?.user_id === authStore.user?.uuid || isAdminRole(authStore.user?.role))
+const stopForm = ref({
+  start_historical: null as TimelineHistoricalDateInput | null,
+  place_name: '',
+  latitude: '',
+  longitude: '',
+  note: '',
+  sources: [{ title: '', source_type: 'classical' }] as TimelineSourceItem[],
 })
 
-const sortedLocations = computed(() => {
-  return [...(currentPerson.value?.locations || [])].sort(
-    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-  )
-})
-
-const formatYear = (d?: string) => (d ? d.slice(0, 4) : '')
-const formatDate = (d: string) => (d ? d.slice(0, 10) : '')
-
-// ====== Map initialization ======
-
-const buildPointStyle = (active = false) =>
-  new Style({
-    image: new CircleStyle({
-      radius: active ? 10 : 7,
-      fill: new Fill({ color: active ? 'var(--a-color-fg)' : 'var(--a-color-bg)' }),
-      stroke: new Stroke({ color: 'var(--a-color-fg)', width: 2 }),
-    }),
-  })
-
-const lineStyle = new Style({
-  stroke: new Stroke({ color: 'var(--a-color-fg)', width: 2, lineDash: [4, 4] }),
-})
-
-const renderMap = () => {
-  if (!vectorSource) return
-  vectorSource.clear()
-
-  const locs = sortedLocations.value
-  if (!locs.length) return
-
-  // Draw line connecting all points in order
-  if (locs.length >= 2) {
-    const coords = locs.map((l) => fromLonLat([l.longitude, l.latitude]))
-    const line = new Feature({ geometry: new LineString(coords) })
-    line.setStyle(lineStyle)
-    vectorSource.addFeature(line)
-  }
-
-  // Draw points
-  for (const loc of locs) {
-    const point = new Feature({
-      geometry: new Point(fromLonLat([loc.longitude, loc.latitude])),
-      locationId: loc.id,
-      placeName: loc.place_name,
-      date: formatDate(loc.date) + (loc.end_date ? ' — ' + formatDate(loc.end_date) : ''),
-      source: loc.source || '',
-      note: loc.note,
-    })
-    point.setStyle(buildPointStyle(selectedLocationId.value === loc.id))
-    vectorSource.addFeature(point)
-  }
-
-  // Fit view to all points
-  if (olMap && locs.length) {
-    const extent = vectorSource.getExtent()
-    if (locs.length === 1) {
-      olMap.getView().setCenter(fromLonLat([locs[0].longitude, locs[0].latitude]))
-      olMap.getView().setZoom(6)
-    } else if (extent) {
-      olMap.getView().fit(extent, { padding: [60, 60, 60, 60], maxZoom: 8 })
-    }
-  }
-}
-
-const initMap = () => {
-  if (!mapEl.value || olMap) return
-
-  vectorSource = new VectorSource()
-  const vectorLayer = new VectorLayer({ source: vectorSource })
-
-  popupOverlay = new Overlay({
-    element: popupEl.value!,
-    positioning: 'bottom-center',
-    stopEvent: false,
-    offset: [0, -12],
-  })
-
-  olMap = new Map({
-    target: mapEl.value,
-    layers: [
-      new TileLayer({ source: new OSM() }),
-      vectorLayer,
-    ],
-    overlays: [popupOverlay],
-    view: new View({
-      center: fromLonLat([20, 30]),
-      zoom: 2,
-    }),
-  })
-
-  olMap.on('click', (evt) => {
-    // If in picking mode, capture coordinates
-    if (pickingCoords.value) {
-      const lonLat = toLonLat(evt.coordinate)
-      const lng = lonLat[0]
-      const lat = lonLat[1]
-      locForm.value.latitude = parseFloat(lat.toFixed(6))
-      locForm.value.longitude = parseFloat(lng.toFixed(6))
-      lastPickedCoords.value = { lat, lng }
-      pickingCoords.value = false
-      showLocationForm.value = true
-      return
-    }
-
-    // Normal click: show popup for features
-    const feature = olMap!.forEachFeatureAtPixel(evt.pixel, (f) => f)
-    if (feature) {
-      const locId = feature.get('locationId')
-      if (locId) {
-        selectedLocationId.value = locId
-        popupData.value = {
-          name: feature.get('placeName') || '',
-          date: feature.get('date') || '',
-          source: feature.get('source') || '',
-          note: feature.get('note') || '',
-        }
-        popupOverlay!.setPosition(
-          (feature.getGeometry() as Point).getCoordinates()
-        )
-        popupVisible.value = true
-        renderMap()
-        return
-      }
-    }
-    popupVisible.value = false
-    selectedLocationId.value = null
-    renderMap()
-  })
-
-  olMap.on('pointermove', (evt) => {
-    if (pickingCoords.value) {
-      olMap!.getTargetElement().style.cursor = 'crosshair'
-      return
-    }
-    const hit = olMap!.hasFeatureAtPixel(evt.pixel)
-    olMap!.getTargetElement().style.cursor = hit ? 'pointer' : ''
-  })
-
-  renderMap()
-}
-
-const focusLocation = (loc: PersonLocation) => {
-  selectedLocationId.value = loc.id
-  popupData.value = {
-    name: loc.place_name,
-    date: formatDate(loc.date) + (loc.end_date ? ' — ' + formatDate(loc.end_date) : ''),
-    source: loc.source || '',
-    note: loc.note,
-  }
-  if (olMap && popupOverlay) {
-    const coord = fromLonLat([loc.longitude, loc.latitude])
-    popupOverlay.setPosition(coord)
-    olMap.getView().animate({ center: coord, zoom: Math.max(olMap.getView().getZoom() || 4, 5), duration: 400 })
-    popupVisible.value = true
-  }
-  renderMap()
-}
-
-// ====== Coordinate picking ======
-const startPickCoords = () => {
-  if (!showLocationForm.value) return
-  pickingCoords.value = true
-  showLocationForm.value = false
-}
-
-const cancelPickCoords = () => {
-  pickingCoords.value = false
-  showLocationForm.value = true
-}
-
-// Watch for location changes to re-render map
-watch(
-  () => currentPerson.value?.locations,
-  () => renderMap(),
-  { deep: true }
+const canDelete = computed(() =>
+  Boolean(person.value && (isModeratorRole(authStore.user?.role) || person.value.user_id === authStore.user?.uuid)),
 )
 
-// ====== Location form ======
-const showLocationForm = ref(false)
-const editingLocation = ref<PersonLocation | null>(null)
-const locSubmitting = ref(false)
-const locForm = ref({
-  date: '',
-  end_date: '',
-  place_name: '',
-  source: '',
-  latitude: 0,
-  longitude: 0,
-  note: '',
+const lifespanText = computed(() => {
+  if (!person.value) return ''
+  const b = person.value.birth_year ? formatHistoricalYear(person.value.birth_year, Boolean(person.value.birth_circa)) : ''
+  const d = person.value.death_year ? formatHistoricalYear(person.value.death_year, Boolean(person.value.death_circa)) : ''
+  if (b && d) return `${b} — ${d}`
+  return b || d || ''
 })
-const deletingLocation = ref<PersonLocation | null>(null)
 
-const openAddLocation = () => {
-  editingLocation.value = null
-  lastPickedCoords.value = null
-  locForm.value = { date: '', end_date: '', place_name: '', source: '', latitude: 0, longitude: 0, note: '' }
-  showLocationForm.value = true
-}
-
-const openEditLocation = (loc: PersonLocation) => {
-  editingLocation.value = loc
-  lastPickedCoords.value = null
-  locForm.value = {
-    date: loc.date ? loc.date.slice(0, 16) : '',
-    end_date: loc.end_date ? loc.end_date.slice(0, 16) : '',
+const fusedStops = computed<TimelineFusedTrajectoryStop[]>(() => {
+  if (!person.value) return []
+  if (person.value.trajectory?.length) return person.value.trajectory
+  return (person.value.locations || []).map((loc) => ({
+    id: loc.id,
+    source_kind: 'manual',
     place_name: loc.place_name,
-    source: loc.source || '',
+    start_year: loc.start_year || 0,
+    start_sort_key: loc.start_sort_key || 0,
+    date_display: loc.start_year ? formatHistoricalYear(loc.start_year) : loc.date.slice(0, 10),
     latitude: loc.latitude,
     longitude: loc.longitude,
-    note: loc.note || '',
+    source: loc.source,
+    note: loc.note,
+  }))
+})
+
+const trajectoryOverlay = computed<TimelineMapTrajectoryOverlay[]>(() => {
+  if (!person.value || !fusedStops.value.length) return []
+  return [
+    {
+      person_id: person.value.id,
+      name: person.value.name,
+      color_hex: '#7a3e65',
+      stops: fusedStops.value,
+    },
+  ]
+})
+
+function aliasTypeLabel(type: string) {
+  switch (type) {
+    case 'given':
+      return '名'
+    case 'courtesy':
+      return '字'
+    case 'posthumous':
+      return '谥'
+    case 'title':
+      return '称'
+    default:
+      return '别称'
   }
-  showLocationForm.value = true
-}
-
-const closeLocationForm = () => {
-  showLocationForm.value = false
-  editingLocation.value = null
-  pickingCoords.value = false
-  lastPickedCoords.value = null
-}
-
-const submitLocation = async () => {
-  if (!locForm.value.date || !locForm.value.place_name || !locForm.value.source || !currentPerson.value?.id) return
-  locSubmitting.value = true
-  try {
-    if (editingLocation.value) {
-      await store.updateLocation(editingLocation.value.id, locForm.value)
-    } else {
-      await store.addLocation(currentPerson.value.id, locForm.value)
-    }
-    closeLocationForm()
-  } catch (e) {
-    reportError(e)
-  } finally {
-    locSubmitting.value = false
-  }
-}
-
-const confirmDeleteLocation = (loc: PersonLocation) => {
-  deletingLocation.value = loc
-}
-
-const doDeleteLocation = async () => {
-  if (!deletingLocation.value) return
-  await store.deleteLocation(deletingLocation.value.id)
-  deletingLocation.value = null
-  popupVisible.value = false
-  selectedLocationId.value = null
-  renderMap()
-}
-
-// ====== Person edit/delete ======
-const showPersonForm = ref(false)
-const confirmPersonDelete = ref(false)
-const personSubmitting = ref(false)
-const personForm = ref({ name: '', bio: '', birth_date: '', death_date: '' })
-const personTagsInput = ref('')
-
-const openEditPerson = () => {
-  if (!currentPerson.value) return
-  personForm.value = {
-    name: currentPerson.value.name,
-    bio: currentPerson.value.bio || '',
-    birth_date: currentPerson.value.birth_date ? currentPerson.value.birth_date.slice(0, 10) : '',
-    death_date: currentPerson.value.death_date ? currentPerson.value.death_date.slice(0, 10) : '',
-  }
-  personTagsInput.value = (currentPerson.value.tags || []).join(', ')
-  showPersonForm.value = true
-}
-
-const submitEditPerson = async () => {
-  if (!currentPerson.value || !personForm.value.name) return
-  personSubmitting.value = true
-  try {
-    const tags = personTagsInput.value.split(',').map((t) => t.trim()).filter(Boolean)
-    await store.updatePerson(currentPerson.value.id, { ...personForm.value, tags })
-    showPersonForm.value = false
-  } catch (e) {
-    reportError(e)
-  } finally {
-    personSubmitting.value = false
-  }
-}
-
-const confirmDeletePerson = () => {
-  confirmPersonDelete.value = true
-}
-
-const doDeletePerson = async () => {
-  if (!currentPerson.value) return
-  await store.deletePerson(currentPerson.value.id)
-  router.push('/timeline/persons')
 }
 
 async function loadPerson() {
   const id = String(route.params.id || '')
   if (!id) return
-  store.currentPerson = null
-  await store.fetchPerson(id)
-  if (String(route.params.id || '') === id) initMap()
+  try {
+    person.value = await timelineWikiApi.getPerson(id)
+  } catch {
+    person.value = null
+  }
 }
 
-onMounted(() => { void loadPerson() })
-watch(() => route.params.id, () => { void loadPerson() })
+function openAddStop() {
+  stopError.value = ''
+  stopForm.value = {
+    start_historical: null,
+    place_name: '',
+    latitude: '',
+    longitude: '',
+    note: '',
+    sources: [{ title: '', source_type: 'classical' }],
+  }
+  showStopSheet.value = true
+}
 
-onUnmounted(() => {
-  olMap?.setTarget(undefined)
-  olMap = null
-})
+async function submitStop() {
+  if (!person.value) return
+  stopError.value = ''
+  if (!stopForm.value.start_historical) {
+    stopError.value = '请填写有效的历史时间。'
+    return
+  }
+  const validSources = stopForm.value.sources.filter((s) => s.title.trim())
+  if (!validSources.length) {
+    stopError.value = '请至少填写一条史料出处。'
+    return
+  }
+  stopSaving.value = true
+  try {
+    await timelineWikiApi.addPersonLocation(person.value.id, {
+      date: historicalDateToLegacyISO(stopForm.value.start_historical),
+      start_historical: stopForm.value.start_historical,
+      place_name: stopForm.value.place_name.trim(),
+      latitude: Number(stopForm.value.latitude),
+      longitude: Number(stopForm.value.longitude),
+      note: stopForm.value.note.trim(),
+      sources: validSources,
+      source: validSources[0].title.trim(),
+    })
+    showStopSheet.value = false
+    await loadPerson()
+  } catch (err) {
+    stopError.value = err instanceof Error ? err.message : '保存行迹失败。'
+  } finally {
+    stopSaving.value = false
+  }
+}
+
+const pendingStopDeleteId = ref('')
+const deletingStop = ref(false)
+const showDeletePersonConfirm = ref(false)
+const deletingPerson = ref(false)
+const confirmError = ref('')
+
+function cancelConfirm() {
+  if (deletingStop.value || deletingPerson.value) return
+  pendingStopDeleteId.value = ''
+  showDeletePersonConfirm.value = false
+  confirmError.value = ''
+}
+
+function requestDeleteStop(id: string) {
+  pendingStopDeleteId.value = id
+  confirmError.value = ''
+}
+
+async function executeDeleteStop() {
+  if (!pendingStopDeleteId.value) return
+  deletingStop.value = true
+  confirmError.value = ''
+  try {
+    await timelineWikiApi.deletePersonLocation(pendingStopDeleteId.value)
+    pendingStopDeleteId.value = ''
+    toast.success('已移除该行迹记录。')
+    await loadPerson()
+  } catch (err) {
+    confirmError.value = err instanceof Error ? err.message : '移除行迹失败。'
+  } finally {
+    deletingStop.value = false
+  }
+}
+
+function confirmDeletePerson() {
+  if (!person.value) return
+  showDeletePersonConfirm.value = true
+  confirmError.value = ''
+}
+
+async function executeDeletePerson() {
+  if (!person.value) return
+  deletingPerson.value = true
+  confirmError.value = ''
+  try {
+    await timelineWikiApi.deletePerson(person.value.id)
+    showDeletePersonConfirm.value = false
+    toast.success('已删除该历史人物词条。')
+    void router.push('/timeline/persons')
+  } catch (err) {
+    confirmError.value = err instanceof Error ? err.message : '删除失败。'
+  } finally {
+    deletingPerson.value = false
+  }
+}
+
+watch(() => route.params.id, () => void loadPerson())
+onMounted(() => void loadPerson())
 </script>
 
 <style scoped>
-@import "./personMapView.css";
+.person-map-page {
+  display: flex;
+  height: calc(100vh - 8rem);
+  min-height: 34rem;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-card);
+  overflow: hidden;
+  background: var(--a-color-bg);
+}
+
+.person-panel {
+  width: 22rem;
+  flex-shrink: 0;
+  border-right: 1px solid var(--a-color-border-soft);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.panel-header {
+  padding: 1rem 1.15rem;
+  border-bottom: 1px solid var(--a-color-border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.back-link {
+  font-size: 0.78rem;
+  color: var(--a-color-muted);
+  text-decoration: none;
+}
+
+.person-name {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 500;
+}
+
+.person-aliases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.person-alias-chip {
+  font-size: 0.72rem;
+  padding: 1px 6px;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
+  color: var(--a-color-muted);
+}
+
+.person-years {
+  font-size: 0.78rem;
+  color: var(--a-color-muted);
+}
+
+.person-bio {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--a-color-muted);
+  line-height: 1.55;
+}
+
+.person-tags,
+.person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.danger-btn {
+  border: none;
+  background: transparent;
+  color: var(--a-color-danger);
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+.locations-section {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.locations-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1.15rem;
+  border-bottom: 1px solid var(--a-color-border-soft);
+}
+
+.locations-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.empty-stops {
+  padding: 1.25rem;
+  font-size: 0.8rem;
+  color: var(--a-color-muted);
+  line-height: 1.55;
+}
+
+.stops-list {
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.stop-item {
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.stop-item.is-active {
+  border-color: var(--a-color-fg);
+  background: var(--a-color-surface-muted, #faf9f6);
+}
+
+.stop-item__top {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.74rem;
+  color: var(--a-color-muted);
+}
+
+.stop-idx {
+  font-weight: 600;
+  color: var(--a-color-fg);
+}
+
+.stop-kind {
+  margin-left: auto;
+  font-size: 0.7rem;
+}
+
+.stop-place {
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.stop-note,
+.stop-source {
+  font-size: 0.76rem;
+  color: var(--a-color-muted);
+}
+
+.person-map-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.person-map-proj {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 4;
+  display: inline-flex;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.proj-btn {
+  border: none;
+  background: transparent;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.76rem;
+  color: var(--a-color-muted);
+  cursor: pointer;
+}
+
+.proj-btn.is-active {
+  background: var(--a-color-fg);
+  color: var(--a-color-bg);
+}
+
+.stop-form {
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.stop-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+
+.stop-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.stop-error {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--a-color-danger);
+}
+
+@media (max-width: 900px) {
+  .person-map-page {
+    flex-direction: column;
+    height: auto;
+  }
+  .person-panel {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--a-color-border-soft);
+  }
+  .person-map-stage {
+    height: 24rem;
+  }
+}
 </style>

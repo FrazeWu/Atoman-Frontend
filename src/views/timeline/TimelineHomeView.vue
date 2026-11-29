@@ -4,10 +4,12 @@
       <template #action>
         <div class="tl-page-actions">
           <PButton v-if="authStore.isAuthenticated" variant="secondary" @click="showPersonForm = true">新建人物</PButton>
-          <PButton v-if="authStore.isAuthenticated" @click="openCreate">新建事件</PButton>
+          <PButton v-if="authStore.isAuthenticated" @click="openWikiCreate">新建事件</PButton>
         </div>
       </template>
     </PPageHeader>
+
+    <TimelineCuratedBoard @open-event="openDetail" />
 
     <div class="tl-mobile-toolbar-shell" :class="{ 'tl-mobile-toolbar-shell--collapsed': emptyTimelineDefault && !showEmptyFilters }">
     <TimelineToolbar
@@ -264,10 +266,28 @@
       :can-edit="canEdit(detailEvent)"
       :format-datetime="formatDatetime"
       @close="detailEvent = null"
-      @edit="openEdit(detailEvent!)"
-      @history="openHistory(detailEvent!)"
+      @edit="openWikiEdit(detailEvent!)"
+      @history="openWikiHistory(detailEvent!)"
       @delete="confirmDelete(detailEvent!)"
       @decided="refreshDecidedEvent"
+      @jump-event="jumpToDetailEvent"
+    />
+
+    <TimelineEventEditorSheet
+      :show="wikiEditorOpen"
+      :editing-event="wikiEditingEvent"
+      :prefill="wikiPrefill"
+      @close="wikiEditorOpen = false"
+      @saved="onWikiEventSaved"
+    />
+
+    <TimelineEntityHistorySheet
+      :show="Boolean(wikiHistoryEvent)"
+      target-kind="event"
+      :target-id="wikiHistoryEvent?.id || ''"
+      :target-title="wikiHistoryEvent?.title || ''"
+      @close="wikiHistoryEvent = null"
+      @reverted="applyFilter"
     />
 
     <PModal v-if="showForm" size="lg" :title="editingEvent ? '编辑事件' : '新建事件'" @close="closeForm">
@@ -372,6 +392,9 @@ import PConfirm from '@/components/ui/PConfirm.vue'
 import PDatetimePicker from '@/components/ui/PDatetimePicker.vue'
 import TimelineEventFormSection from '@/components/timeline/TimelineEventFormSection.vue'
 import TimelineEventDetailModal from '@/components/timeline/TimelineEventDetailModal.vue'
+import TimelineCuratedBoard from '@/components/timeline/TimelineCuratedBoard.vue'
+import TimelineEventEditorSheet from '@/components/timeline/TimelineEventEditorSheet.vue'
+import TimelineEntityHistorySheet from '@/components/timeline/TimelineEntityHistorySheet.vue'
 import TimelineToolbar from '@/components/timeline/TimelineToolbar.vue'
 import { moduleRooms } from '@/config/moduleRooms'
 import { useTimelineComparison } from '@/composables/timeline/useTimelineComparison'
@@ -497,6 +520,39 @@ const resetFilter = () => {
   store.fetchEvents({ limit: 200 })
 }
 
+const wikiEditorOpen = ref(false)
+const wikiEditingEvent = ref<TimelineEvent | null>(null)
+const wikiHistoryEvent = ref<TimelineEvent | null>(null)
+const wikiPrefill = ref<{ title?: string; source_title?: string; source_url?: string } | null>(null)
+
+const openWikiCreate = () => {
+  wikiEditingEvent.value = null
+  wikiPrefill.value = null
+  wikiEditorOpen.value = true
+}
+
+const openWikiEdit = (event: TimelineEvent) => {
+  detailEvent.value = null
+  wikiEditingEvent.value = event
+  wikiPrefill.value = null
+  wikiEditorOpen.value = true
+}
+
+const openWikiHistory = (event: TimelineEvent) => {
+  detailEvent.value = null
+  wikiHistoryEvent.value = event
+}
+
+const onWikiEventSaved = (saved: TimelineEvent) => {
+  upsertHydratedEvent(saved)
+  applyFilter()
+}
+
+const jumpToDetailEvent = async (eventId: string) => {
+  const found = await fetchEventById(eventId)
+  if (found) openDetail(found)
+}
+
 const applyRouteQuery = async () => {
   const eventId = typeof route.query.event === 'string' ? route.query.event : ''
   if (eventId) {
@@ -507,7 +563,13 @@ const applyRouteQuery = async () => {
   }
 
   if (route.query.create === 'event' && authStore.isAuthenticated) {
-    openCreate()
+    wikiEditingEvent.value = null
+    wikiPrefill.value = {
+      title: typeof route.query.title === 'string' ? route.query.title : undefined,
+      source_title: typeof route.query.source_title === 'string' ? route.query.source_title : undefined,
+      source_url: typeof route.query.source_url === 'string' ? route.query.source_url : undefined,
+    }
+    wikiEditorOpen.value = true
   }
 }
 

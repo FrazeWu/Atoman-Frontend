@@ -8,7 +8,7 @@
 
     <!-- Search -->
     <div class="person-search-bar">
-      <PInput v-model="searchText" :disabled="deleting || !!deletingPerson" placeholder="搜索人物姓名…" class="person-search-input" @keyup.enter="doSearch" />
+      <PInput v-model="searchText" :disabled="deleting || !!deletingPerson" placeholder="按姓名、名、字、谥号检索（如：重耳、仲尼）…" class="person-search-input" @keyup.enter="doSearch" />
       <PButton variant="secondary" :disabled="deleting || !!deletingPerson" @click="doSearch">搜索</PButton>
     </div>
 
@@ -39,17 +39,19 @@
       >
         <!-- Meta -->
         <template #meta>
+          <span v-if="person.matched_alias" class="person-matched-alias">匹配别名：{{ person.matched_alias }}</span>
           <span v-if="person.tags?.length" class="a-badge">{{ person.tags[0] }}</span>
-          <span v-if="person.birth_date || person.death_date" class="person-dates" style="margin-left:0.5rem">
-            {{ formatYear(person.birth_date) }}
-            <span v-if="person.birth_date && person.death_date"> — </span>
-            {{ formatYear(person.death_date) }}
+          <span v-if="personLifespan(person)" class="person-dates" style="margin-left:0.5rem">
+            {{ personLifespan(person) }}
           </span>
         </template>
 
         <!-- Name -->
         <template #title>
-          {{ person.name }}
+          <span>{{ person.name }}</span>
+          <span v-if="person.aliases?.length" class="person-alias-inline">
+            （{{ person.aliases.slice(0, 3).map((a) => a.alias).join(' / ') }}）
+          </span>
         </template>
 
         <!-- Biography -->
@@ -152,6 +154,8 @@ import PTextarea from '@/components/ui/PTextarea.vue'
 import PConfirm from '@/components/ui/PConfirm.vue'
 import type { TimelinePerson } from '@/types'
 import PContentCard from '@/components/ui/PContentCard.vue'
+import TimelinePersonEditorSheet from '@/components/timeline/TimelinePersonEditorSheet.vue'
+import { formatHistoricalYear } from '@/utils/historicalDate'
 
 const store = useTimelineStore()
 const authStore = useAuthStore()
@@ -186,6 +190,13 @@ const canManage = (p: TimelinePerson) =>
 const formatYear = (d?: string) => {
   if (!d) return ''
   return d.slice(0, 4)
+}
+
+const personLifespan = (p: TimelinePerson) => {
+  const b = p.birth_year ? formatHistoricalYear(p.birth_year, Boolean(p.birth_circa)) : formatYear(p.birth_date)
+  const d = p.death_year ? formatHistoricalYear(p.death_year, Boolean(p.death_circa)) : formatYear(p.death_date)
+  if (b && d) return `${b} — ${d}`
+  return b || d || ''
 }
 
 const doSearch = async () => {
@@ -350,6 +361,24 @@ onMounted(() => {
 }
 
 .person-search-input {
-  max-width: 20rem;
+  max-width: 24rem;
+}
+
+.person-matched-alias {
+  display: inline-block;
+  margin-right: 0.4rem;
+  padding: 1px 6px;
+  border: 1px solid #b4842a;
+  border-radius: var(--a-radius-control);
+  background: #fdf8ec;
+  color: #854d0e;
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.person-alias-inline {
+  font-size: 0.78rem;
+  color: var(--a-color-muted);
+  font-weight: 400;
 }
 </style>

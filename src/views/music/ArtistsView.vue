@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiErrorResponseError } from '@/api/client'
 import { useMusicDrawers } from '@/composables/useMusicDrawers'
+import * as musicV1Api from '@/api/musicV1'
 import {
   createArtistBookmark,
   deleteArtistBookmark,
@@ -88,6 +89,18 @@ async function fetchBookmarks() {
   if (!authStore.isAuthenticated) {
     starredArtistIds.value = []
     return
+  }
+  try {
+    const getIds = (musicV1Api as { getMusicBookmarkIds?: () => Promise<{ artist_ids?: string[] }> }).getMusicBookmarkIds
+    if (typeof getIds === 'function') {
+      const result = await getIds()
+      if (result?.artist_ids) {
+        starredArtistIds.value = result.artist_ids.map(String)
+        return
+      }
+    }
+  } catch {
+    // Fallback to paginated bookmarks below
   }
   try {
     const bookmarks = [] as Awaited<ReturnType<typeof listArtistBookmarks>>['data']

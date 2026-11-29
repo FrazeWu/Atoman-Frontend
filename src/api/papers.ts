@@ -60,16 +60,92 @@ export const getPaperFileVersion=(pid:string,fid:string,revision:number)=>papers
 export const managePaperFiles=(id:string,change:{action:'upload'|'rename'|'delete'|'set_main'|'copy'|'rename_folder'|'delete_folder'|'replace_text'|'ai_apply'|'ai_rollback';ai_event_id?:string;base_revision:number;file_id?:string;path?:string;folder?:string;uploads?:PaperUpload[];replacements?:PaperTextReplacement[]})=>
  papersRequest<PaperManagedProject>('/projects/'+encodeURIComponent(id)+'/files/manage','POST',change)
 export const getPaperProject = (id: string) => papersRequest<PaperProject>(`/projects/${encodeURIComponent(id)}`)
-export const listPaperFiles = (id: string) => papersRequest<PaperFile[]>(`/projects/${encodeURIComponent(id)}/files`)
-export const getPaperFile = (projectId: string, fileId: string) =>
-  papersRequest<PaperFile>(`/projects/${encodeURIComponent(projectId)}/files/${encodeURIComponent(fileId)}`)
+
+const EMPTY_TEXT_SHA256 = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+const PAPER_FILE_CACHE_LIMIT = 240
+const paperFileCache = new Map<string, PaperFile>()
+const latestFileById = new Map<string, PaperFile>()
+
+function fileCacheKey(projectId: string, fileId: string, revision: number, sha256: string) {
+  return `${projectId}:${fileId}:${revision}:${sha256}`
+}
+
+function hasLoadedFileContent(file: PaperFile | null | undefined): file is PaperFile {
+  return Boolean(
+    file &&
+    file.kind === 'text' &&
+    typeof file.content === 'string' &&
+    (file.content.length > 0 || file.sha256 === EMPTY_TEXT_SHA256),
+  )
+}
+
+export function rememberPaperFiles(projectId: string, files: PaperFile[]) {
+  for (const file of files) {
+    if (!hasLoadedFileContent(file)) continue
+    const key = fileCacheKey(projectId, file.id, file.revision, file.sha256 || '')
+    if (paperFileCache.has(key)) paperFileCache.delete(key)
+    else if (paperFileCache.size >= PAPER_FILE_CACHE_LIMIT) {
+      const oldest = paperFileCache.keys().next().value
+      if (oldest) paperFileCache.delete(oldest)
+    }
+    paperFileCache.set(key, file)
+    latestFileById.set(`${projectId}:${file.id}`, file)
+  }
+}
+
+export function getCachedPaperFile(
+  projectId: string,
+  fileId: string,
+  expected?: { revision?: number; sha256?: string },
+): PaperFile | undefined {
+  if (!expected || expected.revision === undefined) return undefined
+  return paperFileCache.get(fileCacheKey(projectId, fileId, expected.revision, expected.sha256 || ''))
+}
+
+export function clearPaperFileCache() {
+  paperFileCache.clear()
+  latestFileById.clear()
+}
+
+export const listPaperFiles = (id: string) =>
+  papersRequest<PaperFile[]>(`/projects/${encodeURIComponent(id)}/files`)
+
+export async function listPaperFilesWithContent(id: string): Promise<PaperFile[]> {
+  const files = await papersRequest<PaperFile[]>(`/projects/${encodeURIComponent(id)}/files?include=content`)
+  rememberPaperFiles(id, files)
+  return files
+}
+
+export async function getPaperFile(projectId: string, fileId: string): Promise<PaperFile> {
+  const cachedLatest = latestFileById.get(`${projectId}:${fileId}`)
+  const url = `${useApiUrl()}/papers/projects/${encodeURIComponent(projectId)}/files/${encodeURIComponent(fileId)}`
+  const headers: Record<string, string> = {}
+  if (cachedLatest?.sha256) {
+    headers['If-None-Match'] = `"${cachedLatest.sha256}"`
+  }
+  const response = await apiRequest(url, { method: 'GET', cache: 'no-store', headers })
+  if (response.status === 304 && cachedLatest) {
+    return cachedLatest
+  }
+  if (!response.ok) {
+    return papersRequest<PaperFile>(`/projects/${encodeURIComponent(projectId)}/files/${encodeURIComponent(fileId)}`)
+  }
+  const payload = await response.json() as { data?: PaperFile } | PaperFile
+  const file = ((payload && typeof payload === 'object' && 'data' in payload ? payload.data : payload) as PaperFile)
+  rememberPaperFiles(projectId, [file])
+  return file
+}
+
 export const createPaperFile = (projectId: string, path: string, content = '') =>
   papersRequest<PaperFile>(`/projects/${encodeURIComponent(projectId)}/files`, 'POST', { path, content })
-export const savePaperFile = (projectId: string, fileId: string, content: string, baseRevision: number) =>
-  papersRequest<PaperFile>(`/projects/${encodeURIComponent(projectId)}/files/${encodeURIComponent(fileId)}`, 'PUT', {
+export const savePaperFile = async (projectId: string, fileId: string, content: string, baseRevision: number) => {
+  const saved = await papersRequest<PaperFile>(`/projects/${encodeURIComponent(projectId)}/files/${encodeURIComponent(fileId)}`, 'PUT', {
     content,
     base_revision: baseRevision,
   })
+  rememberPaperFiles(projectId, [saved])
+  return saved
+}
 
 
 export const getPaperSharedPreview=(pid:string)=>papersRequest<PaperCompileJob|null>('/projects/'+encodeURIComponent(pid)+'/shared-preview')

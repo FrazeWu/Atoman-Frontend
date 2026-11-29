@@ -1,5 +1,7 @@
 import { apiRequestResult } from "@/api/client";
 import {
+  type FeedMembershipIds,
+  loadFeedMembershipIds,
   loadReadingListFeedItemIds,
   loadStarredFeedItemIds,
 } from "@/api/feedMembership";
@@ -29,6 +31,7 @@ export function createFeedMembershipState() {
   let starMembershipRevision = 0;
   let readingListMembershipRevision = 0;
   let sessionGeneration = 0;
+  let membershipBatchPromise: Promise<boolean> | null = null;
 
   const setMembership = (
     ids: typeof starredItemIds,
@@ -407,7 +410,65 @@ export function createFeedMembershipState() {
     }
   };
 
+  const fetchAllMembershipIds = async () => {
+    const authStore = useAuthStore();
+    if (!authStore.isAuthenticated) {
+      starredItemIds.value = new Set();
+      bookmarkedPostIds.value = new Set();
+      readingListItemIds.value = new Set();
+      readingListCatalogReady.value = true;
+      return;
+    }
+    if (membershipBatchPromise) {
+      await membershipBatchPromise;
+      return;
+    }
+    const generation = sessionGeneration;
+    const starRevision = starMembershipRevision;
+    const readingRevision = readingListMembershipRevision;
+    membershipBatchPromise = (async () => {
+      try {
+        const batch: FeedMembershipIds | null = await loadFeedMembershipIds(
+          api.url,
+          authStore.token,
+        ).catch(() => null);
+        if (generation !== sessionGeneration) return false;
+        if (batch) {
+          if (starRevision === starMembershipRevision) {
+            starredItemIds.value = mergePendingMembership(
+              new Set(batch.starred_item_ids),
+              starToggleStates,
+            );
+          }
+          bookmarkedPostIds.value = new Set(batch.bookmarked_post_ids);
+          if (readingRevision === readingListMembershipRevision) {
+            readingListItemIds.value = mergePendingMembership(
+              new Set([...batch.reading_list_item_ids, ...batch.reading_list_post_ids]),
+              readingListToggleStates,
+            );
+            readingListCatalogReady.value = true;
+          }
+          return true;
+        }
+      } catch (e) {
+        reportError(e, "Failed to fetch membership ids");
+      }
+      await Promise.all([
+        fetchStarredIds(),
+        fetchBookmarkedPostIds(),
+        fetchReadingListIds(),
+      ]);
+      return false;
+    })().finally(() => {
+      if (generation === sessionGeneration) {
+        membershipBatchPromise = null;
+      }
+    });
+    await membershipBatchPromise;
+  };
+
   const clearMembershipState = () => {
+    membershipBatchPromise = null;
     sessionGeneration += 1;
     starMembershipRevision += 1;
     readingListMembershipRevision += 1;
@@ -434,6 +495,7 @@ export function createFeedMembershipState() {
     toggleStar,
     fetchStarredIds,
     fetchBookmarkedPostIds,
+    fetchAllMembershipIds,
     togglePostBookmark,
     moveStarToGroup,
     syncStarredPageIds,

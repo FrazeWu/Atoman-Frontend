@@ -121,6 +121,7 @@ export const musicV1Endpoints = {
 		`${apiV1Base()}/music/songs/${songId}/lyrics/versions`,
 	songLyricsVersionRevert: (songId: string, version: number) =>
 		`${apiV1Base()}/music/songs/${songId}/lyrics/versions/${version}/revert`,
+	bookmarkIds: () => `${apiV1Base()}/music/bookmarks/ids`,
 	artistBookmarks: () => `${apiV1Base()}/music/bookmarks/artists`,
 	artistBookmark: (artistId: string) =>
 		`${apiV1Base()}/music/bookmarks/artists/${artistId}`,

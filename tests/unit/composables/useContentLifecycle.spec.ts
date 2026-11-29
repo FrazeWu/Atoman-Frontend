@@ -47,6 +47,27 @@ describe('content lifecycle client', () => {
     }))
   })
 
+  it('batches content events in chunks of at most 50 items', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const parsed = JSON.parse(String(init?.body || '{}')) as { events?: unknown[] }
+      return new Response(JSON.stringify({ data: { recorded: parsed.events?.length ?? 0 } }), { status: 201 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const client = createContentLifecycleClient({ baseUrl: '/api/v1/content', token: () => 'token-1' })
+
+    const events = Array.from({ length: 55 }, (_, i) => ({
+      module: 'blog' as const,
+      content_id: `post-${i}`,
+      event: 'impression' as const,
+      source: 'blog_home:hot',
+    }))
+    const res = await client.recordEventsBatch(events)
+
+    expect(res.recorded).toBe(55)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/content/events/batch', expect.objectContaining({ method: 'POST' }))
+  })
+
   it('keeps progress and continue requests enabled for authenticated cookie sessions', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({
       data: String(input).includes('/continue') ? [{ content_id: 'post-1', title: '继续读' }] : { content_id: 'post-1', progress: 0.5 },

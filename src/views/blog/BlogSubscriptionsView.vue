@@ -178,8 +178,13 @@ watch(posts, () => {
 
 onMounted(() => {
   if (!authStore.isAuthenticated) return
-  void feedStore.fetchBookmarkedPostIds()
-  void feedStore.fetchReadingListIds()
+  const batchFetch = (feedStore as { fetchAllMembershipIds?: () => Promise<void> }).fetchAllMembershipIds
+  if (typeof batchFetch === 'function') {
+    void batchFetch()
+  } else {
+    void feedStore.fetchBookmarkedPostIds()
+    void feedStore.fetchReadingListIds()
+  }
 })
 </script>
 

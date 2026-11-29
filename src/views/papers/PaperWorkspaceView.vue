@@ -372,17 +372,18 @@ import PInput from '@/components/ui/PInput.vue'
 import PTextarea from '@/components/ui/PTextarea.vue'
 import PSelect from '@/components/ui/PSelect.vue'
 import PCheckbox from '@/components/ui/PCheckbox.vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { usePlayerPresentationLease } from '@/composables/music/usePlayerPresentation'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ApiErrorResponseError } from '@/api/client'
 import { ChevronDown, ChevronRight, Folder, FolderOpen, FileCode2, FileText, Image as ImageIcon, Plus, Upload, PanelLeftClose, Sparkles, Search, BookOpen, History, Layers, GitBranch, ClipboardCheck, FileClock, Users, RefreshCw, X, Maximize2, Minimize2, ArrowLeft, ArrowRight, PanelLeft, Columns2, FileCode, FileOutput, Download, Save, ListTree, FolderTree, Settings, FilePlus, Ellipsis, CloudCheck } from 'lucide-vue-next'
 import {useAuthStore} from '@/stores/auth'
+import type PaperAIToolsType from '@/components/papers/PaperAITools.vue'
 import PaperSnapshotTools from '@/components/papers/PaperSnapshotTools.vue'
 import PaperDraftTools from '@/components/papers/PaperDraftTools.vue'
 import PaperMemberTools from '@/components/papers/PaperMemberTools.vue'
-import PaperShareLinks from '@/components/papers/PaperShareLinks.vue'
-import PaperAITools from '@/components/papers/PaperAITools.vue'
+const PaperShareLinks = defineAsyncComponent(() => import('@/components/papers/PaperShareLinks.vue'))
+const PaperAITools = defineAsyncComponent(() => import('@/components/papers/PaperAITools.vue'))
 import type {PaperAIConnection} from '@/components/papers/aiProvider'
 import type {PaperAIEdit,PaperAISharedState} from '@/components/papers/aiSuggestion'
 import {validRepairApplyFence,type RepairApplyFence} from '@/components/papers/aiRepair'
@@ -407,14 +408,15 @@ import PaperPDFPreview from '@/components/papers/PaperPDFPreview.vue'
 import PaperCompileHistory from '@/components/papers/PaperCompileHistory.vue'
 import {compileDiagnosticHint,compileFailureHint,compileReport,compileFailureLabel as failureMessage,compileEngineLabel as compilerLabel,compileStatusLabel} from '@/components/papers/compileDiagnostics'
 import PaperSubmissionTools from '@/components/papers/PaperSubmissionTools.vue'
-import PaperReferenceImport from '@/components/papers/PaperReferenceImport.vue'
-import PaperGitHubTools from '@/components/papers/PaperGitHubTools.vue'
+const PaperReferenceImport = defineAsyncComponent(() => import('@/components/papers/PaperReferenceImport.vue'))
+const PaperGitHubTools = defineAsyncComponent(() => import('@/components/papers/PaperGitHubTools.vue'))
 import {planBibtexAppend,existingBibtexKeys} from '@/components/papers/referenceImport'
 import {readProjectText,projectFileFence} from '@/components/papers/projectRead'
 import {ProjectLatexIndex,isLatexSymbolFile,type LatexSymbol} from '@/components/papers/latexSymbols'
 import {buildReferenceCatalog,type ReferenceCatalog} from '@/components/papers/latexDiagnostics'
 import {automaticCompileDelay,compileInputIdentity,needsAutomaticCompile} from '@/components/papers/autoCompile'
 import { decodeSourceMap, sourceToPDF, pdfToSource, type PaperSourceMap } from '@/components/papers/sourceMap'
+import * as papersApi from '@/api/papers'
 import {
   createPaperFile, managePaperFiles, getPaperFile, getPaperProject, listPaperFiles, savePaperFile, getPaperProjectZIP, downloadPaperZIP,
   getPaperSharedPreview, getPaperCollaborationCapability, getPaperCompileCapability, getPaperCompileJob, listPaperCompileJobs, submitPaperCompile, cancelPaperCompile, getPaperCompileSourceMap,
@@ -450,7 +452,7 @@ const project = ref<PaperProject | null>(null)
 const folderManagementV2=ref(false)
 const ownerAccess=computed(()=>!!project.value&&(project.value.access_role===undefined||project.value.access_role==='owner'))
 const aiConnection=shallowRef<PaperAIConnection|null>(null)
-type AIConversation=NonNullable<InstanceType<typeof PaperAITools>['$props']['savedConversation']>
+type AIConversation=NonNullable<InstanceType<typeof PaperAIToolsType>['$props']['savedConversation']>
 const aiConversation=shallowRef<AIConversation|null>(null)
 function rememberAIConversation(value:AIConversation|null){
  if(!value){aiConversation.value=null;return}
@@ -685,6 +687,40 @@ const collaborationAccount=ref('')
 const activeFile = ref<PaperFile | null>(null)
 const draft = ref('')
 const completionIndex=new ProjectLatexIndex()
+const fileContentCache=new Map<string,PaperFile>()
+function workspaceFileCacheKey(pid:string,file:Pick<PaperFile,'id'|'revision'|'sha256'>){
+ return `${pid}:${file.id}:${file.revision}:${file.sha256||''}`
+}
+function rememberWorkspaceFiles(pid:string,rows:PaperFile[]):PaperFile[]{
+ return rows.map(row=>{
+  if(row.kind==='text'&&typeof row.content==='string'&&(row.content.length>0||row.sha256==='e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')){
+   fileContentCache.set(workspaceFileCacheKey(pid,row),row)
+   return {...row,content:''}
+  }
+  return row
+ })
+}
+async function readWorkspaceFile(pid:string,file:PaperFile):Promise<PaperFile>{
+ const key=workspaceFileCacheKey(pid,file)
+ const cached=fileContentCache.get(key)
+ if(cached)return cached
+ const loaded=await getPaperFile(pid,file.id)
+ if(loaded.kind==='text'&&typeof loaded.content==='string'){
+  fileContentCache.set(workspaceFileCacheKey(pid,loaded),loaded)
+ }
+ return loaded
+}
+function fetchProjectFilesForLoad(pid:string):Promise<PaperFile[]>{
+ let batchFn:((id:string)=>Promise<PaperFile[]>)|undefined
+ try{
+  const candidate=(papersApi as {listPaperFilesWithContent?:(id:string)=>Promise<PaperFile[]>}).listPaperFilesWithContent
+  if(typeof candidate==='function')batchFn=candidate
+ }catch{
+  batchFn=undefined
+ }
+ return batchFn?batchFn(pid):listPaperFiles(pid)
+}
+
 function getCompletionSymbols(refresh:boolean):readonly LatexSymbol[]|Promise<readonly LatexSymbol[]>{
  const pid=projectId.value,owner=accountId.value,active=activeFile.value?.id,head=project.value?.head_revision
  if(disposed||!owner||!head||project.value?.id!==pid||!writeAccess.value||navigating.value)return []
@@ -693,7 +729,8 @@ function getCompletionSymbols(refresh:boolean):readonly LatexSymbol[]|Promise<re
  const fence=projectFileFence(manifest),generation=loadSerial
  const valid=()=>!disposed&&!navigating.value&&loadSerial===generation&&owner===accountId.value&&pid===projectId.value&&project.value?.id===pid&&head===project.value?.head_revision&&active===activeFile.value?.id&&writeAccess.value&&fence===projectFileFence(files.value)
  return completionIndex.ensure(manifest,active,async id=>{
-  const file=await getPaperFile(pid,id)
+  const target=manifest.find(item=>item.id===id)
+  const file=target?await readWorkspaceFile(pid,target):await getPaperFile(pid,id)
   if(file.project_head_revision!==undefined&&file.project_head_revision!==head)throw Error('Project changed')
   return file
  },valid).then(symbols=>valid()?symbols:[])
@@ -704,7 +741,10 @@ async function checkProjectReferences():Promise<ReferenceCatalog>{
  const manifest=files.value,fence=projectFileFence(manifest),generation=loadSerial
  const valid=()=>!disposed&&!navigating.value&&!switchingFile.value&&!collaborationOpen.value&&loadSerial===generation&&owner===accountId.value&&pid===projectId.value&&project.value?.id===pid&&head===project.value?.head_revision&&active===activeFile.value?.id&&writeAccess.value&&fence===projectFileFence(files.value)
  const targets=manifest.filter(file=>file.id!==active&&(isLatexSymbolFile(file)||file.kind==='text'&&/\.bib$/i.test(file.path)))
- const rows=await readProjectText(targets,head,id=>getPaperFile(pid,id),valid)
+ const rows=await readProjectText(targets,head,id=>{
+  const target=targets.find(item=>item.id===id)
+  return target?readWorkspaceFile(pid,target):getPaperFile(pid,id)
+ },valid)
  const latest=await getPaperProject(pid)
  if(!valid()||latest.id!==pid||latest.head_revision!==head||latest.access_role==='viewer')throw Error('Project changed')
  return buildReferenceCatalog(rows)
@@ -1082,7 +1122,7 @@ async function readToolFiles(targets:PaperFile[],pid:string,valid:()=>boolean){
  const output:PaperFile[]=[]
  const encoder=new TextEncoder();let bytes=0
  for(let i=0;i<targets.length;i+=4){
-  const group=await Promise.all(targets.slice(i,i+4).map(f=>getPaperFile(pid,f.id)))
+  const group=await Promise.all(targets.slice(i,i+4).map(f=>readWorkspaceFile(pid,f)))
   if(!valid())return null
   for(const [index,file] of group.entries()){
    const expected=targets[i+index]
@@ -1141,7 +1181,10 @@ async function appendReferences(targetId:string,raw:string):Promise<boolean>{
  if(targetId==='new'?(bibFiles.length!==0||files.value.some(f=>f.path==='references.bib')):!bibFiles.some(f=>f.id===targetId))return false
  toolError.value=''
  try{
-  const rows=await readProjectText(bibFiles,base,id=>getPaperFile(pid,id),valid)
+  const rows=await readProjectText(bibFiles,base,id=>{
+   const target=bibFiles.find(item=>item.id===id)
+   return target?readWorkspaceFile(pid,target):getPaperFile(pid,id)
+  },valid)
   if(!valid()||uploadBusy.value)return false
   const current=rows.find(f=>f.id===targetId)
   if(targetId!=='new'&&!current)return false
@@ -1374,7 +1417,7 @@ function previewAIInEditor(review:{path:string;before:string;after:string;fileId
 }
 watch([projectId,accountId,()=>activeFile.value?.id,()=>activeFile.value?.revision,draft,()=>project.value?.head_revision,aiPanelOpen],clearEditorReview)
 const editorRef=ref<InstanceType<typeof LatexEditor>|null>(null)
-const aiToolsRef=ref<InstanceType<typeof PaperAITools>|null>(null)
+const aiToolsRef=ref<InstanceType<typeof PaperAIToolsType>|null>(null)
 async function openPolish(range:import('@/components/papers/aiSuggestion').PaperAISourceRange){
  if(!ownerAccess.value||collaborationOpen.value||aiApplying.value||aiRepairActive.value||switchingFile.value||navigating.value||range.baseline!==draft.value)return
  const id=activeFile.value?.id,pid=projectId.value,owner=accountId.value
@@ -1640,7 +1683,7 @@ async function loadProject() {
   error.value = ''
   try {
     let [currentProject, currentFiles, capability] = await Promise.all([
-      getPaperProject(requestedProjectId), listPaperFiles(requestedProjectId),
+      getPaperProject(requestedProjectId), fetchProjectFilesForLoad(requestedProjectId),
       Promise.resolve().then(() => getPaperCompileCapability(requestedProjectId)).catch(():PaperCompileCapability => ({ enabled: false, pdf_available: false })),
     ])
     if (disposed || serial !== loadSerial || requestedProjectId !== projectId.value || ownerAtStart!==accountId.value) return
@@ -1649,13 +1692,13 @@ async function loadProject() {
       // A concurrent save may occur between the project and file-list
       // requests. Retry once; never accept a mixed manifest.
       currentProject=await getPaperProject(requestedProjectId)
-      currentFiles=await listPaperFiles(requestedProjectId)
+      currentFiles=await fetchProjectFilesForLoad(requestedProjectId)
       if(disposed||serial!==loadSerial||requestedProjectId!==projectId.value||ownerAtStart!==accountId.value)return
       if(!manifestMatches())throw Error('Project manifest changed during load')
     }
     project.value = currentProject
     folderManagementV2.value=currentProject.file_management_v2===true
-    files.value = currentFiles
+    files.value = rememberWorkspaceFiles(requestedProjectId, currentFiles)
     initializeLocalDrafts(ownerAtStart)
     compileEnabled.value = ownerAccess.value && capability?.enabled === true
     pdfEnabled.value = compileEnabled.value && capability?.pdf_available === true
@@ -1799,7 +1842,7 @@ async function selectFile(file:PaperFile){
     if(activeFile.value&&!await persist())return
     if(disposed||serial!==fileSerial||pid!==projectId.value||navigating.value)return
     fileError.value=''
-    const content=await getPaperFile(pid,file.id)
+    const content=await readWorkspaceFile(pid,file)
     if(content.id!==file.id||content.kind!==file.kind||!Number.isSafeInteger(content.revision)||content.revision<1)throw Error('Unexpected file response')
     if(disposed||serial!==fileSerial||pid!==projectId.value||navigating.value)return
     // A change emitted just before CodeMirror became read-only must also

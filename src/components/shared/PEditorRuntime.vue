@@ -466,7 +466,7 @@ function livePreviewExtensions() {
   return createLivePreviewExtensions(renderMarkdown)
 }
 
-function initCodeMirror() {
+async function initCodeMirror() {
   if (!cmContainerRef.value || cmView) return
 
   const bindings = [...defaultKeymap, ...historyKeymap, indentWithTab] as unknown as Parameters<typeof keymap.of>[0]
@@ -622,7 +622,8 @@ function initCodeMirror() {
   if (props.enableCollab && props.collabRoomId) {
     collabReady = false
     pendingCollabDocument = null
-    const session = collaboration.start(props.collabRoomId)
+    const session = await collaboration.start(props.collabRoomId)
+    if (!session || !cmContainerRef.value || cmView) return
     extensions.push(session.extension)
     cmView = new EditorView({
       state: EditorState.create({
@@ -652,7 +653,7 @@ function initCodeMirror() {
 async function syncEditorByMode() {
   teardownEditor()
   await nextTick()
-  initCodeMirror()
+  await initCodeMirror()
 }
 
 onMounted(() => {

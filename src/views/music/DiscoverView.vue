@@ -11,6 +11,7 @@ import ModuleSearch from '@/components/search/ModuleSearch.vue'
 import { unifiedSearchEnabled } from '@/utils/searchUrl'
 import PButton from '@/components/ui/PButton.vue'
 import PaginationBar from '@/components/ui/PaginationBar.vue'
+import * as musicV1Api from '@/api/musicV1'
 import {
   createAlbumBookmark,
   createArtistBookmark,
@@ -184,10 +185,50 @@ const recentPlaybackItems = computed(() => {
   ]
 })
 
+async function fetchAllBookmarks(requestId = bookmarkRequestId) {
+  if (!authStore?.isAuthenticated) {
+    starredAlbumIds.value = []
+    starredArtistIds.value = []
+    starredPlaylistIds.value = []
+    return
+  }
+  try {
+    const getIds = (musicV1Api as { getMusicBookmarkIds?: () => Promise<{ album_ids?: string[]; artist_ids?: string[]; playlist_ids?: string[] }> }).getMusicBookmarkIds
+    if (typeof getIds === 'function') {
+      const result = await getIds()
+      if (requestId === bookmarkRequestId && result) {
+        starredAlbumIds.value = (result.album_ids ?? []).map(String)
+        starredArtistIds.value = (result.artist_ids ?? []).map(String)
+        starredPlaylistIds.value = (result.playlist_ids ?? []).map(String)
+        return
+      }
+    }
+  } catch {
+    // Fallback to individual paginated requests if unavailable in test mocks.
+  }
+  await Promise.all([
+    fetchAlbumBookmarks(requestId),
+    fetchArtistBookmarks(requestId),
+    fetchPlaylistBookmarks(requestId),
+  ])
+}
+
 async function fetchAlbumBookmarks(requestId = bookmarkRequestId) {
   if (!authStore?.isAuthenticated) {
     starredAlbumIds.value = []
     return
+  }
+  try {
+    const getIds = (musicV1Api as { getMusicBookmarkIds?: () => Promise<{ album_ids?: string[] }> }).getMusicBookmarkIds
+    if (typeof getIds === 'function') {
+      const result = await getIds()
+      if (requestId === bookmarkRequestId && result) {
+        starredAlbumIds.value = (result.album_ids ?? []).map(String)
+        return
+      }
+    }
+  } catch {
+    // Fallback below
   }
   try {
     const bookmarks = [] as Awaited<ReturnType<typeof listAlbumBookmarks>>['data']
@@ -389,9 +430,7 @@ async function fetchPersonalizedHome() {
       })
       recordPersonalizedAlbumImpressions(response.for_you, requestId, 0)
     }
-    void fetchAlbumBookmarks(currentBookmarkRequestId)
-    void fetchArtistBookmarks(currentBookmarkRequestId)
-    void fetchPlaylistBookmarks(currentBookmarkRequestId)
+    void fetchAllBookmarks(currentBookmarkRequestId)
   } catch (error) {
     if (!request.isCurrent()) return
     reportError(error, 'Failed to fetch personalized music home:')

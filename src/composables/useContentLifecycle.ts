@@ -147,6 +147,23 @@ export function createContentLifecycleClient(options: ClientOptions) {
         method: 'POST', body: JSON.stringify({ ...input, client_event_id: input.client_event_id || eventID() }),
       })
     },
+    async recordEventsBatch(inputs: ContentEventInput[]) {
+      if (!auth() || !inputs.length) return { recorded: 0 }
+      let recorded = 0
+      const chunkSize = 50
+      for (let i = 0; i < inputs.length; i += chunkSize) {
+        const chunk = inputs.slice(i, i + chunkSize).map(item => ({
+          ...item,
+          client_event_id: item.client_event_id || eventID(),
+        }))
+        const result = await request<{ recorded: number }>(`${options.baseUrl}/events/batch`, auth(), {
+          method: 'POST',
+          body: JSON.stringify({ events: chunk }),
+        })
+        recorded += Number(result?.recorded ?? chunk.length)
+      }
+      return { recorded }
+    },
     saveProgress(input: ContentProgressInput) {
       if (!auth()) return Promise.resolve(input)
       return request<ContentProgress>(`${options.baseUrl}/progress`, auth(), { method: 'PUT', body: JSON.stringify(input) })

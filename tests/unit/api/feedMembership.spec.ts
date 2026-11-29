@@ -1,10 +1,28 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { loadReadingListFeedItemIds, loadStarredFeedItemIds, loadUnreadFeedItemCount } from '@/api/feedMembership'
+import { loadFeedMembershipIds, loadReadingListFeedItemIds, loadStarredFeedItemIds, loadUnreadFeedItemCount } from '@/api/feedMembership'
 
 afterEach(() => vi.restoreAllMocks())
 
 describe('feed membership API', () => {
+  it('loads batched membership ids from /feed/membership-ids', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      data: {
+        starred_item_ids: ['star-1'],
+        reading_list_post_ids: ['post-1'],
+        reading_list_item_ids: ['item-1'],
+        bookmarked_post_ids: ['bm-1'],
+      },
+    }), { status: 200 }))
+
+    await expect(loadFeedMembershipIds('/api/v1', 'token')).resolves.toEqual({
+      starred_item_ids: ['star-1'],
+      reading_list_post_ids: ['post-1'],
+      reading_list_item_ids: ['item-1'],
+      bookmarked_post_ids: ['bm-1'],
+    })
+  })
+
   it('loads the external unread count', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ data: [], meta: { total: 4 } }), { status: 200 }))
 

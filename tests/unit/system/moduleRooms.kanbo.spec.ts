@@ -12,7 +12,7 @@ describe('moduleRooms content integration', () => {
   })
 
   it('keeps full module order and dedicated topbar order with Papers last', () => {
-    expect(moduleNavOrder.slice(0, 5)).toEqual(['feed', 'blog', 'books', 'music', 'forum'])
-    expect(topbarNavOrder).toEqual(['feed', 'blog', 'music', 'video', 'podcast', 'books', 'papers'])
+    expect(moduleNavOrder.slice(0, 6)).toEqual(['feed', 'blog', 'books', 'movies', 'music', 'forum'])
+    expect(topbarNavOrder).toEqual(['feed', 'blog', 'music', 'video', 'podcast', 'books', 'movies', 'papers'])
   })
 })

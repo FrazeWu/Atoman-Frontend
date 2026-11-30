@@ -15,11 +15,11 @@ describe('module room naming config', () => {
   })
 
   it('keeps module navigation order stable', () => {
-    expect(moduleNavOrder).toEqual(['feed', 'blog', 'books', 'music', 'forum', 'debate', 'timeline', 'podcast', 'video', 'papers'])
+    expect(moduleNavOrder).toEqual(['feed', 'blog', 'books', 'movies', 'music', 'forum', 'debate', 'timeline', 'podcast', 'video', 'papers'])
   })
 
   it('keeps topbar navigation order stable', () => {
-    expect(topbarNavOrder).toEqual(['feed', 'blog', 'music', 'video', 'podcast', 'books', 'papers'])
+    expect(topbarNavOrder).toEqual(['feed', 'blog', 'music', 'video', 'podcast', 'books', 'movies', 'papers'])
   })
 
   it('uses root home paths for subdomain-scoped modules', () => {

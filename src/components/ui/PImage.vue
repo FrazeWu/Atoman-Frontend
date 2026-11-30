@@ -21,6 +21,7 @@
       :loading="effectiveLoading"
       :fetchpriority="effectiveFetchPriority"
       :decoding="decoding"
+      :referrerpolicy="referrerPolicy"
       class="p-image"
       :style="{ objectFit: fit }"
       @load="handleLoad"
@@ -54,6 +55,7 @@ const props = withDefaults(
     fetchpriority?: 'high' | 'low' | 'auto'
     decoding?: 'async' | 'auto' | 'sync'
     fit?: 'cover' | 'contain' | 'fill' | 'none' | 'scale-down'
+    referrerPolicy?: ReferrerPolicy
     fallbackText?: string
   }>(),
   {

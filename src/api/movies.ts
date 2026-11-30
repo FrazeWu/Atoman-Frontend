@@ -20,7 +20,8 @@ export interface Review { id: string; user_id: string; body: string; spoiler: bo
 export interface LongReview { content_id: string; title: string; summary: string; spoiler: boolean }
 export interface MovieList { id: string; user_id: string; title: string; description?: string; public: boolean; work_ids?: string[] }
 export type ListInput = Pick<MovieList,'title'|'description'|'public'|'work_ids'>
-export interface Metadata { title: string; original_title?: string; description?: string; release_date?: string; source?: string; base_revision?: string }
+export interface MovieTag {name:string;count:number}
+export interface Metadata { genres?:string[]; poster_url?:string; poster_credit?:string; title: string; original_title?: string; description?: string; release_date?: string; source?: string; base_revision?: string }
 export interface Revision { id: string; version_number: number; status: string; is_current: boolean; metadata: Metadata; created_at: string }
 export interface ExternalMovie { id: number; kind: 'movie'|'tv'; title: string; original_title: string; date: string; poster_url?: string }
 export interface Proposal { id: string; content_id: string; content_snapshot: string; version_number: number; edit_summary: string; editor_id: string }

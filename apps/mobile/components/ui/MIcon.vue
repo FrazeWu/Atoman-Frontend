@@ -41,6 +41,8 @@ const iconPaths: Record<string, string> = {
   dots: '<circle cx="12" cy="12" r="1.5" fill="currentColor" /><circle cx="19" cy="12" r="1.5" fill="currentColor" /><circle cx="5" cy="12" r="1.5" fill="currentColor" />',
 
   // Module Specific Tabs
+  film: '<rect x="3" y="3" width="18" height="18" rx="2" /><path d="M7 3v18M17 3v18M3 9h4m10 0h4M3 15h4m10 0h4" />',
+  tv: '<rect x="3" y="7" width="18" height="14" rx="2" /><path d="m7 2 5 5 5-5" />',
   library: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5z" /><polyline points="10 2 10 22" /><polyline points="15 2 15 22" />',
   playlists: '<line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="16" y2="18" /><circle cx="4" cy="6" r="1.5" fill="currentColor" /><circle cx="4" cy="12" r="1.5" fill="currentColor" /><circle cx="4" cy="18" r="1.5" fill="currentColor" />',
   antenna: '<line x1="12" y1="21" x2="12" y2="11" /><circle cx="12" cy="9" r="2" /><path d="M4.93 4.93a10 10 0 0 1 14.14 0" /><path d="M7.76 7.76a6 6 0 0 1 8.48 0" />',

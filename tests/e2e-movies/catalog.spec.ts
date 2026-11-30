@@ -34,7 +34,7 @@ test('public movie catalog and shareable drawer with anonymous API fixtures',asy
   await expect(page.locator('.movie-detail')).toContainText('公开简介')
   await expect(page.getByRole('link',{name:'CC BY-SA 4.0',exact:true})).toBeVisible()
   await expect(page.locator('.movie-detail')).toContainText(item.title)
-  await expect(page.getByRole('link',{name:'中文维基百科'})).toHaveAttribute('href',item.localized_title.source_url)
+  await expect(page.getByRole('link',{name:'中文维基百科',exact:true})).toHaveAttribute('href',item.localized_title.source_url)
   await expect(page.getByRole('link',{name:'Wikidata（资料来源）'})).toHaveAttribute('href','https://www.wikidata.org/wiki/Q123')
   await expect(page.getByRole('link',{name:'TMDB（编号参考）'})).toHaveAttribute('href','https://www.themoviedb.org/movie/123')
   await page.locator('.movie-source-toggle').click()

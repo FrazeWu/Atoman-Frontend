@@ -35,10 +35,10 @@
           <div v-if="myLists.length" class="movie-line"><PSelect v-model="addListID" placeholder="添加到片单" :options="[{value:'',label:'添加到片单'},...myLists.map(l=>({value:l.id,label:l.title}))]"/><PButton :disabled="busy||!addListID" variant="secondary" @click="addToList">添加</PButton></div>
         </div>
         <div v-if="detail.sources?.length" class="movie-panel"><h2>资料来源</h2><div class="movie-filters"><a v-for="source in detail.sources" :key="source.provider+source.external_id" :href="source.url" target="_blank" rel="noopener noreferrer">{{sourceLabels[source.provider]||source.provider}}<template v-if="source.imported">（资料来源）</template><template v-else-if="source.provider==='tmdb'">（编号参考）</template></a></div><small>外部网站仅作为资料来源或编号参考，评分由 AToMAN 用户独立提供。</small></div>
-        <div v-if="detail.localized_title" class="movie-panel"><small>中文名称：{{detail.localized_title.title}} · <a :href="detail.localized_title.source_url" target="_blank" rel="noopener noreferrer">{{detail.localized_title.provider==='bangumi'?'Bangumi':'中文维基百科'}}</a> · {{detail.localized_title.license}}</small></div><PSectionHeader :title="wikiPlotSource?'剧情摘录':'剧情简介'"/>
+        <div v-if="detail.localized_title" class="movie-panel"><small>中文名称：{{detail.localized_title.title}} · <a :href="detail.localized_title.source_url" target="_blank" rel="noopener noreferrer">{{detail.localized_title.provider==='bangumi'?'Bangumi':'中文维基百科'}}</a> · {{detail.localized_title.license}}</small></div><PSectionHeader title="剧情简介"/>
         <p v-if="detail.description">{{detail.description}}</p>
         <div v-else class="movie-panel movie-data-gap"><p>暂无经核实的剧情简介。</p><small>现有作品资料可在上方查看，未使用自动编造的故事或第三方评分补齐空缺。</small></div>
-        <p v-if="wikiPlotSource" class="movie-plot-attribution">节选自<a :href="wikiPlotSource.url" target="_blank" rel="noopener noreferrer">中文维基百科该版本</a>及其贡献者，已去除部分标记、截取至完整句子。采用 <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a> 许可，可能含剧透。</p>
+        <p v-if="wikiPlotSource" class="movie-plot-attribution">参考<a :href="wikiPlotSource.url" target="_blank" rel="noopener noreferrer">中文维基百科该版本</a>及其贡献者，已整理或节选原文；采用 <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a> 许可，可能含剧透。</p>
         <MovieDataAttribution/>
         <h2 v-if="detail.credits.length||!detail.bangumi_subjects?.length">演职人员</h2>
         <div class="movie-grid"><RouterLink v-for="c in detail.credits" :key="c.id" :to="personPath(c.person.id)"><MoviePoster :url="c.person.portrait_url" :title="c.person.name" person/><strong>{{c.person.name}}</strong><small>{{roles[c.role]||c.role}} {{c.character}}</small></RouterLink></div>
@@ -108,7 +108,7 @@ const targetKind=computed<'work'|'season'>(()=>selectedSeason.value?'season':'wo
 const rating=ref<Rating|null>(null),reviews=ref<Review[]>([]),longReviews=ref<LongReview[]>([]),revisions=ref<Revision[]>([])
 const wikiPlotSource=computed(()=>detail.value?.sources?.find(s=>s.provider==='zhwiki_plot'))
 const ownReview=computed(()=>reviews.value.find(r=>r.user_id===auth.user?.uuid))
-const sourceLabels:Record<string,string>={wikidata:'Wikidata',aidb:'AIDb',commons_poster:'海报来源 · Wikimedia Commons',zhwiki_plot:'剧情原文 · 中文维基百科',wikidata_snapshot:'Wikidata 离线快照',imdb:'IMDb',tmdb:'TMDB'}
+const sourceLabels:Record<string,string>={wikidata:'Wikidata',aidb:'AIDb',commons_poster:'海报来源 · Wikimedia Commons',zhwiki_plot:'剧情资料 · 中文维基百科',wikidata_snapshot:'Wikidata 离线快照',imdb:'IMDb',tmdb:'TMDB'}
 const watchLabels={want:'想看',watching:'在看',watched:'看过'},roles:Record<string,string>={actor:'演员',director:'导演',writer:'编剧',screenplay:'编剧',creator:'主创',producer:'制片人',voice_actor:'配音',composer:'作曲'}
 const watchForm=reactive({status:'' as Watch['status']|'',watched_on:'',public:false}),watchTags=ref(''),reviewForm=reactive({body:'',spoiler:false,public:true}),myLists=ref<MovieList[]>([]),addListID=ref('')
 const blogLink=ref(''),blogSpoiler=ref(false),showEdit=ref(false),metadata=reactive<Metadata>({title:'',original_title:'',description:'',release_date:'',source:''})

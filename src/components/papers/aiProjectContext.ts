@@ -1,4 +1,5 @@
 import type {PaperFile} from '@/api/papers'
+import type {PaperAICapability,PaperAITask} from '@/api/papersAI'
 import {paperAIBytes} from './aiSuggestion'
 
 export interface ContextCandidate {file:PaperFile;score:number;reasons:string[]}
@@ -53,14 +54,26 @@ export function rankProjectContext(files:PaperFile[],current:PaperFile,instructi
  }
  return out.sort((a,b)=>b.score-a.score||a.file.path.localeCompare(b.file.path))
 }
-export function chooseProjectContext(candidates:ContextCandidate[],maxFiles:number,maxBytes:number){
+export function chooseProjectContext(candidates:ContextCandidate[],maxFiles:number,maxBytes:number,maxFileBytes=32768){
  const selected:ContextCandidate[]=[]
  let bytes=0
  for(const c of candidates){
   if(selected.length>=Math.min(4,maxFiles))break
   const size=paperAIBytes(c.file.content)
-  if(size>32768||bytes+size>maxBytes)continue
+  if(size>maxFileBytes||bytes+size>maxBytes)continue
   selected.push(c);bytes+=size
  }
  return selected
+}
+
+// A full replacement has a much smaller output budget than a read-only
+// answer or a patch. Older servers still advertise the original limits.
+export function paperAIInputLimits(cap:PaperAICapability,task:PaperAITask){
+ const bounded=(value:number|undefined,fallback:number,max:number)=>Number.isSafeInteger(value)&&value!>0?Math.min(value!,max):fallback
+ if(task==='revise')return {source:cap.max_source_bytes,context:cap.max_context_bytes,extra:32768}
+ return {
+  source:bounded(cap.max_analysis_source_bytes,cap.max_source_bytes,128*1024),
+  context:bounded(cap.max_analysis_context_bytes,cap.max_context_bytes,256*1024),
+  extra:bounded(cap.max_analysis_extra_file_bytes,32768,128*1024)
+ }
 }

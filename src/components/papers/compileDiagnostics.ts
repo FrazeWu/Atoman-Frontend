@@ -15,6 +15,8 @@ export function compileFailureLabel(code:string):string{
 // execute commands; messages are untrusted excerpts, not a diagnosis.
 export function compileDiagnosticHint(row:PaperCompileDiagnostic):string{
  const m=row.message.toLowerCase()
+ if(/fontspec.*error|the font .*cannot be found/.test(m)&&/fandol/.test(m))return '编译环境未找到指定的 Fandol 字体。若模板允许替换，可选择 XeLaTeX，将 CTeX 设置为 fontset=none，并显式配置 Noto Serif CJK SC 和 Noto Sans CJK SC；正式学位论文请先确认字体规范。'
+ if(/fontspec.*(cannot be found|not found)|the font .*cannot be found/.test(m))return '编译器未找到模板指定的字体。核对字体名称和环境支持情况；不要直接替换有明确排版要求的字体。'
  if(/undefined control sequence/.test(m))return '检查命令拼写、所需宏包是否已加载，以及自定义命令是否已定义。'
  if(/file .*not found|i couldn't open|cannot find/.test(m))return '检查项目文件是否完整、文件名大小写和相对路径，以及所需宏包是否可用。'
  if(/runaway argument|file ended while scanning|missing \}|extra \}/.test(m))return '检查附近的花括号是否配对，尤其是命令参数和上一段的内容。'

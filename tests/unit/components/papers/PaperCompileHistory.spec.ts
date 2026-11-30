@@ -61,6 +61,8 @@ describe('Papers compilation history',()=>{
   expect(compileDuration({...job,finished_at:'invalid'})).toBe('—')
   expect(compileDiagnosticHint({tool:'latex',message:'Missing $ inserted.'})).toContain('数学模式')
   expect(compileDiagnosticHint({tool:'latex',message:'Runaway argument?'})).toContain('花括号')
+  expect(compileDiagnosticHint({tool:'latex',message:'Package fontspec Error: The font "FandolSong-Regular" cannot be found.'})).toContain('fontset=none')
+  expect(compileDiagnosticHint({tool:'latex',message:'The font "Uninstalled Font" cannot be found.'})).toContain('未找到模板指定的字体')
   expect(compileDiagnosticHint({tool:'latex',message:'Unrecognized diagnostic'})).toBe('')
   expect(compileReport({...job,diagnostics:Array.from({length:20},()=>job.diagnostics![0]!)}).split('\n').filter(r=>r.includes('Undefined control sequence'))).toHaveLength(12)
  })

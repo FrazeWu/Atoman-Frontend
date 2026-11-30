@@ -190,9 +190,10 @@
     <div v-if="preparedChat" class="paper-ai__send-preview" aria-label="本次发送范围">
      <strong>发送范围 · {{preparedChat.task==='project'?'跨文件修改':'相关上下文'}}</strong>
      <small>{{file.path}}（{{target?.from===0&&target?.to===target?.baseline.length?'整个文件':'选区'}}）<template v-if="extras.length"> + {{extras.map(f=>f.path).join('、')}}</template></small>
+     <small>源码总量：{{contextBytes.toLocaleString()}} 字节<template v-if="sourceBytes>48*1024"> · 长文分析，请确认发送范围</template></small>
      <small>本次将发送以上源码、当前对话<template v-if="repair?.phase==='review'">及本轮编译诊断</template>至 {{providerHost}}，可能产生 API 费用。</small>
      <PButton size="sm" type="button" :disabled="!canConfirmChat" @click="confirmChat">确认发送</PButton>
-     <PButton size="sm" variant="ghost" type="button" @click="clearPreparedChat">取消</PButton>
+     <PButton size="sm" variant="ghost" type="button" @click="cancelPreparedChat">取消</PButton>
     </div>
     <div v-else class="paper-ai__chat-send">
      <div v-if="connectionReady" class="paper-ai__composer-controls">
@@ -252,7 +253,7 @@
    </section>
    <section v-show="advanced" class="paper-ai__submit" aria-label="确认并生成">
    <PCheckbox v-model="consent" class="paper-ai__check paper-ai__consent" :disabled="busy">确认将选定源码、附件、指令及勾选的对话历史发送给所选模型服务（按 API 账户计费）。</PCheckbox>
-   <p>{{ contextBytes.toLocaleString() }} / {{ capability!.max_context_bytes.toLocaleString() }} 字节 · 每次最多生成 4096 tokens</p>
+   <p>{{ contextBytes.toLocaleString() }} / {{ paperAIInputLimits(capability!,task).context.toLocaleString() }} 字节 · 每次最多生成 4096 tokens</p>
    <p v-if="generationBlocker&&!busy" class="paper-ai__generation-blocker" role="status">下一步：{{generationBlocker}}</p>
    <div class="paper-ai__row">
     <PButton size="sm" type="button" :disabled="!canGenerate" @click="generate">{{ busy?'生成中…':'生成建议' }}</PButton>
@@ -284,7 +285,7 @@ import PaperFileIcon from './PaperFileIcon.vue'
 import PaperAIVault from './PaperAIVault.vue'
 import type {AIProfile,AISessionCheckpoint} from './aiVault'
 import {readProjectTextSnapshot,projectFileFence,ProjectSnapshotError} from './projectRead'
-import {rankProjectContext,chooseProjectContext,type ContextCandidate} from './aiProjectContext'
+import {rankProjectContext,chooseProjectContext,paperAIInputLimits,type ContextCandidate} from './aiProjectContext'
 import {getPaperFile,listPaperFilesWithContent,type PaperFile,type PaperTextReplacement,type PaperCompileJob,type PaperCompiler} from '@/api/papers'
 import {ApiErrorResponseError} from '@/api/client'
 import {getPaperAICapability,requestPaperAISuggestion,requestPaperAIStream,discoverPaperAIModels,testPaperAIConnection,type PaperAICapability,type PaperAISuggestion,type PaperAITask,type PaperAIHistoryTurn,type PaperAIActivity} from '@/api/papersAI'
@@ -307,7 +308,7 @@ let repairSerial=0
 const repairActive=computed(()=>!!repair.value&&['submitting','compiling','review','applying'].includes(repair.value.phase))
 watch(repairActive,active=>emit('repair-active',active),{flush:'sync'})
 const repairAvailable=computed(()=>projectModeAvailable.value&&props.compileEnabled===true&&!!props.compileRepair&&!!props.compiler)
-const cleanSource=computed(()=>props.source===props.file.content&&props.source.trim()!==''&&!!capability.value&&paperAIBytes(props.source)<=capability.value.max_source_bytes)
+const cleanSource=computed(()=>props.source===props.file.content&&props.source.trim()!==''&&!!capability.value&&paperAIBytes(props.source)<=paperAIInputLimits(capability.value,'project').source)
 const canStartRepair=computed(()=>repairAvailable.value&&!repairActive.value&&!busy.value&&!contextBusy.value&&!modelsLoading.value&&!testingConnection.value&&!props.disabled&&cleanSource.value)
 function repairCurrent(state:RepairState){
  return repairAvailable.value&&cleanSource.value&&props.projectRevision===state.revision&&props.compiler===state.compiler
@@ -577,7 +578,8 @@ const generationBlocker=computed(()=>{
  if(!selectedSource.value.trim())return '选择非空源码。'
  if(!instruction.value.trim())return '填写给 AI 的任务指令。'
  if(paperAIBytes(instruction.value)>4000)return '缩短任务指令（最多 4000 字节）。'
- if(sourceBytes.value>cap.max_source_bytes||contextBytes.value>cap.max_context_bytes)return '缩小源码范围或移除部分附件。'
+ const limits=paperAIInputLimits(cap,task.value)
+ if(sourceBytes.value>limits.source||contextBytes.value>limits.context||extras.value.some(f=>paperAIBytes(f.content)>limits.extra))return '缩小源码范围或移除部分附件。'
  if(task.value==='project'&&!projectReady.value)return '保存源码并选择整个文件。'
  if(repairActive.value&&(task.value!=='project'||repair.value?.phase!=='review'||!repairJobCurrent(repair.value)))return '等待当前编译修复步骤完成。'
  if(!consent.value)return '勾选发送范围确认。'
@@ -729,6 +731,7 @@ function chatReply(turn:PaperAIHistoryTurn){
 type PreparedChat={scope:string;revision:number|undefined;task:PaperAITask;target:Captured;context:PaperFile[];instruction:string;model:string;endpoint:string;history:PaperAIHistoryTurn[]}
 const preparedChat=shallowRef<PreparedChat|null>(null)
 function clearPreparedChat(){preparedChat.value=null;clearConsent()}
+function cancelPreparedChat(){clearPreparedChat();if(repairActive.value&&repair.value?.phase==='review')endRepair('已取消发送范围，编译修复已停止，源码未修改。')}
 const canSendChat=computed(()=>!!capability.value?.enabled&&connectionReady.value&&!busy.value&&!contextBusy.value&&!chatHistoryWriting.value&&!modelsLoading.value&&!testingConnection.value&&!props.disabled&&!pendingEdit.value&&(!repairActive.value||repair.value?.phase==='review')&&!!instruction.value.trim()&&paperAIBytes(instruction.value)<=4000)
 function preparedStillCurrent(){
  const p=preparedChat.value
@@ -751,7 +754,7 @@ async function sendChat(){
  const latest=props.compileJob
  if(!repairActive.value&&/^(?:(?:请|帮我|请帮我)\s*)?(?:修复(?:当前|本次)?(?:LaTeX\s*)?编译(?:错误|失败)|fix (?:the )?(?:LaTeX )?compil(?:e|ation) errors?)[。！!.]?$/i.test(typed)){
   if(!canStartRepair.value||!props.projectRevision||!props.compiler){
-   message.value='编译修复需要已保存的普通编辑版本和可用的编译环境。请先保存源码、检查编译设置，或退出实时协作后重试。';return
+   message.value=capability.value&&paperAIBytes(props.source)>paperAIInputLimits(capability.value,'project').source?'当前文件超过编译修复发送容量，请打开出错的章节或缩小文件。':'编译修复需要已保存的普通编辑版本和可用的编译环境。请先保存源码、检查编译设置，或退出实时协作后重试。';return
   }
   const expected={projectId:props.projectId,revision:props.projectRevision,compiler:props.compiler}
   if(latest&&matchesRepairJob(latest,expected)){
@@ -766,7 +769,7 @@ async function sendChat(){
  const repairReview=repairActive.value&&repair.value?.phase==='review'
  const mode=repairReview?'project':intent.task
  if(mode==='project'&&(!projectModeAvailable.value||!cleanSource.value)){
-  message.value='跨文件修改需要已保存的普通编辑版本。请保存源码，或退出实时协作后重试。';return
+  message.value=capability.value&&paperAIBytes(props.source)>paperAIInputLimits(capability.value,'project').source?'当前文件超过跨文件修改容量，请打开需要处理的较小章节。':'跨文件修改需要已保存的普通编辑版本。请保存源码，或退出实时协作后重试。';return
  }
  const pinned=polishRange.value
  if(pinned&&staleTarget(pinned)){message.value='润色选区已变化，请重新选择。';return}
@@ -775,9 +778,9 @@ async function sendChat(){
  const selectionOnly=mode!=='project'&&!!range
  // Capture at the click, not at panel opening. Never reuse a stale selection.
  target.value=null;extras.value=[];recommended.value=[];recommendMessage.value=''
- capture(selectionOnly,range||undefined)
- if(!target.value||stale.value)return
  task.value=mode
+ capture(selectionOnly,range||undefined)
+ if(!target.value||stale.value){if(repairActive.value)endRepair('源码超过可确认的发送范围或已变化，已停止修复。');return}
  includeHistory.value=true
  if((intent.related&&!pinned)||mode==='project'){
   const initial=scope(),captured=target.value,revision=props.projectRevision,endpoint=baseURL.value,chosen=model.value,secret=key.value
@@ -785,9 +788,13 @@ async function sendChat(){
   if(disposed||initial!==scope()||endpoint!==baseURL.value||chosen!==model.value||secret!==key.value||query!==instruction.value.trim()||task.value!==mode||advanced.value)return
   if(captured!==target.value||stale.value||revision!==props.projectRevision||props.disabled){message.value='准备发送期间源码或编译状态发生变化，尚未调用模型。请等待保存完成后重新发送。';return}
   if(!ok){
-   message.value=recommendMessage.value||'无法确认相关文件范围，请保存后重试，或使用高级工具仅发送当前文件。';return
+   message.value=recommendMessage.value||'无法确认相关文件范围，请保存后重试，或使用高级工具仅发送当前文件。';if(repairActive.value)endRepair('未能确认完整修复范围，已停止本轮修复。');return
   }
   preparedChat.value={scope:initial,revision,task:mode,target:captured,context:extras.value,instruction:instruction.value,model:chosen,endpoint,history:history.value}
+  return
+ }
+ if(sourceBytes.value>48*1024){
+  preparedChat.value={scope:scope(),revision:props.projectRevision,task:mode,target:target.value,context:extras.value,instruction:instruction.value,model:model.value,endpoint:baseURL.value,history:history.value}
   return
  }
  await submitChat()
@@ -981,15 +988,15 @@ async function loadCapability(){
    restoringConnection=true
    try{baseURL.value=value.base_urls[0]||'';model.value=value.model_discovery?'':'gpt-4.1-mini';key.value='';manualModel.value=!value.model_discovery}finally{restoringConnection=false}
   }
-  if(value.enabled){refreshPromptSelection();capture(!!props.captureSelection())}
+  if(value.enabled){refreshPromptSelection();capture(!!props.captureSelection(),undefined,advanced.value?task.value:'explain')}
  }catch{if(alive(n,initial)){capability.value=null;message.value='暂时无法获取 AI 服务能力，请稍后重试。'}}
  finally{if(alive(n,initial)){loading.value=false;controller=null}}
 }
-function capture(selectionOnly:boolean,explicit?:PaperAISourceRange){
+function capture(selectionOnly:boolean,explicit?:PaperAISourceRange,mode:PaperAITask=task.value){
  if(busy.value||props.disabled)return
  const range=selectionOnly?(explicit||props.captureSelection()):{from:0,to:props.source.length,baseline:props.source}
- if(!range||range.baseline!==props.source||!validAIRange(range)){message.value=selectionOnly?'请先在源码编辑器中选中需要处理的文字。':'当前文件没有可处理的源码。';return}
- if(capability.value&&paperAIBytes(range.baseline.slice(range.from,range.to))>capability.value.max_source_bytes){message.value='源码范围过大，请缩小选区。';return}
+ if(!range||range.baseline!==props.source||!validAIRange(range)){target.value=null;clearConsent();message.value=selectionOnly?'请先在源码编辑器中选中需要处理的文字。':'当前文件没有可处理的源码。';return}
+ if(capability.value&&paperAIBytes(range.baseline.slice(range.from,range.to))>paperAIInputLimits(capability.value,mode).source){target.value=null;clearConsent();message.value=mode==='revise'?'整段改写超出模型输出预算，请缩小选区，或使用跨文件修改。':'源码范围超过本次分析容量，请缩小选区。';return}
  target.value={...range,fileId:props.file.id,revision:props.file.revision,...(props.collaborationEpoch?{collaborationEpoch:props.collaborationEpoch}:{})}
  suggestion.value=null;message.value='';clearConsent()
 }
@@ -1003,7 +1010,18 @@ async function recommendContext(){
   if(!valid())return
   const current={...props.file,content:captured.baseline}
   const ranked=rankProjectContext(rows,current,query,diagnosticText)
-  const selected=chooseProjectContext(ranked,limits.max_extra_files,Math.max(0,limits.max_context_bytes-sourceBytes.value))
+  const budget=paperAIInputLimits(limits,task.value)
+  const selected=chooseProjectContext(ranked,limits.max_extra_files,Math.max(0,budget.context-sourceBytes.value),budget.extra)
+  // Never claim complete repair context if a known diagnostic file was
+  // omitted by the capacity or attachment limit.
+  if(repairActive.value&&repair.value?.phase==='review'){
+   const paths=new Set(repair.value.files.map(path=>path.replace(/^\.\//,'')))
+   const missing=rows.filter(f=>paths.has(f.path)&&f.id!==current.id&&!selected.some(c=>c.file.id===f.id))
+   if(missing.length){
+    recommendMessage.value='部分编译诊断文件超过本次发送容量，请先打开出错文件，或缩小修复范围。'
+    return false
+   }
+  }
   if(!valid())return
   extras.value=selected.map(c=>c.file);recommended.value=selected
   recommendMessage.value='已检索 '+rows.length+' 个文本文件；'+ranked.length+' 个相关候选，已选择 '+selected.length+' 个符合发送容量的文件。请预览并确认。'
@@ -1025,7 +1043,8 @@ async function toggleContext(file:PaperFile,checked:boolean){
   const loaded=await getPaperFile(props.projectId,file.id)
   if(disposed||n!==contextSerial||initial!==scope())return
   if(loaded.id!==file.id||loaded.kind!=='text'||loaded.path!==file.path||loaded.revision!==file.revision||(file.sha256&&loaded.sha256!==file.sha256)||contextIsStale([loaded]))throw new Error('changed')
-  if(paperAIBytes(loaded.content)>32*1024||contextBytes.value+paperAIBytes(loaded.content)>capability.value.max_context_bytes){message.value='附加文件过大，未加入发送范围。';return}
+  const budget=paperAIInputLimits(capability.value,task.value)
+  if(paperAIBytes(loaded.content)>budget.extra||contextBytes.value+paperAIBytes(loaded.content)>budget.context){message.value='附加文件过大，未加入发送范围。';return}
   extras.value=[...extras.value,loaded]
  }catch{if(!disposed&&initial===scope()&&n===contextSerial)message.value='无法读取选定文件，请刷新项目后重试。'}
  finally{if(n===contextSerial)contextBusy.value=false}

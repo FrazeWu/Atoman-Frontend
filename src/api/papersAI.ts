@@ -16,6 +16,9 @@ export interface PaperAICapability {
  streaming_chat?:boolean
  max_source_bytes:number
  max_context_bytes:number
+ max_analysis_source_bytes?:number
+ max_analysis_context_bytes?:number
+ max_analysis_extra_file_bytes?:number
  max_extra_files:number
  max_history_turns?:number
  max_history_bytes?:number

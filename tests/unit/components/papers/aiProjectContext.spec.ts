@@ -1,7 +1,7 @@
 import {describe,it,expect,vi} from 'vitest'
 import type {PaperFile} from '@/api/papers'
 import {readProjectText,readProjectTextSnapshot,projectFileFence} from '@/components/papers/projectRead'
-import {rankProjectContext,chooseProjectContext,literalTexReferences} from '@/components/papers/aiProjectContext'
+import {rankProjectContext,chooseProjectContext,literalTexReferences,paperAIInputLimits} from '@/components/papers/aiProjectContext'
 const file=(id:string,path:string,content:string,revision=1):PaperFile=>({id,path,content,revision,kind:'text',sha256:'',created_at:'',updated_at:''})
 describe('project-scoped context retrieval',()=>{
  it('ranks direct dependencies and relevant diagnostic files',()=>{
@@ -49,5 +49,23 @@ describe('atomic project context snapshot',()=>{
  })
  it('keeps the scan byte limit and distinguishes real limits from version conflicts',async()=>{
   await expect(readProjectTextSnapshot([a],7,async()=>[{...a,content:'x'.repeat(1024*1024+1)}],()=>true)).rejects.toMatchObject({reason:'limit'})
+ })
+})
+
+describe('task-specific source and attachment budgets',()=>{
+ const cap={enabled:true,base_urls:['https://api.openai.com/v1'],max_source_bytes:49152,max_context_bytes:98304,max_extra_files:4}
+ const expanded={...cap,max_analysis_source_bytes:131072,max_analysis_context_bytes:262144,max_analysis_extra_file_bytes:131072}
+ it('retains replacement bounds and gracefully negotiates older servers',()=>{
+  expect(paperAIInputLimits(expanded,'revise')).toEqual({source:49152,context:98304,extra:32768})
+  expect(paperAIInputLimits(cap,'explain')).toEqual({source:49152,context:98304,extra:32768})
+  expect(paperAIInputLimits(expanded,'project')).toEqual({source:131072,context:262144,extra:131072})
+  expect(paperAIInputLimits({...expanded,max_analysis_source_bytes:99999999},'explain').source).toBe(131072)
+ })
+ it('includes a large diagnosed chapter only when both budgets allow it',()=>{
+  const large=file('large','methods.tex','x'.repeat(97939))
+  const ranked=[{file:large,score:45,reasons:['diagnostic']}]
+  expect(chooseProjectContext(ranked,4,200000)).toEqual([])
+  expect(chooseProjectContext(ranked,4,200000,131072)).toEqual(ranked)
+  expect(chooseProjectContext(ranked,4,90000,131072)).toEqual([])
  })
 })

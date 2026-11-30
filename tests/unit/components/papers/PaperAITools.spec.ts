@@ -672,3 +672,52 @@ describe('context preparation after project autosaves',()=>{
   }finally{w.unmount()}
  })
 })
+
+describe('large manuscript chat and repair',()=>{
+ const big={...file,content:'\\section{Methods}\n'+'x'.repeat(97939),project_head_revision:7}
+ const connection={accountId:'owner',projectId:'project',baseURL:'https://api.openai.com/v1',key,model:'test-model',models:['test-model'],rememberOnDevice:false as const}
+ const extended={...cap,max_analysis_source_bytes:131072,max_analysis_context_bytes:262144,max_analysis_extra_file_bytes:131072,project_edits:true}
+ const create=()=>mount(PaperAITools,{props:{projectId:'project',accountId:'owner',file:big,source:big.content,files:[big],projectRevision:7,disabled:false,externalSettings:true,savedConnection:connection,captureSelection:()=>null,applyEdit:vi.fn(()=>true),applyProject:vi.fn(async()=>true),compileEnabled:true,compiler:'pdflatex',compileRepair:vi.fn(async()=>null)}})
+ const button=(w:ReturnType<typeof create>,name:string)=>w.findAll('button').find(b=>b.text()===name)!
+ beforeEach(()=>{vi.resetAllMocks();vi.mocked(getPaperAICapability).mockResolvedValue(extended);vi.mocked(listPaperFilesWithContent).mockResolvedValue([big]);vi.mocked(requestPaperAISuggestion).mockResolvedValue({text:'Analysis',model:'test-model'})})
+ it('requires confirmation for large analysis and never silently truncates the source',async()=>{
+  const w=create()
+  try{
+   await flushPromises()
+   await w.get('[aria-label="AI 修改指令"]').setValue('解释研究方法')
+   await button(w,'发送').trigger('click');await flushPromises()
+   expect(w.get('[aria-label="本次发送范围"]').text()).toContain('长文分析')
+   expect(requestPaperAISuggestion).not.toHaveBeenCalled()
+   await button(w,'确认发送').trigger('click');await flushPromises()
+   expect(requestPaperAISuggestion).toHaveBeenCalledWith('project',expect.objectContaining({task:'explain',source:big.content}),expect.any(AbortSignal))
+   expect(w.props('applyEdit')).not.toHaveBeenCalled()
+  }finally{w.unmount()}
+ })
+ it('keeps full replacement bounded and does not reuse a previous analysis selection',async()=>{
+  const w=create()
+  try{
+   await flushPromises()
+   await w.get('[aria-label="AI 修改指令"]').setValue('润色当前文件')
+   await button(w,'发送').trigger('click');await flushPromises()
+   expect(w.text()).toContain('整段改写超出模型输出预算')
+   expect(requestPaperAISuggestion).not.toHaveBeenCalled()
+   expect(w.find('[aria-label="本次发送范围"]').exists()).toBe(false)
+  }finally{w.unmount()}
+ })
+ it('stops a repair if an identified diagnostic file does not fit and sends nothing',async()=>{
+  const oversized={...extra,id:'large',path:'methods.tex',content:'y'.repeat(131073),project_head_revision:7}
+  const failed={id:'failed',project_id:'project',source_revision:7,status:'failed',compiler:'pdflatex',failure_code:'compile_failed',cancel_requested:false,diagnostics:[{tool:'latex',file:oversized.path,line:4,message:'Undefined command'}]} as PaperCompileJob
+  vi.mocked(listPaperFilesWithContent).mockResolvedValue([big,oversized])
+  const w=create()
+  try{
+   await w.setProps({files:[big,oversized],compileJob:failed,diagnostics:'methods.tex:4 Undefined command'})
+   await flushPromises()
+   await w.get('[aria-label="AI 修改指令"]').setValue('修复编译错误')
+   await button(w,'发送').trigger('click');await flushPromises()
+   expect(w.text()).toContain('部分编译诊断文件超过本次发送容量')
+   expect(w.find('[aria-label="本次发送范围"]').exists()).toBe(false)
+   expect(requestPaperAISuggestion).not.toHaveBeenCalled()
+   expect(w.emitted('repair-active')?.at(-1)).toEqual([false])
+  }finally{w.unmount()}
+ })
+})

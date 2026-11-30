@@ -416,7 +416,6 @@ import {ProjectLatexIndex,isLatexSymbolFile,type LatexSymbol} from '@/components
 import {buildReferenceCatalog,type ReferenceCatalog} from '@/components/papers/latexDiagnostics'
 import {automaticCompileDelay,compileInputIdentity,needsAutomaticCompile} from '@/components/papers/autoCompile'
 import { decodeSourceMap, sourceToPDF, pdfToSource, type PaperSourceMap } from '@/components/papers/sourceMap'
-import * as papersApi from '@/api/papers'
 import {
   createPaperFile, managePaperFiles, getPaperFile, getPaperProject, listPaperFiles, savePaperFile, getPaperProjectZIP, downloadPaperZIP,
   getPaperSharedPreview, getPaperCollaborationCapability, getPaperCompileCapability, getPaperCompileJob, listPaperCompileJobs, submitPaperCompile, cancelPaperCompile, getPaperCompileSourceMap,
@@ -724,14 +723,9 @@ async function readWorkspaceFile(pid:string,file:PaperFile):Promise<PaperFile>{
  return loaded
 }
 function fetchProjectFilesForLoad(pid:string):Promise<PaperFile[]>{
- let batchFn:((id:string)=>Promise<PaperFile[]>)|undefined
- try{
-  const candidate=(papersApi as {listPaperFilesWithContent?:(id:string)=>Promise<PaperFile[]>}).listPaperFilesWithContent
-  if(typeof candidate==='function')batchFn=candidate
- }catch{
-  batchFn=undefined
- }
- return batchFn?batchFn(pid):listPaperFiles(pid)
+ // Fetch a small manifest before opening the selected source. Do not
+ // hydrate all file bodies or let an oversized context block editing.
+ return listPaperFiles(pid)
 }
 
 function getCompletionSymbols(refresh:boolean):readonly LatexSymbol[]|Promise<readonly LatexSymbol[]>{
@@ -1848,7 +1842,8 @@ async function selectFile(file:PaperFile){
   if(collaborationOpen.value)return
   if(navigating.value||preparingUpload.value||snapshotMutating.value)return
   const serial=++fileSerial
-  const pid=projectId.value,owner=accountId.value
+  const pid=projectId.value,owner=accountId.value,generation=loadSerial
+  const valid=()=>!disposed&&serial===fileSerial&&pid===projectId.value&&owner===accountId.value&&generation===loadSerial&&!navigating.value
   if(activeFile.value?.id===file.id){switchingFile.value=false;if(compactLayout.value){showFiles.value=false;if(layoutMode.value==='pdf')layoutMode.value='editor'}return}
   switchingFile.value=true
   try{
@@ -1856,18 +1851,18 @@ async function selectFile(file:PaperFile){
     // the active draft intact until the requested file actually arrives.
     await nextTick()
     if(activeFile.value&&!await persist())return
-    if(disposed||serial!==fileSerial||pid!==projectId.value||navigating.value)return
+    if(!valid())return
     fileError.value=''
     const content=await readWorkspaceFile(pid,file)
     if(content.id!==file.id||content.kind!==file.kind||!Number.isSafeInteger(content.revision)||content.revision<1)throw Error('Unexpected file response')
-    if(disposed||serial!==fileSerial||pid!==projectId.value||navigating.value)return
+    if(!valid())return
     // A change emitted just before CodeMirror became read-only must also
     // be saved. Never overwrite a dirty draft with an incoming response.
     if(!await persist())return
-    if(disposed||serial!==fileSerial||pid!==projectId.value||navigating.value)return
+    if(!valid())return
     if(content.revision!==file.revision||content.path!==file.path||(file.sha256&&content.sha256!==file.sha256)||(content.project_head_revision!==undefined&&content.project_head_revision!==project.value?.head_revision)){
       const [latest,manifest]=await Promise.all([getPaperProject(pid),listPaperFiles(pid)])
-      if(disposed||serial!==fileSerial||pid!==projectId.value||owner!==accountId.value||navigating.value)return
+      if(!valid())return
       const row=manifest.find(item=>item.id===content.id)
       if(latest.id!==pid||!row||row.path!==content.path||row.kind!==content.kind||row.revision!==content.revision||(row.sha256&&row.sha256!==content.sha256)||(content.project_head_revision!==undefined&&latest.head_revision!==content.project_head_revision)||manifest.some(item=>item.project_head_revision!==undefined&&item.project_head_revision!==latest.head_revision)){
         fileError.value='项目在读取过程中发生变化，请刷新后重试。';return
@@ -1883,7 +1878,7 @@ async function selectFile(file:PaperFile){
     saveStatus.value=content.kind==='binary'?'资源文件':'已保存'
     saveError.value=''
     if(compactLayout.value){showFiles.value=false;if(layoutMode.value==='pdf')layoutMode.value='editor'}
-  }catch{if(!disposed&&serial===fileSerial&&pid===projectId.value)fileError.value='无法读取该文件，请重试。'}
+  }catch{if(valid())fileError.value='无法读取该文件，请重试。'}
   finally{if(serial===fileSerial)switchingFile.value=false}
 }
 

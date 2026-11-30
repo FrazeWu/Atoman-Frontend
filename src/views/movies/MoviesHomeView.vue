@@ -77,6 +77,7 @@
   </template>
   <footer class="movie-attribution">基础资料可来自 Wikidata / AIDb（CC0）；部分中文名称来自 Bangumi、中文维基百科（CC BY-SA），具体来源见作品详情。</footer>
   <MovieDataAttribution/>
+  <PConfirm :show="!!pendingDeleteList" title="删除片单" message="删除此片单？影片与个人观影记录不会被删除。" confirm-text="删除" danger :loading="busy" :error="error" @confirm="confirmDeleteList" @cancel="pendingDeleteList=null"/>
 </section>
 </template>
 <script setup lang="ts">
@@ -84,6 +85,7 @@ import MovieDataAttribution from "./MovieDataAttribution.vue"
 import {computed,reactive,ref,watch} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import PButton from '@/components/ui/PButton.vue'
+import PConfirm from '@/components/ui/PConfirm.vue'
 import PPageHeader from '@/components/ui/PPageHeader.vue'
 import PSectionHeader from '@/components/ui/PSectionHeader.vue'
 import PSearchInput from '@/components/ui/PSearchInput.vue'
@@ -154,7 +156,9 @@ async function findForList(){await action(async()=>{listMatches.value=(await mov
 function addListWork(m:Movie){if(!editList.value)return;const ids=editList.value.work_ids||=[];if(!ids.includes(m.id))ids.push(m.id);listTitles[m.id]=movieDisplayTitle(m)}
 function moveList(index:number,step:number){const ids=editList.value?.work_ids;if(!ids||index+step<0||index+step>=ids.length)return;[ids[index],ids[index+step]]=[ids[index+step],ids[index]]}
 async function saveList(){await action(async()=>{const l=editList.value;if(!l)return;await movieRequest('/me/lists'+(l.id?'/'+l.id:''),l.id?'PUT':'POST',l);editList.value=null;message.value='片单已保存。';await load()})}
-async function deleteList(id:string){if(!window.confirm('删除该片单？'))return;await action(async()=>{await movieRequest('/me/lists/'+id,'DELETE');await load()})}
+const pendingDeleteList=ref<string|null>(null)
+function deleteList(id:string){error.value='';pendingDeleteList.value=id}
+async function confirmDeleteList(){if(!pendingDeleteList.value)return;const id=pendingDeleteList.value;await action(async()=>{await movieRequest('/me/lists/'+id,'DELETE');pendingDeleteList.value=null;await load()})}
 async function removeBookmark(id:string){await action(async()=>{await movieRequest('/lists/'+id+'/bookmark','DELETE');await load()})}
 </script>
 <style src="./movies.css"></style>

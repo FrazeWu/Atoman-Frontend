@@ -223,3 +223,20 @@ body.is-book-reader-open {
   min-width: 0 !important;
   overflow: hidden !important;
 }
+
+/* The standalone mobile detail owns the single back header. Do not retain the desktop close-rail gutter. */
+.is-book-route-sheet.p-sheet-mobile-page {
+  width: 100% !important;
+  max-height: none !important;
+  padding: 0.5rem 0 0;
+  border-radius: 0 !important;
+}
+.is-book-route-sheet.p-sheet-mobile-page .p-sheet-mobile-page__header {
+  margin-bottom: 0;
+}
+.is-book-route-sheet.p-sheet-mobile-page .p-sheet-mobile-page__content {
+  padding: 0;
+}
+.is-book-route-sheet.p-sheet-mobile-page .book-route-sheet__container {
+  padding-top: 1rem !important;
+}

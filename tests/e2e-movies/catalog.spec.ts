@@ -58,9 +58,59 @@ test('public movie catalog and shareable drawer with anonymous API fixtures',asy
   await expect(page.locator('.movies-tabs')).toBeVisible()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await page.locator('.movie-card-main').first().click()
-  await expect(page.locator('.p-sheet-mobile-page.is-bottom')).toBeVisible()
+  await expect(page.locator('.p-sheet-panel.is-book-route-sheet.is-bottom, .p-sheet-mobile-page.is-book-route-sheet.is-bottom').filter({visible:true}).first()).toBeVisible()
   await expect(page.locator('.movie-detail .rating-control')).toBeVisible()
-  await page.locator('.p-sheet-mobile-page__back').click()
+  await page.locator('.p-sheet-panel.is-book-route-sheet.is-bottom .sheet-close-btn-bookmark, .p-sheet-mobile-page.is-book-route-sheet .p-sheet-mobile-page__back').filter({visible:true}).first().click()
   await expect(page).toHaveURL('/movies')
   expect(externalCalls).toEqual([])
+})
+
+test('administrator can add, rename and remove work tags and use the shared rating control',async({page})=>{
+  let tags=['drama']
+  let score:number|null=null
+  const user={uuid:'01a10b46-acd6-7096-acc3-2918aa322aaa',username:'movie-fixture-admin',email:'fixture@example.invalid',role:'admin',nickname:'影视管理员'}
+  const revision='01a10b46-acd6-7096-acc3-2918aa322aab'
+  const rating=()=>({target_id:id,rating_score:score||0,rating_count:score===null?0:1,weighted_rating_score:null,rating_active:false,minimum_rating_count:6,viewer_rating:score})
+  await page.route('**/api/v1/**',async route=>{
+    const path=new URL(route.request().url()).pathname, method=route.request().method()
+    if(path.endsWith('/site/access'))return route.fulfill({json:{modules:{movies:{enabled:true}}}})
+    if(path.endsWith('/auth/session'))return route.fulfill({json:{csrf_token:'fixture-csrf',user}})
+    if(path.endsWith('/movies/tags'))return route.fulfill({json:{data:tags.map(name=>({name,count:1}))}})
+    if(path.endsWith('/movies/works'))return route.fulfill({json:{data:{items:[{...item,genres:tags,poster_url:''}],total:1,limit:24,offset:0}}})
+    if(path.endsWith('/movies/works/'+id+'/metadata')&&method==='PUT'){
+      const body=route.request().postDataJSON()
+      expect(body.base_revision).toBe(revision)
+      tags=body.genres
+      return route.fulfill({json:{data:{...item,genres:tags}}})
+    }
+    if(path.endsWith('/movies/works/'+id))return route.fulfill({json:{data:{...item,genres:tags,poster_url:'',categories:[{category:'movie'}],aliases:[],seasons:[],credits:[]}}})
+    if(path.endsWith('/rating')){
+      if(method==='PUT')score=route.request().postDataJSON().score
+      if(method==='DELETE')score=null
+      return route.fulfill({json:{data:rating()}})
+    }
+    if(path.endsWith('/revisions'))return route.fulfill({json:{data:[{id:revision,is_current:true,version_number:1,metadata:{title:item.title,genres:tags}}]}})
+    return route.fulfill({json:{data:[]}})
+  })
+  await page.goto('/movies/work/'+id)
+  await expect(page.locator('.movie-detail h1')).toHaveText(item.localized_title.title)
+  const shared=page.locator('.movie-detail .rating-control')
+  await expect(shared.locator('[data-score="8"]').filter({visible:true}).first()).toBeEnabled()
+  await shared.locator('[data-score="8"]').filter({visible:true}).first().click()
+  await expect(shared).toContainText('我的评分：8/10')
+  await page.getByRole('button',{name:'编辑标签',exact:true}).click()
+  const editor=page.locator('.movie-tag-editor')
+  await expect(editor).toBeVisible()
+  await editor.getByPlaceholder('输入标签名称').fill('原创标签')
+  await editor.getByRole('button',{name:'添加「原创标签」'}).click()
+  await editor.locator('.movie-line').filter({hasText:'原创标签'}).getByRole('button',{name:'修改',exact:true}).click()
+  await editor.getByLabel('修改标签').fill('新标签')
+  await editor.getByRole('button',{name:'确定',exact:true}).click()
+  await editor.getByRole('button',{name:'移除 剧情'}).click()
+  await page.getByRole('button',{name:'保存标签',exact:true}).click()
+  await expect(page.locator('.movie-detail').getByRole('link',{name:'筛选标签：新标签'})).toBeVisible()
+  expect(tags).toEqual(['新标签'])
+  await page.locator('.movie-detail').getByRole('link',{name:'筛选标签：新标签'}).click()
+  await expect(page).toHaveURL(/\/movies\?genre=/)
+  await expect(page.locator('.movie-result-count')).toContainText('新标签')
 })

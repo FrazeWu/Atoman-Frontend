@@ -10,10 +10,10 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import PSheet from '@/components/ui/PSheet.vue'
 defineProps<{title:string;readingMode?:boolean}>()
 const emit=defineEmits<{close:[]}>()
-const mobile=ref(typeof window!=='undefined'&&window.matchMedia('(max-width: 767px)').matches)
+const mobile=ref(typeof window!=='undefined'&&(window.matchMedia?.('(max-width: 767px)').matches??false))
 let viewport:MediaQueryList|undefined
 function sync(){mobile.value=viewport?.matches??false}
-onMounted(()=>{viewport=window.matchMedia('(max-width: 767px)');sync();viewport.addEventListener('change',sync)})
+onMounted(()=>{viewport=window.matchMedia?.('(max-width: 767px)');sync();viewport?.addEventListener('change',sync)})
 onBeforeUnmount(()=>viewport?.removeEventListener('change',sync))
 </script>
 <style src="./catalogRouteSheet.css"></style>

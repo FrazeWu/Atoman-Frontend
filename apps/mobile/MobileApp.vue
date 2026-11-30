@@ -173,6 +173,8 @@ const showMobileTopbar = computed(() => {
   if (/^\/music\/(?:playlist|album|artist|song|songs)\//.test(route.path)) return false
   // The book detail already renders a local back/share toolbar.
   if (/^\/books\/work\//.test(route.path)) return false
+  // Movie route sheets own the same back header as the shared catalog detail.
+  if (/^\/movies\/(?:work|person|list)\//.test(route.path)) return false
   if (/^\/posts\/notes\/[^/]+/.test(route.path)) return false
   return true
 })

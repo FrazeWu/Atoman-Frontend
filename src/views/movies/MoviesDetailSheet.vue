@@ -68,6 +68,11 @@
         <PButton v-if="auth.isAuthenticated" :disabled="busy" variant="secondary" @click="bookmarkList">{{bookmarked?'取消收藏':'收藏片单'}}</PButton>
         <div class="movie-grid"><RouterLink v-for="m in listWorks" :key="m.id" :to="{path:workPath(m.id),query:{from:route.fullPath}}"><MoviePoster :url="m.poster_url" :title="movieDisplayTitle(m)"/><strong>{{movieDisplayTitle(m)}}</strong><small v-if="movieAlternateTitle(m)">{{movieAlternateTitle(m)}}</small><small>{{m.release_year}}</small></RouterLink></div>
       </template>
+      <PModal v-model="reportOpen" title="举报短评" size="sm" :close-on-backdrop="!busy">
+        <PTextarea v-model="reportReason" label="举报原因" :rows="3" maxlength="1000"/>
+        <PActionFeedback :message="error"/>
+        <template #footer><PButton variant="secondary" :disabled="busy" @click="reportOpen=false">取消</PButton><PButton :loading="busy" :disabled="!reportReason.trim()" @click="submitReport">提交举报</PButton></template>
+      </PModal>
       <PModal v-model="tagOpen" title="编辑作品标签" size="md" :close-on-backdrop="!busy">
     <MovieTagEditor v-model="tagDraft"/>
     <template #footer><PButton variant="secondary" :disabled="busy" @click="tagOpen=false">取消</PButton><PButton :loading="busy" @click="saveTags">保存标签</PButton></template>
@@ -131,6 +136,7 @@ let loadVersion=0,targetVersion=0
 function fail(e:unknown){error.value=e instanceof Error?e.message:'操作失败，请重试'}
 function close(){const target=safeMovieReturn(route.query.from)||'/movies';if(window.history.state?.back===target)router.back();else void router.replace(target)}
 const ratingBusy=ref(false),ratingError=ref('')
+const reportOpen=ref(false),reportID=ref(''),reportReason=ref('')
 const tagOpen=ref(false),tagDraft=ref<string[]>([])
 const posterOpen=ref(false),posterPreview=ref(''),posterAttribution=ref(''),posterRights=ref(false),posterError=ref(''),posterInput=ref<HTMLInputElement|null>(null)
 const posterCredit=computed(()=>revisions.value.find(r=>r.is_current)?.metadata.poster_credit||'')
@@ -142,7 +148,7 @@ async function savePoster(){await action(async()=>{try{await movieRequest('/work
 async function removePoster(){await action(async()=>{await movieRequest('/works/'+id.value+'/metadata','PUT',{...metadata,poster_url:'',poster_credit:'',source:'移除封面'});posterOpen.value=false;await load();message.value='封面已移除。'})}
 
 async function load(){
- const v=++loadVersion;targetVersion++;loading.value=true;error.value='';message.value='';detail.value=null;tagOpen.value=false;posterOpen.value=false;person.value=null;list.value=null;selectedSeason.value='';showEdit.value=false;watchForm.status='';watchForm.public=false;watchForm.watched_on='';watchTags.value='';addListID.value='';myLists.value=[]
+ const v=++loadVersion;targetVersion++;loading.value=true;error.value='';message.value='';detail.value=null;tagOpen.value=false;posterOpen.value=false;reportOpen.value=false;person.value=null;list.value=null;selectedSeason.value='';showEdit.value=false;watchForm.status='';watchForm.public=false;watchForm.watched_on='';watchTags.value='';addListID.value='';myLists.value=[]
  try{
   if(mode.value==='work'){
    const d=await movieRequest<Detail>('/works/'+id.value);if(v!==loadVersion)return;detail.value=d
@@ -184,7 +190,8 @@ async function clearWatch(){await action(async()=>{await movieRequest('/me/watch
 async function addToList(){await action(async()=>{const l=myLists.value.find(l=>l.id===addListID.value);if(!l)return;await movieRequest('/me/lists/'+l.id,'PUT',{title:l.title,description:l.description,public:l.public,work_ids:[...new Set([...(l.work_ids||[]),id.value])]});message.value='已添加至片单。';await loadPersonal(loadVersion)})}
 async function saveReview(){await action(async()=>{await movieRequest(targetPath(targetID.value,'reviews',targetKind.value),'PUT',reviewForm);message.value='短评已保存。';await loadTarget()})}
 async function deleteReview(){await action(async()=>{await movieRequest(targetPath(targetID.value,'reviews',targetKind.value),'DELETE');await loadTarget()})}
-async function reportReview(reviewID:string){const reason=window.prompt('请输入举报原因');if(!reason?.trim())return;await action(async()=>{await movieRequest('/reviews/'+reviewID+'/report','POST',{reason});message.value='举报已提交。'})}
+function reportReview(reviewID:string){reportID.value=reviewID;reportReason.value='';error.value='';reportOpen.value=true}
+async function submitReport(){if(!reportReason.value.trim())return;await action(async()=>{await movieRequest('/reviews/'+reportID.value+'/report','POST',{reason:reportReason.value.trim()});reportOpen.value=false;message.value='举报已提交。'})}
 async function linkReview(){await action(async()=>{const match=blogLink.value.trim().match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i);if(!match)throw new Error('请输入有效文章链接或 UUID');await movieRequest(targetPath(targetID.value,'long-reviews/'+match[1],targetKind.value),'PUT',{spoiler:blogSpoiler.value});blogLink.value='';message.value='关联已保存，已发布的公开博客才会展示。';await loadTarget()})}
 async function saveMetadata(){await action(async()=>{await movieRequest('/works/'+id.value+'/metadata','PUT',metadata);showEdit.value=false;await load();message.value='资料已保存。'})}
 async function bookmarkList(){await action(async()=>{await movieRequest('/lists/'+id.value+'/bookmark',bookmarked.value?'DELETE':'PUT');bookmarked.value=!bookmarked.value})}

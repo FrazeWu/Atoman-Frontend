@@ -54,6 +54,12 @@ export const SPACE_TABS: Record<string, NavTabItem[]> = {
     { key: 'notes', label: '书摘', icon: 'notes', path: '/books/notes' },
     { key: 'me', label: '我的', icon: 'person', path: '/books/me' },
   ],
+  movies: [
+    { key: 'discover', label: '发现', icon: 'compass', path: '/movies' },
+    { key: 'film', label: '电影', icon: 'film', path: '/movies/film' },
+    { key: 'tv', label: '剧集', icon: 'tv', path: '/movies/tv' },
+    { key: 'me', label: '我的', icon: 'person', path: '/movies/me' },
+  ],
   blog: [
     { key: 'discover', label: '发现', icon: 'compass', path: '/posts' },
     { key: 'notes', label: '短笺', icon: 'notes', path: '/posts/notes' },

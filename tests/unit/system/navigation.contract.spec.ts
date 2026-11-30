@@ -38,6 +38,7 @@ describe("application navigation contracts", () => {
 			"视频",
 			"播客",
 			"书籍",
+			"影视",
 			"论文",
 		]);
 		expect(topbarNavOrder).not.toContain("media");

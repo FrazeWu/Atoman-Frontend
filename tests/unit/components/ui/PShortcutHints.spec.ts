@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
 import PShortcutHints from '@/components/ui/PShortcutHints.vue'
+import { useUIStore } from '@/stores/ui'
 
 describe('PShortcutHints', () => {
   beforeEach(() => {
@@ -43,6 +44,16 @@ describe('PShortcutHints', () => {
 
     await wrapper.get('[data-testid="shortcut-hints-panel"]').trigger('keydown', { key: 'Escape' })
     expect(wrapper.find('[data-testid="shortcut-hints-panel"]').exists()).toBe(false)
+  })
+
+  it('keeps the help dialog accessible without the floating trigger', async () => {
+    const wrapper = mount(PShortcutHints, { props: { hideTrigger: true, hints: [{ key: 'H', label: '聚焦侧边栏' }] } })
+    try {
+      expect(wrapper.find('[data-testid="shortcut-hints-trigger"]').exists()).toBe(false)
+      useUIStore().openShortcutHelp()
+      await wrapper.vm.$nextTick()
+      expect(wrapper.get('[data-testid="shortcut-hints-panel"]').text()).toContain('聚焦侧边栏')
+    } finally { wrapper.unmount() }
   })
 
   it('is stably positioned above the player area on the right', () => {

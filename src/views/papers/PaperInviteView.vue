@@ -2,7 +2,11 @@
  <main class="a-page-md papers-invite">
   <PPageHeader title="论文协作邀请" sub="接受拥有者发送的私有项目邀请" />
   <section class="papers-invite__card">
-   <p v-if="!token">邀请链接缺失或无效，请向论文拥有者获取新的链接。</p>
+   <template v-if="acceptedProject && auth.isAuthenticated && acceptedOwner===auth.user?.uuid">
+    <h2>邀请已接受</h2><p>已加入共享论文。如果没有自动打开项目，请点击下方链接。</p>
+    <RouterLink :to="'/papers/'+encodeURIComponent(acceptedProject)">打开共享论文</RouterLink>
+   </template>
+   <p v-else-if="!token">邀请链接缺失或无效，请向论文拥有者获取新的链接。</p>
    <template v-else-if="!auth.isAuthenticated">
     <h2>请先登录</h2><p>登录后返回此页，再确认是否加入。不会自动接受邀请。</p>
     <PButton type="button" @click="login">登录后继续</PButton>
@@ -26,7 +30,7 @@ import {ApiErrorResponseError} from '@/api/client'
 import PPageHeader from '@/components/ui/PPageHeader.vue'
 import PButton from '@/components/ui/PButton.vue'
 const auth=useAuthStore(),route=useRoute(),router=useRouter()
-const token=ref(''),busy=ref(false),error=ref('')
+const token=ref(''),busy=ref(false),error=ref(''),acceptedProject=ref(''),acceptedOwner=ref('')
 const storageKey='atoman:papers:pending-invitation:v1'
 const valid=(value:unknown):value is string=>typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value)
 let disposed=false,serial=0
@@ -41,7 +45,7 @@ function readPending(){
 function consumeFragment(){
  const fragment=route.hash.slice(1)
  if(!fragment)return
- serial++;busy.value=false;error.value=''
+ serial++;busy.value=false;error.value='';acceptedProject.value='';acceptedOwner.value=''
  token.value=valid(fragment)?fragment:''
  // Do not carry invitation secrets into login redirect queries or future URLs.
  void router.replace({path:route.path,hash:''})
@@ -64,8 +68,11 @@ async function accept(){
  try{
   const result=await acceptPaperInvitation(current)
   if(!matches())return
-  if(!/^[0-9a-f-]{36}$/i.test(result.project_id))throw new Error('invalid project')
-  token.value='';await router.replace('/papers/'+encodeURIComponent(result.project_id))
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result.project_id))throw new Error('invalid project')
+  acceptedProject.value=result.project_id;acceptedOwner.value=uid||'';token.value=''
+  // The server has already redeemed the single-use invitation. Keep a
+  // safe manual navigation option if the workspace transition is interrupted.
+  await router.replace('/papers/'+encodeURIComponent(result.project_id))
  }catch(cause){
   if(!matches())return
   const status=cause instanceof ApiErrorResponseError?cause.status:0

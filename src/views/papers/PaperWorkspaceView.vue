@@ -688,25 +688,38 @@ const activeFile = ref<PaperFile | null>(null)
 const draft = ref('')
 const completionIndex=new ProjectLatexIndex()
 const fileContentCache=new Map<string,PaperFile>()
-function workspaceFileCacheKey(pid:string,file:Pick<PaperFile,'id'|'revision'|'sha256'>){
- return `${pid}:${file.id}:${file.revision}:${file.sha256||''}`
+const emptyTextHash='e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+function workspaceFileCacheKey(pid:string,file:Pick<PaperFile,'id'|'path'|'kind'|'revision'|'sha256'>,head=project.value?.head_revision){
+ return JSON.stringify([accountId.value,pid,head,file.id,file.path,file.kind,file.revision,file.sha256||''])
 }
+function hasWorkspaceText(file:PaperFile){
+ return file.kind==='text'&&typeof file.content==='string'&&(file.content.length>0||file.sha256===emptyTextHash)
+}
+// Keep the inline source snapshot scoped to a single authenticated project
+// head. A file's unchanged content/revision does not establish a fresh
+// project head, path or membership. Drop it on scope changes.
+watch([accountId,projectId,()=>project.value?.head_revision],()=>fileContentCache.clear(),{flush:'sync'})
 function rememberWorkspaceFiles(pid:string,rows:PaperFile[]):PaperFile[]{
+ const head=project.value?.head_revision
  return rows.map(row=>{
-  if(row.kind==='text'&&typeof row.content==='string'&&(row.content.length>0||row.sha256==='e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')){
-   fileContentCache.set(workspaceFileCacheKey(pid,row),row)
+  if(hasWorkspaceText(row)){
+   if(head&&accountId.value&&pid===projectId.value&&(row.project_head_revision===undefined||row.project_head_revision===head)){
+    fileContentCache.set(workspaceFileCacheKey(pid,row,head),{...row})
+   }
    return {...row,content:''}
   }
   return row
  })
 }
 async function readWorkspaceFile(pid:string,file:PaperFile):Promise<PaperFile>{
- const key=workspaceFileCacheKey(pid,file)
+ const head=project.value?.head_revision,owner=accountId.value,generation=loadSerial
+ const key=workspaceFileCacheKey(pid,file,head)
  const cached=fileContentCache.get(key)
- if(cached)return cached
+ if(cached&&owner&&pid===projectId.value&&head)return {...cached}
  const loaded=await getPaperFile(pid,file.id)
- if(loaded.kind==='text'&&typeof loaded.content==='string'){
-  fileContentCache.set(workspaceFileCacheKey(pid,loaded),loaded)
+ if(!disposed&&owner&&owner===accountId.value&&pid===projectId.value&&project.value?.id===pid&&generation===loadSerial&&head===project.value.head_revision&&head&&hasWorkspaceText(loaded)&&loaded.id===file.id&&loaded.path===file.path&&loaded.kind===file.kind&&loaded.revision===file.revision&&(!file.sha256||loaded.sha256===file.sha256)&&(loaded.project_head_revision===undefined||loaded.project_head_revision===head)){
+  if(fileContentCache.size>=100&&!fileContentCache.has(key))fileContentCache.delete(fileContentCache.keys().next().value!)
+  fileContentCache.set(key,{...loaded})
  }
  return loaded
 }
@@ -1119,14 +1132,17 @@ async function restoreSnapshot(row:PaperSnapshotDetail){
  })
 }
 async function readToolFiles(targets:PaperFile[],pid:string,valid:()=>boolean){
+ const owner=accountId.value,head=project.value?.head_revision,generation=loadSerial
+ const stillCurrent=()=>valid()&&owner===accountId.value&&generation===loadSerial&&head===project.value?.head_revision&&pid===projectId.value&&project.value?.id===pid
+ if(!owner||!head||!stillCurrent())return null
  const output:PaperFile[]=[]
  const encoder=new TextEncoder();let bytes=0
  for(let i=0;i<targets.length;i+=4){
   const group=await Promise.all(targets.slice(i,i+4).map(f=>readWorkspaceFile(pid,f)))
-  if(!valid())return null
+  if(!stillCurrent())return null
   for(const [index,file] of group.entries()){
    const expected=targets[i+index]
-   if(!expected||file.id!==expected.id||file.path!==expected.path||file.kind!=='text'||file.revision!==expected.revision||(expected.sha256&&file.sha256!==expected.sha256))throw new Error('项目已有变化，请刷新页面后重试。')
+   if(!expected||file.id!==expected.id||file.path!==expected.path||file.kind!=='text'||file.revision!==expected.revision||(expected.sha256&&file.sha256!==expected.sha256)||(file.project_head_revision!==undefined&&file.project_head_revision!==head))throw new Error('项目已有变化，请刷新页面后重试。')
    bytes+=encoder.encode(file.content).byteLength
    if(bytes>4*1024*1024)throw new Error('源码超过项目工具读取容量限制。')
    completionIndex.remember(file)
@@ -1310,7 +1326,7 @@ async function loadOutline(){
   }
   const targets=files.value.filter(f=>f.kind==='text'&&/\.tex$/i.test(f.path)&&f.id!==active?.id)
   for(let i=0;i<targets.length;i+=4){
-   const group=await Promise.allSettled(targets.slice(i,i+4).map(f=>getPaperFile(pid,f.id)))
+   const group=await Promise.allSettled(targets.slice(i,i+4).map(f=>readWorkspaceFile(pid,f)))
    if(disposed||serial!==outlineSerial||pid!==projectId.value||owner!==accountId.value||generation!==loadSerial)return
    for(const result of group)if(result.status==='fulfilled'){
     const f=result.value
@@ -1675,7 +1691,7 @@ let historySerial=0
 let pendingSubmission:{projectId:string;revision:number;compiler:PaperCompiler;key:string;automatic?:boolean;mode?:'full'|'fast'}|null=null
 
 async function loadProject() {
-  completionIndex.clear()
+  fileContentCache.clear();completionIndex.clear()
   const serial = ++loadSerial
   const requestedProjectId = projectId.value
   const ownerAtStart=accountId.value
@@ -2210,6 +2226,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  fileContentCache.clear()
   disposed = true
   clearRegexSearch();if(searchRefreshTimer!==null)clearTimeout(searchRefreshTimer)
   completionIndex.clear()

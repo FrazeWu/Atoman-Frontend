@@ -316,6 +316,7 @@ test('paper workspace excludes the global footer and page scrollbar after idle s
  // for the full idle budget so the check cannot pass merely due to laziness.
  await page.waitForTimeout(8500)
  await expect(page.locator('.site-footer')).toHaveCount(0)
+ await expect(page.getByTestId('shortcut-hints-trigger')).toHaveCount(0)
  const bounds=await page.evaluate(()=>({height:document.documentElement.clientHeight,scroll:document.documentElement.scrollHeight,bottom:document.querySelector('.papers-workspace')!.getBoundingClientRect().bottom}))
  expect(bounds.scroll).toBeLessThanOrEqual(bounds.height+2)
  expect(Math.abs(bounds.bottom-bounds.height)).toBeLessThanOrEqual(2)

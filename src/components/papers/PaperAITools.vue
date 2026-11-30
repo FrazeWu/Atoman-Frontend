@@ -749,9 +749,17 @@ async function sendChat(){
  clearPreparedChat();chatFailure.value=null;scrollChat(true)
  const typed=instruction.value.trim()
  const latest=props.compileJob
- if(!repairActive.value&&canStartRepair.value&&latest?.status==='failed'&&latest.failure_code==='compile_failed'&&!latest.cancel_requested&&matchesRepairJob(latest,{projectId:props.projectId,revision:props.projectRevision!,compiler:props.compiler!})&&/^(?:(?:请|帮我|请帮我)\s*)?(?:修复(?:LaTeX\s*)?编译(?:错误|失败)|fix (?:the )?(?:LaTeX )?compil(?:e|ation) errors?)[。！!。.]?$/i.test(typed)){
+ if(!repairActive.value&&/^(?:(?:请|帮我|请帮我)\s*)?(?:修复(?:当前|本次)?(?:LaTeX\s*)?编译(?:错误|失败)|fix (?:the )?(?:LaTeX )?compil(?:e|ation) errors?)[。！!.]?$/i.test(typed)){
+  if(!canStartRepair.value||!props.projectRevision||!props.compiler){
+   message.value='编译修复需要已保存的普通编辑版本和可用的编译环境。请先保存源码、检查编译设置，或退出实时协作后重试。';return
+  }
+  const expected={projectId:props.projectId,revision:props.projectRevision,compiler:props.compiler}
+  if(latest&&matchesRepairJob(latest,expected)){
+   const outcome=repairOutcome(latest,expected,0)
+   if(outcome.kind!=='review'){message.value=outcome.message;return}
+  }
   startRepair()
-  if(repair.value?.phase!=='review'){message.value=repair.value?.message||'当前没有可确认的编译错误。';return}
+  if(repair.value?.phase!=='review'){message.value=repair.value?.message||'请等待当前源码的编译结果，再确认修复范围。';return}
  }
  const query=instruction.value.trim()
  const intent=paperAIChatIntent(query)

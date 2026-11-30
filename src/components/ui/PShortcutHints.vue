@@ -13,11 +13,13 @@ const props = withDefaults(defineProps<{
   modelValue?: boolean
   title?: string
   teleportDisabled?: boolean
+  hideTrigger?: boolean
 }>(), {
   hints: undefined,
   modelValue: undefined,
   title: '键盘快捷键',
   teleportDisabled: undefined,
+  hideTrigger: false,
 })
 
 const emit = defineEmits<{
@@ -102,6 +104,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleDocumentKeyd
   <div class="shortcut-hints">
     <!-- 浮动键盘快捷键触发按钮：固定位于页面右下角（音乐播放器上方右侧） -->
     <button
+      v-if="!props.hideTrigger"
       ref="triggerRef"
       type="button"
       class="shortcut-hints__trigger"

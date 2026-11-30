@@ -513,7 +513,7 @@ test('compile repair uses current project snapshots instead of old content ETags
   }
   return route.fallback()
  })
- await page.route('**/papers/projects/'+pid+'/compiles',route=>route.fulfill({headers,json:{data:[failure,job]}}))
+ await page.route(url=>url.pathname.endsWith('/papers/projects/'+pid+'/compiles'),route=>route.request().method()==='GET'?route.fulfill({headers,json:{data:[failure,job]}}):route.fallback())
  head=7
  await page.route('**/papers/projects/'+pid+'/ai/suggestions',async route=>{
   if(route.request().method()==='OPTIONS')return route.fulfill({headers,status:204})

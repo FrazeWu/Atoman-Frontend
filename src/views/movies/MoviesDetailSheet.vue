@@ -1,32 +1,24 @@
 <template>
-  <PSheet :show="true" :title="sheetTitle" mode="full" side="right" content-max-width="100%" panel-class="is-book-route-sheet" @close="close">
+  <CatalogRouteSheet :title="sheetTitle" @close="close">
+    <div class="book-route-sheet__container">
     <section class="movie-detail">
       <div v-if="loading" role="status" aria-label="正在加载影视详情"><PSkeleton variant="text" width="60%" height="1.5rem"/></div>
       <div v-if="error" role="alert" class="movie-error">{{error}} <PButton variant="ghost" size="sm" @click="load">重试</PButton></div>
       <div v-if="message" role="status" class="movie-message">{{message}}</div>
       <template v-if="detail">
-        <div class="movie-detail-header"><MoviePoster :url="detail.poster_url" :title="movieDisplayTitle(detail)"/><div>
+        <div class="movie-detail-header"><div class="movie-detail-cover"><MoviePoster :url="detail.poster_url" :title="movieDisplayTitle(detail)"/><small v-if="posterCredit">{{posterCredit}}</small><PButton v-if="canEdit" variant="secondary" size="sm" @click="openPoster">{{detail.poster_url?'更换封面':'上传封面'}}</PButton></div><div>
           <h1>{{movieDisplayTitle(detail)}}</h1><p v-if="movieAlternateTitle(detail)">{{movieAlternateTitle(detail)}}</p><p>{{detail.original_title}} {{detail.release_year?'('+detail.release_year+')':''}}</p>
-          <p>{{detail.categories.map(c=>categoryText(c.category)).join(' / ')}}<template v-if="detail.runtime_minutes"> · {{detail.runtime_minutes}} 分钟</template></p>
-          <p>{{detail.release_date}} {{detail.countries?.map(movieCountryText).join(' / ')}}</p>
-          <p v-if="detail.original_language">原始语言：{{movieLanguageText(detail.original_language)}}</p><p>{{detail.genres?.map(genreText).join(' / ')}}</p>
+          <div class="movie-tag-links"><PButton v-for="c in detail.categories" :key="c.category" variant="ghost" size="sm" :to="{path:'/movies',query:{category:c.category}}">{{categoryText(c.category)}}</PButton><small v-if="detail.runtime_minutes">{{detail.runtime_minutes}} 分钟</small></div>
+          <div class="movie-tag-links"><span>{{detail.release_date}}</span><PButton v-if="detail.release_year" variant="ghost" size="sm" :to="{path:'/movies',query:{year:detail.release_year}}">{{detail.release_year}}年</PButton><PButton v-for="country in detail.countries||[]" :key="country" variant="ghost" size="sm" :to="{path:'/movies',query:{country}}">{{movieCountryText(country)}}</PButton></div>
+          <p v-if="detail.original_language">原始语言：{{movieLanguageText(detail.original_language)}}</p><MovieTagLinks :tags="detail.genres"/><PButton v-if="canEdit" variant="ghost" size="sm" @click="openTags">编辑标签</PButton>
           <p v-if="detail.aliases.length">又名：{{detail.aliases.map(a=>a.title).join(' / ')}}</p>
         </div></div>
         <div v-if="detail.seasons.length" class="movie-panel"><h2>选择评分对象</h2><PSelect v-model="selectedSeason" :options="[{value:'',label:'整部剧集'},...detail.seasons.map(s=>({value:s.id,label:s.title||'第 '+s.number+' 季'}))]" @update:model-value="loadTarget"/>
           <template v-if="season"><h3>{{season.title||'第 '+season.number+' 季'}}</h3><p>{{season.description}}</p><details><summary>{{season.episodes.length}} 集（仅资料，不参与评分）</summary><div v-for="ep in season.episodes" :key="ep.id" class="movie-line"><span>第 {{ep.number}} 集 {{ep.title||season.bangumi_episodes?.find(x=>x.episode_id===ep.id)?.title||season.bangumi_episodes?.find(x=>x.episode_id===ep.id)?.original_title||''}}</span><small>{{ep.release_date}} {{ep.runtime_minutes?ep.runtime_minutes+' 分钟':''}}</small></div></details><small v-if="season.bangumi_source">分集名称来源：<a :href="season.bangumi_source.source_url" target="_blank" rel="noopener noreferrer">Bangumi</a> · CC BY-SA</small></template>
         </div>
-        <div class="movie-panel">
-          <h2>AToMAN 评分</h2>
-          <template v-if="rating">
-            <div><strong style="font-size:1.9rem">{{rating.rating_active?rating.weighted_rating_score?.toFixed(1):'暂无正式评分'}}</strong> <small>{{rating.rating_count}} 人评分</small></div>
-            <small v-if="!rating.rating_active && rating.weighted_rating_score!==null">参考分 {{rating.weighted_rating_score.toFixed(1)}} · 至少 {{rating.minimum_rating_count}} 名有效评分者且总权重为正才进入正式榜单</small>
-            <div v-if="auth.isAuthenticated" class="movie-rating" aria-label="我的评分">
-              <PButton variant="ghost" size="sm" v-for="score in 10" :key="score" type="button" :aria-label="score+' 分'" :aria-pressed="rating.viewer_rating===score" :disabled="busy" @click="rate(score)">{{score}}</PButton>
-              <span v-if="rating.viewer_rating">{{rating.viewer_rating}} 分</span>
-              <PButton variant="ghost" size="sm" v-if="rating.viewer_rating" :disabled="busy" @click="rate(null)">撤销</PButton>
-            </div>
-            <RouterLink v-else :to="{path:'/login',query:{redirect:route.fullPath}}">登录后评分</RouterLink>
-          </template>
+        <div class="movie-panel movie-rating-card">
+          <PSectionHeader title="AToMAN 评分"/>
+          <RatingControl :aria-label="movieDisplayTitle(detail)+' 评分'" :rating-score="rating?.rating_active?(rating.weighted_rating_score??rating.rating_score):rating?.rating_score" :rating-count="rating?.rating_count" :rating-active="rating?.rating_active" :minimum-rating-count="rating?.minimum_rating_count??6" :viewer-rating="rating?.viewer_rating" :disabled="!auth.isAuthenticated" :loading="ratingBusy||!rating" :error-message="ratingError" show-reference-score @rate="rate" @clear="rate(null)"/>
         </div>
         <div v-if="auth.isAuthenticated" class="movie-panel movie-form">
           <h2>观影记录</h2>
@@ -41,7 +33,7 @@
         <p v-if="wikiPlotSource" class="movie-plot-attribution">参考<a :href="wikiPlotSource.url" target="_blank" rel="noopener noreferrer">中文维基百科该版本</a>及其贡献者，已整理或节选原文；采用 <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a> 许可，可能含剧透。</p>
         <MovieDataAttribution/>
         <h2 v-if="detail.credits.length||!detail.bangumi_subjects?.length">演职人员</h2>
-        <div class="movie-grid"><RouterLink v-for="c in detail.credits" :key="c.id" :to="personPath(c.person.id)"><MoviePoster :url="c.person.portrait_url" :title="c.person.name" person/><strong>{{c.person.name}}</strong><small>{{roles[c.role]||c.role}} {{c.character}}</small></RouterLink></div>
+        <div class="movie-grid"><RouterLink v-for="c in detail.credits" :key="c.id" :to="{path:personPath(c.person.id),query:{from:route.fullPath}}"><MoviePoster :url="c.person.portrait_url" :title="c.person.name" person/><strong>{{c.person.name}}</strong><small>{{roles[c.role]||c.role}} {{c.character}}</small></RouterLink></div>
         <p v-if="!detail.credits.length&&!detail.bangumi_subjects?.length">暂无演职人员资料。</p>
         <MovieSourceDetails v-if="detail.bangumi_subjects?.length" :work-id="detail.id" :subjects="detail.bangumi_subjects"/>
         <PSectionHeader title="短评"/>
@@ -69,21 +61,44 @@
       <template v-else-if="person">
         <div class="movie-detail-header"><MoviePoster :url="person.portrait_url" :title="person.name" person/><div><h1>{{person.name}}</h1><p>{{person.original_name}}</p><p>{{person.biography}}</p></div></div>
         <h2>参与作品</h2>
-        <div class="movie-grid"><RouterLink v-for="m in person.works" :key="m.id" :to="workPath(m.id)"><MoviePoster :url="m.poster_url" :title="movieDisplayTitle(m)"/><strong>{{movieDisplayTitle(m)}}</strong><small v-if="movieAlternateTitle(m)">{{movieAlternateTitle(m)}}</small><small>{{m.release_year}}</small></RouterLink></div>
+        <div class="movie-grid"><RouterLink v-for="m in person.works" :key="m.id" :to="{path:workPath(m.id),query:{from:route.fullPath}}"><MoviePoster :url="m.poster_url" :title="movieDisplayTitle(m)"/><strong>{{movieDisplayTitle(m)}}</strong><small v-if="movieAlternateTitle(m)">{{movieAlternateTitle(m)}}</small><small>{{m.release_year}}</small></RouterLink></div>
       </template>
       <template v-else-if="list">
         <h1>{{list.title}}</h1><p>{{list.description}}</p><small>{{list.public?'公开':'私有'}} · {{list.work_ids?.length||0}} 部</small>
         <PButton v-if="auth.isAuthenticated" :disabled="busy" variant="secondary" @click="bookmarkList">{{bookmarked?'取消收藏':'收藏片单'}}</PButton>
-        <div class="movie-grid"><RouterLink v-for="m in listWorks" :key="m.id" :to="workPath(m.id)"><MoviePoster :url="m.poster_url" :title="movieDisplayTitle(m)"/><strong>{{movieDisplayTitle(m)}}</strong><small v-if="movieAlternateTitle(m)">{{movieAlternateTitle(m)}}</small><small>{{m.release_year}}</small></RouterLink></div>
+        <div class="movie-grid"><RouterLink v-for="m in listWorks" :key="m.id" :to="{path:workPath(m.id),query:{from:route.fullPath}}"><MoviePoster :url="m.poster_url" :title="movieDisplayTitle(m)"/><strong>{{movieDisplayTitle(m)}}</strong><small v-if="movieAlternateTitle(m)">{{movieAlternateTitle(m)}}</small><small>{{m.release_year}}</small></RouterLink></div>
       </template>
+      <PModal v-model="tagOpen" title="编辑作品标签" size="md" :close-on-backdrop="!busy">
+    <MovieTagEditor v-model="tagDraft"/>
+    <template #footer><PButton variant="secondary" :disabled="busy" @click="tagOpen=false">取消</PButton><PButton :loading="busy" @click="saveTags">保存标签</PButton></template>
+    <PActionFeedback :message="error"/>
+  </PModal>
+  <PModal v-model="posterOpen" title="作品封面" size="md" :close-on-backdrop="!busy">
+    <div class="movie-form"><div class="movie-upload-preview"><MoviePoster :url="posterPreview||detail?.poster_url" :title="detail?.title||'封面'"/></div>
+    <input ref="posterInput" type="file" accept="image/jpeg,image/png,image/webp" hidden @change="choosePoster"/>
+    <PButton variant="secondary" :disabled="busy" @click="posterInput?.click()">选择图片</PButton>
+    <PInput v-model="posterAttribution" label="来源及授权署名" maxlength="1000" placeholder="作者 / 来源链接 / 许可"/>
+    <PCheckbox v-model="posterRights" label="确认有权在本站公开展示此图片"/>
+    <PActionFeedback :message="posterError"/>
+    </div>
+    <template #footer><PButton v-if="detail?.poster_url" variant="ghost" :disabled="busy" @click="removePoster">移除封面</PButton><PButton variant="secondary" :disabled="busy" @click="posterOpen=false">取消</PButton><PButton :disabled="!posterPreview||!posterRights||!posterAttribution.trim()" :loading="busy" @click="savePoster">保存封面</PButton></template>
+  </PModal>
     </section>
-  </PSheet>
+  </div>
+  </CatalogRouteSheet>
 </template>
 <script setup lang="ts">
 import MovieDataAttribution from "./MovieDataAttribution.vue"
 import {computed,ref,watch,reactive} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
-import PSheet from '@/components/ui/PSheet.vue'
+import CatalogRouteSheet from '@/components/shared/CatalogRouteSheet.vue'
+import RatingControl from '@/components/shared/RatingControl.vue'
+import PModal from '@/components/ui/PModal.vue'
+import PActionFeedback from '@/components/ui/PActionFeedback.vue'
+import MovieTagLinks from './MovieTagLinks.vue'
+import MovieTagEditor from './MovieTagEditor.vue'
+import {safeMovieReturn} from './movieNavigation'
+import {coverFromFile} from '@/utils/bookCoverCandidates'
 import PButton from '@/components/ui/PButton.vue'
 import PInput from '@/components/ui/PInput.vue'
 import PTextarea from '@/components/ui/PTextarea.vue'
@@ -95,7 +110,7 @@ import PSkeleton from '@/components/ui/PSkeleton.vue'
 import MoviePoster from './MoviePoster.vue'
 import MovieSourceDetails from './MovieSourceDetails.vue'
 import {useAuthStore} from '@/stores/auth'
-import {movieRequest,workPath,personPath,targetPath,categoryText,genreText,movieCountryText,movieLanguageText,movieDisplayTitle,movieAlternateTitle,type Detail,type Person,type SeasonWithEpisodes,type Rating,type Watch,type Review,type LongReview,type MovieList,type Movie,type Metadata,type Revision} from '@/api/movies'
+import {movieRequest,workPath,personPath,targetPath,categoryText,movieCountryText,movieLanguageText,movieDisplayTitle,movieAlternateTitle,type Detail,type Person,type SeasonWithEpisodes,type Rating,type Watch,type Review,type LongReview,type MovieList,type Movie,type Metadata,type Revision} from '@/api/movies'
 const auth=useAuthStore(),route=useRoute(),router=useRouter()
 const canEdit=computed(()=>['owner','admin'].includes(auth.user?.role||''))
 const mode=computed(()=>route.path.split('/')[2])
@@ -114,9 +129,20 @@ const watchForm=reactive({status:'' as Watch['status']|'',watched_on:'',public:f
 const blogLink=ref(''),blogSpoiler=ref(false),showEdit=ref(false),metadata=reactive<Metadata>({title:'',original_title:'',description:'',release_date:'',source:''})
 let loadVersion=0,targetVersion=0
 function fail(e:unknown){error.value=e instanceof Error?e.message:'操作失败，请重试'}
-function close(){const from=typeof route.query.from==='string'?route.query.from:'';const target=/^\/movies(?:\/(?:film|tv|people|rankings|lists|me))?(?:\?[^#]*)?$/.test(from)?from:'/movies';void router.replace(target)}
+function close(){const target=safeMovieReturn(route.query.from)||'/movies';if(window.history.state?.back===target)router.back();else void router.replace(target)}
+const ratingBusy=ref(false),ratingError=ref('')
+const tagOpen=ref(false),tagDraft=ref<string[]>([])
+const posterOpen=ref(false),posterPreview=ref(''),posterAttribution=ref(''),posterRights=ref(false),posterError=ref(''),posterInput=ref<HTMLInputElement|null>(null)
+const posterCredit=computed(()=>revisions.value.find(r=>r.is_current)?.metadata.poster_credit||'')
+function openTags(){tagDraft.value=[...(detail.value?.genres||[])];error.value='';tagOpen.value=true}
+async function saveTags(){await action(async()=>{await movieRequest('/works/'+id.value+'/metadata','PUT',{...metadata,genres:tagDraft.value,source:'更新作品标签'});tagOpen.value=false;await load();message.value='标签已保存。'})}
+function openPoster(){posterPreview.value='';posterAttribution.value=posterCredit.value;posterRights.value=false;posterError.value='';posterOpen.value=true}
+async function choosePoster(e:Event){const input=e.target as HTMLInputElement;const f=input.files?.[0];if(!f)return;posterError.value='';try{posterPreview.value=await coverFromFile(f)}catch(err){posterError.value=err instanceof Error?err.message:'图片读取失败'}finally{input.value=''}}
+async function savePoster(){await action(async()=>{try{await movieRequest('/works/'+id.value+'/poster','POST',{image_data:posterPreview.value,credit:posterAttribution.value,rights_confirmed:posterRights.value,base_revision:metadata.base_revision});posterOpen.value=false;await load();message.value='封面已保存。'}catch(e){posterError.value=e instanceof Error?e.message:'封面保存失败'}})}
+async function removePoster(){await action(async()=>{await movieRequest('/works/'+id.value+'/metadata','PUT',{...metadata,poster_url:'',poster_credit:'',source:'移除封面'});posterOpen.value=false;await load();message.value='封面已移除。'})}
+
 async function load(){
- const v=++loadVersion;targetVersion++;loading.value=true;error.value='';message.value='';detail.value=null;person.value=null;list.value=null;selectedSeason.value='';showEdit.value=false;watchForm.status='';watchForm.public=false;watchForm.watched_on='';watchTags.value='';addListID.value='';myLists.value=[]
+ const v=++loadVersion;targetVersion++;loading.value=true;error.value='';message.value='';detail.value=null;tagOpen.value=false;posterOpen.value=false;person.value=null;list.value=null;selectedSeason.value='';showEdit.value=false;watchForm.status='';watchForm.public=false;watchForm.watched_on='';watchTags.value='';addListID.value='';myLists.value=[]
  try{
   if(mode.value==='work'){
    const d=await movieRequest<Detail>('/works/'+id.value);if(v!==loadVersion)return;detail.value=d
@@ -140,7 +166,7 @@ async function loadPersonal(v:number){
 async function loadHistory(){const v=loadVersion,r=await movieRequest<Revision[]>('/works/'+id.value+'/revisions');if(v===loadVersion){revisions.value=r;metadata.base_revision=r.find(r=>r.is_current)?.id}}
 async function loadTarget(){
  const v=++targetVersion,tid=targetID.value,tk=targetKind.value,wid=id.value
- rating.value=null;reviews.value=[];longReviews.value=[];season.value=null
+ rating.value=null;ratingError.value='';reviews.value=[];longReviews.value=[];season.value=null
  Object.assign(reviewForm,{body:'',spoiler:false,public:true})
  try{
   const [r,rv,lv,ss]=await Promise.all([movieRequest<Rating>(targetPath(tid,'rating',tk)),movieRequest<Review[]>(targetPath(tid,'reviews',tk)),movieRequest<LongReview[]>(targetPath(tid,'long-reviews',tk)),tk==='season'?movieRequest<SeasonWithEpisodes>('/works/'+wid+'/seasons/'+tid):Promise.resolve(null)])
@@ -151,7 +177,7 @@ async function loadTarget(){
 watch(()=>route.path,()=>{void load()},{immediate:true})
 watch(()=>auth.isAuthenticated,()=>{void load()})
 async function action(fn:()=>Promise<void>){if(busy.value)return;busy.value=true;error.value='';message.value='';try{await fn()}catch(e){fail(e)}finally{busy.value=false}}
-async function rate(score:number|null){await action(async()=>{const path=targetPath(targetID.value,'rating',targetKind.value);rating.value=await movieRequest<Rating>(path,score===null?'DELETE':'PUT',score===null?undefined:{score})})}
+async function rate(score:number|null){if(ratingBusy.value||!auth.isAuthenticated)return;const v=targetVersion;ratingBusy.value=true;ratingError.value='';try{const result=await movieRequest<Rating>(targetPath(targetID.value,'rating',targetKind.value),score===null?'DELETE':'PUT',score===null?undefined:{score});if(v===targetVersion)rating.value=result}catch(e){if(v===targetVersion)ratingError.value=e instanceof Error?e.message:'评分保存失败'}finally{ratingBusy.value=false}}
 function chooseWatch(status:Watch['status']){watchForm.status=status;if(status!=='watched')watchForm.watched_on=''}
 async function saveWatch(){await action(async()=>{await movieRequest('/me/watches/'+id.value,'PUT',{...watchForm,tags:watchTags.value.split(/[,，]/).map(s=>s.trim()).filter(Boolean)});message.value='观影记录已保存。'})}
 async function clearWatch(){await action(async()=>{await movieRequest('/me/watches/'+id.value,'DELETE');Object.assign(watchForm,{status:'',watched_on:'',public:false});watchTags.value='';message.value='已清除观影记录。'})}

@@ -68,18 +68,21 @@ describe('default chat model selection',()=>{
  })
 })
 
-describe('explicit Responses transport and structured provider errors',()=>{
- it('preserves the selected protocol while model discovery uses the base URL',()=>{
+describe('automatic provider transport and structured provider errors',()=>{
+ it('normalizes old explicit endpoints for automatic selection',()=>{
   const endpoint='https://provider.example.net/v1/responses'
-  expect(paperAIRequestBase(endpoint)).toBe(endpoint)
-  expect(paperAIRequestBase(endpoint+'/')).toBe(endpoint)
-  expect(paperAIRequestBase('provider.example.net/v1/responses')).toBe(endpoint)
+  expect(paperAIRequestBase(endpoint)).toBe("https://provider.example.net/v1")
+  expect(paperAIRequestBase(endpoint+'/')).toBe('https://provider.example.net/v1')
+  expect(paperAIRequestBase('provider.example.net/v1/responses')).toBe('https://provider.example.net/v1')
   expect(normalizePaperAIBase(endpoint)).toBe('https://provider.example.net/v1')
   expect(paperAIRequestBase('https://provider.example.net/v1/chat/completions')).toBe('https://provider.example.net/v1')
  })
  it('reports a safe provider HTTP status even across module boundaries',()=>{
   const message=paperAIErrorDiagnostic({code:'papers.ai_chat_unsupported',status:424,details:{upstream_status:400,message:'synthetic-test-key'}},'chat')
-  expect(message).toContain('Responses')
+  expect(message).toContain('自动适配')
+  expect(message).not.toContain('Responses')
+  expect(message).not.toContain('Chat Completions')
+  expect(paperAIErrorDiagnostic({code:'papers.ai_chat_unsupported',status:424,details:{upstream_status:400,provider_reason:'model_unavailable'}},'chat')).toContain('该模型不可用')
   expect(message).toContain('HTTP 400')
   expect(message).not.toContain('synthetic-test-key')
   expect(paperAIErrorDiagnostic(new TypeError('Failed to fetch'),'chat')).toContain('浏览器未收到')

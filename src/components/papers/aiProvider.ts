@@ -19,11 +19,9 @@ export function normalizePaperAIBase(raw:string){
  }
  return url.origin+parts.join('/')
 }
-export function paperAIResponsesEndpoint(raw:string){return /\/responses\/*$/.test(raw.trim())}
-export function paperAIRequestBase(raw:string){
- const base=normalizePaperAIBase(raw)
- return paperAIResponsesEndpoint(raw)&&base!==raw.trim()?base+'/responses':base
-}
+// Normalize legacy profiles and full endpoint URLs. The server chooses the
+// appropriate wire protocol automatically.
+export function paperAIRequestBase(raw:string){return normalizePaperAIBase(raw)}
 export function validPaperAIBase(raw:string,custom:boolean,approved:string[]){
  const value=normalizePaperAIBase(raw)
  if(!custom)return approved.includes(value)
@@ -61,9 +59,9 @@ export function validPaperAIKey(value:string){
 
 
 // Only display local, fixed diagnostic messages, not third-party error text.
-export function paperAIProviderDiagnostic(code:string,operation:'models'|'chat',status?:number,upstreamStatus?:number){
+export function paperAIProviderDiagnostic(code:string,operation:'models'|'chat',status?:number,upstreamStatus?:number,providerReason?:string){
  const messages:Record<string,string>={
-  'papers.ai_chat_unsupported':'模型服务拒绝了生成请求。请检查接口协议（Chat Completions / Responses）、模型 ID 及服务商参数兼容性。',
+  'papers.ai_chat_unsupported':'模型服务拒绝了生成请求。已尝试自动适配，请确认该模型确实可用，或查看服务商的模型权限与状态。',
   'papers.ai_invalid_response':'模型服务没有返回可用的聊天响应。',
   'papers.ai_incomplete_response':'模型未返回完整文本，可能不适合短响应测试；可更换模型或尝试实际任务。',
   'papers.ai_models_wrong_path':'API 地址返回网页而不是模型列表，未找到兼容的模型接口。',
@@ -84,8 +82,19 @@ export function paperAIProviderDiagnostic(code:string,operation:'models'|'chat',
   'papers.ai_disabled':'服务器未启用 AI 服务。',
   'papers.ai_invalid_input':'API 地址或密钥未通过服务器输入校验。',
  }
- const fallback=status===401?'AToMAN 登录会话失效，请重新登录。':status===404?'当前项目无法访问该接口，请检查项目权限或服务器版本。':status===424?'模型服务拒绝了请求，请在模型设置中检查接口协议并测试聊天。':status===502||status===503||status===504?'AToMAN 网关或模型服务暂时不可用。':'模型服务请求失败，请检查接口地址、密钥和网络。'
- return (messages[code]||fallback)+(typeof upstreamStatus==='number'&&Number.isInteger(upstreamStatus)&&upstreamStatus>=100&&upstreamStatus<=599?'（服务商 HTTP '+upstreamStatus+'）':'')+(operation==='models'?' 也可手动输入模型 ID。':' 原稿未修改。')
+ const fallback=status===401?'AToMAN 登录会话失效，请重新登录。':status===404?'当前项目无法访问该接口，请检查项目权限或服务器版本。':status===424?'模型服务拒绝了请求，请在模型设置中测试聊天。':status===502||status===503||status===504?'AToMAN 网关或模型服务暂时不可用。':'模型服务请求失败，请检查接口地址、密钥和网络。'
+ const reasons:Record<string,string>={
+  model_unavailable:'服务商报告该模型不可用或无可用渠道，请选择已开通的模型。',
+  quota:'服务商报告余额或额度不足。',
+  endpoint:'服务商拒绝了兼容接口，网站未找到可用方式。',
+  stream:'服务商拒绝了响应格式，自动适配未成功。',
+  input:'服务商不接受当前输入格式，自动适配未成功。',
+  instructions:'服务商不接受当前指令格式，自动适配未成功。',
+  token_limit:'服务商拒绝了输出长度参数，自动适配未成功。',
+  store:'服务商拒绝了请求的存储设置，自动适配未成功。',
+  parameter:'服务商拒绝了请求参数，自动适配未成功。',
+ }
+ return ((providerReason&&reasons[providerReason])||messages[code]||fallback)+(typeof upstreamStatus==='number'&&Number.isInteger(upstreamStatus)&&upstreamStatus>=100&&upstreamStatus<=599?'（服务商 HTTP '+upstreamStatus+'）':'')+(operation==='models'?' 也可手动输入模型 ID。':' 原稿未修改。')
 }
 
 
@@ -122,5 +131,5 @@ export function paperAIErrorDiagnostic(cause:unknown,operation:'models'|'chat'){
  const details=record.details&&typeof record.details==='object'?record.details as Record<string,unknown>:{}
  const upstream=typeof details.upstream_status==='number'?details.upstream_status:undefined
  if(!code&&cause instanceof TypeError)return operation==='chat'?'浏览器未收到 AToMAN 的有效响应，可能是网关或网络异常。请在模型设置中测试聊天。 原稿未修改。':'未收到模型列表响应，可尝试手动输入模型 ID。'
- return paperAIProviderDiagnostic(code,operation,status,upstream)
+ return paperAIProviderDiagnostic(code,operation,status,upstream,typeof details.provider_reason==='string'?details.provider_reason:undefined)
 }

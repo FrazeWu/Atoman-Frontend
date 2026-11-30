@@ -43,7 +43,6 @@
     <div class="paper-ai__settings-body">
      <PInput v-if="capability?.custom_base_urls" v-model.trim="baseURL" label="API 地址" aria-label="AI API 地址" maxlength="512" placeholder="输入服务商域名或完整 API 地址" spellcheck="false" autocomplete="off" :disabled="busy" :error="baseURL&&!baseValid?'请输入公开 HTTPS API 地址':''" />
      <PSelect v-else :model-value="normalizePaperAIBase(baseURL)" label="AI API 地址" size="sm" :options="capability!.base_urls.map(value=>({value,label:value}))" :disabled="busy" @update:model-value="baseURL=String($event)" />
-     <PSelect v-if="capability?.responses_api" :model-value="paperAIResponsesEndpoint(baseURL)?'responses':'chat'" label="API 接口协议" size="sm" :options="[{value:'chat',label:'Chat Completions'},{value:'responses',label:'Responses（Codex / 推理模型）'}]" :disabled="busy||modelsLoading||testingConnection||!baseValid" @update:model-value="selectWireProtocol" />
      <PInput v-model="key" label="API Key" type="password" autocomplete="off" spellcheck="false" aria-label="AI API Key" maxlength="2048" :disabled="busy" placeholder="粘贴你的 API Key" />
      <div v-if="capability?.model_discovery" class="paper-ai__connect-actions">
       <PButton type="button" size="sm" :variant="connectionVerified?'secondary':'primary'" :loading="modelsLoading" :disabled="!canDiscoverModels" @click="discoverModels">获取模型列表</PButton>
@@ -58,7 +57,7 @@
      <PButton v-if="connectionReady" type="button" size="sm" :disabled="busy||modelsLoading||testingConnection" @click="finishManualConnection">使用此模型</PButton>
      <div v-if="capability?.connection_test&&connectionReady" class="paper-ai__row">
       <PButton type="button" size="sm" variant="secondary" :loading="testingConnection" :disabled="!canTestConnection" @click="testConnection">测试聊天（可能计费）</PButton>
-      <small>{{chatTested?'聊天连接已验证':'仅发送固定测试文本，不发送论文。'}}</small>
+      <small>{{chatTested?'聊天连接已验证':'自动检测兼容接口，仅发送固定测试文本，不发送论文。'}}</small>
      </div>
      <p v-if="testMessage" class="paper-ai__connection-message" role="status">{{testMessage}}</p>
      <small class="paper-ai__connection-hint">{{connectionVerified?'模型已选定；建议先测试聊天。长期保留请在下方加密保存。':'填写地址、密钥及模型 ID，也可获取模型列表。'}} 模型列表请求不发送论文内容。</small>
@@ -231,7 +230,7 @@ import PInput from '@/components/ui/PInput.vue'
 import PSelect from '@/components/ui/PSelect.vue'
 import PTextarea from '@/components/ui/PTextarea.vue'
 import PCheckbox from '@/components/ui/PCheckbox.vue'
-import {normalizePaperAIBase,paperAIRequestBase,paperAIResponsesEndpoint,paperAIModelBaseCandidates,paperAIErrorDiagnostic,paperAIModelPattern,recommendedPaperAIModel,validPaperAIBase,validPaperAIKey,type PaperAIConnection} from './aiProvider'
+import {normalizePaperAIBase,paperAIRequestBase,paperAIModelBaseCandidates,paperAIErrorDiagnostic,paperAIModelPattern,recommendedPaperAIModel,validPaperAIBase,validPaperAIKey,type PaperAIConnection} from './aiProvider'
 import PaperAIActivityPanel from './PaperAIActivityPanel.vue'
 import PaperAIDiff from './PaperAIDiff.vue'
 import PaperFileIcon from './PaperFileIcon.vue'
@@ -359,15 +358,6 @@ const modelOptions=computed(()=>{
  const entries=modelList.value.filter(id=>!filter||id.toLowerCase().includes(filter)||id===model.value).map(value=>({value,label:value}))
  return [...entries,{value:'__manual__',label:'手动输入模型 ID…'}]
 })
-function selectWireProtocol(value:string|number){
- if(!capability.value?.responses_api||!baseValid.value||busy.value||modelsLoading.value||testingConnection.value)return
- if(value!=='chat'&&value!=='responses')return
- const next=normalizePaperAIBase(baseURL.value)+(value==='responses'?'/responses':'')
- if(next===baseURL.value)return
- applyingResolvedBase=true
- try{baseURL.value=next}finally{applyingResolvedBase=false}
- chatTested.value=false;testMessage.value='';rememberConnection();clearConsent()
-}
 function selectModel(value:string|number){
  if(value==='__manual__'){manualModel.value=true;return}
  manualModel.value=false;model.value=String(value)
@@ -390,7 +380,7 @@ function restoreConnection(value:PaperAIConnection|null|undefined,cap:PaperAICap
  if(!value||value.accountId!==props.accountId||value.projectId!==props.projectId||!validPaperAIBase(value.baseURL,cap.custom_base_urls===true,cap.base_urls)||!validPaperAIKey(value.key)||value.baseURL.includes(value.key)||value.models.length>512||value.models.some(id=>!paperAIModelPattern.test(id)||id.includes(value.key))||value.model&&(!paperAIModelPattern.test(value.model)||value.model.includes(value.key)))return false
  restoringConnection=true
  try{
-  baseURL.value=value.baseURL;key.value=value.key;model.value=value.model;modelList.value=[...value.models]
+  baseURL.value=paperAIRequestBase(value.baseURL);key.value=value.key;model.value=value.model;modelList.value=[...value.models]
   manualModel.value=!value.models.length||!!value.model&&!modelList.value.includes(value.model)
   connectionVerified.value=true;chatTested.value=value.chatTested===true
   modelsMessage.value='已恢复本项目的模型配置；聊天可用性以连接测试为准。'
@@ -405,7 +395,7 @@ watch(model,()=>{
  rememberConnection()
 },{flush:'sync'})
 const baseValid=computed(()=>!!capability.value&&validPaperAIBase(baseURL.value,capability.value.custom_base_urls===true,capability.value.base_urls))
-const connectionReady=computed(()=>baseValid.value&&(!paperAIResponsesEndpoint(baseURL.value)||capability.value?.responses_api===true)&&validPaperAIKey(key.value.trim())&&paperAIModelPattern.test(model.value)&&!baseURL.value.includes(key.value.trim())&&!model.value.includes(key.value.trim()))
+const connectionReady=computed(()=>baseValid.value&&validPaperAIKey(key.value.trim())&&paperAIModelPattern.test(model.value)&&!baseURL.value.includes(key.value.trim())&&!model.value.includes(key.value.trim()))
 const canTestConnection=computed(()=>!!capability.value?.enabled&&capability.value.connection_test===true&&connectionReady.value&&!busy.value&&!modelsLoading.value&&!testingConnection.value&&!repairActive.value&&!props.disabled)
 const canDiscoverModels=computed(()=>!!capability.value?.enabled&&capability.value.model_discovery===true&&baseValid.value&&validPaperAIKey(key.value.trim())&&!busy.value&&!modelsLoading.value&&!testingConnection.value&&!repairActive.value&&!props.disabled)
 const taskOptions=computed(()=>[{value:'revise',label:'修改源码（可审阅后接受）'},{value:'explain',label:'解释、分析或排查'},...(projectModeAvailable.value?[{value:'project',label:'Agent · 跨文件修改'}]:[])])
@@ -627,7 +617,7 @@ async function discoverModels(){
   if(!Array.isArray(result.models)||result.models.length>512||result.models.some(id=>typeof id!=='string'||!paperAIModelPattern.test(id)||id.includes(secret)))throw Error('Invalid model list')
   const resolved=result.resolved_base_url??endpoint
   if(typeof resolved!=='string'||resolved.includes(secret)||!capability.value||!paperAIModelBaseCandidates(entered,capability.value.custom_base_urls===true,capability.value.base_urls).includes(resolved))throw Error('Invalid resolved API address')
-  const resolvedEndpoint=resolved+(paperAIResponsesEndpoint(entered)?'/responses':'')
+  const resolvedEndpoint=resolved
   const corrected=resolvedEndpoint!==entered
   if(corrected){
    // A validated same-origin correction is not a user-initiated provider
@@ -640,7 +630,7 @@ async function discoverModels(){
   manualModel.value=!modelList.value.length
   connectionVerified.value=true;rememberConnection()
   const summary=modelList.value.length?'已获取 '+modelList.value.length+' 个模型'+(result.truncated?'（列表已截断）':'')+'，请选择或手动输入。':'服务未返回可用模型，请手动输入模型 ID。'
-  modelsMessage.value=(corrected?'已自动修正 API 地址：'+resolved+'。':'')+summary+(model.value?' 已选择推荐模型，可以更换；聊天可用性以实际调用为准。':'')
+  modelsMessage.value=(corrected?'已自动修正 API 地址：'+resolved+'。':'')+summary+(model.value?' 已选择推荐模型，可以更换；网站自动适配模型接口，聊天可用性以实际调用为准。':'')
   // The new connection flow advances automatically when a model is selected.
   // Keep the form open if a model still needs to be chosen.
   if(!props.externalSettings&&model.value&&(!advanced.value||capability.value?.connection_test))void advanceToTask(initial)
@@ -659,7 +649,7 @@ async function advanceToTask(initial:string){
 async function testConnection(){
  if(!canTestConnection.value||disposed)return
  const n=++modelsSerial,initial=scope(),entered=baseURL.value,endpoint=paperAIRequestBase(entered),secret=key.value.trim(),chosen=model.value,abort=new AbortController()
- modelsController=abort;testingConnection.value=true;chatTested.value=false;rememberConnection();testMessage.value='正在测试所选聊天模型…'
+ modelsController=abort;testingConnection.value=true;chatTested.value=false;rememberConnection();testMessage.value='正在自动检测模型兼容性…'
  const alive=()=>!disposed&&n===modelsSerial&&scope()===initial&&baseURL.value===entered&&key.value.trim()===secret&&model.value===chosen
  try{
   const result=await testPaperAIConnection(props.projectId,{base_url:endpoint,model:chosen,api_key:secret,consent:true},abort.signal)

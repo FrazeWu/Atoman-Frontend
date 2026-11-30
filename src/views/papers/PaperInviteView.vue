@@ -4,7 +4,7 @@
   <section class="papers-invite__card">
    <template v-if="acceptedProject && auth.isAuthenticated && acceptedOwner===auth.user?.uuid">
     <h2>邀请已接受</h2><p>已加入共享论文。如果没有自动打开项目，请点击下方链接。</p>
-    <RouterLink :to="'/papers/'+encodeURIComponent(acceptedProject)">打开共享论文</RouterLink>
+    <a :href="'/papers/'+encodeURIComponent(acceptedProject)">打开共享论文</a>
    </template>
    <p v-else-if="!token">邀请链接缺失或无效，请向论文拥有者获取新的链接。</p>
    <template v-else-if="!auth.isAuthenticated">

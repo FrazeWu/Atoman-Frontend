@@ -12,6 +12,7 @@ export interface PaperAICapability {
  connection_test?:boolean
  responses_api?:boolean
  automatic_protocol?:boolean
+ reasoning_effort?:boolean
  max_source_bytes:number
  max_context_bytes:number
  max_extra_files:number
@@ -27,6 +28,7 @@ export interface PaperAIRequest {
  base_url:string
  model:string
  api_key:string
+ reasoning_effort?:'low'|'medium'|'high'|'xhigh'
  file_id:string
  base_revision:number
  source:string

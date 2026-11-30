@@ -499,6 +499,27 @@ describe('chat-first composer and multi-turn context',()=>{
    expect(requestPaperAISuggestion).not.toHaveBeenCalled()
   }finally{w.unmount()}
  })
+ it('preserves the temporary-only choice and supports an explicit retry after a failed message',async()=>{
+  const w=mount(PaperAITools,{props:{projectId:'project',accountId:'owner',file,source:file.content,files:[file,extra],disabled:false,externalSettings:true,savedConnection:{...connection,rememberOnDevice:false},captureSelection:()=>null,applyEdit:vi.fn(()=>true)}})
+  try{
+   await flushPromises()
+   expect(w.findAll('button').some(b=>b.text()==='仅本次使用')).toBe(true)
+   const input=w.get('[aria-label="AI 修改指令"]')
+   vi.mocked(requestPaperAISuggestion).mockRejectedValueOnce({code:'papers.ai_provider_server',status:424,details:{upstream_status:503}})
+   await input.setValue('解释当前论文')
+   await w.findAll('button').find(b=>b.text()==='发送')!.trigger('click')
+   await flushPromises()
+   expect((input.element as HTMLTextAreaElement).value).toBe('')
+   expect(w.get('[aria-label="发送失败"]').text()).toContain('解释当前论文')
+   vi.mocked(requestPaperAISuggestion).mockResolvedValue({text:'Retry answer',model:'test-model'})
+   await w.findAll('button').find(b=>b.text()==='重试')!.trigger('click')
+   await flushPromises()
+   expect(w.get('[role="log"]').text()).toContain('Retry answer')
+   expect(w.find('[aria-label="发送失败"]').exists()).toBe(false)
+   expect(w.emitted('connection')?.at(-1)?.[0]).toMatchObject({rememberOnDevice:false})
+   expect(requestPaperAISuggestion).toHaveBeenCalledTimes(2)
+  }finally{w.unmount()}
+ })
  it('shows the submitted message while waiting, renders answers in the transcript, and sends bounded history',async()=>{
   const w=create()
   try{

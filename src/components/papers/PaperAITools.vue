@@ -41,6 +41,16 @@
    <details v-show="advanced||!externalSettings||!!modelSettingsHost" ref="settingsPanel" class="paper-ai__settings" :open="settingsOpen" @toggle="settingsOpen=($event.target as HTMLDetailsElement).open">
     <summary><span>连接 AI 模型</span><small :title="connectionSummary">{{connectionSummary}}</small></summary>
     <div class="paper-ai__settings-body">
+     <section class="paper-ai__provider-manager" aria-label="服务与密钥管理">
+      <div class="paper-ai__provider-heading"><strong>服务与密钥管理</strong><PButton size="sm" type="button" variant="ghost" :disabled="profileLocked" @click="newServiceProfile">新增配置</PButton></div>
+      <PSelect v-if="deviceProfiles.profiles.length" :model-value="selectedProfileId||'__new__'" :options="serviceOptions" label="已保存的服务" size="sm" :disabled="profileLocked" @update:model-value="chooseServiceProfile" />
+      <PInput v-model.trim="profileName" label="配置名称" aria-label="API 配置名称" maxlength="80" placeholder="例如：我的科研模型" :disabled="profileLocked" />
+      <div v-if="selectedProfileId" class="paper-ai__row">
+       <PButton size="sm" variant="ghost" type="button" :disabled="profileLocked" @click="deleteConfirm=!deleteConfirm">{{deleteConfirm?'取消删除':'删除此配置'}}</PButton>
+       <PButton v-if="deleteConfirm" size="sm" variant="secondary" type="button" :disabled="profileLocked" @click="deleteServiceProfile">确认删除</PButton>
+      </div>
+      <small v-if="profileMessage" role="status">{{profileMessage}}</small>
+     </section>
      <PInput v-if="capability?.custom_base_urls" v-model.trim="baseURL" label="API 地址" aria-label="AI API 地址" maxlength="512" placeholder="输入服务商域名或完整 API 地址" spellcheck="false" autocomplete="off" :disabled="busy" :error="baseURL&&!baseValid?'请输入公开 HTTPS API 地址':''" />
      <PSelect v-else :model-value="normalizePaperAIBase(baseURL)" label="AI API 地址" size="sm" :options="capability!.base_urls.map(value=>({value,label:value}))" :disabled="busy" @update:model-value="baseURL=String($event)" />
      <PInput v-model="key" label="API Key" type="password" autocomplete="off" spellcheck="false" aria-label="AI API Key" maxlength="2048" :disabled="busy" placeholder="粘贴你的 API Key" />
@@ -54,22 +64,23 @@
      <PSelect v-if="modelList.length" v-show="!manualModel" :model-value="model" :options="modelOptions" label="可用模型" placeholder="请选择模型" size="sm" :disabled="busy||modelsLoading||testingConnection" @update:model-value="selectModel" />
      <PInput v-show="manualModel||!modelList.length||!capability?.model_discovery" v-model.trim="model" label="模型 ID" aria-label="AI 模型" maxlength="128" placeholder="输入服务商提供的模型 ID" :disabled="busy||modelsLoading||testingConnection" />
      <PButton v-if="manualModel&&modelList.length" type="button" size="sm" variant="ghost" :disabled="busy||modelsLoading" @click="manualModel=false">从模型列表选择</PButton>
-     <PButton v-if="connectionReady" type="button" size="sm" :disabled="busy||modelsLoading||testingConnection" @click="finishManualConnection">使用此模型</PButton>
+     <PCheckbox v-model="rememberOnDevice" :disabled="profileLocked">使用时保存在此浏览器（无需重复输入密钥）</PCheckbox>
+     <PButton v-if="connectionReady" type="button" size="sm" :disabled="busy||modelsLoading||testingConnection||profileSaving" @click="finishManualConnection">{{rememberOnDevice?'保存并使用':'仅本次使用'}}</PButton>
+     <small v-if="rememberOnDevice">配置按登录账户分开，在本机浏览器加密保存；清除网站数据会丢失，不跨设备同步。</small>
      <div v-if="capability?.connection_test&&connectionReady" class="paper-ai__row">
       <PButton type="button" size="sm" variant="secondary" :loading="testingConnection" :disabled="!canTestConnection" @click="testConnection">测试聊天（可能计费）</PButton>
       <small>{{chatTested?'聊天连接已验证':'自动检测兼容接口，仅发送固定测试文本，不发送论文。'}}</small>
      </div>
      <p v-if="testMessage" class="paper-ai__connection-message" role="status">{{testMessage}}</p>
-     <small class="paper-ai__connection-hint">{{connectionVerified?'模型已选定；建议先测试聊天。长期保留请在下方加密保存。':'填写地址、密钥及模型 ID，也可获取模型列表。'}} 模型列表请求不发送论文内容。</small>
-     <PaperAIVault :advanced="advanced" :account-id="accountId" :project-id="projectId" :file-id="file.id" :revision="file.revision" v-bind="{baseURL}" :model="model" :api-key="key" :task="task" :instruction="instruction" :history="history" :disabled="busy||commitBusy||repairActive||disabled" @profile="restoreProfile" @restore="restoreCheckpoint" @lock="lockVault" />
+     <small class="paper-ai__connection-hint">{{connectionVerified?'模型已选定，建议先测试聊天。':'填写地址、密钥及模型 ID，也可获取模型列表。'}} 模型列表请求不发送论文内容。</small>
+     <PaperAIVault :advanced="true" :account-id="accountId" :project-id="projectId" :file-id="file.id" :revision="file.revision" v-bind="{baseURL}" :model="model" :api-key="key" :task="task" :instruction="instruction" :history="history" :disabled="busy||commitBusy||repairActive||disabled" @profile="restoreProfile" @restore="restoreCheckpoint" @lock="lockVault" />
     </div>
    </details>
    </Teleport>
-   <div v-if="externalSettings&&!advanced" class="paper-ai__model-status">
-    <template v-if="connectionVerified&&connectionReady"><small :title="model">{{model}}</small><PButton size="sm" variant="ghost" type="button" aria-label="模型设置" :disabled="busy||repairActive||pendingEdit" @click="jumpAISection('settings')"><Settings2 :size="15"/></PButton></template>
-    <template v-else><PButton size="sm" type="button" :disabled="busy||repairActive" @click="jumpAISection('settings')">连接 AI 模型</PButton><small>选择模型，或使用此前保存的 API 配置。</small></template>
+   <div v-if="externalSettings&&!advanced&&!(connectionVerified&&connectionReady)" class="paper-ai__model-status">
+    <PButton size="sm" type="button" :disabled="busy||repairActive" @click="jumpAISection('settings')">连接 AI 模型</PButton><small>选择模型，或使用此前保存的 API 配置。</small>
    </div>
-   <section v-if="repairAvailable||repair" v-show="advanced||repairActive||!!repair||!!diagnostics" class="paper-ai__context paper-ai__repair" aria-label="Agent 编译修复">
+   <section v-if="repairAvailable||repair" v-show="advanced||repairActive||!!repair" class="paper-ai__context paper-ai__repair" aria-label="Agent 编译修复">
     <strong>编译修复</strong>
     <p v-show="advanced">复用当前编译器，最多三轮。每轮检查已保存版本的错误，审阅并应用修复后自动重新编译。模型请求仍需逐轮确认发送范围。</p>
     <p v-if="repair" role="status">{{repair.message}} · 已应用 {{repair.rounds}} / {{MAX_REPAIR_ROUNDS}} 轮 · {{repair.compiler}}</p>
@@ -79,24 +90,30 @@
      <PButton v-else type="button" size="sm" variant="secondary" :disabled="commitBusy" @click="endRepair('已停止修复。已提交的编译仍可在 PDF 面板查看或取消。')">停止修复</PButton>
     </div>
    </section>
-   <div ref="chatViewport" class="paper-ai__chat-viewport" :class="{'paper-ai__chat-viewport--advanced':advanced}">
+   <div ref="chatViewport" @scroll="onChatScroll" class="paper-ai__chat-viewport" :class="{'paper-ai__chat-viewport--advanced':advanced}">
    <div v-show="!advanced" class="paper-ai__chat-log" aria-label="论文对话" role="log" aria-live="polite">
-    <div v-if="!displayHistory.length&&!suggestion&&!activeChatPrompt" class="paper-ai__welcome">
+    <div v-if="!displayHistory.length&&!suggestion&&!activeChatPrompt&&!chatFailure" class="paper-ai__welcome">
      <Sparkles :size="25" aria-hidden="true"/><strong>和你的论文对话</strong>
      <p>可以询问研究内容、润色文字、检查公式，或直接告诉我如何修改。先选中文字可限定范围。</p>
      <small v-if="!connectionReady">连接模型后即可发送消息。</small>
     </div>
     <div v-for="(turn,index) in chatHistory" :key="index" class="paper-ai__chat-turn">
      <div class="paper-ai__chat-user">{{turn.instruction}}</div>
-     <div class="paper-ai__chat-reply"><small><Sparkles :size="13" aria-hidden="true"/> AI 助手{{turn.task==='explain'?'':' · 历史修改建议'}}</small><pre v-if="turn.task==='revise'" class="paper-ai__chat-source">{{chatReply(turn)}}</pre><PaperAIChatMessage v-else :text="chatReply(turn)"/></div>
+     <div class="paper-ai__chat-reply"><small><Sparkles :size="13" aria-hidden="true"/> AI 助手{{turn.task==='explain'?'':' · 历史修改建议'}}</small><pre v-if="turn.task==='revise'" class="paper-ai__chat-source">{{chatReply(turn)}}</pre><PaperAIChatMessage v-else :text="chatReply(turn)"/>
+      <div class="paper-ai__message-actions"><PButton size="sm" variant="ghost" type="button" :aria-label="'复制第 '+(index+1)+' 条回复'" @click="copyReply(chatReply(turn))"><Copy :size="13"/></PButton><PButton size="sm" variant="ghost" type="button" :disabled="busy||pendingEdit" aria-label="重新使用此问题" @click="reusePrompt(turn.instruction)"><RotateCcw :size="13"/></PButton></div>
+     </div>
     </div>
     <div v-if="suggestion&&latestTurn" class="paper-ai__chat-turn">
      <div class="paper-ai__chat-user">{{latestTurn.instruction}}</div>
-     <div v-if="suggestion.task==='explain'" class="paper-ai__chat-reply"><small><Sparkles :size="13" aria-hidden="true"/> AI 助手</small><PaperAIChatMessage :text="latestTurn.reply"/></div>
+     <div v-if="suggestion.task==='explain'" class="paper-ai__chat-reply"><small><Sparkles :size="13" aria-hidden="true"/> {{suggestion.response.model||'AI 助手'}}</small><PaperAIChatMessage :text="latestTurn.reply"/><div class="paper-ai__message-actions"><PButton size="sm" variant="ghost" type="button" aria-label="复制回复" @click="copyReply(latestTurn.reply)"><Copy :size="13"/></PButton><PButton size="sm" variant="ghost" type="button" :disabled="busy" aria-label="重新使用此问题" @click="reusePrompt(latestTurn.instruction)"><RotateCcw :size="13"/></PButton></div></div>
     </div>
     <div v-if="activeChatPrompt" class="paper-ai__chat-turn" aria-label="当前对话请求">
      <div class="paper-ai__chat-user">{{activeChatPrompt}}</div>
-     <div class="paper-ai__chat-reply"><small><Sparkles :size="13" aria-hidden="true"/> AI 助手</small><p class="paper-ai__thinking" role="status">正在思考…</p></div>
+     <div class="paper-ai__chat-reply"><small><Sparkles :size="13" aria-hidden="true"/> AI 助手</small><p class="paper-ai__thinking" role="status">正在思考… <template v-if="elapsedSeconds>0">{{elapsedSeconds}} 秒</template></p></div>
+    </div>
+    <div v-if="chatFailure&&!activeChatPrompt" class="paper-ai__chat-turn" aria-label="发送失败">
+     <div class="paper-ai__chat-user">{{chatFailure.prompt}}</div>
+     <div class="paper-ai__chat-reply paper-ai__chat-error"><small>请求未完成</small><p>{{chatFailure.message}}</p><div class="paper-ai__message-actions"><PButton size="sm" variant="secondary" type="button" :disabled="busy||!connectionReady" @click="retryChat"><RotateCcw :size="13"/> 重试</PButton><PButton size="sm" variant="ghost" type="button" @click="chatFailure=null">关闭</PButton></div></div>
     </div>
    </div>
    <section v-if="suggestion&&(advanced||suggestion.task!=='explain')" ref="resultPanel" class="paper-ai__result" aria-label="审阅 AI 建议">
@@ -133,6 +150,7 @@
     </div>
    </section>
    </div>
+   <PButton v-if="!advanced&&!chatAtBottom" class="paper-ai__latest-button" size="sm" variant="secondary" type="button" @click="scrollChat(true)">查看最新消息 <ArrowDown :size="12"/></PButton>
    <section ref="taskPanel" class="paper-ai__composer" aria-label="任务指令">
     <div v-show="advanced" class="paper-ai__advanced-task">
     <strong class="paper-ai__section-title">任务与指令</strong>
@@ -146,7 +164,7 @@
     <PButton size="sm" variant="secondary" v-if="diagnostics" type="button" :disabled="busy||repairActive" @click="diagnosticPreset">分析编译错误</PButton>
    </div>
     </div>
-   <PTextarea v-model="instruction" :label="advanced?'给 AI 的指令':''" aria-label="AI 修改指令" :rows="3" maxlength="4000" :disabled="busy||contextBusy||(!advanced&&!!pendingEdit)" :placeholder="advanced?'描述需要完成的任务…':idlePrompt?.text||'给 AI 发消息…'" @keydown="chatKeydown" @focus="refreshPromptSelection" />
+   <PTextarea v-model="instruction" :label="advanced?'给 AI 的指令':''" aria-label="AI 修改指令" :rows="advanced?3:2" maxlength="4000" :disabled="busy||contextBusy||(!advanced&&!!pendingEdit)" :placeholder="advanced?'描述需要完成的任务…':idlePrompt?.text||'给 AI 发消息…'" @keydown="chatKeydown" @focus="refreshPromptSelection" />
    <template v-if="!advanced">
     <div v-if="preparedChat" class="paper-ai__send-preview" aria-label="本次发送范围">
      <strong>发送范围 · {{preparedChat.task==='project'?'跨文件修改':'相关上下文'}}</strong>
@@ -156,14 +174,20 @@
      <PButton size="sm" variant="ghost" type="button" @click="clearPreparedChat">取消</PButton>
     </div>
     <div v-else class="paper-ai__chat-send">
+     <div v-if="connectionReady" class="paper-ai__composer-controls">
+      <PSelect :model-value="model" :options="composerModelOptions" placeholder="对话模型" class="paper-ai__model-select" size="sm" :disabled="profileLocked||!!pendingEdit" @update:model-value="changeComposerModel(String($event))" />
+      <PSelect v-if="capability?.reasoning_effort" :model-value="reasoningEffort" :options="effortOptions" placeholder="推理强度" class="paper-ai__effort-select" size="sm" :disabled="profileLocked||!!pendingEdit||!supportsEffort" @update:model-value="changeEffort(String($event))" />
+      <PButton size="sm" variant="ghost" type="button" aria-label="模型设置" :disabled="profileLocked||!!pendingEdit" @click="jumpAISection('settings')"><Settings2 :size="15"/></PButton>
+     </div>
      <small v-if="polishRange">选区润色 · {{file.path}}<PButton size="sm" variant="ghost" type="button" class="paper-ai__clear-selection" @click="polishRange=null">取消选区</PButton></small>
      <PButton v-if="idlePrompt" size="sm" variant="ghost" type="button" class="paper-ai__accept-prompt" aria-label="接受提示词建议" :title="idlePrompt.detected?'检测到可能的问题；按 Tab 填入提示词，不会自动发送。':'按 Tab 填入建议，不会自动发送。'" @click="acceptIdlePrompt"><span>{{idlePrompt.detected?'可能存在问题':'建议'}}</span><kbd>Tab</kbd></PButton>
-     <small>{{connectionReady?(polishRange?'已锁定选区':'选区或当前文件')+' · '+(historyAvailable&&history.length?'附最近 '+history.length+' 轮对话 · ':'')+providerHost+'，可能计费。':'首次使用请先连接模型。'}}</small>
-     <PButton size="sm" type="button" class="paper-ai__send-button" :aria-label="contextBusy?'读取相关文件':busy?'正在处理':'发送'" :disabled="!canSendChat" @click="sendChat"><ArrowUp :size="18" aria-hidden="true"/><span class="paper-ai__sr">发送</span></PButton>
-     <PButton v-if="busy&&!commitBusy" size="sm" variant="ghost" type="button" @click="cancel">停止等待</PButton>
+     <small :title="connectionReady?'本次将发送选区或当前文件、最近对话至 '+providerHost+'，可能计费。':'首次使用请先连接模型。'">{{connectionReady?(polishRange?'发送选区':'发送选区或当前文件')+' · '+providerHost+' · 可能计费':'请先连接模型'}}</small>
+     <PButton v-if="repairAvailable&&diagnostics&&!repairActive&&!repair" size="sm" variant="ghost" type="button" :disabled="!canStartRepair||!connectionReady" @click="startRepair">修复编译</PButton>
+     <PButton v-if="busy&&!commitBusy" size="sm" type="button" class="paper-ai__send-button" aria-label="停止等待" @click="cancel"><Square :size="13" fill="currentColor"/></PButton>
+     <PButton v-else size="sm" type="button" class="paper-ai__send-button" :aria-label="contextBusy?'读取相关文件':'发送'" :disabled="!canSendChat" @click="sendChat"><ArrowUp :size="18" aria-hidden="true"/><span class="paper-ai__sr">发送</span></PButton>
     </div>
     <small v-if="pendingEdit">先保留或丢弃当前修改，再继续对话。</small>
-    <p v-if="message&&!busy" role="status">{{message}}</p>
+    <p v-if="message&&!busy&&!chatFailure&&message!=='分析已完成。'" role="status">{{message}}</p>
     <p v-else-if="busy&&!activeChatPrompt" role="status">AI 正在处理请求…</p>
    </template>
    </section>
@@ -222,7 +246,8 @@
 
 <script setup lang="ts">
 import {computed,nextTick,onBeforeUnmount,onMounted,ref,shallowRef,watch} from 'vue'
-import {Settings2,MessageSquare,FileDiff,History,ArrowUp,Sparkles} from 'lucide-vue-next'
+import {Settings2,MessageSquare,FileDiff,History,ArrowUp,ArrowDown,Square,Sparkles,Copy,RotateCcw} from 'lucide-vue-next'
+import {emptyDeviceProfiles,loadDeviceProfiles,updateDeviceProfiles,supportsPaperAIReasoning,validPaperAIReasoning,type PaperAIReasoningEffort,type PaperAIServiceProfiles,type PaperAIServiceProfile} from './aiDeviceProfiles'
 import PaperAIChatMessage from './PaperAIChatMessage.vue'
 import {paperIdlePrompt} from './aiPromptSuggestions'
 import PButton from '@/components/ui/PButton.vue'
@@ -327,6 +352,7 @@ function startRepair(){
 
 const capability=ref<PaperAICapability|null>(null),loading=ref(false),message=ref('')
 const baseURL=ref(''),model=ref('gpt-4.1-mini'),key=ref(''),instruction=ref(''),task=ref<PaperAITask>('revise'),consent=ref(false)
+const reasoningEffort=ref<PaperAIReasoningEffort>('')
 const polishRange=shallowRef<Captured|null>(null)
 const target=shallowRef<Captured|null>(null),extras=shallowRef<PaperFile[]>([])
 const suggestion=shallowRef<Suggestion|null>(null)
@@ -349,6 +375,95 @@ const projectReady=computed(()=>projectModeAvailable.value&&!!target.value&&targ
 const busy=ref(false),contextBusy=ref(false)
 const recommended=shallowRef<ContextCandidate[]>([]),recommendMessage=ref('')
 const modelList=ref<string[]>([]),modelsLoading=ref(false),modelsMessage=ref('')
+const deviceProfiles=shallowRef<PaperAIServiceProfiles>(emptyDeviceProfiles()),selectedProfileId=ref(''),profileName=ref(''),rememberOnDevice=ref(true),profileMessage=ref(''),profileSaving=ref(false),deleteConfirm=ref(false)
+const profileLocked=computed(()=>busy.value||contextBusy.value||modelsLoading.value||testingConnection.value||repairActive.value||profileSaving.value||props.disabled)
+const serviceOptions=computed(()=>[...deviceProfiles.value.profiles.map(p=>({value:p.id,label:p.name+' · '+new URL(p.baseURL).host})),{value:'__new__',label:'新配置'}])
+const composerModels=computed(()=>[...new Set([model.value,...modelList.value].filter(Boolean))])
+const composerModelOptions=computed(()=>[...composerModels.value.map(value=>({value,label:value})),{value:'__manage__',label:'管理模型…'}])
+const effortOptions=[{value:'',label:'默认强度'},{value:'low',label:'低'},{value:'medium',label:'中'},{value:'high',label:'高'},{value:'xhigh',label:'极高'}]
+
+const supportsEffort=computed(()=>supportsPaperAIReasoning(model.value))
+function deviceAvailable(){return !!globalThis.indexedDB&&!!globalThis.crypto?.subtle}
+function profileSnapshot():PaperAIServiceProfile{
+ return {id:selectedProfileId.value||crypto.randomUUID(),name:profileName.value.trim()||new URL(paperAIRequestBase(baseURL.value)).host,baseURL:paperAIRequestBase(baseURL.value),key:key.value.trim(),model:model.value,models:[...modelList.value],effort:reasoningEffort.value}
+}
+async function persistDeviceProfile(){
+ if(!rememberOnDevice.value||!connectionReady.value||profileSaving.value)return false
+ if(!deviceAvailable()){profileMessage.value='当前浏览器无法安全保存配置，本次仅临时使用。';return false}
+ const initial=scope(),owner=props.accountId,snapshot=profileSnapshot()
+ profileSaving.value=true
+ const valid=()=>!disposed&&scope()===initial&&props.accountId===owner&&paperAIRequestBase(baseURL.value)===snapshot.baseURL&&key.value.trim()===snapshot.key&&model.value===snapshot.model&&reasoningEffort.value===snapshot.effort
+ try{
+  const saved=await updateDeviceProfiles(owner,current=>{
+   const match=current.profiles.find(p=>p.id===snapshot.id)||current.profiles.find(p=>p.baseURL===snapshot.baseURL&&p.key===snapshot.key)
+   const item={...snapshot,id:match?.id||snapshot.id}
+   return {profiles:[...current.profiles.filter(p=>p.id!==item.id),item],activeId:item.id}
+  },valid)
+  if(!valid())return false
+  deviceProfiles.value=saved;selectedProfileId.value=saved.activeId;profileName.value=snapshot.name;profileMessage.value='配置已保存，重新打开可直接使用。';rememberConnection()
+  return true
+ }catch{if(!disposed&&scope()===initial)profileMessage.value='配置未能保存，请检查浏览器网站存储权限或删除不再使用的配置。';return false}
+ finally{if(!disposed&&scope()===initial)profileSaving.value=false}
+}
+function newServiceProfile(){
+ if(profileLocked.value||pendingEdit.value)return
+ selectedProfileId.value='';profileName.value='';deleteConfirm.value=false;profileMessage.value=''
+ clearConnection();baseURL.value=capability.value?.base_urls[0]||'';rememberOnDevice.value=true
+}
+function activateDeviceProfile(p:PaperAIServiceProfile,cap:PaperAICapability){
+ if(!restoreConnection({accountId:props.accountId,projectId:props.projectId,baseURL:p.baseURL,key:p.key,model:p.model,models:p.models,profileId:p.id,effort:p.effort},cap))return false
+ selectedProfileId.value=p.id;profileName.value=p.name;rememberOnDevice.value=true;deleteConfirm.value=false;profileMessage.value='已载入本机保存的配置。'
+ rememberConnection();return true
+}
+async function chooseServiceProfile(id:string|number){
+ if(profileLocked.value||pendingEdit.value||!capability.value)return
+ if(id==='__new__'){newServiceProfile();return}
+ const p=deviceProfiles.value.profiles.find(item=>item.id===id)
+ if(!p||!activateDeviceProfile(p,capability.value))return
+ const initial=scope(),owner=props.accountId
+ profileSaving.value=true
+ try{
+  const saved=await updateDeviceProfiles(owner,data=>({profiles:data.profiles,activeId:p.id}),()=>!disposed&&scope()===initial&&selectedProfileId.value===p.id)
+  if(!disposed&&scope()===initial)deviceProfiles.value=saved
+ }catch{if(!disposed&&scope()===initial)profileMessage.value='已载入配置，但未能保存当前选择。'}
+ finally{if(!disposed&&scope()===initial)profileSaving.value=false}
+}
+async function deleteServiceProfile(){
+ if(profileLocked.value||!deleteConfirm.value||!selectedProfileId.value||pendingEdit.value)return
+ const id=selectedProfileId.value,initial=scope(),owner=props.accountId
+ profileSaving.value=true
+ try{
+  const saved=await updateDeviceProfiles(owner,data=>{
+   const profiles=data.profiles.filter(p=>p.id!==id)
+   return {profiles,activeId:data.activeId===id?'':data.activeId}
+  },()=>!disposed&&scope()===initial&&selectedProfileId.value===id)
+  if(disposed||scope()!==initial)return
+  deviceProfiles.value=saved;selectedProfileId.value='';profileName.value='';deleteConfirm.value=false
+  clearConnection();profileMessage.value='已从此浏览器删除配置。'
+ }catch{if(!disposed&&scope()===initial)profileMessage.value='未能删除配置，请重试。'}
+ finally{if(!disposed&&scope()===initial)profileSaving.value=false}
+}
+function ensureUsedProfileSaved(){
+ if(!rememberOnDevice.value||!deviceAvailable()||profileSaving.value||!connectionReady.value)return
+ const prior=deviceProfiles.value.profiles.find(p=>p.id===selectedProfileId.value)
+ if(!prior||prior.baseURL!==paperAIRequestBase(baseURL.value)||prior.key!==key.value.trim()||prior.model!==model.value||prior.effort!==reasoningEffort.value||prior.models.join('\n')!==modelList.value.join('\n'))void persistDeviceProfile()
+}
+function saveComposerSelection(){
+ rememberConnection()
+ const prior=deviceProfiles.value.profiles.find(p=>p.id===selectedProfileId.value)
+ if(prior&&prior.baseURL===paperAIRequestBase(baseURL.value)&&prior.key===key.value.trim()&&rememberOnDevice.value)void persistDeviceProfile()
+}
+function changeComposerModel(value:string){
+ if(profileLocked.value||pendingEdit.value)return
+ if(value==='__manage__'){jumpAISection('settings');return}
+ if(!composerModels.value.includes(value))return
+ model.value=value;manualModel.value=!modelList.value.includes(value);saveComposerSelection()
+}
+function changeEffort(value:string){
+ if(profileLocked.value||pendingEdit.value||!supportsEffort.value||!validPaperAIReasoning(value))return
+ reasoningEffort.value=value;saveComposerSelection()
+}
+
 let modelsSerial=0,modelsController:AbortController|null=null
 let applyingResolvedBase=false,restoringConnection=false,resettingConfig=false
 const connectionVerified=ref(false),chatTested=ref(false),testingConnection=ref(false),testMessage=ref(''),manualModel=ref(false),modelFilter=ref('')
@@ -369,7 +484,7 @@ function forgetConnection(){
 }
 function rememberConnection(){
  if(!connectionVerified.value||disposed||resettingConfig||restoringConnection||!baseValid.value||!validPaperAIKey(key.value.trim())||baseURL.value.includes(key.value.trim())||model.value.includes(key.value.trim())||(model.value&&!paperAIModelPattern.test(model.value)))return
- emit('connection',{accountId:props.accountId,projectId:props.projectId,baseURL:paperAIRequestBase(baseURL.value),key:key.value.trim(),model:model.value,models:[...modelList.value],...(chatTested.value?{chatTested:true}:{})})
+ emit('connection',{accountId:props.accountId,projectId:props.projectId,baseURL:paperAIRequestBase(baseURL.value),key:key.value.trim(),model:model.value,models:[...modelList.value],...(chatTested.value?{chatTested:true}:{}),...(selectedProfileId.value?{profileId:selectedProfileId.value}:{}),...(!rememberOnDevice.value?{rememberOnDevice:false as const}:{}),...(reasoningEffort.value?{effort:reasoningEffort.value}:{})})
 }
 function clearConnection(){
  if(busy.value)return
@@ -377,10 +492,11 @@ function clearConnection(){
  modelsMessage.value='已清除当前项目的 API 配置。'
 }
 function restoreConnection(value:PaperAIConnection|null|undefined,cap:PaperAICapability){
- if(!value||value.accountId!==props.accountId||value.projectId!==props.projectId||!validPaperAIBase(value.baseURL,cap.custom_base_urls===true,cap.base_urls)||!validPaperAIKey(value.key)||value.baseURL.includes(value.key)||value.models.length>512||value.models.some(id=>!paperAIModelPattern.test(id)||id.includes(value.key))||value.model&&(!paperAIModelPattern.test(value.model)||value.model.includes(value.key)))return false
+ if(!value||value.profileId&&deviceAvailable()&&!deviceProfiles.value.profiles.some(p=>p.id===value.profileId)||value.accountId!==props.accountId||value.projectId!==props.projectId||!validPaperAIBase(value.baseURL,cap.custom_base_urls===true,cap.base_urls)||!validPaperAIKey(value.key)||value.baseURL.includes(value.key)||value.models.length>512||value.models.some(id=>!paperAIModelPattern.test(id)||id.includes(value.key))||value.model&&(!paperAIModelPattern.test(value.model)||value.model.includes(value.key)))return false
  restoringConnection=true
  try{
-  baseURL.value=paperAIRequestBase(value.baseURL);key.value=value.key;model.value=value.model;modelList.value=[...value.models]
+  baseURL.value=paperAIRequestBase(value.baseURL);key.value=value.key;model.value=value.model;modelList.value=[...value.models];reasoningEffort.value=supportsPaperAIReasoning(value.model)&&validPaperAIReasoning(value.effort)?value.effort:''
+  rememberOnDevice.value=value.rememberOnDevice!==false;selectedProfileId.value=value.profileId||'';const matched=deviceProfiles.value.profiles.find(p=>p.id===selectedProfileId.value);profileName.value=matched?.name||''
   manualModel.value=!value.models.length||!!value.model&&!modelList.value.includes(value.model)
   connectionVerified.value=true;chatTested.value=value.chatTested===true
   modelsMessage.value='已恢复本项目的模型配置；聊天可用性以连接测试为准。'
@@ -388,6 +504,7 @@ function restoreConnection(value:PaperAIConnection|null|undefined,cap:PaperAICap
  return true
 }
 watch(model,()=>{
+ if(!supportsEffort.value)reasoningEffort.value=''
  if(!restoringConnection){
   chatTested.value=false;testMessage.value=''
   if(testingConnection.value){modelsSerial++;modelsController?.abort();modelsController=null;testingConnection.value=false}
@@ -448,6 +565,8 @@ const canGenerate=computed(()=>!generationBlocker.value)
 const pendingEdit=computed(()=>!!suggestion.value&&(suggestion.value.task==='revise'||(suggestion.value.task==='project'&&!!suggestion.value.changes?.length)))
 const providerHost=computed(()=>{try{return new URL(normalizePaperAIBase(baseURL.value)).host}catch{return '模型服务'}})
 const latestTurn=shallowRef<PaperAIHistoryTurn|null>(null)
+const chatAtBottom=ref(true),chatFailure=shallowRef<{prompt:string;message:string}|null>(null),elapsedSeconds=ref(0)
+let thinkTimer:ReturnType<typeof setInterval>|undefined
 const activeChatPrompt=ref(''),chatViewport=ref<HTMLElement|null>(null),promptSelection=shallowRef<PaperAISourceRange|null>(null),dismissedPrompt=ref('')
 const chatHistory=computed(()=>suggestion.value&&latestTurn.value&&displayHistory.value.at(-1)===latestTurn.value?displayHistory.value.slice(0,-1):displayHistory.value)
 const idleCandidate=computed(()=>{
@@ -466,7 +585,19 @@ function acceptIdlePrompt(){
  preset(text,choice.task)
  void nextTick(()=>{const input=taskPanel.value?.querySelector('textarea');input?.focus();input?.setSelectionRange(input.value.length,input.value.length)})
 }
-watch([displayHistory,activeChatPrompt,suggestion,advanced],async()=>{if(advanced.value)return;await nextTick();const view=chatViewport.value;if(view)view.scrollTop=view.scrollHeight},{flush:'post'})
+function onChatScroll(){const view=chatViewport.value;if(view)chatAtBottom.value=view.scrollHeight-view.scrollTop-view.clientHeight<64}
+function scrollChat(force=false){if(advanced.value||(!force&&!chatAtBottom.value))return;void nextTick(()=>{const view=chatViewport.value;if(view){view.scrollTop=view.scrollHeight;chatAtBottom.value=true}})}
+watch([displayHistory,activeChatPrompt,suggestion,advanced,chatFailure],()=>scrollChat(),{flush:'post'})
+watch(busy,value=>{
+ if(thinkTimer!==undefined){clearInterval(thinkTimer);thinkTimer=undefined}
+ elapsedSeconds.value=0
+ if(value&&!advanced.value){const start=Date.now();thinkTimer=setInterval(()=>{elapsedSeconds.value=Math.floor((Date.now()-start)/1000)},1000)}
+})
+function growComposer(){void nextTick(()=>{if(advanced.value)return;const input=taskPanel.value?.querySelector('textarea');if(input){input.style.height='auto';input.style.height=Math.max(44,Math.min(144,input.scrollHeight))+'px'}})}
+watch([instruction,advanced],growComposer,{flush:'post'})
+async function copyReply(text:string){try{await navigator.clipboard.writeText(text);message.value='已复制回复。'}catch{message.value='无法访问剪贴板，请手动复制。'}}
+function reusePrompt(text:string){if(busy.value||pendingEdit.value)return;instruction.value=text;chatFailure.value=null;void nextTick(()=>taskPanel.value?.querySelector('textarea')?.focus())}
+function retryChat(){const failure=chatFailure.value;if(!failure||busy.value||!connectionReady.value)return;instruction.value=failure.prompt;chatFailure.value=null;void sendChat()}
 function chatReply(turn:PaperAIHistoryTurn){
  if(turn.task==='project'){
   try{const parsed=JSON.parse(turn.reply);return typeof parsed.summary==='string'?parsed.summary:'跨文件修改建议'}catch{return '跨文件修改建议'}
@@ -482,14 +613,18 @@ function preparedStillCurrent(){
  return !!p&&p.scope===scope()&&p.revision===props.projectRevision&&p.target===target.value&&p.context===extras.value&&p.instruction===instruction.value&&p.task===task.value&&p.model===model.value&&p.endpoint===baseURL.value&&p.history===history.value&&!stale.value&&!extraStale.value
 }
 const canConfirmChat=computed(()=>preparedStillCurrent()&&canSendChat.value)
-watch([baseURL,key,model,instruction,task,target,extras,history,includeHistory,()=>props.projectRevision,()=>props.source,()=>props.file.revision,extraStale,()=>props.disabled,advanced],()=>{if(preparedChat.value)clearPreparedChat()},{flush:'sync'})
-function finishManualConnection(){
- if(!connectionReady.value||busy.value||modelsLoading.value||testingConnection.value)return
- connectionVerified.value=true;rememberConnection();void advanceToTask(scope())
+watch([baseURL,key,model,reasoningEffort,instruction,task,target,extras,history,includeHistory,()=>props.projectRevision,()=>props.source,()=>props.file.revision,extraStale,()=>props.disabled,advanced],()=>{if(preparedChat.value)clearPreparedChat()},{flush:'sync'})
+async function finishManualConnection(){
+ if(!connectionReady.value||busy.value||modelsLoading.value||testingConnection.value||profileSaving.value)return
+ connectionVerified.value=true;rememberConnection()
+ const initial=scope()
+ if(rememberOnDevice.value&&deviceAvailable()){const saved=await persistDeviceProfile();if(!saved)return}
+ else if(rememberOnDevice.value&&!deviceAvailable())profileMessage.value='此浏览器无法安全保存，当前配置仅临时使用。'
+ if(!disposed&&initial===scope())void advanceToTask(initial)
 }
 async function sendChat(){
  if(advanced.value||!canSendChat.value||disposed)return
- clearPreparedChat()
+ clearPreparedChat();chatFailure.value=null;scrollChat(true)
  const query=instruction.value.trim()
  const intent=paperAIChatIntent(query)
  const repairReview=repairActive.value&&repair.value?.phase==='review'
@@ -532,7 +667,9 @@ async function submitChat(){
  consent.value=true
  if(!canGenerate.value){message.value=generationBlocker.value;clearConsent();return}
  const sent=instruction.value,initial=scope()
- await generate()
+ const operation=generate()
+ if(activeChatPrompt.value===sent){instruction.value='';polishRange.value=null}
+ await operation
  if(!disposed&&scope()===initial&&suggestion.value&&instruction.value===sent){instruction.value='';polishRange.value=null}
 }
 function chatKeydown(event:KeyboardEvent){
@@ -563,22 +700,23 @@ const taskStatus=computed(()=>{
 })
 function alive(n:number,initial:string){return !disposed&&n===serial&&initial===scope()}
 function clearConsent(){consent.value=false}
-watch([baseURL,model,key,instruction,task,target,extras,()=>props.source,()=>props.file.revision,()=>props.disabled,()=>props.projectRevision,extraStale,includeHistory,history],clearConsent,{flush:'sync'})
+watch([baseURL,model,key,reasoningEffort,instruction,task,target,extras,()=>props.source,()=>props.file.revision,()=>props.disabled,()=>props.projectRevision,extraStale,includeHistory,history],clearConsent,{flush:'sync'})
 function stop(){serial++;controller?.abort();controller=null;busy.value=false;loading.value=false;activeChatPrompt.value='';clearConsent()}
 function reset(){
  clearPreparedChat();advanced.value=false;instruction.value='';polishRange.value=null
  resettingConfig=true
+ deviceProfiles.value=emptyDeviceProfiles();selectedProfileId.value='';profileName.value='';profileMessage.value='';profileSaving.value=false;deleteConfirm.value=false;rememberOnDevice.value=true;reasoningEffort.value='';chatFailure.value=null;chatAtBottom.value=true
  try{recommended.value=[];recommendMessage.value='';resetModels();repairSerial++;repair.value=null;commitBusy.value=false;stop();contextSerial++;contextBusy.value=false;capability.value=null;key.value='';connectionVerified.value=false;chatTested.value=false;testMessage.value='';manualModel.value=false;modelFilter.value='';target.value=null;extras.value=[];suggestion.value=null;history.value=[];displayHistory.value=[];latestTurn.value=null;promptSelection.value=null;dismissedPrompt.value='';approved.value=[];task.value='revise';includeHistory.value=true;message.value=''}finally{resettingConfig=false}
 }
-watch([baseURL,model,key],()=>{history.value=[];displayHistory.value=[];latestTurn.value=null;suggestion.value=null;approved.value=[];if(!disposed&&!resettingConfig&&!restoringConnection)emit('conversation',null)},{flush:'sync'})
-watch([history,displayHistory],([turns,visible])=>{
+watch([baseURL,key],()=>{history.value=[];displayHistory.value=[];latestTurn.value=null;suggestion.value=null;approved.value=[];chatFailure.value=null;if(!disposed&&!resettingConfig&&!restoringConnection)emit('conversation',null)},{flush:'sync'})
+watch([history,displayHistory,model],([turns,visible])=>{
  if(disposed||resettingConfig||restoringConnection||!connectionReady.value)return
  emit('conversation',{accountId:props.accountId,projectId:props.projectId,epoch:props.collaborationEpoch||'ordinary',endpoint:paperAIRequestBase(baseURL.value),model:model.value,history:[...turns],displayHistory:[...visible]})
 },{flush:'sync'})
 function restoreProfile(profile:AIProfile){
  if(busy.value||commitBusy.value||repairActive.value||props.disabled||!capability.value)return
  if(!validPaperAIBase(profile.baseURL,capability.value.custom_base_urls===true,capability.value.base_urls)||!paperAIModelPattern.test(profile.model)||!validPaperAIKey(profile.key)){message.value='保存的配置不符合当前服务限制。';return}
- resetModels();restoringConnection=true
+ resetModels();selectedProfileId.value='';profileName.value=profile.name;reasoningEffort.value='';restoringConnection=true
  try{baseURL.value=paperAIRequestBase(profile.baseURL);model.value=profile.model;key.value=profile.key;manualModel.value=true;connectionVerified.value=true;chatTested.value=false}
  finally{restoringConnection=false}
  emit('conversation',null);rememberConnection();clearConsent();message.value='已载入加密配置；尚未向模型服务发送请求。'
@@ -587,7 +725,7 @@ function restoreCheckpoint(session:AISessionCheckpoint,profile:AIProfile|undefin
  if(busy.value||commitBusy.value||repairActive.value||props.disabled||!capability.value||session.projectId!==props.projectId)return
  if(!validPaperAIBase(session.baseURL,capability.value.custom_base_urls===true,capability.value.base_urls)||!paperAIModelPattern.test(session.model)){message.value='会话对应的服务已不可用。';return}
  if(profile)restoreProfile(profile)
- else{baseURL.value=session.baseURL;model.value=session.model;key.value='';manualModel.value=true}
+ else{baseURL.value=paperAIRequestBase(session.baseURL);model.value=session.model;key.value='';manualModel.value=true;selectedProfileId.value='';profileName.value=''}
  instruction.value=session.instruction;task.value=session.task==='project'&&!projectModeAvailable.value?'revise':session.task
  const restored:PaperAIHistoryTurn[]=[]
  if(historyAvailable.value)for(const turn of session.history)restored.push(turn)
@@ -656,7 +794,7 @@ async function testConnection(){
   if(!alive())return
   if(result?.connected!==true)throw Error('Invalid connection result')
   connectionVerified.value=true;chatTested.value=true;rememberConnection()
-  testMessage.value='聊天连接测试成功，可以开始任务。'
+  testMessage.value='聊天连接测试成功，可以开始任务。';ensureUsedProfileSaved()
   if(!props.externalSettings)void advanceToTask(initial)
  }catch(cause){
   if(!alive())return
@@ -665,13 +803,13 @@ async function testConnection(){
 }
 watch(projectModeAvailable,available=>{if(!available&&task.value==='project')task.value='revise'})
 watch([()=>props.compileJob,()=>props.projectRevision,()=>props.compiler,()=>props.source,()=>props.file.revision,()=>props.disabled,repairAvailable],settleRepair,{flush:'post'})
-function clearHistory(){if(!busy.value&&!contextBusy.value&&!repairActive.value){dismissedPrompt.value='';polishRange.value=null;clearPreparedChat();history.value=[];displayHistory.value=[];latestTurn.value=null;suggestion.value=null;approved.value=[];if(!advanced.value)instruction.value='';message.value='已开始新对话。'}}
+function clearHistory(){if(!busy.value&&!contextBusy.value&&!repairActive.value){dismissedPrompt.value='';polishRange.value=null;clearPreparedChat();history.value=[];displayHistory.value=[];latestTurn.value=null;suggestion.value=null;approved.value=[];if(!advanced.value)instruction.value='';chatFailure.value=null;chatAtBottom.value=true;message.value='已开始新对话。'}}
 function approve(id:string,checked:boolean){
  if(busy.value||props.disabled||resultStale.value||!suggestion.value?.changes?.some(change=>change.file_id===id))return
  approved.value=checked?[...new Set([...approved.value,id])]:approved.value.filter(value=>value!==id)
 }
 watch(scope,()=>{reset();void loadCapability()})
-onBeforeUnmount(()=>{emit('preview-edit',null);disposed=true;reset()})
+onBeforeUnmount(()=>{if(thinkTimer!==undefined)clearInterval(thinkTimer);emit('preview-edit',null);disposed=true;reset()})
 onMounted(()=>void loadCapability())
 async function loadCapability(){
  if(disposed||busy.value||loading.value)return
@@ -682,7 +820,12 @@ async function loadCapability(){
   if(!alive(n,initial))return
   if(!Array.isArray(value.base_urls)||!value.base_urls.length||value.max_source_bytes<=0||value.max_context_bytes<=0||value.max_extra_files<0)throw new Error('invalid capability')
   capability.value=value
-  if(value.enabled&&restoreConnection(props.savedConnection,value)){
+  if(value.enabled&&deviceAvailable()){
+   try{const saved=await loadDeviceProfiles(props.accountId);if(!alive(n,initial))return;deviceProfiles.value=saved}
+   catch{if(!alive(n,initial))return;profileMessage.value='无法读取本机保存的配置，可临时连接。'}
+  }
+  const savedProfile=deviceProfiles.value.profiles.find(p=>p.id===deviceProfiles.value.activeId)
+  if(value.enabled&&(restoreConnection(props.savedConnection,value)||!!savedProfile&&activateDeviceProfile(savedProfile,value))){
    settingsOpen.value=!model.value
    const saved=props.savedConversation
    if(saved&&saved.accountId===props.accountId&&saved.projectId===props.projectId&&saved.epoch===(props.collaborationEpoch||'ordinary')&&saved.endpoint===paperAIRequestBase(baseURL.value)&&saved.model===model.value){
@@ -741,7 +884,7 @@ async function toggleContext(file:PaperFile,checked:boolean){
 }
 function preset(value:string,mode:PaperAITask){if(busy.value)return;instruction.value=value;task.value=mode}
 function diagnosticPreset(){preset('分析以下编译错误，注意行号可能对应之前的编译版本。不要编造内容：\\n'+(props.diagnostics||'').slice(0,1800),'explain')}
-function cancel(){if(commitBusy.value)return;stop();activityRefresh.value++;message.value='已取消等待；如果模型服务已收到请求，仍可能产生费用。'}
+function cancel(){if(commitBusy.value)return;const prompt=activeChatPrompt.value;stop();activityRefresh.value++;message.value='已取消等待；如果模型服务已收到请求，仍可能产生费用。';if(prompt&&!advanced.value)chatFailure.value={prompt,message:message.value}}
 function discard(){suggestion.value=null;approved.value=[];message.value='已丢弃建议，原稿未修改。'}
 async function generate(){
  if(!canGenerate.value||!target.value||disposed)return
@@ -749,12 +892,12 @@ async function generate(){
  controller=abort;busy.value=true;message.value='';suggestion.value=null;approved.value=[];if(!advanced.value)activeChatPrompt.value=instruction.value
  const context=extras.value.map(item=>({...item})),base=props.projectRevision,repairJobId=repairActive.value?repair.value?.jobId:undefined
  const currentFile={...props.file,content:captured.baseline}
- const request={base_url:paperAIRequestBase(baseURL.value),model:model.value,api_key:key.value.trim(),file_id:captured.fileId,base_revision:captured.revision,source:selectedSource.value,task:mode,instruction:instruction.value,context:context.map(item=>({file_id:item.id,revision:item.revision})),consent:true as const,...(historyAvailable.value&&includeHistory.value&&history.value.length?{history:[...history.value]}:{}),...(mode==='project'?{project_revision:base}:{})}
+ const request={base_url:paperAIRequestBase(baseURL.value),model:model.value,api_key:key.value.trim(),file_id:captured.fileId,base_revision:captured.revision,source:selectedSource.value,task:mode,instruction:instruction.value,context:context.map(item=>({file_id:item.id,revision:item.revision})),consent:true as const,...(capability.value?.reasoning_effort&&supportsEffort.value&&reasoningEffort.value?{reasoning_effort:reasoningEffort.value}:{}),...(historyAvailable.value&&includeHistory.value&&history.value.length?{history:[...history.value]}:{}),...(mode==='project'?{project_revision:base}:{})}
  clearConsent()
  try{
   const response=await requestPaperAISuggestion(props.projectId,request,abort.signal)
   if(!alive(n,initial))return
-  if(staleTarget(captured)||contextIsStale(context)||(mode==='project'&&base!==props.projectRevision)||request.base_url!==paperAIRequestBase(baseURL.value)||request.model!==model.value||request.api_key!==key.value.trim()){message.value='源码、附加文件或模型配置已变化，已丢弃旧响应；请重新确认。';return}
+  if(staleTarget(captured)||contextIsStale(context)||(mode==='project'&&base!==props.projectRevision)||request.base_url!==paperAIRequestBase(baseURL.value)||request.model!==model.value||request.api_key!==key.value.trim()||(request.reasoning_effort||'')!==(capability.value?.reasoning_effort&&supportsEffort.value?reasoningEffort.value:'')){message.value='源码、附加文件或模型配置已变化，已丢弃旧响应；请重新确认。';if(!advanced.value)chatFailure.value={prompt:request.instruction,message:message.value};return}
   if(typeof response.text!=='string'||!response.text.trim()||paperAIBytes(response.text)>48*1024||response.text.includes(request.api_key))throw new Error('invalid result')
   let changes:ReviewedPaperAIChange[]|undefined
   if(mode==='project'){
@@ -765,7 +908,7 @@ async function generate(){
    if(!changes)throw new Error('Invalid project plan')
   }
   if(repairJobId&&(!repair.value||repair.value.phase!=='review'||repair.value.jobId!==repairJobId||!repairJobCurrent(repair.value)))return
-  if(!advanced.value||capability.value?.model_discovery){connectionVerified.value=true;chatTested.value=true;rememberConnection();if(!advanced.value)settingsOpen.value=false}
+  if(!advanced.value||capability.value?.model_discovery){connectionVerified.value=true;chatTested.value=true;rememberConnection();ensureUsedProfileSaved();if(!advanced.value)settingsOpen.value=false}
   suggestion.value={target:captured,task:mode,response,changes,context,repairJobId}
   const reply=mode==='project'?JSON.stringify({summary:response.text,edits:response.edits||[]}):response.text
   latestTurn.value={task:mode,instruction:request.instruction,reply}
@@ -773,11 +916,13 @@ async function generate(){
   if(historyAvailable.value&&capability.value){
    history.value=appendAgentHistory(history.value,{task:mode,instruction:request.instruction,reply},Math.min(capability.value.max_history_turns||0,6),Math.min(capability.value.max_history_bytes||0,16384))
   }
+  chatFailure.value=null
   message.value=mode==='project'?'Agent 计划已生成，尚未修改任何文件。':mode==='revise'?'修改建议已生成，尚未修改源码。':'分析已完成。'
  }catch(cause){
   if(!alive(n,initial))return
   const code=cause instanceof ApiErrorResponseError?cause.code:''
   message.value=code==='papers.ai_context_changed'?'服务器文件版本已变化，请刷新项目并重新确认上下文。':code==='papers.ai_provider_auth'?'模型服务拒绝了 API Key，请核对密钥及权限。':code==='papers.ai_provider_rate'?'模型服务限流或额度不足。':code==='papers.ai_endpoint_denied'?'该 API 地址不符合公开 HTTPS 安全限制。':code==='papers.ai_busy'?'AI 请求容量已满，请稍后重试。':code==='papers.ai_invalid_project_response'?'模型给出的文件或片段无法安全匹配，请缩小任务或重新生成。':code==='papers.ai_incomplete_response'?'模型输出不完整，请缩小源码范围或任务。':paperAIErrorDiagnostic(cause,'chat')
+  if(!advanced.value)chatFailure.value={prompt:request.instruction,message:message.value}
  }finally{if(alive(n,initial)){activeChatPrompt.value='';busy.value=false;controller=null;activityRefresh.value++}}
 }
 async function acceptProject(){
@@ -939,4 +1084,30 @@ defineExpose({preparePolish,openModelSettings:()=>jumpAISection('settings')})
 .paper-ai--chat .paper-ai__composer :deep(.p-textarea::placeholder){color:var(--a-color-text-secondary,#64748b);opacity:.72}
 .paper-ai--chat .paper-ai__result{flex-shrink:0;border-radius:8px}
 @media(max-height:580px){.paper-ai--chat{min-height:210px}.paper-ai--chat .paper-ai__welcome{padding:8px 4px}}
+
+.paper-ai__provider-manager{display:grid;gap:8px;grid-column:1/-1;padding:0 0 10px;border-bottom:1px solid var(--a-color-border-soft,#ddd);min-width:0}
+.paper-ai__provider-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.paper-ai__provider-heading strong{font-size:13px}
+.paper-ai__composer-controls{display:flex;align-items:center;gap:5px;flex:1 0 100%;min-width:0}
+.paper-ai__composer-controls :deep(.p-select-trigger){height:28px;min-height:28px;border:0;border-radius:5px;padding:3px 5px;color:var(--a-color-text,#222);background:var(--a-color-bg-soft,#f1f3f5);font:inherit;font-size:11px;max-width:100%;min-width:0}
+.paper-ai__composer-controls :deep(.p-select-trigger>span:first-child){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.paper-ai__composer-controls :deep(.p-select-panel){top:auto;bottom:calc(100% + 4px);max-height: min(240px, 33vh);overflow-y:auto;min-width:100px;z-index:60}
+.paper-ai__composer-controls :deep(.p-select-option){font-size:12px;padding-block:6px}
+.paper-ai__composer-controls .p-field{min-width:0;margin:0}
+.paper-ai__composer-controls .paper-ai__effort-select{min-width:72px}
+.paper-ai--chat .paper-ai__composer{position:relative;z-index:5}
+.paper-ai__model-select{flex:1 1 100px;max-width:70%!important;text-overflow:ellipsis}
+.paper-ai__effort-select{flex:0 1 auto}
+.paper-ai__message-actions{display:flex;align-items:center;gap:4px;opacity:.55;min-height:24px}
+.paper-ai__chat-turn:hover .paper-ai__message-actions,.paper-ai__message-actions:focus-within{opacity:1}
+.paper-ai__message-actions button{min-height:24px;padding:2px 5px}
+.paper-ai__chat-error{padding:8px;border:1px solid var(--a-color-border-soft,#ddd);border-radius:7px}
+.paper-ai__chat-error p{margin:0;color:var(--a-color-text-secondary,#64748b);overflow-wrap:anywhere}
+.paper-ai__latest-button{align-self:center;flex-shrink:0}
+.paper-ai--chat .paper-ai__composer{padding:8px 9px;gap:5px;border-radius:14px}
+.paper-ai--chat .paper-ai__composer :deep(.p-textarea){min-height:44px;max-height:144px;resize:none;padding:5px 3px}
+.paper-ai--chat .paper-ai__chat-log{gap:18px}
+.paper-ai--chat .paper-ai__chat-send>small{flex:1 1 70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.paper-ai__chat-reply>small{overflow-wrap:anywhere}
+@container(max-width:350px){.paper-ai__composer-controls{gap:3px}.paper-ai__model-select{max-width:60%!important}}
 </style>

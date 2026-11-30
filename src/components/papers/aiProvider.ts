@@ -80,6 +80,8 @@ export function paperAIProviderDiagnostic(code:string,operation:'models'|'chat',
   'papers.ai_invalid_models':'模型列表响应格式无法识别，或列表超出安全限制；聊天接口仍可能正常。',
   'papers.ai_busy':'当前 AI 请求容量已满，请稍后重试。',
   'papers.ai_disabled':'服务器未启用 AI 服务。',
+  'papers.ai_effort_invalid':'推理强度设置无效，请重新选择。',
+  'papers.ai_effort_unsupported':'此模型不支持已选推理强度，请使用默认强度。',
   'papers.ai_invalid_input':'API 地址或密钥未通过服务器输入校验。',
  }
  const fallback=status===401?'AToMAN 登录会话失效，请重新登录。':status===404?'当前项目无法访问该接口，请检查项目权限或服务器版本。':status===424?'模型服务拒绝了请求，请在模型设置中测试聊天。':status===502||status===503||status===504?'AToMAN 网关或模型服务暂时不可用。':'模型服务请求失败，请检查接口地址、密钥和网络。'
@@ -93,6 +95,7 @@ export function paperAIProviderDiagnostic(code:string,operation:'models'|'chat',
   token_limit:'服务商拒绝了输出长度参数，自动适配未成功。',
   store:'服务商拒绝了请求的存储设置，自动适配未成功。',
   parameter:'服务商拒绝了请求参数，自动适配未成功。',
+  reasoning:'服务商不支持所选推理强度，请选择其他强度或默认设置。',
  }
  return ((providerReason&&reasons[providerReason])||messages[code]||fallback)+(typeof upstreamStatus==='number'&&Number.isInteger(upstreamStatus)&&upstreamStatus>=100&&upstreamStatus<=599?'（服务商 HTTP '+upstreamStatus+'）':'')+(operation==='models'?' 也可手动输入模型 ID。':' 原稿未修改。')
 }
@@ -107,6 +110,9 @@ export interface PaperAIConnection {
  model:string
  models:string[]
  chatTested?:boolean
+ profileId?:string
+ rememberOnDevice?:false
+ effort?:''|'low'|'medium'|'high'|'xhigh'
 }
 
 const nonChatModel=/(?:embed(?:ding)?|rerank|image|whisper|(?:^|[-_/])tts(?:$|[-_/])|audio|speech|moderation|dall-e|(?:^|[-_/])(?:video|realtime)(?:$|[-_/]))/i

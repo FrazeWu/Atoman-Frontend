@@ -164,6 +164,42 @@ describe("App responsive shell", () => {
 		wrapper.unmount();
 	});
 
+	it('skips the deferred initial visit post when a route navigation already reported one', async () => {
+		vi.mocked(fetch).mockImplementation(async (input) => {
+			const url = String(input);
+			if (url.endsWith('/auth/session')) {
+				return new Response(JSON.stringify({ csrf_token: 'visit-csrf', user: null }), { status: 200 });
+			}
+			if (url.includes('/site/access')) {
+				return new Response(JSON.stringify({ modules: {} }), { status: 200 });
+			}
+			return new Response(null, { status: 204 });
+		});
+
+		vi.useFakeTimers();
+		vi.stubGlobal('requestIdleCallback', (callback: () => void) =>
+			globalThis.setTimeout(callback, 0) as unknown as number,
+		);
+		vi.stubGlobal('cancelIdleCallback', (handle: ReturnType<typeof setTimeout>) =>
+			globalThis.clearTimeout(handle),
+		);
+		try {
+			const { wrapper, router } = await mountAppAt('/');
+			await router.push('/plain');
+			await flushPromises();
+			await vi.advanceTimersByTimeAsync(8000);
+			await vi.runOnlyPendingTimersAsync();
+			await flushPromises();
+
+			const visits = vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/site/visits'));
+			expect(visits).toHaveLength(1);
+			wrapper.unmount();
+		} finally {
+			vi.useRealTimers();
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it("does not mount mobile bottom nav in the desktop sidebar shell", async () => {
 		const { wrapper } = await mountAppAt("/");
 

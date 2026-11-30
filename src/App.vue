@@ -98,8 +98,11 @@ const globalShortcuts = computed<KeyboardShortcut[]>(() => [
 
 useKeyboardShortcuts(globalShortcuts)
 
+let hasReportedPageView = false
+
 const reportPageView = (sendAnalytics = true) => {
   if (isAuthRoute.value) return
+  hasReportedPageView = true
   // 等待已有会话恢复，避免携带登录 cookie 却尚无 CSRF token 的首访请求。
   void authStore.restoreSession().then(() =>
     apiRequest(`${apiUrl}/site/visits`, { method: 'POST', keepalive: true })
@@ -125,7 +128,9 @@ let cancelIdleWork = () => {}
 onMounted(() => {
   cancelIdleWork = scheduleIdleTask(() => {
     showDeferredShell.value = true
-    reportPageView(false)
+    if (!hasReportedPageView) {
+      reportPageView(false)
+    }
     scheduleGoogleAnalytics(reportAnalyticsPageView)
     if (localStorage.getItem('atoman_transition_relay')) {
       checkRelay()

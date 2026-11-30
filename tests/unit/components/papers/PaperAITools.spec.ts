@@ -635,6 +635,24 @@ describe('context preparation after project autosaves',()=>{
    expect(w.props('applyProject')).not.toHaveBeenCalled()
   }finally{w.unmount()}
  })
+ it('requires the diagnosed file in advanced repair before any model request',async()=>{
+  const w=create()
+  try{
+   await flushPromises()
+   await button(w,'高级工具').trigger('click')
+   await button(w,'开始编译修复').trigger('click');await flushPromises()
+   expect(w.get('[aria-label="AI 修改指令"]').attributes('readonly')).toBeDefined()
+   await w.get('.paper-ai__consent input').setValue(true)
+   expect(button(w,'生成建议').attributes('disabled')).toBeDefined()
+   expect(w.text()).toContain('请先将本轮诊断涉及的文件加入发送范围：sections/method.tex')
+   expect(requestPaperAISuggestion).not.toHaveBeenCalled()
+   await button(w,'全项目检索并选择相关文件').trigger('click');await flushPromises()
+   expect(button(w,'生成建议').attributes('disabled')).toBeDefined()
+   await w.get('.paper-ai__consent input').setValue(true)
+   await button(w,'生成建议').trigger('click');await flushPromises()
+   expect(requestPaperAISuggestion).toHaveBeenCalledWith('project',expect.objectContaining({task:'project',context:[{file_id:'method',revision:1}],instruction:expect.stringContaining('Undefined control sequence')}),expect.any(AbortSignal))
+  }finally{w.unmount()}
+ })
  it('does not send an infrastructure failure to the model as a source error',async()=>{
   const w=create()
   try{

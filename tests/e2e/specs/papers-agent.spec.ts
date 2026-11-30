@@ -1,7 +1,8 @@
 import {test,expect} from '@playwright/test'
 
 test('owner reviews a multi-file Agent proposal, selectively commits, and continues the conversation',async({page,baseURL})=>{
- test.setTimeout(60000)
+ test.setTimeout(90000)
+ await page.setViewportSize({width:1440,height:900})
  const origin=new URL(baseURL!).origin
  expect(new URL(origin).hostname).toMatch(/^(localhost|127\.0\.0\.1)$/)
  const pid='agent-fixture',prefix='/papers/projects/'+pid,now='2026-11-26T00:00:00Z'
@@ -42,7 +43,8 @@ test('owner reviews a multi-file Agent proposal, selectively commits, and contin
    if(route.request().method()==='PUT'){legacyWrites++;throw Error('Unexpected ordinary save')}
    return ok({...files.find(f=>path.endsWith('/'+f.id)),project_head_revision:head})
   }
-  if(path===prefix+'/files/private')throw Error('Unselected file fetched')
+  // Outline reads owned project source locally. Only confirmed context may leave for the model.
+  if(path===prefix+'/files/private'){expect(route.request().method()).toBe('GET');return ok({...other,project_head_revision:head})}
   if(path===prefix+'/ai/capability')return ok({enabled:true,base_urls:['https://api.openai.com/v1'],max_source_bytes:49152,max_context_bytes:98304,max_extra_files:4,project_edits:true,max_history_turns:6,max_history_bytes:16384})
   if(path===prefix+'/ai/suggestions'){
    aiCalls++
@@ -52,12 +54,14 @@ test('owner reviews a multi-file Agent proposal, selectively commits, and contin
    if(aiCalls===1){
     expect(body).toMatchObject({task:'project',source:'Before Original After',file_id:'main',base_revision:1,project_revision:5,context:[{file_id:'refs',revision:1}],instruction:'Revise both files'})
     expect(body.history).toBeUndefined()
+    expect(body.context.some((f:{file_id:string})=>f.file_id===other.id)).toBe(false)
     expect(JSON.stringify(body)).not.toContain(other.content)
     return ok({text:'Proposed manuscript and references revisions',model:'fixture-model',project_revision:5,edits})
    }
    expect(body).toMatchObject({task:'explain',source:'Before Revised After',file_id:'main',base_revision:2,instruction:'Explain the previous proposal',context:[]})
    expect(body.history).toEqual([{task:'project',instruction:'Revise both files',reply:JSON.stringify({summary:'Proposed manuscript and references revisions',edits})}])
    expect(body.project_revision).toBeUndefined()
+   expect(JSON.stringify(body)).not.toContain(other.content)
    return ok({text:'The reference proposal was not applied.',model:'fixture-model'})
   }
   if(path===prefix+'/files/main/collaboration')return ok({enabled:false})

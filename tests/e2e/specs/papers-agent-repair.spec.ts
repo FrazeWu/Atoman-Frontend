@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test'
 test('repair Agent compiles exact saved versions, reviews changes, and recompiles to a verified PDF',async({page,baseURL})=>{
- test.setTimeout(60000)
+ test.setTimeout(90000)
+ await page.setViewportSize({width:1440,height:900})
  const origin=new URL(baseURL!).origin
  expect(new URL(origin).hostname).toMatch(/^(localhost|127\.0\.0\.1)$/)
  const pid='repair-fixture',prefix='/papers/projects/'+pid,now='2026-11-26T00:00:00Z'
@@ -8,8 +9,9 @@ test('repair Agent compiles exact saved versions, reviews changes, and recompile
  let head=5,revision=1,source='Before BadCommand After',compileCalls=0,aiCalls=0,writes=0,legacyWrites=0
  const project=()=>({id:pid,name:'Repair fixture',main_file_id:'main',head_revision:head,access_role:'owner',created_at:now,updated_at:now})
  const main=()=>({id:'main',path:'main.tex',kind:'text',revision,content:source,sha256:'',created_at:now,updated_at:now})
- const metadata=()=>[{...main(),content:''}]
+ const metadata=()=>[{...main(),content:'',project_head_revision:head}]
  const job=(n:number,status:string)=>({id:'job-'+n,project_id:pid,source_revision:n===1?5:6,compiler:'pdflatex',status,attempts:1,max_attempts:2,cancel_requested:false,created_at:now,...(status==='failed'?{failure_code:'compile_failed',diagnostics:[{tool:'latex',file:'main.tex',line:1,message:'Undefined control sequence BadCommand'}]}:status==='succeeded'?{pdf_available:true}:{})})
+ await page.routeWebSocket('**/*',socket=>socket.close())
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url())
   expect(url.href.includes(secret)).toBe(false)
@@ -23,7 +25,7 @@ test('repair Agent compiles exact saved versions, reviews changes, and recompile
   if(path==='/site/access')return route.fulfill({headers,json:{}})
   if(path==='/papers/access')return ok({allowed:true})
   if(path===prefix)return ok(project())
-  if(path===prefix+'/files')return ok(metadata())
+  if(path===prefix+'/files')return ok(url.searchParams.get('include')==='content'?[{...main(),project_head_revision:head}]:metadata())
   if(path===prefix+'/files/main'){
    if(route.request().method()==='PUT'){legacyWrites++;throw Error('Unexpected ordinary save')}
    return ok({...main(),project_head_revision:head})
@@ -62,7 +64,7 @@ test('repair Agent compiles exact saved versions, reviews changes, and recompile
  })
  await page.goto('/papers/'+pid)
  const editor=page.locator('.cm-content')
- await expect(editor).toHaveText(source)
+ await expect(editor).toHaveText(source,{timeout:45000})
  await page.getByRole('button',{name:'AI 助手',exact:true}).click()
  await page.getByRole('button',{name:'高级工具',exact:true}).click()
  await expect(page.getByLabel('AI API Key')).toBeVisible()

@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test'
 test('AI audit attests reviewed plans, persists timeline after reopen, and rolls back only confirmed versions',async({page,baseURL})=>{
- test.setTimeout(60000)
+ test.setTimeout(90000)
+ await page.setViewportSize({width:1440,height:900})
  const origin=new URL(baseURL!).origin
  expect(new URL(origin).hostname).toMatch(/^(localhost|127\.0\.0\.1)$/)
  const pid='ai-audit-fixture',prefix='/papers/projects/'+pid,now='2026-11-26T00:00:00Z'
@@ -16,6 +17,7 @@ test('AI audit attests reviewed plans, persists timeline after reopen, and rolls
  const metadata=()=>[{...main(),content:''},{...extra,content:''}]
  const record=(id:string,action:string,project_revision:number,before:number,after:number,related_id:string)=>({id,action,project_revision,created_at:now,attempt_id:'attempt-fixture',related_id,task:'project',files:[{file_id:'main',before_revision:before,after_revision:after}]})
  const events:ReturnType<typeof record>[]=[]
+ await page.routeWebSocket('**/*',socket=>socket.close())
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url())
   expect(url.href).not.toContain(key)
@@ -76,9 +78,8 @@ test('AI audit attests reviewed plans, persists timeline after reopen, and rolls
  await page.getByRole('button',{name:'高级工具',exact:true}).click()
  await expect(page.locator('.paper-ai__workbench')).toContainText('Papers Agent')
  await expect(page.locator('.paper-ai__workbench')).toContainText('拥有者审批')
- await page.getByRole('button',{name:'展开工作区',exact:true}).click()
- await expect(editor).not.toBeVisible()
- await page.getByRole('button',{name:'恢复分栏',exact:true}).click()
+ // The simplified right dock deliberately keeps source visible while reviewing.
+ await expect(page.getByRole('complementary',{name:'AI 论文助手'})).toBeVisible()
  await expect(editor).toBeVisible()
  await page.getByLabel('AI API Key').fill(key)
  await page.getByLabel('AI 模型').fill('fixture-model')

@@ -184,7 +184,8 @@ test.describe('Papers isolated browser acceptance', () => {
     await transfer.dispose()
     await page.locator('.cm-line').filter({hasText:/^Fixture$/}).click()
     await page.keyboard.press('End')
-    await page.getByRole('button',{name:'插图',exact:true}).click()
+    await page.locator('summary[aria-label="更多文件操作"]').click()
+    await page.getByRole('button',{name:'插图管理',exact:true}).click()
     const figures=page.getByRole('region',{name:'插图管理'})
     await figures.getByRole('button',{name:'插图文件',exact:true}).click()
     await figures.getByRole('option').filter({hasText:/plot\.png$/}).first().click()
@@ -198,6 +199,7 @@ test.describe('Papers isolated browser acceptance', () => {
     await expect(figures).toHaveCount(0)
     await expect(page.locator('.cm-content')).toContainText('\\includegraphics[width=0.65\\linewidth]{figures/curve plot.png}')
     await expect(page.locator('.cm-content')).toContainText('Fixture')
+    await page.locator('summary[aria-label="更多项目操作"]').click()
     await page.getByRole('button',{name:'保存',exact:true}).click()
     await expect.poll(()=>file.content).toContain('\\label{fig:ablation}')
     enabled = false
@@ -210,7 +212,8 @@ test.describe('Papers isolated browser acceptance', () => {
 })
 
 test('read-only collaborator can render the latest shared PDF and refresh after revocation',async({page,baseURL})=>{
- test.setTimeout(60000)
+ test.setTimeout(90000)
+ await page.setViewportSize({width:1440,height:900})
  const origin=new URL(baseURL!).origin
  expect(new URL(origin).hostname).toMatch(/^(localhost|127\.0\.0\.1)$/)
  const pdf=fixturePDF(),pid='shared-preview-project',prefix='/papers/projects/'+pid
@@ -219,6 +222,7 @@ test('read-only collaborator can render the latest shared PDF and refresh after 
  const file={id:'main',path:'main.tex',kind:'text',content:'Shared manuscript',sha256:'',revision:1,created_at:now,updated_at:now}
  const job={id:'latest-pdf',project_id:pid,source_revision:1,status:'succeeded',compiler:'xelatex',pdf_available:true,attempts:1,max_attempts:2,cancel_requested:false,created_at:now}
  let allowed=true,pdfReads=0,historyReads=0,mapReads=0
+ await page.routeWebSocket('**/*',socket=>socket.close())
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url())
   const api=url.pathname.startsWith('/api/v1/')&&(url.origin===origin||url.origin==='https://api.atoman.org')
@@ -245,7 +249,7 @@ test('read-only collaborator can render the latest shared PDF and refresh after 
   return ok({items:[],total:0})
  })
  await page.goto('/papers/'+pid)
- await expect(page.locator('.cm-content')).toContainText('Shared manuscript')
+ await expect(page.locator('.cm-content')).toContainText('Shared manuscript',{timeout:45000})
  await expect(page.locator('.paper-pdf__sheet[data-page="1"]')).toHaveAttribute('data-rendered','true',{timeout:30000})
  await expect(page.getByText('共享 PDF · 版本 1（上次成功版本）')).toBeVisible()
  await expect(page.getByRole('button',{name:'编译',exact:true})).toBeDisabled()

@@ -498,21 +498,22 @@ test('compile repair uses current project snapshots instead of old content ETags
  await page.setViewportSize({width:1440,height:900})
  await fixture(page,baseURL!)
  await page.route('**/papers/projects/'+pid,route=>route.fulfill({headers,json:{data:{...project,head_revision:head}}}))
- await page.route('**/papers/projects/'+pid+'/files?*',route=>{
+ await page.route(url=>url.pathname.endsWith('/papers/projects/'+pid+'/files'),route=>{
   const url=new URL(route.request().url())
-  if(url.searchParams.get('include')!=='content')return route.fallback()
-  reads++
-  return route.fulfill({headers,json:{data:current()}})
+  const include=url.searchParams.get('include')==='content'
+  if(include)reads++
+  return route.fulfill({headers,json:{data:current().map(f=>({...f,content:include?f.content:''}))}})
  })
  await page.route('**/papers/projects/'+pid+'/files/*',route=>{
   const f=files.find(f=>new URL(route.request().url()).pathname.endsWith('/files/'+f.id))
   if(!f)return route.fallback()
-  if(opened&&route.request().method()==='GET'){
+  if(route.request().method()!=='GET')return route.fallback()
+  if(opened){
    // A prior content-only ETag cache can return an old project head. AI
    // preparation must not consult these individual file envelopes.
    return route.fulfill({headers,json:{data:{...f,project_head_revision:5}}})
   }
-  return route.fallback()
+  return route.fulfill({headers,json:{data:{...f,project_head_revision:head}}})
  })
  await page.route(url=>url.pathname.endsWith('/papers/projects/'+pid+'/compiles'),route=>route.request().method()==='GET'?route.fulfill({headers,json:{data:[failure,job]}}):route.fallback())
  head=7

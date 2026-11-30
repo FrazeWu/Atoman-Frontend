@@ -66,6 +66,6 @@ test('creates a complete Chinese manuscript through the real template UI and res
   await page.getByRole('button',{name:'从模板创建',exact:true}).click()
   await expect(page).toHaveURL(/\/papers\/template-project$/)
   await expect(page.locator('.cm-content')).toContainText('ctexbook',{timeout:30000})
-  await expect(page.getByLabel('TeX 编译器')).toHaveValue('xelatex')
+  await expect(page.getByRole('button',{name:'TeX 编译器',exact:true})).toContainText('XeLaTeX')
   expect(imports).toBe(1)
 })

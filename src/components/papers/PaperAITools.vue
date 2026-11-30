@@ -185,7 +185,7 @@
     <PButton size="sm" variant="secondary" v-if="diagnostics" type="button" :disabled="busy||repairActive" @click="diagnosticPreset">分析编译错误</PButton>
    </div>
     </div>
-   <PTextarea v-model="instruction" :label="advanced?'给 AI 的指令':''" aria-label="AI 修改指令" :rows="advanced?3:2" maxlength="4000" :disabled="busy||contextBusy||(!advanced&&!!pendingEdit)" :placeholder="advanced?'描述需要完成的任务…':idlePrompt?.text||'给 AI 发消息…'" @keydown="chatKeydown" @focus="refreshPromptSelection" />
+   <PTextarea v-model="instruction" :label="advanced?'给 AI 的指令':''" aria-label="AI 修改指令" :readonly="repairActive" :rows="advanced?3:2" maxlength="4000" :disabled="busy||contextBusy||(!advanced&&!!pendingEdit)" :placeholder="advanced?'描述需要完成的任务…':idlePrompt?.text||'给 AI 发消息…'" @keydown="chatKeydown" @focus="refreshPromptSelection" />
    <template v-if="!advanced">
     <div v-if="preparedChat" class="paper-ai__send-preview" aria-label="本次发送范围">
      <strong>发送范围 · {{preparedChat.task==='project'?'跨文件修改':'相关上下文'}}</strong>
@@ -340,7 +340,7 @@ function settleRepair(){
  if(result.kind==='waiting')return
  if(result.kind==='review'){
   if(props.disabled)return
-  task.value='project';capture(false);instruction.value=result.instruction
+  task.value='project';extras.value=[];recommended.value=[];capture(false);instruction.value=result.instruction
   repair.value={...state,phase:'review',message:result.message,files:result.files}
   clearConsent()
  }else repair.value={...state,phase:result.kind,message:result.message}
@@ -365,7 +365,7 @@ async function runRepairCompile(revision:number,rounds:number,compiler:PaperComp
 function startRepair(){
  if(!canStartRepair.value||!props.projectRevision||!props.compiler)return
  const revision=props.projectRevision,compiler=props.compiler
- suggestion.value=null;approved.value=[];task.value='project';capture(false);clearConsent()
+ suggestion.value=null;approved.value=[];extras.value=[];recommended.value=[];task.value='project';capture(false);clearConsent()
  const latest=props.compileJob
  if(latest&&latest.status==='failed'&&latest.failure_code==='compile_failed'&&!latest.cancel_requested&&matchesRepairJob(latest,{projectId:props.projectId,revision,compiler})){
   repair.value={phase:'compiling',revision,compiler,rounds:0,jobId:latest.id,message:'读取当前编译错误…',files:[]}
@@ -561,6 +561,12 @@ const resultStale=computed(()=>{
 })
 watch(resultStale,value=>{if(value)emit('preview-edit',null)})
 const extraStale=computed(()=>contextIsStale(extras.value))
+const missingRepairFiles=computed(()=>{
+ if(!repairActive.value||repair.value?.phase!=='review')return []
+ const included=new Set([props.file.path,...extras.value.map(f=>f.path)])
+ return repair.value.files.map(path=>path.replace(/^\.\//,'')).filter(path=>!included.has(path))
+})
+
 // A single source of truth for the disabled button and the actionable hint.
 const generationBlocker=computed(()=>{
  const cap=capability.value
@@ -582,10 +588,16 @@ const generationBlocker=computed(()=>{
  if(sourceBytes.value>limits.source||contextBytes.value>limits.context||extras.value.some(f=>paperAIBytes(f.content)>limits.extra))return '缩小源码范围或移除部分附件。'
  if(task.value==='project'&&!projectReady.value)return '保存源码并选择整个文件。'
  if(repairActive.value&&(task.value!=='project'||repair.value?.phase!=='review'||!repairJobCurrent(repair.value)))return '等待当前编译修复步骤完成。'
+ if(repairActive.value&&repair.value?.phase==='review'){
+  if(missingRepairFiles.value.length)return '请先将本轮诊断涉及的文件加入发送范围：'+missingRepairFiles.value.join('、')
+  const current=props.compileJob&&repairOutcome(props.compileJob,{projectId:props.projectId,revision:repair.value.revision,compiler:repair.value.compiler},repair.value.rounds)
+  if(!current||current.kind!=='review'||current.instruction!==instruction.value)return '本轮编译诊断已变化，请停止修复后重新开始。'
+ }
  if(!consent.value)return '勾选发送范围确认。'
  return ''
 })
 const canGenerate=computed(()=>!generationBlocker.value)
+watch([extras,instruction,task,baseURL,key,model,reasoningEffort,includeHistory],clearConsent,{flush:'sync'})
 // Both views share the existing server validation, consent and revision
 // fences. The default path needs only a natural-language instruction.
 const pendingEdit=computed(()=>!!suggestion.value&&(suggestion.value.task==='revise'||(suggestion.value.task==='project'&&!!suggestion.value.changes?.length)))
@@ -812,9 +824,9 @@ async function submitChat(){
  if(!canGenerate.value){message.value=generationBlocker.value;clearConsent();return}
  const sent=instruction.value,initial=scope()
  const operation=generate()
- if(activeChatPrompt.value===sent){instruction.value='';polishRange.value=null}
+ if(activeChatPrompt.value===sent&&!repairActive.value){instruction.value='';polishRange.value=null}
  await operation
- if(!disposed&&scope()===initial&&suggestion.value&&instruction.value===sent){instruction.value='';polishRange.value=null}
+ if(!disposed&&scope()===initial&&suggestion.value&&instruction.value===sent&&!repairActive.value){instruction.value='';polishRange.value=null}
 }
 function chatKeydown(event:KeyboardEvent){
  if(advanced.value||event.isComposing||event.keyCode===229||event.shiftKey||event.altKey||event.ctrlKey||event.metaKey)return

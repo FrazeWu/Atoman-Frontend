@@ -110,10 +110,11 @@
         <div v-show="leftToolOpen" ref="leftToolHost" class="papers-workspace__left-tool-host"></div>
         <div v-if="outlineOpen&&!collaborationOpen" class="papers-workspace__outline-divider" role="separator" aria-label="调整大纲高度" aria-orientation="horizontal" tabindex="0" :aria-valuenow="outlineHeight" @pointerdown="beginOutlineResize" @pointermove="moveOutlineResize" @pointerup="endOutlineResize" @pointercancel="endOutlineResize" @keydown.up.prevent="resizeOutline(outlineHeight+5)" @keydown.down.prevent="resizeOutline(outlineHeight-5)"/>
         <section v-if="!collaborationOpen" class="papers-workspace__outline papers-workspace__outline-fixed" :class="{collapsed:!outlineOpen}" aria-label="论文结构大纲">
-          <div class="papers-workspace__files-heading"><PButton size="sm" variant="ghost" type="button" :aria-expanded="outlineOpen" aria-label="大纲" @click="toggleOutline"><ChevronDown v-if="outlineOpen" :size="14"/><ChevronRight v-else :size="14"/> 大纲</PButton><span class="papers-workspace__flex-spacer"/><PButton v-if="outlineOpen" size="sm" variant="ghost" type="button" aria-label="刷新大纲" title="刷新大纲" :disabled="outlineLoading" @click="loadOutline"><RefreshCw :size="14"/></PButton></div>
+          <div class="papers-workspace__files-heading"><PButton size="sm" variant="ghost" type="button" :aria-expanded="outlineOpen" aria-label="大纲" @click="toggleOutline"><ChevronDown v-if="outlineOpen" :size="14"/><ChevronRight v-else :size="14"/> 大纲</PButton><span class="papers-workspace__flex-spacer"/><PButton v-if="outlineOpen" size="sm" variant="ghost" type="button" aria-label="刷新全项目大纲" title="读取或刷新全项目大纲" :disabled="outlineLoading" @click="loadOutline"><RefreshCw :size="14"/></PButton></div>
           <div v-show="outlineOpen" class="papers-workspace__outline-scroll">
             <p v-if="outlineLoading&&!outlineRows.length">正在读取章节…</p>
             <p v-else-if="!outlineRows.length">未找到章节标题。</p>
+            <small v-if="!outlineFull" class="papers-workspace__outline-hint">当前文件 · <PButton size="sm" variant="ghost" type="button" @click="loadOutline">读取全项目大纲</PButton></small>
             <PButton size="sm" variant="ghost" v-for="item in outlineRows" :key="item.fileId+':'+item.line+':'+item.title" type="button" :style="{paddingLeft:Math.max(0,item.level-1)*10+'px'}" :title="item.path+':'+item.line" :class="{active:activeOutline===item}" @click="jumpOutline(item)">{{item.title}}</PButton>
           </div>
         </section>
@@ -607,7 +608,7 @@ async function mutateFiles(change:{action:'upload'|'rename'|'delete'|'set_main'|
   if(change.folder&&(selectedDirectory.value===change.folder||selectedDirectory.value.startsWith(change.folder+'/')))selectedDirectory.value=change.action==='rename_folder'?(change.path||''):''
   managedFile.value=null;managedFolder.value='';fileAction.value=''
   fileNotice.value=change.action==='delete_folder'||change.action==='delete'?(folderManagementV2.value?'已删除，删除前版本可在项目历史中恢复。':'已删除文件。'):'操作成功。'
-  if(outlineOpen.value)void loadOutline()
+  if(outlineOpen.value&&outlineFull.value)void loadOutline()
  }catch(cause){if(valid())fileError.value=managementError(cause)}
  finally{if(pid===projectId.value&&owner===accountId.value){addingFile.value=false;scheduleAuto()}}
 }
@@ -1257,7 +1258,7 @@ async function replaceProject(scope?:ProjectReplaceScope){
    if(updated){const content=change?.content??prior.content;activeFile.value={...updated,content};draft.value=content;saveStatus.value='已保存'}
   }
 
-  if(outlineOpen.value)void loadOutline()
+  if(outlineOpen.value&&outlineFull.value)void loadOutline()
  }catch(cause){if(!disposed&&pid===projectId.value&&owner===accountId.value){toolError.value=managementError(cause);searchBase.value=0}}
  finally{if(pid===projectId.value&&owner===accountId.value){addingFile.value=false;scheduleAuto();if(searchBase.value&&toolMode.value==='search')void loadSearchSources()}}
 }
@@ -1297,7 +1298,8 @@ async function restoreVersion(){
 }
 
 type OutlineRow=LatexHeading&{fileId:string;path:string;revision:number}
-const outlineOpen=ref(true),outlineLoading=ref(false),cursorLine=ref(1)
+const outlineOpen=ref(true),outlineFull=ref(false),outlineLoading=ref(false),cursorLine=ref(1)
+watch([accountId,projectId],()=>{outlineFull.value=false;outlineSerial++;outlineCache.value=[];outlineLoading.value=false},{flush:'sync'})
 watch(()=>activeFile.value?.id,()=>{cursorLine.value=1})
 const outlineCache=shallowRef<OutlineRow[]>([])
 let outlineSerial=0
@@ -1310,6 +1312,7 @@ const outlineRows=computed(()=>{
 })
 const activeOutline=computed(()=>outlineRows.value.filter(row=>row.fileId===activeFile.value?.id&&row.line<=cursorLine.value).at(-1))
 async function loadOutline(){
+ outlineFull.value=true
  const serial=++outlineSerial,pid=projectId.value,owner=accountId.value,generation=loadSerial
  outlineLoading.value=true
  const collected:OutlineRow[]=[]
@@ -1324,7 +1327,7 @@ async function loadOutline(){
    if(disposed||serial!==outlineSerial||pid!==projectId.value||owner!==accountId.value||generation!==loadSerial)return
    for(const result of group)if(result.status==='fulfilled'){
     const f=result.value
-    if(!files.value.some(row=>row.id===f.id&&row.path===f.path&&row.revision===f.revision&&row.kind===f.kind&&row.sha256===f.sha256))continue
+    if(f.project_head_revision!==undefined&&f.project_head_revision!==project.value?.head_revision||!files.value.some(row=>row.id===f.id&&row.path===f.path&&row.revision===f.revision&&row.kind===f.kind&&row.sha256===f.sha256))continue
     completionIndex.remember(f)
     for(const h of latexHeadings(f.content)){if(collected.length>=600)break;collected.push({...h,fileId:f.id,path:f.path,revision:f.revision})}
    }
@@ -1332,7 +1335,7 @@ async function loadOutline(){
   if(serial===outlineSerial)outlineCache.value=collected
  }finally{if(serial===outlineSerial)outlineLoading.value=false}
 }
-function toggleOutline(){outlineOpen.value=!outlineOpen.value;if(outlineOpen.value)void loadOutline()}
+function toggleOutline(){outlineOpen.value=!outlineOpen.value;if(outlineOpen.value&&outlineFull.value)void loadOutline()}
 const outlineHeight=ref(readOutlineHeight())
 function readOutlineHeight(){try{const value=JSON.parse(localStorage.getItem('atoman.papers.layout.v1')||'null')?.outline;return typeof value==='number'&&Number.isFinite(value)?Math.max(15,Math.min(70,Math.round(value))):35}catch{return 35}}
 function resizeOutline(value:number){outlineHeight.value=Math.max(15,Math.min(70,Math.round(value)))}
@@ -1750,7 +1753,7 @@ async function loadProject() {
       error.value = '无法打开论文。请确认项目存在且当前账号具有访问权限。'
     }
   } finally {
-    if (!disposed && serial === loadSerial){loading.value = false;if(!error.value&&project.value&&outlineOpen.value)void loadOutline()}
+    if (!disposed && serial === loadSerial){loading.value = false;if(!error.value&&project.value&&outlineOpen.value&&outlineFull.value)void loadOutline()}
   }
 }
 

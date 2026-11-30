@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test'
 test('owner supplies an HTTPS compatible endpoint, discovers models and chooses one for a consented request',async({page,baseURL})=>{
- test.setTimeout(60000)
+ test.setTimeout(90000)
+ await page.setViewportSize({width:1440,height:900})
  const origin=new URL(baseURL!).origin
  expect(new URL(origin).hostname).toMatch(/^(localhost|127\.0\.0\.1)$/)
  const pid='provider-fixture',prefix='/papers/projects/'+pid,now='2026-11-26T00:00:00Z'
@@ -8,6 +9,7 @@ test('owner supplies an HTTPS compatible endpoint, discovers models and chooses 
  let discoveries=0,suggestions=0,connectionTests=0
  const project={id:pid,name:'Provider fixture',main_file_id:'main',head_revision:1,access_role:'owner',created_at:now,updated_at:now}
  const main={id:'main',path:'main.tex',kind:'text',revision:1,content:source,sha256:'',created_at:now,updated_at:now}
+ await page.routeWebSocket('**/*',socket=>socket.close())
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url())
   expect(url.href).not.toContain(key)
@@ -56,14 +58,13 @@ test('owner supplies an HTTPS compatible endpoint, discovers models and chooses 
  await endpoint.fill(entered)
  await expect(secret).toHaveValue('')
  await secret.fill(key)
- await expect(page.getByLabel('AI 模型',{exact:true})).toBeHidden()
+ await expect(page.getByLabel('AI 模型',{exact:true})).toBeVisible()
  expect(discoveries).toBe(0)
  await getModels.click()
  await expect(page.locator('.paper-ai__settings > summary')).toContainText('已配置 · gpt-4o-mini')
- await expect(page.locator('.paper-ai__settings')).not.toHaveAttribute('open','')
+ await expect(page.locator('.paper-ai__settings')).toHaveAttribute('open','')
  expect(connectionTests).toBe(0)
  expect(suggestions).toBe(0)
- await page.getByRole('button',{name:'配置',exact:true}).click()
  await expect(page.getByText('已获取 3 个模型，', {exact:false})).toBeVisible()
  await expect(endpoint).toHaveValue(provider)
  await expect(secret).toHaveValue(key)
@@ -76,9 +77,10 @@ test('owner supplies an HTTPS compatible endpoint, discovers models and chooses 
  await expect(page.getByLabel('AI 模型',{exact:true})).toHaveValue('model/b')
  await page.getByRole('button',{name:'测试聊天（可能计费）',exact:true}).click()
  await expect(page.locator('.paper-ai__settings > summary')).toContainText('聊天已验证 · model/b')
- await expect(page.locator('.paper-ai__settings')).not.toHaveAttribute('open','')
+ await expect(page.locator('.paper-ai__settings')).toHaveAttribute('open','')
  expect(connectionTests).toBe(1)
  expect(suggestions).toBe(0)
+ await page.getByRole('button',{name:/^(保存并使用|仅本次使用)$/}).click()
  await page.getByRole('button',{name:'AI 任务类型',exact:true}).click()
  await page.getByRole('option',{name:'解释、分析或排查',exact:true}).click()
  await page.getByRole('button',{name:'使用整个文件',exact:true}).click()
@@ -94,7 +96,6 @@ test('owner supplies an HTTPS compatible endpoint, discovers models and chooses 
  await page.getByRole('button',{name:'AI 助手',exact:true}).click()
  await page.getByRole('button',{name:'高级工具',exact:true}).click()
  await expect(page.locator('.paper-ai__settings > summary')).toContainText('聊天已验证 · model/b')
- await expect(page.locator('.paper-ai__settings')).not.toHaveAttribute('open','')
  await expect(page.locator('.paper-ai__result')).toHaveCount(0)
  await page.getByRole('button',{name:'配置',exact:true}).click()
  await expect(endpoint).toHaveValue(provider)

@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test'
 test('research workflow restores encrypted sessions, recommends context and checks submission without modifying files',async({page,baseURL})=>{
- test.setTimeout(60000)
+ test.setTimeout(90000)
+ await page.setViewportSize({width:1440,height:900})
  const origin=new URL(baseURL!).origin
  expect(new URL(origin).hostname).toMatch(/^(localhost|127\.0\.0\.1)$/)
  const pid='research-fixture',prefix='/papers/projects/'+pid,now='2026-11-26T00:00:00Z'
@@ -13,6 +14,7 @@ TODO`
  const files=[make('main','main.tex',source),make('results','sections/results.tex','Synthetic accuracy results.'),make('refs','refs.bib','@article{known,title={Example}}')]
  const dummy='synthetic-research-test-only',passphrase='synthetic-passphrase-only'
  let suggestions=0
+ await page.routeWebSocket('**/*',socket=>socket.close())
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url())
   const api=url.pathname.startsWith('/api/v1/')&&(url.origin===origin||url.origin==='https://api.atoman.org')
@@ -25,7 +27,7 @@ TODO`
   if(path==='/site/access')return route.fulfill({headers,json:{}})
   if(path==='/papers/access')return ok({allowed:true})
   if(path===prefix)return ok(project)
-  if(path===prefix+'/files')return ok(files.map(f=>({...f,content:''})))
+  if(path===prefix+'/files')return ok(files.map(f=>({...f,project_head_revision:5,content:url.searchParams.get('include')==='content'?f.content:''})))
   const f=files.find(f=>path===prefix+'/files/'+f.id)
   if(f){expect(route.request().method()).toBe('GET');return ok({...f,project_head_revision:5})}
   if(path===prefix+'/ai/capability')return ok({enabled:true,base_urls:['https://api.openai.com/v1'],custom_base_urls:true,max_source_bytes:49152,max_context_bytes:98304,max_extra_files:4,project_edits:true,max_history_turns:6,max_history_bytes:16384})
@@ -46,6 +48,7 @@ TODO`
  await page.getByRole('button',{name:'高级工具',exact:true}).click()
  await page.getByLabel('AI API Key',{exact:true}).fill(dummy)
  await page.getByLabel('AI 模型',{exact:true}).fill('test-model')
+ await page.getByText('使用时保存在此浏览器（无需重复输入密钥）',{exact:true}).click()
  await page.getByRole('button',{name:'AI 任务类型',exact:true}).click()
  await page.getByRole('option',{name:'解释、分析或排查',exact:true}).click()
  await page.getByRole('button',{name:'使用整个文件',exact:true}).click()

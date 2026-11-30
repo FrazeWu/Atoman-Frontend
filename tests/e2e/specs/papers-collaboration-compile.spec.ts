@@ -141,7 +141,8 @@ test('owner compiles and checkpoints only acknowledged collaborative revisions',
   expect(legacyWrites).toBe(0)
   await first.getByRole('button',{name:'退出协作',exact:true}).click()
   await expect(first.locator('.cm-content')).toHaveText(source.toString())
-  await first.getByRole('button',{name:'项目快照',exact:true}).click()
+  await first.getByRole('button',{name:'版本历史',exact:true}).click()
+  await first.getByRole('button',{name:'项目历史',exact:true}).click()
   await first.getByRole('button',{name:/Confirmed revision/}).click()
   await expect(first.getByRole('button',{name:'恢复整个项目',exact:true})).toBeEnabled()
  }finally{await a.close();await b.close();doc.destroy()}

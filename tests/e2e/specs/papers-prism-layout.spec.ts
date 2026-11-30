@@ -119,6 +119,7 @@ test('four-icon rail and fixed outline share the left dock; AI opens right of th
  await expect(rail.getByRole('button')).toHaveCount(4)
  await expect(outline).toBeVisible()
  await expect(outline.getByText('Introduction',{exact:true})).toBeVisible()
+ await outline.getByRole('button',{name:'读取全项目大纲',exact:true}).click()
  await expect(outline.getByText('Method',{exact:true})).toBeVisible()
  await expect(left.locator('img')).not.toHaveCount(0)
  await rail.getByRole('button',{name:'全项目搜索',exact:true}).click()

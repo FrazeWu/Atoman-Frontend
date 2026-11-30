@@ -26,7 +26,9 @@ async function anonymousFixtures(page:Page){
 
 test('public movie catalog and shareable drawer with anonymous API fixtures',async({page})=>{
   const externalCalls=await anonymousFixtures(page)
+  await page.route('https://image.tmdb.org/**',route=>{externalCalls.push(route.request().url());return route.abort()})
   await page.goto('/movies')
+  await expect(page.getByRole('checkbox',{name:/个人参考海报预览/})).toHaveCount(0)
   await expect(page.locator('.movies-home h1')).toHaveText('影视',{timeout:15000})
   await expect(page.locator('.movie-card-main').first()).toContainText(item.localized_title.title)
   await page.getByRole('button',{name:'浏览标签',exact:true}).click()
@@ -151,6 +153,7 @@ test('reference images require explicit administrator opt-in and never overwrite
  const matched='9f10a66c-926c-57a1-aba4-bdce49eb4b8d'
  const user={uuid:'01a10b46-acd6-7096-acc3-2918aa322aaa',username:'movie-fixture-admin',email:'fixture@example.invalid',role:'admin',nickname:'影视管理员'}
  const requests:string[]=[]
+ await page.route(posterUrl,route=>route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==','base64')}))
  await page.route('https://image.tmdb.org/**',async route=>{
    requests.push(route.request().url())
    await route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==','base64')})

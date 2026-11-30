@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 
 const id='01a10b46-acd6-7096-acc3-2918aa322eef'
-const fallbackID='9f10a66c-926c-57a1-aba4-bdce49eb4b8d'
+const fallbackID='01a10b46-acd6-7096-acc3-2918aa322eee'
 const subject={bangumi_id:123,title:'影视验收样例',match_status:'work_match',source_url:'https://bgm.tv/subject/123',license:'CC BY-SA',episode_count:1,credit_count:1}
 const posterUrl='https://assets.atoman.org/movies/posters/fixture.png'
 const item={id,poster_url:posterUrl,kind:'movie',title:'Fixture Film',original_title:'Fixture Film',localized_title:{title:'影视验收样例',provider:'zhwiki',source_url:'https://zh.wikipedia.org/?curid=123',license:'CC BY-SA (Wikimedia)'},release_year:2024,genres:['drama'],lifecycle_status:'active'}
@@ -149,11 +149,12 @@ test('administrator can add, rename and remove work tags and use the shared rati
 })
 
 
-test('reference images display automatically for administrators, including TV, and preserve local covers',async({page})=>{
+for (const role of ['anonymous','user','admin']) {
+test('reference images display automatically for '+role+', including TV, and preserve local covers',async({page})=>{
  const matched='9f10a66c-926c-57a1-aba4-bdce49eb4b8d'
  const matchedTV='f45efb23-541b-5018-84c3-8ebe04ca70cb'
  const localMatched='9339f375-8e19-56a3-ae53-72a80bce53d2'
- const user={uuid:'01a10b46-acd6-7096-acc3-2918aa322aaa',username:'movie-fixture-admin',email:'fixture@example.invalid',role:'admin',nickname:'影视管理员'}
+ const user={uuid:'01a10b46-acd6-7096-acc3-2918aa322aaa',username:'movie-fixture-admin',email:'fixture@example.invalid',role,nickname:'影视验收用户'}
  const requests:string[]=[]
  await page.route(posterUrl,route=>route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==','base64')}))
  await page.route('https://image.tmdb.org/**',async route=>{
@@ -163,7 +164,7 @@ test('reference images display automatically for administrators, including TV, a
  await page.route('**/api/v1/**',async route=>{
   const path=new URL(route.request().url()).pathname
   if(path.endsWith('/site/access'))return route.fulfill({json:{modules:{movies:{enabled:true}}}})
-  if(path.endsWith('/auth/session'))return route.fulfill({json:{csrf_token:'fixture-csrf',user}})
+  if(path.endsWith('/auth/session'))return role==='anonymous'?route.fulfill({status:401,json:{error:{message:'Anonymous'}}}):route.fulfill({json:{csrf_token:'fixture-csrf',user}})
   if(path.endsWith('/movies/tags'))return route.fulfill({json:{data:[]}})
   if(path.endsWith('/movies/works'))return route.fulfill({json:{data:{items:[{...item,id:matched,poster_url:''},{...item,id:matchedTV,kind:'tv',poster_url:''},{...item,id:localMatched}],total:3,limit:24,offset:0}}})
   return route.fulfill({json:{data:[]}})
@@ -181,3 +182,4 @@ test('reference images display automatically for administrators, including TV, a
  await expect(page.locator('.movie-card-main').first().locator('img.p-image')).toHaveAttribute('src',/^https:\/\/image\.tmdb\.org/)
  await expect(page.locator('.movie-reference-credit')).toHaveCount(2)
 })
+}

@@ -4,7 +4,7 @@
     <template v-if="admin" #action><PButton size="sm" @click="showCreate=!showCreate">{{showCreate?'收起':'添加作品'}}</PButton></template>
   </PPageHeader>
   <nav class="movies-tabs" aria-label="影视导航">
-    <RouterLink v-for="nav in tabs" :key="nav.path" :to="nav.path" :class="{active:tab===nav.key}">{{nav.label}}</RouterLink>
+    <RouterLink v-for="nav in tabs" :key="nav.path" :to="nav.path" :class="{active:tab===nav.key,'movie-tab-primary':['discover','film','tv','me'].includes(nav.key)}">{{nav.label}}</RouterLink>
   </nav>
   <form v-if="showCreate" class="movie-panel movie-form" @submit.prevent="submitWork">
     <PSectionHeader title="添加作品"/>
@@ -25,6 +25,7 @@
     <div v-if="catalogTab" class="movie-filters movie-catalog-filters">
       <PSelect v-model="category" :options="optionsFor(filteredCategories,'全部分类')" placeholder="分类" size="sm" @update:model-value="resetLoad"/>
       <PSelect v-model="genre" :options="tagOptions" placeholder="标签" size="sm" @update:model-value="resetLoad"/>
+      <PButton size="sm" variant="secondary" @click="openTagDirectory">浏览标签</PButton>
       <PSelect v-model="country" :options="optionsFor(countries,'全部地区')" placeholder="地区" size="sm" @update:model-value="resetLoad"/>
       <PInput v-model="year" type="number" min="1850" max="2100" placeholder="年份" aria-label="年份" @change="resetLoad"/>
       <PCheckbox v-model="posterOnly" label="仅显示有封面的作品" @update:model-value="resetLoad"/>
@@ -77,15 +78,26 @@
   </template>
   <footer class="movie-attribution">基础资料可来自 Wikidata / AIDb（CC0）；部分中文名称来自 Bangumi、中文维基百科（CC BY-SA），具体来源见作品详情。</footer>
   <MovieDataAttribution/>
+  <PModal v-model="tagDirectoryOpen" title="影视标签" size="md">
+    <PInput v-model="tagDirectoryQuery" label="查找标签" type="search" placeholder="输入标签名称"/>
+    <p v-if="tagLoading" role="status">正在加载标签…</p>
+    <PActionFeedback :message="tagError"/>
+    <div class="movie-tag-directory" v-if="tagDirectoryRows.length">
+      <PButton v-for="tag in tagDirectoryRows" :key="tag.name" variant="secondary" size="sm" @click="selectDirectoryTag(tag.name)">{{genreText(tag.name)}} · {{tag.count}} 部</PButton>
+    </div>
+    <PEmpty v-else-if="!tagLoading&&!tagError" title="没有匹配的标签" align="center"/>
+  </PModal>
   <PConfirm :show="!!pendingDeleteList" title="删除片单" message="删除此片单？影片与个人观影记录不会被删除。" confirm-text="删除" danger :loading="busy" :error="error" @confirm="confirmDeleteList" @cancel="pendingDeleteList=null"/>
 </section>
 </template>
 <script setup lang="ts">
 import MovieDataAttribution from "./MovieDataAttribution.vue"
-import {computed,reactive,ref,watch} from 'vue'
+import {computed,nextTick,reactive,ref,watch} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import PButton from '@/components/ui/PButton.vue'
 import PConfirm from '@/components/ui/PConfirm.vue'
+import PModal from '@/components/ui/PModal.vue'
+import PActionFeedback from '@/components/ui/PActionFeedback.vue'
 import PPageHeader from '@/components/ui/PPageHeader.vue'
 import PSectionHeader from '@/components/ui/PSectionHeader.vue'
 import PSearchInput from '@/components/ui/PSearchInput.vue'
@@ -117,6 +129,13 @@ const admin=computed(()=>['admin','owner'].includes(auth.user?.role||''))
 const countries={CN:'中国大陆',HK:'中国香港',MO:'中国澳门',TW:'中国台湾',SG:'新加坡',MY:'马来西亚',JP:'日本',KR:'韩国',US:'美国',GB:'英国',FR:'法国',DE:'德国',IN:'印度'}
 const watchLabels={want:'想看',watching:'在看',watched:'看过'}
 const posterOnly=ref(false),availableTags=ref<MovieTag[]>([])
+const tagDirectoryOpen=ref(false),tagDirectoryQuery=ref(''),tagLoading=ref(false),tagError=ref('')
+let tagGeneration=0
+const tagDirectoryRows=computed(()=>availableTags.value.filter(t=>{const q=tagDirectoryQuery.value.trim().toLowerCase();return !q||t.name.toLowerCase().includes(q)||genreText(t.name).toLowerCase().includes(q)}))
+async function refreshTags(){const ticket=++tagGeneration;tagLoading.value=true;tagError.value='';try{const v=await movieRequest<MovieTag[]>('/tags');if(ticket===tagGeneration)availableTags.value=Array.isArray(v)?v:[]}catch{if(ticket===tagGeneration)tagError.value='标签加载失败，请重试。'}finally{if(ticket===tagGeneration)tagLoading.value=false}}
+function openTagDirectory(){tagDirectoryQuery.value='';tagDirectoryOpen.value=true;void refreshTags()}
+function selectDirectoryTag(name:string){tagDirectoryOpen.value=false;genre.value=name;resetLoad()}
+
 const q=ref(''),category=ref(''),genre=ref(''),country=ref(''),year=ref<number|string>(''),page=ref(1),size=24,total=ref(0),loading=ref(false),busy=ref(false),error=ref(''),message=ref('')
 const tagOptions=computed(()=>[{value:'',label:'全部标签'},...([...new Set([...Object.keys(genres),...availableTags.value.map(t=>t.name),...(genre.value?[genre.value]:[])])]).map(value=>({value,label:genreText(value)}))])
 const works=ref<Movie[]>([]),people=ref<Person[]>([]),ranked=ref<RankedMovie[]>([]),watches=ref<Watch[]>([]),lists=ref<MovieList[]>([]),bookmarks=ref<MovieList[]>([])
@@ -144,10 +163,18 @@ function updateFilters(next=1){const query={q:q.value||undefined,category:catego
 function changePage(next:number){updateFilters(next)}
 function resetLoad(){updateFilters(1)}
 function search(){resetLoad()}
-watch(()=>catalogLocation.value.fullPath,()=>{const p=catalogLocation.value.query;page.value=Math.max(1,Math.min(100000,Number(p.get('page'))||1));q.value=p.get('q')||'';category.value=p.get('category')||'';genre.value=p.get('genre')||'';country.value=p.get('country')||'';year.value=p.get('year')||'';posterOnly.value=p.get('poster')==='1';void load();if(catalogTab.value)void movieRequest<MovieTag[]>('/tags').then(v=>{availableTags.value=Array.isArray(v)?v:[]}).catch(()=>{})},{immediate:true})
+watch(()=>catalogLocation.value.fullPath,()=>{const p=catalogLocation.value.query;page.value=Math.max(1,Math.min(100000,Math.floor(Number(p.get('page')))||1));q.value=p.get('q')||'';category.value=p.get('category')||'';genre.value=p.get('genre')||'';country.value=p.get('country')||'';year.value=p.get('year')||'';posterOnly.value=p.get('poster')==='1';void load();if(catalogTab.value)void refreshTags()},{immediate:true})
 watch(tab,()=>{editList.value=null;showCreate.value=false})
+watch(()=>route.query.search,async flag=>{
+ if(flag!=='1'||route.path!=='/movies')return
+ await nextTick()
+ document.querySelector<HTMLInputElement>('.movies-home .movie-search input')?.focus()
+ const {search:_,...query}=route.query
+ void router.replace({path:'/movies',query})
+},{immediate:true})
+
 function clearFilters(){q.value='';category.value='';genre.value='';country.value='';year.value='';posterOnly.value=false;search()}
-watch(()=>route.meta.routeOverlay,(overlay,previous)=>{if(previous&&!overlay)void load()})
+watch(()=>route.meta.routeOverlay,(overlay,previous)=>{if(previous&&!overlay){void load();if(catalogTab.value)void refreshTags()}})
 async function action(fn:()=>Promise<void>){if(busy.value)return;busy.value=true;error.value='';message.value='';try{await fn()}catch(e){fail(e)}finally{busy.value=false}}
 async function submitWork(){await action(async()=>{const result=await movieRequest<{id:string}>('/works','POST',{kind:createKind.value,...metadata});showCreate.value=false;message.value='作品已保存。';await router.push({path:workPath(result.id),query:{from:catalogLocation.value.fullPath}})})}
 function startList(){editList.value={title:'',description:'',public:false,work_ids:[]};listMatches.value=[]}

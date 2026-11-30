@@ -6,11 +6,11 @@
       <div v-if="error" role="alert" class="movie-error">{{error}} <PButton variant="ghost" size="sm" @click="load">重试</PButton></div>
       <div v-if="message" role="status" class="movie-message">{{message}}</div>
       <template v-if="detail">
-        <div class="movie-detail-header"><div class="movie-detail-cover"><MoviePoster :url="detail.poster_url" :title="movieDisplayTitle(detail)"/><small v-if="posterCredit">{{posterCredit}}</small><PButton v-if="canEdit" variant="secondary" size="sm" @click="openPoster">{{detail.poster_url?'更换封面':'上传封面'}}</PButton></div><div>
+        <div class="movie-detail-header"><div class="movie-detail-cover"><MoviePoster :url="detail.poster_url" :title="movieDisplayTitle(detail)"/><small v-if="posterCredit">{{posterCredit}}</small><PButton v-if="canEdit" :disabled="loading||busy" variant="secondary" size="sm" @click="openPoster">{{detail.poster_url?'更换封面':'上传封面'}}</PButton></div><div>
           <h1>{{movieDisplayTitle(detail)}}</h1><p v-if="movieAlternateTitle(detail)">{{movieAlternateTitle(detail)}}</p><p>{{detail.original_title}} {{detail.release_year?'('+detail.release_year+')':''}}</p>
           <div class="movie-tag-links"><PButton v-for="c in detail.categories" :key="c.category" variant="ghost" size="sm" :to="{path:'/movies',query:{category:c.category}}">{{categoryText(c.category)}}</PButton><small v-if="detail.runtime_minutes">{{detail.runtime_minutes}} 分钟</small></div>
           <div class="movie-tag-links"><span>{{detail.release_date}}</span><PButton v-if="detail.release_year" variant="ghost" size="sm" :to="{path:'/movies',query:{year:detail.release_year}}">{{detail.release_year}}年</PButton><PButton v-for="country in detail.countries||[]" :key="country" variant="ghost" size="sm" :to="{path:'/movies',query:{country}}">{{movieCountryText(country)}}</PButton></div>
-          <p v-if="detail.original_language">原始语言：{{movieLanguageText(detail.original_language)}}</p><MovieTagLinks :tags="detail.genres"/><PButton v-if="canEdit" variant="ghost" size="sm" @click="openTags">编辑标签</PButton>
+          <p v-if="detail.original_language">原始语言：{{movieLanguageText(detail.original_language)}}</p><MovieTagLinks :tags="detail.genres"/><PButton v-if="canEdit" :disabled="loading||busy" variant="ghost" size="sm" @click="openTags">编辑标签</PButton>
           <p v-if="detail.aliases.length">又名：{{detail.aliases.map(a=>a.title).join(' / ')}}</p>
         </div></div>
         <div v-if="detail.seasons.length" class="movie-panel"><h2>选择评分对象</h2><PSelect v-model="selectedSeason" :options="[{value:'',label:'整部剧集'},...detail.seasons.map(s=>({value:s.id,label:s.title||'第 '+s.number+' 季'}))]" @update:model-value="loadTarget"/>
@@ -142,15 +142,16 @@ const reportOpen=ref(false),reportID=ref(''),reportReason=ref('')
 const tagOpen=ref(false),tagDraft=ref<string[]>([])
 const posterOpen=ref(false),posterPreview=ref(''),posterAttribution=ref(''),posterRights=ref(false),posterError=ref(''),posterInput=ref<HTMLInputElement|null>(null)
 const posterCredit=computed(()=>revisions.value.find(r=>r.is_current)?.metadata.poster_credit||'')
+function currentMetadata():Metadata{const d=detail.value;if(!d)throw new Error('作品资料尚未加载');return {title:d.title,original_title:d.original_title||'',description:d.description||'',release_date:d.release_date||'',source:'',base_revision:metadata.base_revision}}
 function openTags(){tagDraft.value=[...(detail.value?.genres||[])];error.value='';tagOpen.value=true}
-async function saveTags(){await action(async()=>{await movieRequest('/works/'+id.value+'/metadata','PUT',{...metadata,genres:tagDraft.value,source:'更新作品标签'});tagOpen.value=false;await load();message.value='标签已保存。'})}
+async function saveTags(){await action(async()=>{await movieRequest('/works/'+id.value+'/metadata','PUT',{...currentMetadata(),genres:tagDraft.value,source:'更新作品标签'});tagOpen.value=false;await load();message.value='标签已保存。'})}
 function openPoster(){posterPreview.value='';posterAttribution.value=posterCredit.value;posterRights.value=false;posterError.value='';posterOpen.value=true}
 async function choosePoster(e:Event){const input=e.target as HTMLInputElement;const f=input.files?.[0];if(!f)return;posterError.value='';try{posterPreview.value=await coverFromFile(f)}catch(err){posterError.value=err instanceof Error?err.message:'图片读取失败'}finally{input.value=''}}
 async function savePoster(){await action(async()=>{try{await movieRequest('/works/'+id.value+'/poster','POST',{image_data:posterPreview.value,credit:posterAttribution.value,rights_confirmed:posterRights.value,base_revision:metadata.base_revision});posterOpen.value=false;await load();message.value='封面已保存。'}catch(e){posterError.value=e instanceof Error?e.message:'封面保存失败'}})}
-async function removePoster(){await action(async()=>{await movieRequest('/works/'+id.value+'/metadata','PUT',{...metadata,poster_url:'',poster_credit:'',source:'移除封面'});posterOpen.value=false;await load();message.value='封面已移除。'})}
+async function removePoster(){await action(async()=>{await movieRequest('/works/'+id.value+'/metadata','PUT',{...currentMetadata(),poster_url:'',poster_credit:'',source:'移除封面'});posterOpen.value=false;await load();message.value='封面已移除。'})}
 
 async function load(){
- const v=++loadVersion;targetVersion++;loading.value=true;error.value='';message.value='';detail.value=null;tagOpen.value=false;posterOpen.value=false;reportOpen.value=false;person.value=null;list.value=null;selectedSeason.value='';showEdit.value=false;watchForm.status='';watchForm.public=false;watchForm.watched_on='';watchTags.value='';addListID.value='';myLists.value=[]
+ const v=++loadVersion;targetVersion++;loading.value=true;error.value='';message.value='';detail.value=null;revisions.value=[];metadata.base_revision=undefined;tagOpen.value=false;posterOpen.value=false;reportOpen.value=false;person.value=null;list.value=null;selectedSeason.value='';showEdit.value=false;watchForm.status='';watchForm.public=false;watchForm.watched_on='';watchTags.value='';addListID.value='';myLists.value=[]
  try{
   if(mode.value==='work'){
    const d=await movieRequest<Detail>('/works/'+id.value);if(v!==loadVersion)return;detail.value=d

@@ -232,6 +232,10 @@ const handleSelectSpace = (spaceKey: string) => {
 }
 
 const handleSearch = () => {
+  if (currentSpace.value === 'movies') {
+    void router.push({ path: '/movies', query: { search: '1' } }).catch(() => {})
+    return
+  }
   if (currentSpace.value === 'music') {
     void router.push('/music/search').catch(() => {})
     return

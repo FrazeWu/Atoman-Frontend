@@ -32,7 +32,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
-import { apiRequest } from '@/api/client'
+import { usePageViewReporting } from '@/composables/usePageViewReporting'
 import { useApiUrl } from '@/composables/useApiUrl'
 import AppTopbar from '@/components/system/AppTopbar.vue'
 import PShortcutHints from '@/components/ui/PShortcutHints.vue'
@@ -98,39 +98,19 @@ const globalShortcuts = computed<KeyboardShortcut[]>(() => [
 
 useKeyboardShortcuts(globalShortcuts)
 
-let hasReportedPageView = false
-
-const reportPageView = (sendAnalytics = true) => {
-  if (isAuthRoute.value) return
-  hasReportedPageView = true
-  // 等待已有会话恢复，避免携带登录 cookie 却尚无 CSRF token 的首访请求。
-  void authStore.restoreSession().then(() =>
-    apiRequest(`${apiUrl}/site/visits`, { method: 'POST', keepalive: true })
-  ).catch(() => {})
-  if (!sendAnalytics) return
-  const ga = window.gtag
-  if (typeof ga === 'function') {
-    ga('event', 'page_view', { page_path: route.fullPath, page_location: window.location.href })
-  }
-}
-
-const reportAnalyticsPageView = () => {
-  const ga = window.gtag
-  if (typeof ga === 'function') {
-    ga('event', 'page_view', { page_path: route.fullPath, page_location: window.location.href })
-  }
-}
-
-watch(() => route.fullPath, () => reportPageView())
+const { reportDeferredInitialPageView, reportAnalyticsPageView } = usePageViewReporting({
+  route,
+  isAuthRoute,
+  apiUrl,
+  beforeVisit: () => authStore.restoreSession(),
+})
 
 let cancelIdleWork = () => {}
 
 onMounted(() => {
   cancelIdleWork = scheduleIdleTask(() => {
     showDeferredShell.value = true
-    if (!hasReportedPageView) {
-      reportPageView(false)
-    }
+    reportDeferredInitialPageView()
     scheduleGoogleAnalytics(reportAnalyticsPageView)
     if (localStorage.getItem('atoman_transition_relay')) {
       checkRelay()

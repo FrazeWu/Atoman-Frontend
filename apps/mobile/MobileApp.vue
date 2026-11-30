@@ -58,7 +58,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useMailUnreadStore } from '@/stores/mailUnread'
 import { searchLocation, unifiedSearchEnabled } from '@/utils/searchUrl'
 import { usePlayerPresenceStore } from '@/stores/playerPresence'
-import { apiRequest } from '@/api/client'
+import { usePageViewReporting } from '@/composables/usePageViewReporting'
 import { useApiUrl } from '@/composables/useApiUrl'
 import { scheduleGoogleAnalytics } from '@/utils/analytics'
 import { scheduleIdleTask } from '@/utils/scheduleIdleTask'
@@ -255,27 +255,11 @@ const handleNotifications = () => {
   }
 }
 
-watch(() => route.fullPath, () => {
-  reportPageView()
-  reportAnalyticsPageView()
+const { reportDeferredInitialPageView, reportAnalyticsPageView } = usePageViewReporting({
+  route,
+  isAuthRoute,
+  apiUrl,
 })
-
-const reportPageView = () => {
-  if (isAuthRoute.value) return
-  try {
-    void apiRequest(`${apiUrl}/site/visits`, { method: 'POST', keepalive: true }).catch(() => {})
-  } catch {
-    // ignore
-  }
-}
-
-const reportAnalyticsPageView = () => {
-  if (isAuthRoute.value) return
-  const ga = window.gtag
-  if (typeof ga === 'function') {
-    ga('event', 'page_view', { page_path: route.fullPath, page_location: window.location.href })
-  }
-}
 
 let cancelStartupTasks: (() => void) | undefined
 
@@ -283,7 +267,7 @@ onMounted(() => {
   const cancelSiteAccessLoad = scheduleIdleTask(() => {
     void siteAccessStore.load().catch(() => {})
   }, 5000, 8000)
-  const cancelPageView = scheduleIdleTask(reportPageView, 5000, 8000)
+  const cancelPageView = scheduleIdleTask(reportDeferredInitialPageView, 5000, 8000)
 
   cancelStartupTasks = () => {
     cancelSiteAccessLoad()

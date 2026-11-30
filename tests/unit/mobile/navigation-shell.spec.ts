@@ -358,5 +358,45 @@ describe('Mobile Navigation Shell', () => {
       expect(wrapper.find('[data-testid="mobile-audio-player"]').exists()).toBe(true)
       expect(wrapper.find('.mobile-app-dock').classes()).toContain('mobile-app-dock--without-nav')
     })
+
+    it('skips the deferred initial visit post on mobile when route resolution already reported one', async () => {
+      const { apiRequest } = await import('@/api/client')
+      const { scheduleIdleTask } = await import('@/utils/scheduleIdleTask')
+      vi.mocked(apiRequest).mockClear()
+      vi.mocked(scheduleIdleTask).mockClear()
+
+      const pinia = createPinia()
+      setActivePinia(pinia)
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+          { path: '/', component: { template: '<div>Home</div>' } },
+          { path: '/music', component: { template: '<div>Music</div>' } },
+        ],
+      })
+      await router.push('/')
+      await router.isReady()
+
+      const wrapper = mount(MobileApp, {
+        global: {
+          plugins: [router, pinia],
+          stubs: {
+            RouterView: true,
+            MobileAudioPlayer: true,
+          },
+        },
+      })
+
+      await router.push('/music')
+      await flushPromises()
+      for (const [callback] of vi.mocked(scheduleIdleTask).mock.calls) {
+        callback()
+      }
+      await flushPromises()
+
+      const visits = vi.mocked(apiRequest).mock.calls.filter(([url]) => String(url).endsWith('/site/visits'))
+      expect(visits).toHaveLength(1)
+      wrapper.unmount()
+    })
   })
 })

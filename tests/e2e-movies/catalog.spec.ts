@@ -145,3 +145,39 @@ test('administrator can add, rename and remove work tags and use the shared rati
   await expect(page).toHaveURL(/\/movies\?genre=/)
   await expect(page.locator('.movie-result-count')).toContainText('新标签')
 })
+
+
+test('reference images require explicit administrator opt-in and never overwrite local covers',async({page})=>{
+ const matched='9f10a66c-926c-57a1-aba4-bdce49eb4b8d'
+ const user={uuid:'01a10b46-acd6-7096-acc3-2918aa322aaa',username:'movie-fixture-admin',email:'fixture@example.invalid',role:'admin',nickname:'影视管理员'}
+ const requests:string[]=[]
+ await page.route('https://image.tmdb.org/**',async route=>{
+   requests.push(route.request().url())
+   await route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==','base64')})
+ })
+ await page.route('**/api/v1/**',async route=>{
+  const path=new URL(route.request().url()).pathname
+  if(path.endsWith('/site/access'))return route.fulfill({json:{modules:{movies:{enabled:true}}}})
+  if(path.endsWith('/auth/session'))return route.fulfill({json:{csrf_token:'fixture-csrf',user}})
+  if(path.endsWith('/movies/tags'))return route.fulfill({json:{data:[]}})
+  if(path.endsWith('/movies/works'))return route.fulfill({json:{data:{items:[{...item,id:matched,poster_url:''},item],total:2,limit:24,offset:0}}})
+  return route.fulfill({json:{data:[]}})
+ })
+ await page.goto('/movies')
+ const toggle=page.getByRole('checkbox',{name:/个人参考海报预览/})
+ await expect(toggle).toBeVisible()
+ await expect(page.locator('.movie-card-main').first().locator('.movie-title-cover')).toBeVisible()
+ expect(requests).toEqual([])
+ await toggle.check()
+ const ref=page.locator('.movie-card-main').first().locator('img.p-image')
+ await expect(ref).toHaveAttribute('src',/^https:\/\/image\.tmdb\.org\/t\/p\/w342\//)
+ await expect(ref).toHaveAttribute('referrerpolicy','no-referrer')
+ await expect(page.locator('.movie-reference-credit')).toHaveText('参考图 · TMDB')
+ await expect(page.locator('.movie-card-main').nth(1).locator('img.p-image')).toHaveAttribute('src',/assets\.atoman\.org/)
+ await expect.poll(()=>requests.length).toBeGreaterThan(0)
+ await toggle.uncheck()
+ await expect(page.locator('.movie-card-main').first().locator('.movie-title-cover')).toBeVisible()
+ await expect(page.locator('.movie-reference-credit')).toHaveCount(0)
+ await page.reload()
+ await expect(toggle).not.toBeChecked()
+})

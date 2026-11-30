@@ -117,3 +117,7 @@
 
 .movie-tag-directory{display:flex;flex-wrap:wrap;gap:.5rem;max-height:50dvh;overflow:auto;align-content:start}
 html[data-atoman-app="mobile"] .movies-tabs .movie-tab-primary{display:none}
+
+.movie-reference-settings{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;color:var(--a-color-text-secondary);font-size:.8rem}
+
+.movie-person-grid .movie-poster-frame{max-width:52px}.movie-poster-frame .movie-reference-credit{opacity:1}

@@ -6,7 +6,7 @@
       <div v-if="error" role="alert" class="movie-error">{{error}} <PButton variant="ghost" size="sm" @click="load">重试</PButton></div>
       <div v-if="message" role="status" class="movie-message">{{message}}</div>
       <template v-if="detail">
-        <div class="movie-detail-header"><div class="movie-detail-cover"><MoviePoster :url="detail.poster_url" :title="movieDisplayTitle(detail)"/><small v-if="posterCredit">{{posterCredit}}</small><PButton v-if="canEdit" :disabled="loading||busy" variant="secondary" size="sm" @click="openPoster">{{detail.poster_url?'更换封面':'上传封面'}}</PButton></div><div>
+        <div class="movie-detail-header"><div class="movie-detail-cover"><MoviePoster :url="detail.poster_url" :reference="referenceCovers.url(detail.id,detail.poster_url)" :title="movieDisplayTitle(detail)"/><small v-if="posterCredit">{{posterCredit}}</small><PButton v-if="!detail.poster_url&&referenceCovers.allowed.value&&!referenceCovers.active.value" variant="ghost" size="sm" :disabled="referenceCovers.pending.value" @click="referenceCovers.setEnabled(true)">开启外部参考海报</PButton><PButton v-if="referenceCovers.active.value&&!detail.poster_url" variant="ghost" size="sm" @click="referenceCovers.setEnabled(false)">关闭参考图</PButton><PButton v-if="canEdit" :disabled="loading||busy" variant="secondary" size="sm" @click="openPoster">{{detail.poster_url?'更换封面':'上传封面'}}</PButton></div><div>
           <h1>{{movieDisplayTitle(detail)}}</h1><p v-if="movieAlternateTitle(detail)">{{movieAlternateTitle(detail)}}</p><p>{{detail.original_title}} {{detail.release_year?'('+detail.release_year+')':''}}</p>
           <div class="movie-tag-links"><PButton v-for="c in detail.categories" :key="c.category" variant="ghost" size="sm" :to="{path:'/movies',query:{category:c.category}}">{{categoryText(c.category)}}</PButton><small v-if="detail.runtime_minutes">{{detail.runtime_minutes}} 分钟</small></div>
           <div class="movie-tag-links"><span>{{detail.release_date}}</span><PButton v-if="detail.release_year" variant="ghost" size="sm" :to="{path:'/movies',query:{year:detail.release_year}}">{{detail.release_year}}年</PButton><PButton v-for="country in detail.countries||[]" :key="country" variant="ghost" size="sm" :to="{path:'/movies',query:{country}}">{{movieCountryText(country)}}</PButton></div>
@@ -61,12 +61,12 @@
       <template v-else-if="person">
         <div class="movie-detail-header"><MoviePoster :url="person.portrait_url" :title="person.name" person/><div><h1>{{person.name}}</h1><p>{{person.original_name}}</p><p>{{person.biography}}</p></div></div>
         <h2>参与作品</h2>
-        <div class="movie-grid"><RouterLink v-for="m in person.works" :key="m.id" :to="{path:workPath(m.id),query:{from:route.fullPath}}"><MoviePoster :url="m.poster_url" :title="movieDisplayTitle(m)"/><strong>{{movieDisplayTitle(m)}}</strong><small v-if="movieAlternateTitle(m)">{{movieAlternateTitle(m)}}</small><small>{{m.release_year}}</small></RouterLink></div>
+        <div class="movie-grid"><RouterLink v-for="m in person.works" :key="m.id" :to="{path:workPath(m.id),query:{from:route.fullPath}}"><MoviePoster :url="m.poster_url" :reference="referenceCovers.url(m.id,m.poster_url)" :title="movieDisplayTitle(m)"/><strong>{{movieDisplayTitle(m)}}</strong><small v-if="movieAlternateTitle(m)">{{movieAlternateTitle(m)}}</small><small>{{m.release_year}}</small></RouterLink></div>
       </template>
       <template v-else-if="list">
         <h1>{{list.title}}</h1><p>{{list.description}}</p><small>{{list.public?'公开':'私有'}} · {{list.work_ids?.length||0}} 部</small>
         <PButton v-if="auth.isAuthenticated" :disabled="busy" variant="secondary" @click="bookmarkList">{{bookmarked?'取消收藏':'收藏片单'}}</PButton>
-        <div class="movie-grid"><RouterLink v-for="m in listWorks" :key="m.id" :to="{path:workPath(m.id),query:{from:route.fullPath}}"><MoviePoster :url="m.poster_url" :title="movieDisplayTitle(m)"/><strong>{{movieDisplayTitle(m)}}</strong><small v-if="movieAlternateTitle(m)">{{movieAlternateTitle(m)}}</small><small>{{m.release_year}}</small></RouterLink></div>
+        <div class="movie-grid"><RouterLink v-for="m in listWorks" :key="m.id" :to="{path:workPath(m.id),query:{from:route.fullPath}}"><MoviePoster :url="m.poster_url" :reference="referenceCovers.url(m.id,m.poster_url)" :title="movieDisplayTitle(m)"/><strong>{{movieDisplayTitle(m)}}</strong><small v-if="movieAlternateTitle(m)">{{movieAlternateTitle(m)}}</small><small>{{m.release_year}}</small></RouterLink></div>
       </template>
       <PModal v-model="reportOpen" title="举报短评" size="sm" :close-on-backdrop="!busy">
         <PTextarea v-model="reportReason" label="举报原因" :rows="3" maxlength="1000"/>
@@ -113,10 +113,12 @@ import PSectionHeader from '@/components/ui/PSectionHeader.vue'
 import PEmpty from '@/components/ui/PEmpty.vue'
 import PSkeleton from '@/components/ui/PSkeleton.vue'
 import MoviePoster from './MoviePoster.vue'
+import {useReferenceCovers} from './useReferenceCovers'
 import MovieSourceDetails from './MovieSourceDetails.vue'
 import {useAuthStore} from '@/stores/auth'
 import {movieRequest,workPath,personPath,targetPath,categoryText,movieCountryText,movieLanguageText,movieDisplayTitle,movieAlternateTitle,type Detail,type Person,type SeasonWithEpisodes,type Rating,type Watch,type Review,type LongReview,type MovieList,type Movie,type Metadata,type Revision} from '@/api/movies'
 const auth=useAuthStore(),route=useRoute(),router=useRouter()
+const referenceCovers=useReferenceCovers()
 const canEdit=computed(()=>['owner','admin'].includes(auth.user?.role||''))
 const mode=computed(()=>route.path.split('/')[2])
 const id=computed(()=>String(route.params.id||''))

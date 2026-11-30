@@ -28,8 +28,13 @@
       <PButton size="sm" variant="secondary" @click="openTagDirectory">浏览标签</PButton>
       <PSelect v-model="country" :options="optionsFor(countries,'全部地区')" placeholder="地区" size="sm" @update:model-value="resetLoad"/>
       <PInput v-model="year" type="number" min="1850" max="2100" placeholder="年份" aria-label="年份" @change="resetLoad"/>
-      <PCheckbox v-model="posterOnly" label="仅显示有封面的作品" @update:model-value="resetLoad"/>
+      <PCheckbox v-model="posterOnly" label="仅显示有封面的作品" :title="'只筛选本站已保存的封面，不含参考图'" @update:model-value="resetLoad"/>
       <PButton v-if="category||genre||year||country||q||posterOnly" variant="ghost" size="sm" @click="clearFilters">清除筛选</PButton>
+    </div>
+    <div v-if="catalogTab&&referenceCovers.allowed.value" class="movie-reference-settings">
+      <PCheckbox :model-value="referenceCovers.active.value" :disabled="referenceCovers.pending.value" label="个人参考海报预览（连接外部图片服务器）" @update:model-value="referenceCovers.setEnabled"/>
+      <small v-if="referenceCovers.active.value">仅本次会话开启。图片来自 TMDB，不是本站封面，不写入影视库。<a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">图片来源</a> · <a href="https://huggingface.co/datasets/ROSCOSMOS/Movie-Poster-WebURL-Dataset-1874-2025/tree/9c884a996eda68f33569dd9bb815d84e9a9aeacf" target="_blank" rel="noopener noreferrer">离线索引</a></small>
+      <PActionFeedback :message="referenceCovers.error.value"/>
     </div>
     <div v-if="loading" class="movie-grid movie-catalog-grid" role="status" aria-label="正在加载影视"><PSkeletonCard v-for="n in 12" :key="n" :aspect="tab==='people'?'3/4':'2/3'"/></div>
     <template v-else>
@@ -38,7 +43,7 @@
         <RouterLink v-for="p in people" :key="p.id" :to="{path:personPath(p.id),query:{from:catalogLocation.fullPath}}"><MoviePoster :url="p.portrait_url" :title="p.name" person/><div class="movie-card-copy"><strong>{{p.name}}</strong><small v-if="p.original_name && p.original_name!==p.name">{{p.original_name}}</small></div></RouterLink>
       </div>
       <div v-else class="movie-grid movie-catalog-grid">
-        <article v-for="(m,index) in works" :key="m.id" class="movie-catalog-card"><RouterLink class="movie-card-main" :to="{path:workPath(m.id),query:{from:catalogLocation.fullPath}}"><MoviePoster :url="m.poster_url" :title="movieDisplayTitle(m)" :eager="index<6"/><div class="movie-card-copy"><strong>{{movieDisplayTitle(m)}}</strong><small v-if="movieAlternateTitle(m)">{{movieAlternateTitle(m)}}</small><div class="movie-card-meta"><span>{{m.kind==='tv'?'剧集':'电影'}}</span><span v-if="m.release_year">{{m.release_year}}</span></div></div></RouterLink><MovieTagLinks :tags="m.genres?.slice(0,3)"/></article>
+        <article v-for="(m,index) in works" :key="m.id" class="movie-catalog-card"><RouterLink class="movie-card-main" :to="{path:workPath(m.id),query:{from:catalogLocation.fullPath}}"><MoviePoster :url="m.poster_url" :reference="referenceCovers.url(m.id,m.poster_url)" :title="movieDisplayTitle(m)" :eager="index<6"/><div class="movie-card-copy"><strong>{{movieDisplayTitle(m)}}</strong><small v-if="movieAlternateTitle(m)">{{movieAlternateTitle(m)}}</small><div class="movie-card-meta"><span>{{m.kind==='tv'?'剧集':'电影'}}</span><span v-if="m.release_year">{{m.release_year}}</span></div></div></RouterLink><MovieTagLinks :tags="m.genres?.slice(0,3)"/></article>
       </div>
       <PEmpty v-if="!total && !error" align="center" title="未找到相关作品" description="试试其他关键词或筛选条件。"/>
       <PaginationBar v-if="total>size" :meta="{page,page_size:size,total,has_more:page*size<total}" :loading="loading" @change="changePage"/>
@@ -110,11 +115,13 @@ import PSkeletonCard from '@/components/ui/PSkeletonCard.vue'
 import PaginationBar from '@/components/ui/PaginationBar.vue'
 import PSegmentedControl from '@/components/ui/PSegmentedControl.vue'
 import MoviePoster from './MoviePoster.vue'
+import {useReferenceCovers} from './useReferenceCovers'
 import MovieTagLinks from './MovieTagLinks.vue'
 import {movieCatalogLocation} from './movieNavigation'
 import {useAuthStore} from '@/stores/auth'
 import {movieRequest,movieQuery,workPath,personPath,listPath,labels,genres,genreText,movieDisplayTitle,movieAlternateTitle,type Movie,type Person,type Page,type RankedMovie,type Watch,type MovieList,type ListInput,type Metadata,type WatchStats,type PopularMovie,type MovieTag} from '@/api/movies'
 const auth=useAuthStore(),route=useRoute(),router=useRouter()
+const referenceCovers=useReferenceCovers()
 const tabs=[{key:'discover',path:'/movies',label:'发现'},{key:'film',path:'/movies/film',label:'电影'},{key:'tv',path:'/movies/tv',label:'剧集'},{key:'people',path:'/movies/people',label:'人物'},{key:'rankings',path:'/movies/rankings',label:'榜单'},{key:'lists',path:'/movies/lists',label:'片单'},{key:'me',path:'/movies/me',label:'我的'}]
 const catalogLocation=computed(()=>movieCatalogLocation(route.fullPath))
 const tab=computed(()=>{const p=catalogLocation.value.path.split('/')[2];return tabs.find(t=>t.key===p)?.key||'discover'})

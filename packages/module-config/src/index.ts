@@ -3,6 +3,7 @@ export type ModuleRoomKey =
 	| "music"
 	| "blog"
 	| "books"
+	| "movies"
 	| "forum"
 	| "debate"
 	| "timeline"
@@ -52,6 +53,14 @@ export const moduleRooms: Record<ModuleRoomKey, ModuleRoom> = {
 		helper: "书目与阅读",
 		homepageSub: "发现书目、整理书库与继续阅读。",
 	},
+    movies: {
+        key: "movies",
+        homePath: "/",
+        publicPathSegment: "movies",
+        name: "影视",
+        helper: "影视资料与评价",
+        homepageSub: "发现电影与剧集，记录观影和评价。",
+    },
 	forum: {
 		key: "forum",
 		homePath: "/",
@@ -106,6 +115,7 @@ export const moduleNavOrder: ModuleRoomKey[] = [
 	"feed",
 	"blog",
 	"books",
+	"movies",
 	"music",
 	"forum",
 	"debate",
@@ -122,6 +132,7 @@ export const topbarNavOrder: ModuleRoomKey[] = [
 	"video",
 	"podcast",
 	"books",
+	"movies",
 	"papers",
 ];
 

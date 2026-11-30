@@ -7,6 +7,10 @@ describe("Private SEO origin service", () => {
     expect(isAllowedSeoRequest(new URL("https://api.atoman.org/api/v1/music/songs?page=5&page_size=100"))).toBe(true);
     expect(isAllowedSeoRequest(new URL("https://api.atoman.org/api/v1/blog/seo/sitemap"))).toBe(true);
     expect(isAllowedSeoRequest(new URL("https://api.atoman.org/api/v1/blog/seo/posts/01a1e858-0b7d-72ba-9bc0-3e0c712eff96"))).toBe(true);
+    expect(isAllowedSeoRequest(new URL("https://api.atoman.org/api/v1/movies/seo/sitemap"))).toBe(true);
+    expect(isAllowedSeoRequest(new URL("https://api.atoman.org/api/v1/movies/works/01a1e858-0b7d-72ba-9bc0-3e0c712eff96"))).toBe(true);
+    expect(isAllowedSeoRequest(new URL("https://api.atoman.org/api/v1/movies/me/watches"))).toBe(false);
+    expect(isAllowedSeoRequest(new URL("https://api.atoman.org/api/v1/movies/admin/reports"))).toBe(false);
     expect(isAllowedSeoRequest(new URL("https://api.atoman.org/api/v1/users/me"))).toBe(false);
     expect(isAllowedSeoRequest(new URL("https://api.atoman.org/api/v1/blog/posts?author_private=true"))).toBe(false);
     expect(isAllowedSeoRequest(new URL("https://evil.example/api/v1/blog/posts"))).toBe(false);

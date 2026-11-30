@@ -21,6 +21,20 @@ function json(data: unknown, status = 200) {
 }
 
 describe("public content SEO", () => {
+    it("indexes published movies and people but not private lists or drafts", async () => {
+        const id = "01a10b46-acd6-7096-acc3-2918aa322eef";
+        const fetcher = (data: unknown) => vi.fn(async () => json({ data })) as unknown as typeof fetch;
+        const movie = await resolvePublicContentSeo("/movies/work/"+id,undefined,"https://www.atoman.org",fetcher({id,title:"Fixture",kind:"tv",lifecycle_status:"active",description:"Public summary"}));
+        expect(movie.content?.structuredData["@type"]).toBe("TVSeries");
+        expect(movie.content?.path).toBe("/movies/work/"+id);
+        const draft = await resolvePublicContentSeo("/movies/work/"+id,undefined,"https://www.atoman.org",fetcher({id,title:"Private draft",lifecycle_status:"draft"}));
+        expect(draft.content).toBeUndefined();
+        const list = await resolvePublicContentSeo("/movies/list/"+id,undefined,"https://www.atoman.org",fetcher({id,title:"Private list",public:false}));
+        expect(list.content).toBeUndefined();
+        const person = await resolvePublicContentSeo("/movies/person/"+id,undefined,"https://www.atoman.org",fetcher({id,name:"Fixture person",lifecycle_status:"active"}));
+        expect(person.content?.structuredData["@type"]).toBe("Person");
+    });
+
 	it("does not publish unavailable Discogs covers as song or album artwork", async () => {
 		const id = "01a10b46-acd6-7096-acc3-2918aa322eef";
 		const blocked = "https://i.discogs.com/restricted.jpeg";
@@ -605,6 +619,31 @@ describe("public content SEO", () => {
 		const html = buildUnresolvedPublicContentHtml(shell);
 		expect(html).not.toContain('name="robots"');
 		expect(html).not.toContain('rel="canonical"');
+	});
+
+	it("keeps registered movie detail UI usable without indexing on SEO origin failure", async () => {
+		const id = "e2192743-c872-5e72-92a3-24949217aebc";
+		const request = new Request("https://www.atoman.org/movies/work/" + id);
+		const next = async () => new Response(shell, {
+			headers: { "content-type": "text/html", "cache-control": "public, max-age=60" },
+		});
+		for (const fail of [
+			async () => new Response("Not found", { status: 404 }),
+			async () => json({ error: "unavailable" }, 503),
+		]) {
+			const response = await pageMiddleware({ request, next, env: { SEO_ORIGIN: { fetch: fail } } });
+			expect(response.status).toBe(200);
+			expect(response.headers.get("cache-control")).toBe("no-store");
+			expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+			expect(response.headers.get("retry-after")).toBeNull();
+			const html = await response.text();
+			expect(html).toContain('name="robots"');
+			expect(html).not.toContain('rel="canonical"');
+		}
+		const missing = await pageMiddleware({ request, next, env: { SEO_ORIGIN: {
+			fetch: async () => json({ error: "not found" }, 404),
+		} } });
+		expect(missing.status).toBe(404);
 	});
 
 	it("returns retryable 503 for a failed public detail lookup, never a generic indexable 200", async () => {

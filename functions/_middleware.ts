@@ -181,6 +181,10 @@ export async function onRequest(context: MiddlewareContext) {
 		// Keep the client application shell, but tell crawlers to retry rather
 		// than returning duplicate generic HTML with status 200.
 		const retryableSeoPage = lookup.matched && Boolean(lookup.retryable);
+		// Movie client routes remain usable until the private SEO origin grants
+		// the new public-read endpoints. Never index or cache an unresolved shell.
+		const movieClientFallback = retryableSeoPage && response.status === 200 &&
+			/^\/movies\/(?:work|person|list)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/?$/i.test(requestUrl.pathname);
 		let completePublicData = !lookup.retryable && (!lookup.matched || Boolean(lookup.content));
 		let missingSeoPage =
 			(lookup.matched && !lookup.content && !lookup.retryable) ||
@@ -190,7 +194,7 @@ export async function onRequest(context: MiddlewareContext) {
 			: lookup.content
 				? buildPublicContentHtml(staticHtml, lookup.content)
 				: lookup.retryable
-					? buildUnresolvedPublicContentHtml(staticHtml)
+					? (movieClientFallback ? buildMissingPublicContentHtml(staticHtml) : buildUnresolvedPublicContentHtml(staticHtml))
 				: missingSeoPage
 					? buildMissingPublicContentHtml(staticHtml)
 					: staticHtml;
@@ -222,7 +226,7 @@ export async function onRequest(context: MiddlewareContext) {
 		// Static shell validators do not describe the transformed public page.
 		headers.delete("etag");
 		headers.delete("last-modified");
-		if (missingSeoPage) {
+		if (missingSeoPage || movieClientFallback) {
 			headers.set("cache-control", "no-store");
 			headers.set("x-robots-tag", "noindex, nofollow");
 		} else if (retryableSeoPage) {
@@ -230,8 +234,8 @@ export async function onRequest(context: MiddlewareContext) {
 			headers.set("retry-after", "60");
 		}
 		const finished = new Response(transformedHtml, {
-			status: missingSeoPage ? 404 : retryableSeoPage ? 503 : response.status,
-			statusText: missingSeoPage ? "Not Found" : retryableSeoPage ? "Service Unavailable" : response.statusText,
+			status: missingSeoPage ? 404 : retryableSeoPage && !movieClientFallback ? 503 : response.status,
+			statusText: missingSeoPage ? "Not Found" : retryableSeoPage && !movieClientFallback ? "Service Unavailable" : response.statusText,
 			headers,
 		});
 		if (htmlCacheKey && canStorePublicSeoHtml(

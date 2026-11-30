@@ -7,6 +7,7 @@ const mobileDetailPatterns = [
   /^\/videos\/watch\//,
   /^\/videos\/collections\//,
   /^\/podcasts\/(?:show|episode)\//,
+  /^\/movies\/(?:work|person|list)\//,
   /^\/books\/(?:work|edition|read|public-read|import)\//,
   /^\/forum\/(?:topic\/|new$)/,
   /^\/timeline\/person\//,

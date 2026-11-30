@@ -197,6 +197,23 @@ function bookCoverUrl(value: unknown, apiBase: string): string | undefined {
 	}
 }
 
+async function loadMovieCatalog(apiBase: string, kind: "work"|"person"|"list", id: string, fetcher: Fetcher) {
+    if (!uuidPattern.test(id)) return undefined;
+    const endpoint = kind === "work" ? "works" : kind === "person" ? "people" : "lists";
+    const item = record(await getJson(`${apiBase}/movies/${endpoint}/${encodeURIComponent(id)}`,fetcher));
+    if (!item || !uuidPattern.test(text(item.id))) return undefined;
+    if (kind === "list" ? item.public !== true : item.lifecycle_status !== "active") return undefined;
+    const canonicalName = text(item.title || item.name);
+    const localized = text(record(item.localized_title)?.title);
+    const name = kind === "work" && !/[\u3400-\u9fff]/.test(canonicalName) && localized ? localized : canonicalName;
+    if (!name) return undefined;
+    const description = plainText(item.description || item.biography, "在 Atoman 查看「" + name + "」的公开影视资料。");
+    const image = bookCoverUrl(item.poster_url || item.portrait_url,apiBase);
+    const structured = { "@type": kind==="person" ? "Person" : kind==="list" ? "ItemList" : item.kind==="tv" ? "TVSeries" : "Movie", name, description, image };
+    const related = kind==="person" ? array(item.works).map(record).filter(v=>uuidPattern.test(text(v?.id))).map(v=>({href:canonicalOrigin+"/movies/work/"+text(v?.id),label:text(v?.title)})) : kind==="work" ? array(item.credits).map(record).map(v=>record(v?.person)).filter(v=>uuidPattern.test(text(v?.id))).map(v=>({href:canonicalOrigin+"/movies/person/"+text(v?.id),label:text(v?.name)})) : [];
+    return content("/movies/"+kind+"/"+text(item.id), name+" | 影视 | Atoman",description,structured,image,date(item.updated_at),related.slice(0,50),fullBodyText(item.description||item.biography,description));
+}
+
 async function loadBookWork(apiBase: string, id: string, fetcher: Fetcher) {
 	const work = record(
 		await getJson(`${apiBase}/books/works/${encodeURIComponent(id)}`, fetcher),
@@ -842,6 +859,9 @@ export async function resolvePublicContentSeo(
 	const routes: Array<
 		[RegExp, (value: string) => Promise<PublicContentSeo | undefined>]
 	> = [
+        [/^\/movies\/work\/([^/]+)$/, (id) => loadMovieCatalog(apiBase,"work",id,fetcher)],
+        [/^\/movies\/person\/([^/]+)$/, (id) => loadMovieCatalog(apiBase,"person",id,fetcher)],
+        [/^\/movies\/list\/([^/]+)$/, (id) => loadMovieCatalog(apiBase,"list",id,fetcher)],
 		[/^\/books\/work\/([^/]+)$/, (id) => loadBookWork(apiBase, id, fetcher)],
 		[/^\/books\/edition\/([^/]+)$/, (id) => loadBookEdition(apiBase, id, fetcher)],
 		[/^\/books\/lists\/(?!new$)([^/]+)$/, (id) => loadBookList(apiBase, id, fetcher)],

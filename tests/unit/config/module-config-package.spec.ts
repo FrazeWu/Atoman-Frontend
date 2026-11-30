@@ -10,10 +10,12 @@ describe("@atoman/module-config", () => {
 		expect(moduleRooms.feed.publicPathSegment).toBe("feed");
 		expect(moduleRooms.blog.publicPathSegment).toBe("posts");
 		expect(moduleRooms.books.publicPathSegment).toBe("books");
+		expect(moduleRooms.movies.publicPathSegment).toBe("movies");
 		expect(moduleNavOrder).toEqual([
 			"feed",
 			"blog",
 			"books",
+			"movies",
 			"music",
 			"forum",
 			"debate",
@@ -29,6 +31,7 @@ describe("@atoman/module-config", () => {
 			"video",
 			"podcast",
 			"books",
+			"movies",
 			"papers",
 		]);
 	});

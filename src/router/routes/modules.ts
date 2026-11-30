@@ -41,6 +41,18 @@ export function commonModuleRoutes(): RouteRecordRaw[] {
 }
 
 export const moduleFeatureRoutes: Record<ModuleRoomKey, RouteRecordRaw[]> = {
+    movies: [{
+        path: "/",
+        component: () => import("@/views/movies/MoviesLayout.vue"),
+        meta: { hasSidebar: true },
+        children: [
+            { path: "", component: () => import("@/views/movies/MoviesHomeView.vue") },
+            ...["film","tv","people","rankings","lists"].map(path => ({path,component: () => import("@/views/movies/MoviesHomeView.vue")})),
+            ...["work","person","list"].map(kind => ({path: kind+"/:id", components:{default: () => import("@/views/movies/MoviesHomeView.vue"),overlay: () => import("@/views/movies/MoviesDetailSheet.vue")},meta:{restoreSession:true,routeOverlay:true}})),
+            {path:"me",component:()=>import("@/views/movies/MoviesHomeView.vue"),meta:{requiresAuth:true}},
+            {path:"manage",redirect:"/movies"},
+        ],
+    }],
 	papers: [
 		{ path: "/", component: () => import("@/views/papers/PapersHomeView.vue"), meta: { requiresAuth: true } },
 		{ path: "/invite", component: () => import("@/views/papers/PaperInviteView.vue"), meta: { restoreSession: true } },

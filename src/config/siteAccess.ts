@@ -129,7 +129,7 @@ const buildDefaultModules = (): Record<ModuleRoomKey, ModuleAccess> => {
     for (const feature of siteAccessFeatures[key] ?? []) {
       features[feature.key] = true
     }
-    modules[key] = { enabled: true, features }
+    modules[key] = { enabled: key !== "movies", features }
   }
 
   return modules

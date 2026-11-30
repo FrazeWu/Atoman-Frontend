@@ -10,6 +10,7 @@ import PHighlightText from '@/components/ui/PHighlightText.vue'
 
 const MODULE_NAMES: Record<string, string> = {
   books: '图书',
+  movies: '影视',
   music: '音乐',
   blog: '博客',
   forum: '论坛',

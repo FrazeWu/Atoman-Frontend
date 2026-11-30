@@ -49,6 +49,12 @@
       </PSidebarItem>
     </template>
 
+    <template v-else-if="currentModule === 'movies'">
+      <PSidebarItem v-for="(item,index) in moviesNavItems" :key="item.to" :to="item.to" :index="index+1" :icon="item.icon" :exact="item.exact" :active="route?.path===item.to" :is-focused="isSidebarFocused(index)">
+        {{ item.label }}
+      </PSidebarItem>
+    </template>
+
     <!-- 4. MUSIC MODULE SIDEBAR -->
     <template v-else-if="currentModule === 'music'">
       <PSidebarItem
@@ -271,6 +277,9 @@ import {
   Tags,
   Users,
   Video,
+  Film,
+  Tv,
+  Star,
 } from 'lucide-vue-next'
 
 import PSidebar from '@/components/ui/PSidebar.vue'
@@ -492,6 +501,15 @@ type SidebarNavItem = {
   onEnter?: () => void
 }
 
+const moviesNavItems = computed(() => [
+ {to:'/movies',label:'发现',icon:Compass,exact:true},
+ {to:'/movies/film',label:'电影',icon:Film},
+ {to:'/movies/tv',label:'剧集',icon:Tv},
+ {to:'/movies/people',label:'人物',icon:Users},
+ {to:'/movies/rankings',label:'榜单',icon:Star},
+ {to:'/movies/lists',label:'片单',icon:Bookmark},
+ {to:'/movies/me',label:'我的',icon:Archive},
+])
 const sidebarNavItems = computed<SidebarNavItem[]>(() => {
   switch (currentModule.value) {
     case 'feed':
@@ -500,6 +518,8 @@ const sidebarNavItems = computed<SidebarNavItem[]>(() => {
       return blogNavItems
     case 'books':
       return booksNavItems
+    case 'movies':
+      return moviesNavItems.value
     case 'music':
       return musicNavItems
     case 'forum':

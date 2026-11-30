@@ -59,6 +59,7 @@ const sectionOrder: readonly GlobalSearchSectionType[] = [
   'feed',
   'music',
   'books',
+  'movies',
   'podcast',
   'video',
   'timeline',

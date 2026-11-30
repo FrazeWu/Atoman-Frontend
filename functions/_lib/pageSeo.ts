@@ -66,6 +66,12 @@ const pageMeta: Record<string, StaticPageMeta> = {
 		title: "公开书单 | Atoman",
 		description: "在 Atoman 查看社区公开书单与作品条目，按书单主题发现阅读线索、进入相关图书作品页并查看出版版本资料。书单连接图书目录，方便在不同作品之间继续探索。",
 	},
+  "/movies": {title: "影视 | Atoman", description: "浏览电影、剧集、动画与纪录片资料，发现作品、查阅演职人员与分集信息，记录观影和评价。"},
+  "/movies/film": {title: "电影目录 | Atoman", description: "浏览公开电影资料，按片名、题材、年份和地区查找作品。"},
+  "/movies/tv": {title: "剧集目录 | Atoman", description: "浏览公开剧集资料，查找分季分集与演职人员信息。"},
+  "/movies/people": {title: "影视人物 | Atoman", description: "查找影视人物及其参与作品。"},
+  "/movies/rankings": {title: "影视榜单 | Atoman", description: "查看 Atoman 用户独立提供的影视评分与榜单。"},
+  "/movies/lists": {title: "公开片单 | Atoman", description: "浏览社区公开片单并发现相关影视作品。"},
 	"/music": {
 		title: "音乐档案 | Atoman",
 		description: "Atoman 音乐档案将音乐人、专辑与歌曲信息关联整理，方便从艺人档案进入已收录专辑，再查看曲目和作品介绍。你也可以独立浏览公开音乐目录，并与播客、文章等内容相互发现。",
@@ -119,12 +125,15 @@ const pageMeta: Record<string, StaticPageMeta> = {
 // These are real, public destinations. Keep the initial HTML specific to the
 // requested section instead of shipping the home page's placeholder to crawlers.
 const publicSectionLinks: Record<string, string[]> = {
-  "/": ["/feed", "/posts", "/books", "/music", "/forum", "/podcasts", "/videos"],
+  "/": ["/feed", "/posts", "/books", "/movies", "/music", "/forum", "/podcasts", "/videos"],
   "/feed": ["/posts", "/podcasts", "/videos", "/music"],
   "/posts": ["/posts/articles", "/feed", "/forum", "/debate", "/timeline"],
   "/posts/articles": ["/posts", "/feed", "/forum"],
   "/books": ["/books/lists", "/posts", "/forum", "/timeline"],
   "/books/lists": ["/books", "/posts"],
+  "/movies": ["/movies/film", "/movies/tv", "/movies/people", "/movies/lists", "/movies/rankings"],
+  "/movies/film": ["/movies", "/movies/tv", "/movies/lists"],
+  "/movies/tv": ["/movies", "/movies/film", "/movies/lists"],
   "/music": ["/music/albums", "/music/artists", "/music/songs", "/podcasts", "/videos", "/posts"],
   "/music/albums": ["/music", "/music/artists", "/music/songs"],
   "/music/artists": ["/music", "/music/albums", "/music/songs"],
@@ -222,6 +231,9 @@ const noIndexPrefixes = [
 	"/books/public-read",
 	"/books/annotations",
 	"/books/lists/new",
+	"/movies/me",
+	"/movies/manage",
+	"/movies/search",
 	// Authenticated areas and in-site search results must not enter Google.
 	"/posts/subscriptions",
 	"/posts/bookmarks",
@@ -302,6 +314,7 @@ const guardedRoutes: Record<string, { exact: string[]; dynamic: RegExp[] }> = {
     exact: ["/music/discover", "/music/albums", "/music/songs", "/music/tags", "/music/artists", "/music/more"],
     dynamic: [/^\/music\/tags\/[^/]+$/, /^\/music\/playlist\/[^/]+$/],
   },
+  "/movies": { exact: ["/movies/film", "/movies/tv", "/movies/people", "/movies/rankings", "/movies/lists"], dynamic: [] },
   "/about": { exact: [], dynamic: [] },
   "/terms": { exact: [], dynamic: [] },
   "/privacy": { exact: [], dynamic: [] },

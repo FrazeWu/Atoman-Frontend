@@ -239,6 +239,20 @@ describe("static page SEO", () => {
 		expect(response.status).toBe(200);
 	});
 
+  it.each(["/movies","/movies/film","/movies/tv","/movies/people","/movies/rankings","/movies/lists"])("serves the registered movie route %s", async (path) => {
+    const response = await pageMiddleware({
+      request: new Request("https://www.atoman.org"+path),
+      next: async () => new Response(shell, { headers: {"content-type":"text/html"} }),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('rel="canonical"');
+  });
+  it("does not allow invented movie routes or index private movie views", () => {
+    expect(isKnownPagePath("/movies/unknown")).toBe(false);
+    expect(isKnownPagePath("/movies/me")).toBe(true);
+    expect(buildStaticPageHtml(shell,"/movies/manage","www.atoman.org")).toContain("noindex, nofollow");
+  });
+
 	it("returns a noindex 404 for an unknown SPA route", async () => {
 		const response = await pageMiddleware({
 			request: new Request("https://www.atoman.org/unknown-route"),

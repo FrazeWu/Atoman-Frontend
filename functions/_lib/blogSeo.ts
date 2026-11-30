@@ -26,6 +26,7 @@ export type SeoFallbackOptions = {
 const canonicalSitemapPathPatterns = [
   /^\/posts\/post\/[^/?#]+$/,
   /^\/books\/work\/[^/?#]+$/,
+  /^\/movies\/(?:work|person|list)\/[0-9a-f-]+$/i,
   /^\/books\/edition\/[^/?#]+$/,
   /^\/books\/lists\/(?!new$)[^/?#]+$/,
   /^\/music\/(?:artist|album|song)\/[^/?#]+$/,
@@ -70,6 +71,7 @@ const publicDetailNavigation: ReadonlyArray<[RegExp, ReadonlyArray<{ href: strin
   [/^\/books\/(?:work|edition|lists)\//, [
     { href: "/books", label: "图书馆" }, { href: "/books/lists", label: "公开书单" },
   ]],
+  [/^\/movies\/(?:work|person|list)\//, [{href:"/movies",label:"影视目录"},{href:"/movies/film",label:"电影"},{href:"/movies/tv",label:"剧集"}]],
   [/^\/forum\/topic\//, [{ href: "/forum", label: "论坛首页" }]],
   [/^\/debate\//, [
     { href: "/debate", label: "辩题目录" }, { href: "/forum", label: "公开讨论" },

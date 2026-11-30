@@ -110,6 +110,19 @@ export async function onRequest(context: SitemapContext) {
 		} catch (publicError) {
 			console.warn("Public sitemap items partial failure:", publicError);
 		}
+        // Optional module: a disabled or not-yet-deployed movies endpoint must
+        // not make the existing sitemap permanently partial.
+        try {
+            const movieResponse = await seoFetcher(apiBase+"/movies/seo/sitemap", {
+                headers: {Accept:"application/json"},
+                signal: AbortSignal.timeout(7000),
+            });
+            if (movieResponse.ok) {
+                const moviePayload = await movieResponse.json() as {data?: unknown};
+                if (!isSitemapItems(moviePayload.data)) complete = false;
+                else moviePayload.data.filter(item=>/^\/movies\/(work|person|list)\/[0-9a-f-]+$/i.test(item.path)).slice(0,Math.max(0,50000-itemsByPath.size)).forEach(item=>itemsByPath.set(item.path,item));
+            } else if (movieResponse.status !== 404) complete = false;
+        } catch { complete = false; }
 		const sitemap = new Response(
 			buildSitemapXml([...itemsByPath.values()], canonicalOrigin),
 			{

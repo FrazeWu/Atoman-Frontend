@@ -70,6 +70,12 @@ const MOBILE_PRIMARY_TABS: Record<ModuleRoomKey, MobilePrimaryTab[]> = {
 		["lists", "书单", "/lists", ListMusic],
 		["notes", "笔记", "/notes", Bookmark],
 	]),
+    movies: tabs("movies", [
+        ["discover", "发现", "/", Compass],
+        ["film", "电影", "/film", Video],
+        ["tv", "剧集", "/tv", Video],
+        ["me", "我的", "/me", UserRound],
+    ]),
 	music: tabs("music", [
 		["discover", "发现", "/discover", Compass],
 		["search", "搜索", "/songs", Search],

@@ -22,6 +22,13 @@ function lazyImportPath(component: unknown) {
 }
 
 describe('host-scoped route tables', () => {
+  it('registers the movies module and shareable detail overlays', () => {
+    const children = buildAppRoutes().find(route => route.path === '/movies')?.children || []
+    expect(children.map(route=>route.path)).toEqual(expect.arrayContaining(['','film','tv','people','rankings','lists','me','manage','work/:id','person/:id','list/:id']))
+    expect(children.find(route=>route.path==='me')?.meta?.requiresAuth).toBe(true)
+    expect(children.find(route=>route.path==='work/:id')?.components?.overlay).toBeTruthy()
+  })
+
   it('builds shared authentication and fallback routes for each module', () => {
     expect(paths(commonModuleRoutes())).toEqual(['/login', '/register', '/forgot-password', '/:pathMatch(.*)*'])
     expect(commonModuleRoutes()[0]).not.toBe(commonModuleRoutes()[0])

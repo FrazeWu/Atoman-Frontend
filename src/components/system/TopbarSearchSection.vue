@@ -58,6 +58,7 @@ const sectionIcons: Record<GlobalSearchSectionType, LucideIcon> = {
   feed: Rss,
   music: Music,
   books: BookOpen,
+  movies: Video,
   podcast: Mic,
   video: Video,
   timeline: Calendar,

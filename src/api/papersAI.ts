@@ -1,4 +1,4 @@
-import {apiRequestEnvelope} from '@/api/client'
+import {apiRequestEnvelope,apiRequest,ApiErrorResponseError} from '@/api/client'
 import {useApiUrl} from '@/composables/useApiUrl'
 
 export interface PaperAIContributor {id:string;display_name:string;kind:'ai';permission:'propose_only'}
@@ -13,6 +13,7 @@ export interface PaperAICapability {
  responses_api?:boolean
  automatic_protocol?:boolean
  reasoning_effort?:boolean
+ streaming_chat?:boolean
  max_source_bytes:number
  max_context_bytes:number
  max_extra_files:number
@@ -63,4 +64,52 @@ export async function testPaperAIConnection(pid:string,body:{base_url:string;mod
 }
 export async function requestPaperAISuggestion(pid:string,body:PaperAIRequest,signal?:AbortSignal){
  return (await apiRequestEnvelope<PaperAISuggestion>(endpoint(pid,'suggestions'),{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(body),signal})).data
+}
+
+
+// Streaming shares the existing authenticated suggestion endpoint. There is
+// no client retry if a request is interrupted after it could be billable.
+export async function requestPaperAIStream(pid:string,body:PaperAIRequest,onDelta:(text:string)=>void,signal?:AbortSignal){
+ const response=await apiRequest(endpoint(pid,'suggestions'),{method:'POST',headers:{'Content-Type':'application/json',Accept:'text/event-stream'},cache:'no-store',body:JSON.stringify(body),signal})
+ if(!response.ok||!response.headers.get('Content-Type')?.toLowerCase().startsWith('text/event-stream')){
+  const payload=await response.json().catch(()=>null)
+  if(!response.ok)throw new ApiErrorResponseError(response.status,typeof payload?.error?.code==='string'?payload.error.code:'system.invalid_response','AI request failed',payload?.error?.details||{})
+  if(!payload?.data)throw new ApiErrorResponseError(502,'papers.ai_invalid_response','Invalid model response')
+  return payload.data as PaperAISuggestion
+ }
+ if(!response.body)throw new ApiErrorResponseError(502,'papers.ai_incomplete_response','No response stream')
+ const reader=response.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true})
+ let buffer='',bytes=0,preview='',data=''
+ const incomplete=()=>new ApiErrorResponseError(502,'papers.ai_incomplete_response','Incomplete model response')
+ const invalid=()=>new ApiErrorResponseError(502,'papers.ai_invalid_response','Invalid model response')
+ try{
+  while(true){
+   const chunk=await reader.read()
+   if(chunk.done)break
+   bytes+=chunk.value.byteLength
+   if(bytes>2*1024*1024)throw invalid()
+   buffer+=decoder.decode(chunk.value,{stream:true})
+   let i:number
+   while((i=buffer.indexOf('\n'))>=0){
+    const line=buffer.slice(0,i).replace(/\r$/,'');buffer=buffer.slice(i+1)
+    if(line.startsWith('data:')){data+=(data?'\n':'')+line.slice(5).replace(/^ /,'');continue}
+    if(line||!data)continue
+    let event:any
+    try{event=JSON.parse(data)}catch{throw invalid()}
+    data=''
+    if(event?.type==='delta'){
+     if(typeof event.text!=='string')throw invalid()
+     preview+=event.text
+     if(new TextEncoder().encode(preview).length>48*1024||preview.includes(body.api_key))throw invalid()
+     onDelta(event.text)
+    }else if(event?.type==='completed'){
+     if(typeof event.result?.text!=='string'||event.result.text.includes(body.api_key)||event.result.model!==body.model)throw invalid()
+     return event.result as PaperAISuggestion
+    }else if(event?.type==='error'){
+     throw new ApiErrorResponseError(typeof event.status==='number'?event.status:424,typeof event.code==='string'?event.code:'papers.ai_incomplete_response','AI request failed',event.details&&typeof event.details==='object'?event.details:{})
+    }else throw invalid()
+   }
+  }
+  throw incomplete()
+ }finally{try{await reader.cancel()}catch{}reader.releaseLock()}
 }

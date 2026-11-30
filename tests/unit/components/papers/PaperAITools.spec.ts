@@ -1,10 +1,10 @@
 import {afterEach,beforeEach,describe,it,expect,vi} from 'vitest'
 import {mount,flushPromises} from '@vue/test-utils'
 import PaperAITools from '@/components/papers/PaperAITools.vue'
-import {getPaperAICapability,requestPaperAISuggestion,discoverPaperAIModels,testPaperAIConnection} from '@/api/papersAI'
+import {getPaperAICapability,requestPaperAISuggestion,requestPaperAIStream,discoverPaperAIModels,testPaperAIConnection} from '@/api/papersAI'
 import {getPaperFile,type PaperFile} from '@/api/papers'
 
-vi.mock('@/api/papersAI',()=>({getPaperAICapability:vi.fn(),requestPaperAISuggestion:vi.fn(),discoverPaperAIModels:vi.fn(),testPaperAIConnection:vi.fn()}))
+vi.mock('@/api/papersAI',()=>({getPaperAICapability:vi.fn(),requestPaperAISuggestion:vi.fn(),requestPaperAIStream:vi.fn(),discoverPaperAIModels:vi.fn(),testPaperAIConnection:vi.fn()}))
 vi.mock('@/api/papers',()=>({getPaperFile:vi.fn()}))
 const file:PaperFile={id:'main',path:'main.tex',kind:'text',content:'Before Original After',revision:1,sha256:'',created_at:'',updated_at:''}
 const extra:PaperFile={...file,id:'refs',path:'refs.bib',content:'Approved references'}
@@ -573,6 +573,38 @@ describe('automatic protocol and model settings',()=>{
    expect(w.find('[aria-label="API 接口协议"]').exists()).toBe(false)
    expect(w.text()).not.toContain('Chat Completions')
    expect(w.text()).not.toContain('Responses（')
+  }finally{w.unmount()}
+ })
+})
+
+describe('progressive model answers',()=>{
+ it('shows actual deltas before the final reply, never applies or saves an incomplete response',async()=>{
+  vi.resetAllMocks()
+  vi.mocked(getPaperAICapability).mockResolvedValue({...cap,streaming_chat:true,max_history_turns:6,max_history_bytes:16384})
+  let resolve!: (result:{text:string;model:string})=>void
+  let reject!: (reason:unknown)=>void
+  let onDelta!: (text:string)=>void
+  vi.mocked(requestPaperAIStream).mockImplementation((_pid,_req,delta)=>new Promise((r,j)=>{onDelta=delta;resolve=r;reject=j}))
+  const apply=vi.fn(()=>true)
+  const w=mount(PaperAITools,{props:{projectId:'project',accountId:'owner',file,source:file.content,files:[file],disabled:false,externalSettings:true,savedConnection:{accountId:'owner',projectId:'project',baseURL:'https://api.openai.com/v1',key,model:'test-model',models:['test-model'],rememberOnDevice:false},captureSelection:()=>null,applyEdit:apply}})
+  const send=()=>w.findAll('button').find(b=>b.text()==='发送')!
+  try{
+   await flushPromises()
+   const input=w.get('[aria-label="AI 修改指令"]')
+   await input.setValue('解释当前论文');await send().trigger('click')
+   onDelta('**正在生成的内容**');await flushPromises()
+   expect(w.get('[aria-label="当前对话请求"]').text()).toContain('正在生成的内容')
+   expect(w.get('[aria-label="当前对话请求"]').text()).toContain('正在生成')
+   expect(requestPaperAISuggestion).not.toHaveBeenCalled()
+   resolve({text:'Complete answer',model:'test-model'});await flushPromises()
+   expect(w.get('[role="log"]').text()).toContain('Complete answer')
+   expect(w.find('[aria-label="当前对话请求"]').exists()).toBe(false)
+   await input.setValue('解释另一个问题');await send().trigger('click')
+   onDelta('Unfinished answer');await flushPromises()
+   reject({code:'papers.ai_incomplete_response',status:424});await flushPromises()
+   expect(w.get('[role="log"]').text()).not.toContain('Unfinished answer')
+   expect(w.get('[aria-label="发送失败"]').text()).toContain('解释另一个问题')
+   expect(apply).not.toHaveBeenCalled()
   }finally{w.unmount()}
  })
 })

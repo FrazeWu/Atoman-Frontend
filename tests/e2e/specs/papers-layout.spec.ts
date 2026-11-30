@@ -144,6 +144,10 @@ test('desktop panels use independent space, preserve the loaded PDF, and remembe
  const aiInitial=Number(await resize.getAttribute('aria-valuenow'))
  await resize.focus();await page.keyboard.press('ArrowLeft')
  await expect(resize).toHaveAttribute('aria-valuenow',String(aiInitial+16))
+ const handle=(await resize.boundingBox())!
+ await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2)
+ await page.mouse.down();await page.mouse.move(handle.x+handle.width/2-32,handle.y+handle.height/2,{steps:6});await page.mouse.up()
+ await expect(resize).toHaveAttribute('aria-valuenow',String(aiInitial+48))
  await resize.dblclick();await expect(resize).toHaveAttribute('aria-valuenow','340')
  await ai.getByRole('button',{name:'关闭 AI',exact:true}).click()
  const divider=page.getByRole('separator',{name:'调整文件栏宽度'})

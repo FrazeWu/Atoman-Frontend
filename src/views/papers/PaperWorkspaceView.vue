@@ -108,7 +108,7 @@
         <p v-if="fileNotice" role="status" class="papers-workspace__message">{{fileNotice}}</p>
         </div>
         <div v-show="leftToolOpen" ref="leftToolHost" class="papers-workspace__left-tool-host"></div>
-        <div v-if="outlineOpen&&!collaborationOpen" class="papers-workspace__outline-divider" role="separator" aria-label="调整大纲高度" aria-orientation="horizontal" tabindex="0" :aria-valuenow="outlineHeight" @pointerdown="beginOutlineResize" @pointermove="moveOutlineResize" @pointerup="endOutlineResize" @pointercancel="endOutlineResize" @keydown.up.prevent="resizeOutline(outlineHeight+5)" @keydown.down.prevent="resizeOutline(outlineHeight-5)"/>
+        <div v-if="outlineOpen&&!collaborationOpen" class="papers-workspace__outline-divider" role="separator" aria-label="调整大纲高度" aria-orientation="horizontal" tabindex="0" :aria-valuenow="outlineHeight" @pointerdown="beginOutlineResize" @pointermove="moveOutlineResize" @pointerup="endOutlineResize" @pointercancel="endOutlineResize" @lostpointercapture="endOutlineResize" @keydown.up.prevent="resizeOutline(outlineHeight+5)" @keydown.down.prevent="resizeOutline(outlineHeight-5)"/>
         <section v-if="!collaborationOpen" class="papers-workspace__outline papers-workspace__outline-fixed" :class="{collapsed:!outlineOpen}" aria-label="论文结构大纲">
           <div class="papers-workspace__files-heading"><PButton size="sm" variant="ghost" type="button" :aria-expanded="outlineOpen" aria-label="大纲" @click="toggleOutline"><ChevronDown v-if="outlineOpen" :size="14"/><ChevronRight v-else :size="14"/> 大纲</PButton><span class="papers-workspace__flex-spacer"/><PButton v-if="outlineOpen" size="sm" variant="ghost" type="button" aria-label="刷新全项目大纲" title="读取或刷新全项目大纲" :disabled="outlineLoading" @click="loadOutline"><RefreshCw :size="14"/></PButton></div>
           <div v-show="outlineOpen" class="papers-workspace__outline-scroll">
@@ -119,7 +119,7 @@
           </div>
         </section>
       </aside>
-      <div v-if="showFiles&&!compactLayout" class="papers-workspace__files-divider" role="separator" aria-label="调整文件栏宽度" aria-orientation="vertical" tabindex="0" :aria-valuenow="filesWidth" title="拖动调整宽度，双击恢复默认" @dblclick="resetPanelWidths" @pointerdown="beginFilesResize" @pointermove="moveFilesResize" @pointerup="endFilesResize" @pointercancel="endFilesResize" @keydown.left.prevent="resizeFiles(filesWidth-16)" @keydown.right.prevent="resizeFiles(filesWidth+16)" />
+      <div v-if="showFiles&&!compactLayout" class="papers-workspace__files-divider" role="separator" aria-label="调整文件栏宽度" aria-orientation="vertical" tabindex="0" :aria-valuenow="filesWidth" title="拖动调整宽度，双击恢复默认" @dblclick="resetPanelWidths" @pointerdown="beginFilesResize" @pointermove="moveFilesResize" @pointerup="endFilesResize" @pointercancel="endFilesResize" @lostpointercapture="endFilesResize" @keydown.left.prevent="resizeFiles(filesWidth-16)" @keydown.right.prevent="resizeFiles(filesWidth+16)" />
       <div ref="sourceColumn" class="papers-workspace__editor-column" :style="{'--ai-height':aiHeight+'%'}">
       <section class="papers-workspace__editor" aria-label="源码编辑">
         <nav v-if="openTabs.length" class="papers-workspace__tabs" aria-label="已打开文件">
@@ -162,7 +162,7 @@
       </section>
 
       </div>
-      <div v-if="layoutMode === 'split'&&!compactLayout" class="papers-workspace__divider" role="separator" aria-label="调整编辑器和预览宽度" aria-orientation="vertical" tabindex="0" :aria-valuenow="Math.round(previewWidth)" title="拖动调整宽度，双击恢复默认" @dblclick="resetPanelWidths" @pointerdown="beginResize" @pointermove="resizeMove" @pointerup="endResize" @pointercancel="endResize" @keydown.left.prevent="resizePreview(previewWidth+3)" @keydown.right.prevent="resizePreview(previewWidth-3)" />
+      <div v-if="layoutMode === 'split'&&!compactLayout" class="papers-workspace__divider" role="separator" aria-label="调整编辑器和预览宽度" aria-orientation="vertical" tabindex="0" :aria-valuenow="Math.round(previewWidth)" title="拖动调整宽度，双击恢复默认" @dblclick="resetPanelWidths" @pointerdown="beginResize" @pointermove="resizeMove" @pointerup="endResize" @pointercancel="endResize" @lostpointercapture="endResize" @keydown.left.prevent="resizePreview(previewWidth+3)" @keydown.right.prevent="resizePreview(previewWidth-3)" />
 
       <Teleport :to="leftToolHost||'body'" :disabled="!leftToolOpen||!leftToolHost">
       <aside v-if="projectToolOpen" class="papers-workspace__tools-panel" :class="leftToolOpen?'papers-workspace__tools-left':'papers-workspace__preview'" aria-label="项目工具工作区">
@@ -318,7 +318,7 @@
           @page-count="submissionPDF = $event"
         />
       </aside>
-      <div v-if="aiPanelOpen&&!aiCollapsed&&!compactLayout" class="papers-workspace__ai-divider" role="separator" aria-label="调整 AI 面板宽度" aria-orientation="vertical" tabindex="0" :aria-valuemin="260" :aria-valuemax="600" :aria-valuenow="aiWidth" title="拖动调整宽度，双击恢复默认" @dblclick="resizeAIWidth(340)" @pointerdown="beginAIResize" @pointermove="moveAIResize" @pointerup="endAIResize" @pointercancel="endAIResize" @keydown.left.prevent="resizeAIWidth(aiWidth+16)" @keydown.right.prevent="resizeAIWidth(aiWidth-16)" />
+      <div v-if="aiPanelOpen&&!aiCollapsed&&!compactLayout" class="papers-workspace__ai-divider" role="separator" aria-label="调整 AI 面板宽度" aria-orientation="vertical" tabindex="0" :aria-valuemin="260" :aria-valuemax="600" :aria-valuenow="aiWidth" title="拖动调整宽度，双击恢复默认" @dblclick="resizeAIWidth(340)" @pointerdown="beginAIResize" @pointermove="moveAIResize" @pointerup="endAIResize" @pointercancel="endAIResize" @lostpointercapture="endAIResize" @keydown.left.prevent="resizeAIWidth(aiWidth+16)" @keydown.right.prevent="resizeAIWidth(aiWidth-16)" />
       <aside v-if="aiPanelOpen&&aiFile" class="papers-workspace__ai-panel" :class="{collapsed:aiCollapsed}" aria-label="AI 论文助手">
         <div class="papers-workspace__ai-heading">
           <Sparkles :size="16" aria-hidden="true"/><strong>AI 助手</strong>
@@ -1339,10 +1339,15 @@ function toggleOutline(){outlineOpen.value=!outlineOpen.value;if(outlineOpen.val
 const outlineHeight=ref(readOutlineHeight())
 function readOutlineHeight(){try{const value=JSON.parse(localStorage.getItem('atoman.papers.layout.v1')||'null')?.outline;return typeof value==='number'&&Number.isFinite(value)?Math.max(15,Math.min(70,Math.round(value))):35}catch{return 35}}
 function resizeOutline(value:number){outlineHeight.value=Math.max(15,Math.min(70,Math.round(value)))}
-let draggingOutline=false
-function beginOutlineResize(e:PointerEvent){draggingOutline=true;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);moveOutlineResize(e)}
-function moveOutlineResize(e:PointerEvent){if(!draggingOutline)return;const r=(e.currentTarget as HTMLElement).parentElement?.getBoundingClientRect();if(r?.height)resizeOutline((r.bottom-e.clientY)/r.height*100)}
-function endOutlineResize(){draggingOutline=false}
+let outlineDrag:{pointer:number;y:number;value:number;height:number}|null=null
+function beginOutlineResize(e:PointerEvent){
+ if(e.button!==0)return
+ const el=e.currentTarget as HTMLElement,height=el.parentElement?.getBoundingClientRect().height||0
+ if(!height)return
+ outlineDrag={pointer:e.pointerId,y:e.clientY,value:outlineHeight.value,height};el.setPointerCapture(e.pointerId)
+}
+function moveOutlineResize(e:PointerEvent){const d=outlineDrag;if(!d||d.pointer!==e.pointerId)return;resizeOutline(d.value-(e.clientY-d.y)/d.height*100)}
+function endOutlineResize(){outlineDrag=null}
 async function jumpOutline(item:OutlineRow){
  const target=files.value.find(f=>f.id===item.fileId)
  if(!target)return
@@ -1569,10 +1574,11 @@ const filesWidth=ref(panelPrefs.files)
 const aiHeight=ref(panelPrefs.ai)
 const aiWidth=ref(panelPrefs.aiWidth)
 function resizeAIWidth(value:number){aiWidth.value=Math.max(260,Math.min(600,Math.round(value)))}
-let draggingAI=false
-function beginAIResize(e:PointerEvent){draggingAI=true;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);moveAIResize(e)}
-function moveAIResize(e:PointerEvent){if(!draggingAI||!workspaceRoot.value)return;resizeAIWidth(workspaceRoot.value.getBoundingClientRect().right-e.clientX)}
-function endAIResize(){draggingAI=false}
+type WidthDrag={pointer:number;x:number;value:number}
+let aiDrag:WidthDrag|null=null
+function beginAIResize(e:PointerEvent){if(e.button!==0)return;aiDrag={pointer:e.pointerId,x:e.clientX,value:aiWidth.value};(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)}
+function moveAIResize(e:PointerEvent){const d=aiDrag;if(!d||d.pointer!==e.pointerId)return;resizeAIWidth(d.value-(e.clientX-d.x))}
+function endAIResize(){aiDrag=null}
 const maxFilesWidth=()=>Math.max(180,Math.min(420,(workspaceRoot.value?.clientWidth||1200)-600))
 function resizeFiles(value:number){filesWidth.value=Math.max(180,Math.min(maxFilesWidth(),value))}
 function resizePreview(value:number){
@@ -1585,10 +1591,10 @@ function resizePreview(value:number){
 }
 function resetPanelWidths(){filesWidth.value=240;previewWidth.value=49;resizeFiles(240);resizePreview(49)}
 watch([filesWidth,previewWidth,aiHeight,aiWidth,outlineHeight],([files,preview,ai,aiWidth,outline])=>{try{localStorage.setItem(PANEL_PREFS_KEY,JSON.stringify({files,preview,ai,aiWidth,outline}))}catch{/* layout storage is optional */}})
-let draggingFilesDivider=false
-function beginFilesResize(e:PointerEvent){draggingFilesDivider=true;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);moveFilesResize(e)}
-function moveFilesResize(e:PointerEvent){if(!draggingFilesDivider||!workspaceRoot.value)return;resizeFiles(e.clientX-workspaceRoot.value.getBoundingClientRect().left)}
-function endFilesResize(){draggingFilesDivider=false}
+let filesDrag:WidthDrag|null=null
+function beginFilesResize(e:PointerEvent){if(e.button!==0)return;filesDrag={pointer:e.pointerId,x:e.clientX,value:filesWidth.value};(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)}
+function moveFilesResize(e:PointerEvent){const d=filesDrag;if(!d||d.pointer!==e.pointerId)return;resizeFiles(d.value+e.clientX-d.x)}
+function endFilesResize(){filesDrag=null}
 const isCompactViewport=()=>typeof window!=='undefined'&&(window.innerWidth<900||document.documentElement.dataset.atomanApp==='mobile')
 const compactLayout=ref(isCompactViewport())
 const moreToolsOpen=ref(false)
@@ -1623,20 +1629,22 @@ function revealSource(){if(compactLayout.value){setWorkspaceLayout('editor');sho
 async function insertReference(key:string){if(!writeAccess.value)return;if(compactLayout.value){revealSource();await nextTick()}editorRef.value?.insertCitation(key)}
 function onViewportChange(){const small=isCompactViewport();if(small===compactLayout.value){if(!small){resizeFiles(filesWidth.value);resizePreview(previewWidth.value)}return;}if(small)leaveFocus();compactLayout.value=small;showFiles.value=!small;moreToolsOpen.value=false;if(small&&!sideToolOpen.value&&layoutMode.value==='split')layoutMode.value='editor';if(!small&&auxiliaryOpen.value&&layoutMode.value!=='pdf')layoutMode.value='split';aiExpanded.value=false}
 const autoCompile=ref(false),serverAutoCompile=ref(false),autoAttempted=ref(''),autoWaiting=ref(false)
-let dragging=false
+let previewDrag:(WidthDrag&{available:number})|null=null
 let autoTimer:ReturnType<typeof setTimeout>|null=null
 let lastAutoCompile:number|null=null
 let lastAutoChange=Date.now()
 let autoDue:number|null=null
-function beginResize(e:PointerEvent){dragging=true;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);resizeMove(e)}
-function resizeMove(e:PointerEvent){
- if(!dragging||!workspaceRoot.value)return
- const r=workspaceRoot.value.getBoundingClientRect()
- const filesWidth=showFiles.value?(workspaceRoot.value.querySelector('.papers-workspace__files')?.clientWidth||0):0
- const aiWidth=aiOpen.value?(workspaceRoot.value.querySelector('.papers-workspace__ai-panel')?.clientWidth||0):0
- resizePreview((r.right-aiWidth-e.clientX)/Math.max(1,r.width-filesWidth-aiWidth)*100)
+function beginResize(e:PointerEvent){
+ if(e.button!==0||!workspaceRoot.value)return
+ const root=workspaceRoot.value
+ const sidebar=showFiles.value?(root.querySelector('.papers-workspace__files')?.clientWidth||0):0
+ const assistant=aiPanelOpen.value?(root.querySelector('.papers-workspace__ai-panel')?.clientWidth||0):0
+ previewDrag={pointer:e.pointerId,x:e.clientX,value:previewWidth.value,available:Math.max(1,root.clientWidth-sidebar-assistant-12)}
+ ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
 }
-function endResize(){dragging=false}
+function resizeMove(e:PointerEvent){const d=previewDrag;if(!d||d.pointer!==e.pointerId)return;resizePreview(d.value-(e.clientX-d.x)/d.available*100)}
+function endResize(){previewDrag=null}
+
 const needsAuto=computed(()=>needsAutomaticCompile({
  dirty:activeFile.value?.kind==='text'&&draft.value!==activeFile.value.content,
  projectId:projectId.value,revision:project.value?.head_revision,compiler:selectedCompiler.value,mode:fastPreviewEnabled.value?'fast':'full',

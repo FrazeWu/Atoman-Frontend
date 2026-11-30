@@ -391,7 +391,7 @@ onBeforeUnmount(() => {
 .latex-editor-tools{--a-control-height-sm:25px;display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:2px 6px;border-top:1px solid var(--a-color-border-soft,#ddd);font-size:11px;flex-shrink:0;background:var(--a-color-bg,#fff)}
 .latex-editor-tools :deep(.p-button){padding:0 5px;gap:4px;font-size:11px}
 .latex-editor-tools :deep(.p-button svg){flex:none}
-@container papers-editor (max-width:340px){.latex-editor-tool-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.latex-editor-tools :deep(.p-button){min-width:26px;padding-inline:4px}}
+@container papers-editor (max-width:460px){.latex-editor-tool-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.latex-editor-tools :deep(.p-button){min-width:26px;padding-inline:4px}}
 @media(pointer:coarse){.latex-editor-tools{--a-control-height-sm:32px}}
 .latex-editor-tools>span{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--a-color-text-secondary,#64748b)}
 .papers-latex-editor :deep(.cm-panel){font-size:12px;overflow-wrap:anywhere}

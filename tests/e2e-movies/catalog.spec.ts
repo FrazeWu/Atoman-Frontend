@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 
 const id='01a10b46-acd6-7096-acc3-2918aa322eef'
-const fallbackID='01a10b46-acd6-7096-acc3-2918aa322eef'.replace(/eef$/,'eee')
+const fallbackID='9f10a66c-926c-57a1-aba4-bdce49eb4b8d'
 const subject={bangumi_id:123,title:'影视验收样例',match_status:'work_match',source_url:'https://bgm.tv/subject/123',license:'CC BY-SA',episode_count:1,credit_count:1}
 const posterUrl='https://assets.atoman.org/movies/posters/fixture.png'
 const item={id,poster_url:posterUrl,kind:'movie',title:'Fixture Film',original_title:'Fixture Film',localized_title:{title:'影视验收样例',provider:'zhwiki',source_url:'https://zh.wikipedia.org/?curid=123',license:'CC BY-SA (Wikimedia)'},release_year:2024,genres:['drama'],lifecycle_status:'active'}
@@ -149,8 +149,10 @@ test('administrator can add, rename and remove work tags and use the shared rati
 })
 
 
-test('reference images require explicit administrator opt-in and never overwrite local covers',async({page})=>{
+test('reference images display automatically for administrators, including TV, and preserve local covers',async({page})=>{
  const matched='9f10a66c-926c-57a1-aba4-bdce49eb4b8d'
+ const matchedTV='f45efb23-541b-5018-84c3-8ebe04ca70cb'
+ const localMatched='9339f375-8e19-56a3-ae53-72a80bce53d2'
  const user={uuid:'01a10b46-acd6-7096-acc3-2918aa322aaa',username:'movie-fixture-admin',email:'fixture@example.invalid',role:'admin',nickname:'影视管理员'}
  const requests:string[]=[]
  await page.route(posterUrl,route=>route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==','base64')}))
@@ -163,24 +165,19 @@ test('reference images require explicit administrator opt-in and never overwrite
   if(path.endsWith('/site/access'))return route.fulfill({json:{modules:{movies:{enabled:true}}}})
   if(path.endsWith('/auth/session'))return route.fulfill({json:{csrf_token:'fixture-csrf',user}})
   if(path.endsWith('/movies/tags'))return route.fulfill({json:{data:[]}})
-  if(path.endsWith('/movies/works'))return route.fulfill({json:{data:{items:[{...item,id:matched,poster_url:''},item],total:2,limit:24,offset:0}}})
+  if(path.endsWith('/movies/works'))return route.fulfill({json:{data:{items:[{...item,id:matched,poster_url:''},{...item,id:matchedTV,kind:'tv',poster_url:''},{...item,id:localMatched}],total:3,limit:24,offset:0}}})
   return route.fulfill({json:{data:[]}})
  })
  await page.goto('/movies')
- const toggle=page.getByRole('checkbox',{name:/个人参考海报预览/})
- await expect(toggle).toBeVisible()
- await expect(page.locator('.movie-card-main').first().locator('.movie-title-cover')).toBeVisible()
- expect(requests).toEqual([])
- await toggle.check()
+ await expect(page.getByRole('checkbox',{name:/个人参考海报预览/})).toHaveCount(0)
  const ref=page.locator('.movie-card-main').first().locator('img.p-image')
  await expect(ref).toHaveAttribute('src',/^https:\/\/image\.tmdb\.org\/t\/p\/w342\//)
  await expect(ref).toHaveAttribute('referrerpolicy','no-referrer')
- await expect(page.locator('.movie-reference-credit')).toHaveText('参考图 · TMDB')
- await expect(page.locator('.movie-card-main').nth(1).locator('img.p-image')).toHaveAttribute('src',/assets\.atoman\.org/)
+ await expect(page.locator('.movie-card-main').nth(1).locator('img.p-image')).toHaveAttribute('src',/8yhIaFcLHBPppaeY1iu9GzHtaqf\.jpg$/)
+ await expect(page.locator('.movie-reference-credit')).toHaveCount(2)
+ await expect(page.locator('.movie-card-main').nth(2).locator('img.p-image')).toHaveAttribute('src',/assets\.atoman\.org/)
  await expect.poll(()=>requests.length).toBeGreaterThan(0)
- await toggle.uncheck()
- await expect(page.locator('.movie-card-main').first().locator('.movie-title-cover')).toBeVisible()
- await expect(page.locator('.movie-reference-credit')).toHaveCount(0)
  await page.reload()
- await expect(toggle).not.toBeChecked()
+ await expect(page.locator('.movie-card-main').first().locator('img.p-image')).toHaveAttribute('src',/^https:\/\/image\.tmdb\.org/)
+ await expect(page.locator('.movie-reference-credit')).toHaveCount(2)
 })

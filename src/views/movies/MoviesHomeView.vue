@@ -31,11 +31,6 @@
       <PCheckbox v-model="posterOnly" label="仅显示有封面的作品" :title="'只筛选本站已保存的封面，不含参考图'" @update:model-value="resetLoad"/>
       <PButton v-if="category||genre||year||country||q||posterOnly" variant="ghost" size="sm" @click="clearFilters">清除筛选</PButton>
     </div>
-    <div v-if="catalogTab&&referenceCovers.allowed.value" class="movie-reference-settings">
-      <PCheckbox :model-value="referenceCovers.active.value" :disabled="referenceCovers.pending.value" label="个人参考海报预览（连接外部图片服务器）" @update:model-value="referenceCovers.setEnabled"/>
-      <small v-if="referenceCovers.active.value">仅本次会话开启。图片来自 TMDB，不是本站封面，不写入影视库。<a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">图片来源</a> · <a href="https://huggingface.co/datasets/ROSCOSMOS/Movie-Poster-WebURL-Dataset-1874-2025/tree/9c884a996eda68f33569dd9bb815d84e9a9aeacf" target="_blank" rel="noopener noreferrer">离线索引</a></small>
-      <PActionFeedback :message="referenceCovers.error.value"/>
-    </div>
     <div v-if="loading" class="movie-grid movie-catalog-grid" role="status" aria-label="正在加载影视"><PSkeletonCard v-for="n in 12" :key="n" :aspect="tab==='people'?'3/4':'2/3'"/></div>
     <template v-else>
       <p v-if="!error" class="movie-result-count">{{total.toLocaleString('zh-CN')}} {{tab==='people'?'位人物':'部作品'}}<span v-if="q"> · “{{q}}”</span><span v-else-if="genre"> · {{genreText(genre)}}</span><span v-else-if="tab==='discover'"> · 有真实封面的作品优先</span></p>
@@ -51,11 +46,11 @@
   </template>
   <template v-else-if="tab==='rankings'">
     <PSegmentedControl v-model="rankMode" :options="rankOptions" @change="load"/>
-    <template v-if="rankMode==='popular'"><RouterLink v-for="(item,index) in popular" :key="item.id" class="movie-rank" :to="{path:workPath(item.id),query:{from:catalogLocation.fullPath}}"><b>{{index+1}}</b><div class="mini-poster"><MoviePoster :url="item.poster_url" :title="item.title"/></div><strong>{{item.title}}</strong><span>{{item.rating_count}} 人近期评分</span></RouterLink><p v-if="!popular.length&&!loading">暂无近期评分数据。</p></template>
+    <template v-if="rankMode==='popular'"><RouterLink v-for="(item,index) in popular" :key="item.id" class="movie-rank" :to="{path:workPath(item.id),query:{from:catalogLocation.fullPath}}"><b>{{index+1}}</b><div class="mini-poster"><MoviePoster  :url="item.poster_url" :reference="referenceCovers.url(item.id,item.poster_url)" :title="item.title"/></div><strong>{{item.title}}</strong><span>{{item.rating_count}} 人近期评分</span></RouterLink><p v-if="!popular.length&&!loading">暂无近期评分数据。</p></template>
     <template v-else>
     <div class="movie-filters"><PSelect v-model="rankKind" :options="kindOptions" size="sm" @update:model-value="load"/><PInput v-model="rankYear" type="number" placeholder="年度" aria-label="年度" @change="load"/></div>
     <p v-if="!ranked.length&&!loading">暂无达到站内正式评分门槛的作品。</p>
-    <RouterLink v-for="(item,index) in ranked" :key="item.target_id" class="movie-rank" :to="{path:workPath(item.target_id),query:{from:catalogLocation.fullPath}}"><b>{{index+1}}</b><div class="mini-poster"><MoviePoster :url="item.poster_url" :title="item.title"/></div><strong>{{item.title}}</strong><span>{{item.weighted_rating_score?.toFixed(1)}} 分 · {{item.rating_count}} 人</span></RouterLink>
+    <RouterLink v-for="(item,index) in ranked" :key="item.target_id" class="movie-rank" :to="{path:workPath(item.target_id),query:{from:catalogLocation.fullPath}}"><b>{{index+1}}</b><div class="mini-poster"><MoviePoster  :url="item.poster_url" :reference="referenceCovers.url(item.target_id,item.poster_url)" :title="item.title"/></div><strong>{{item.title}}</strong><span>{{item.weighted_rating_score?.toFixed(1)}} 分 · {{item.rating_count}} 人</span></RouterLink>
     </template>
   </template>
   <template v-else-if="tab==='lists' || tab==='me'">
@@ -63,7 +58,7 @@
       <h2>我的观影记录</h2>
       <div v-if="stats" class="movie-panel"><div class="movie-line"><strong>年度统计</strong><PInput v-model="statsYear" type="number" min="1900" max="2100" aria-label="统计年份" @change="load"/></div><p>{{statsYear}} 年已看 {{stats.year_watched}} 部 · 累计看过 {{stats.watched}} 部</p><p v-if="stats.genres.length">年度题材：{{statsGenreText}}</p><p v-if="stats.rating_distribution.length">评分分布：{{statsRatingText}}</p></div>
       <div class="movie-filters"><PButton variant="ghost" size="sm" v-for="(label,key) in watchLabels" :key="key" @click="watchFilter=key">{{label}} ({{watches.filter(w=>w.status===key).length}})</PButton><PButton variant="ghost" size="sm" @click="watchFilter=''">全部</PButton></div>
-      <div class="movie-grid"><RouterLink v-for="w in watches.filter(w=>!watchFilter||w.status===watchFilter)" :key="w.work_id" :to="{path:workPath(w.work_id),query:{from:catalogLocation.fullPath}}"><MoviePoster :url="w.poster_url" :title="w.title||''"/><strong>{{w.title}}</strong><small>{{watchLabels[w.status]}} {{w.watched_on}}</small></RouterLink></div>
+      <div class="movie-grid"><RouterLink v-for="w in watches.filter(w=>!watchFilter||w.status===watchFilter)" :key="w.work_id" :to="{path:workPath(w.work_id),query:{from:catalogLocation.fullPath}}"><MoviePoster :url="w.poster_url" :reference="referenceCovers.url(w.work_id,w.poster_url)" :title="w.title||''"/><strong>{{w.title}}</strong><small>{{watchLabels[w.status]}} {{w.watched_on}}</small></RouterLink></div>
       <p v-if="!watches.length&&!loading">还没有观影记录。</p>
     </template>
     <div class="movies-head"><h2>{{tab==='me'?'我的片单':'公开片单'}}</h2><PButton v-if="auth.isAuthenticated" variant="secondary" @click="startList">新建片单</PButton></div>
@@ -81,7 +76,7 @@
     <p v-if="!lists.length&&!loading">暂无片单。</p>
     <template v-if="tab==='me'"><h2>收藏的片单</h2><div v-for="list in bookmarks" :key="list.id" class="movie-line"><RouterLink :to="{path:listPath(list.id),query:{from:catalogLocation.fullPath}}">{{list.title}}</RouterLink><PButton variant="ghost" size="sm" @click="removeBookmark(list.id)">取消收藏</PButton></div></template>
   </template>
-  <footer class="movie-attribution">基础资料可来自 Wikidata / AIDb（CC0）；部分中文名称来自 Bangumi、中文维基百科（CC BY-SA），具体来源见作品详情。</footer>
+  <footer class="movie-attribution">基础资料可来自 Wikidata / AIDb（CC0）；部分中文名称来自 Bangumi、中文维基百科（CC BY-SA），具体来源见作品详情。<template v-if="admin"> 参考海报来自 <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">TMDB</a> 图片服务器，按<a href="https://huggingface.co/datasets/ROSCOSMOS/Movie-Poster-WebURL-Dataset-1874-2025/tree/9c884a996eda68f33569dd9bb815d84e9a9aeacf" target="_blank" rel="noopener noreferrer">电影</a>和<a href="https://github.com/mariimao/csc316-project/blob/fe73f17faa4caa72f71832e156770d31175ebd69/data/tmdb/tmdb_tv_reduced.tsv" target="_blank" rel="noopener noreferrer">剧集</a>离线索引匹配，不写入作品库。</template></footer>
   <MovieDataAttribution/>
   <PModal v-model="tagDirectoryOpen" title="影视标签" size="md">
     <PInput v-model="tagDirectoryQuery" label="查找标签" type="search" placeholder="输入标签名称"/>

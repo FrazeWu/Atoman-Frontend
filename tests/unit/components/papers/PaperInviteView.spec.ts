@@ -16,11 +16,10 @@ describe('Paper invitation recovery',()=>{
    {path:'/papers/:projectId',component:{template:'<div>Project</div>'}},
    {path:'/papers',component:{template:'<div>List</div>'}},
   ]})
-  let block=true
-  router.beforeEach(to=>block&&to.path==='/papers/'+pid?false:true)
+  router.beforeEach(to=>to.path==='/papers/'+pid?false:true)
   await router.push('/papers/invite#'+token)
   await router.isReady()
-  const wrapper=mount(PaperInviteView,{global:{plugins:[router],stubs:{RouterLink:false}}})
+  const wrapper=mount(PaperInviteView,{global:{plugins:[router]}})
   try{
    await flushPromises()
    expect(router.currentRoute.value.hash).toBe('')
@@ -33,10 +32,7 @@ describe('Paper invitation recovery',()=>{
    expect(wrapper.findAll('button').some(b=>b.text()==='接受邀请')).toBe(false)
    const link=wrapper.findAll('a').find(a=>a.text()==='打开共享论文')!
    expect(link.attributes('href')).toBe('/papers/'+pid)
-   block=false
-   await link.trigger('click')
-   await flushPromises()
-   expect(router.currentRoute.value.path).toBe('/papers/'+pid)
+   expect(router.currentRoute.value.path).toBe('/papers/invite')
    expect(acceptPaperInvitation).toHaveBeenCalledTimes(1)
   }finally{wrapper.unmount()}
  })

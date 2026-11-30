@@ -2,10 +2,10 @@ import {afterEach,beforeEach,describe,it,expect,vi} from 'vitest'
 import {mount,flushPromises} from '@vue/test-utils'
 import PaperAITools from '@/components/papers/PaperAITools.vue'
 import {getPaperAICapability,requestPaperAISuggestion,requestPaperAIStream,discoverPaperAIModels,testPaperAIConnection} from '@/api/papersAI'
-import {getPaperFile,type PaperFile} from '@/api/papers'
+import {getPaperFile,listPaperFilesWithContent,type PaperFile,type PaperCompileJob} from '@/api/papers'
 
 vi.mock('@/api/papersAI',()=>({getPaperAICapability:vi.fn(),requestPaperAISuggestion:vi.fn(),requestPaperAIStream:vi.fn(),discoverPaperAIModels:vi.fn(),testPaperAIConnection:vi.fn()}))
-vi.mock('@/api/papers',()=>({getPaperFile:vi.fn()}))
+vi.mock('@/api/papers',()=>({getPaperFile:vi.fn(),listPaperFilesWithContent:vi.fn()}))
 const file:PaperFile={id:'main',path:'main.tex',kind:'text',content:'Before Original After',revision:1,sha256:'',created_at:'',updated_at:''}
 const extra:PaperFile={...file,id:'refs',path:'refs.bib',content:'Approved references'}
 const cap={enabled:true,base_urls:['https://api.openai.com/v1'],max_source_bytes:48*1024,max_context_bytes:96*1024,max_extra_files:4}
@@ -605,6 +605,46 @@ describe('progressive model answers',()=>{
    expect(w.get('[role="log"]').text()).not.toContain('Unfinished answer')
    expect(w.get('[aria-label="发送失败"]').text()).toContain('解释另一个问题')
    expect(apply).not.toHaveBeenCalled()
+  }finally{w.unmount()}
+ })
+})
+
+describe('context preparation after project autosaves',()=>{
+ const current={...file,content:'\\input{sections/method}',revision:2,project_head_revision:7}
+ const unchanged={...extra,id:'method',path:'sections/method.tex',content:'\\BadCommand',project_head_revision:5}
+ const connection={accountId:'owner',projectId:'project',baseURL:'https://api.openai.com/v1',key,model:'test-model',models:['test-model'],rememberOnDevice:false as const}
+ const failed={id:'failed-7',project_id:'project',source_revision:7,status:'failed',compiler:'pdflatex',failure_code:'compile_failed',cancel_requested:false,pdf_available:false,diagnostics:[{tool:'latex',file:unchanged.path,line:1,message:'Undefined control sequence'}]} as PaperCompileJob
+ const rows=[current,{...unchanged,project_head_revision:7}]
+ const create=()=>mount(PaperAITools,{props:{projectId:'project',accountId:'owner',file:current,source:current.content,files:[current,unchanged],projectRevision:7,disabled:false,externalSettings:true,savedConnection:connection,captureSelection:()=>null,applyEdit:vi.fn(()=>true),applyProject:vi.fn(async()=>true),compileEnabled:true,compileJob:failed,compiler:'pdflatex',compileRepair:vi.fn(async()=>null),diagnostics:unchanged.path+':1 Undefined control sequence'}})
+ const button=(w:ReturnType<typeof create>,name:string)=>w.findAll('button').find(b=>b.text()===name)!
+ beforeEach(()=>{vi.resetAllMocks();vi.mocked(getPaperAICapability).mockResolvedValue({...cap,project_edits:true});vi.mocked(getPaperFile).mockResolvedValue(unchanged);vi.mocked(listPaperFilesWithContent).mockResolvedValue(rows);vi.mocked(requestPaperAISuggestion).mockResolvedValue({text:'Repair plan',model:'test-model',project_revision:7,edits:[]})})
+ it('uses one current snapshot for typed compile repair and includes the actual diagnostic after confirmation',async()=>{
+  const w=create()
+  try{
+   await flushPromises()
+   await w.get('[aria-label="AI 修改指令"]').setValue('修复编译错误')
+   await button(w,'发送').trigger('click');await flushPromises()
+   expect(listPaperFilesWithContent).toHaveBeenCalledWith('project')
+   expect(getPaperFile).not.toHaveBeenCalled()
+   expect(w.get('[aria-label="本次发送范围"]').text()).toContain('sections/method.tex')
+   expect(w.get('[aria-label="本次发送范围"]').text()).toContain('本轮编译诊断')
+   expect(requestPaperAISuggestion).not.toHaveBeenCalled()
+   expect(w.props('compileRepair')).not.toHaveBeenCalled()
+   await button(w,'确认发送').trigger('click');await flushPromises()
+   expect(requestPaperAISuggestion).toHaveBeenCalledWith('project',expect.objectContaining({task:'project',project_revision:7,context:[{file_id:'method',revision:1}],instruction:expect.stringContaining('Undefined control sequence')}),expect.any(AbortSignal))
+   expect(w.props('applyProject')).not.toHaveBeenCalled()
+  }finally{w.unmount()}
+ })
+ it('never sends a stale snapshot and retains an actionable error',async()=>{
+  vi.mocked(listPaperFilesWithContent).mockResolvedValueOnce([current,unchanged])
+  const w=create()
+  try{
+   await flushPromises()
+   await w.get('[aria-label="AI 修改指令"]').setValue('修复编译错误')
+   await button(w,'发送').trigger('click');await flushPromises()
+   expect(w.text()).toContain('项目源码或文件列表已更新')
+   expect(w.find('[aria-label="本次发送范围"]').exists()).toBe(false)
+   expect(requestPaperAISuggestion).not.toHaveBeenCalled()
   }finally{w.unmount()}
  })
 })

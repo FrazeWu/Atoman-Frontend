@@ -190,7 +190,7 @@
     <div v-if="preparedChat" class="paper-ai__send-preview" aria-label="本次发送范围">
      <strong>发送范围 · {{preparedChat.task==='project'?'跨文件修改':'相关上下文'}}</strong>
      <small>{{file.path}}（{{target?.from===0&&target?.to===target?.baseline.length?'整个文件':'选区'}}）<template v-if="extras.length"> + {{extras.map(f=>f.path).join('、')}}</template></small>
-     <small>本次将发送以上源码及当前对话至 {{providerHost}}，可能产生 API 费用。</small>
+     <small>本次将发送以上源码、当前对话<template v-if="repair?.phase==='review'">及本轮编译诊断</template>至 {{providerHost}}，可能产生 API 费用。</small>
      <PButton size="sm" type="button" :disabled="!canConfirmChat" @click="confirmChat">确认发送</PButton>
      <PButton size="sm" variant="ghost" type="button" @click="clearPreparedChat">取消</PButton>
     </div>
@@ -283,9 +283,9 @@ import PaperAIDiff from './PaperAIDiff.vue'
 import PaperFileIcon from './PaperFileIcon.vue'
 import PaperAIVault from './PaperAIVault.vue'
 import type {AIProfile,AISessionCheckpoint} from './aiVault'
-import {readProjectText,projectFileFence} from './projectRead'
+import {readProjectTextSnapshot,projectFileFence,ProjectSnapshotError} from './projectRead'
 import {rankProjectContext,chooseProjectContext,type ContextCandidate} from './aiProjectContext'
-import {getPaperFile,type PaperFile,type PaperTextReplacement,type PaperCompileJob,type PaperCompiler} from '@/api/papers'
+import {getPaperFile,listPaperFilesWithContent,type PaperFile,type PaperTextReplacement,type PaperCompileJob,type PaperCompiler} from '@/api/papers'
 import {ApiErrorResponseError} from '@/api/client'
 import {getPaperAICapability,requestPaperAISuggestion,requestPaperAIStream,discoverPaperAIModels,testPaperAIConnection,type PaperAICapability,type PaperAISuggestion,type PaperAITask,type PaperAIHistoryTurn,type PaperAIActivity} from '@/api/papersAI'
 import {paperAIBytes,validAIRange,type PaperAISourceRange,type PaperAIEdit} from './aiSuggestion'
@@ -747,6 +747,12 @@ async function finishManualConnection(){
 async function sendChat(){
  if(advanced.value||!canSendChat.value||disposed)return
  clearPreparedChat();chatFailure.value=null;scrollChat(true)
+ const typed=instruction.value.trim()
+ const latest=props.compileJob
+ if(!repairActive.value&&canStartRepair.value&&latest?.status==='failed'&&latest.failure_code==='compile_failed'&&!latest.cancel_requested&&matchesRepairJob(latest,{projectId:props.projectId,revision:props.projectRevision!,compiler:props.compiler!})&&/^(?:(?:请|帮我|请帮我)\s*)?(?:修复(?:LaTeX\s*)?编译(?:错误|失败)|fix (?:the )?(?:LaTeX )?compil(?:e|ation) errors?)[。！!。.]?$/i.test(typed)){
+  startRepair()
+  if(repair.value?.phase!=='review'){message.value=repair.value?.message||'当前没有可确认的编译错误。';return}
+ }
  const query=instruction.value.trim()
  const intent=paperAIChatIntent(query)
  const repairReview=repairActive.value&&repair.value?.phase==='review'
@@ -768,7 +774,8 @@ async function sendChat(){
  if((intent.related&&!pinned)||mode==='project'){
   const initial=scope(),captured=target.value,revision=props.projectRevision,endpoint=baseURL.value,chosen=model.value,secret=key.value
   const ok=await recommendContext()
-  if(disposed||initial!==scope()||captured!==target.value||stale.value||revision!==props.projectRevision||endpoint!==baseURL.value||chosen!==model.value||secret!==key.value||query!==instruction.value.trim()||task.value!==mode||props.disabled||advanced.value)return
+  if(disposed||initial!==scope()||endpoint!==baseURL.value||chosen!==model.value||secret!==key.value||query!==instruction.value.trim()||task.value!==mode||advanced.value)return
+  if(captured!==target.value||stale.value||revision!==props.projectRevision||props.disabled){message.value='准备发送期间源码或编译状态发生变化，尚未调用模型。请等待保存完成后重新发送。';return}
   if(!ok){
    message.value=recommendMessage.value||'无法确认相关文件范围，请保存后重试，或使用高级工具仅发送当前文件。';return
   }
@@ -984,7 +991,7 @@ async function recommendContext(){
  const valid=()=>!disposed&&n===contextSerial&&initial===scope()&&props.projectRevision===base&&projectFileFence(props.files)===manifest&&instruction.value===query&&target.value===captured&&!stale.value&&(props.diagnostics||'')===diagnosticText
  contextBusy.value=true;clearConsent();recommended.value=[];recommendMessage.value='正在检索项目的已保存文本…'
  try{
-  const rows=await readProjectText([...props.files],base,id=>getPaperFile(props.projectId,id),valid)
+  const rows=await readProjectTextSnapshot([...props.files],base,()=>listPaperFilesWithContent(props.projectId),valid)
   if(!valid())return
   const current={...props.file,content:captured.baseline}
   const ranked=rankProjectContext(rows,current,query,diagnosticText)
@@ -993,7 +1000,11 @@ async function recommendContext(){
   extras.value=selected.map(c=>c.file);recommended.value=selected
   recommendMessage.value='已检索 '+rows.length+' 个文本文件；'+ranked.length+' 个相关候选，已选择 '+selected.length+' 个符合发送容量的文件。请预览并确认。'
   return true
- }catch{if(n===contextSerial&&initial===scope()&&!disposed)recommendMessage.value='未更新发送范围：项目版本变化、读取失败或总源码超过 4 MiB。请刷新后重试。'}
+ }catch(cause){if(n===contextSerial&&initial===scope()&&!disposed){
+  recommendMessage.value=cause instanceof ProjectSnapshotError
+   ?cause.reason==='changed'?'项目源码或文件列表已更新，本次未发送给模型。请保存并刷新项目后重试。':cause.reason==='limit'?'项目文本超过本地检索容量，请选中需要处理的源码，或在高级工具中选择少量相关文件。':'无法确认项目文件的完整版本，请刷新项目后重试。'
+   :'暂时无法读取项目文件，本次未调用模型。请重试；若仍失败，请检查网络和项目权限。'
+ }}
  finally{if(n===contextSerial)contextBusy.value=false}
 }
 watch([instruction,()=>props.projectRevision,()=>props.file.revision,()=>props.source],()=>{recommended.value=[];recommendMessage.value=''})

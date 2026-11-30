@@ -26,3 +26,29 @@ export async function readProjectText(files:readonly PaperFile[],revision:number
  }
  return out
 }
+
+// A server-side project snapshot is fetched in one read transaction. Do not
+// use per-file conditional GETs here: their content ETag says nothing about
+// the current project head (or metadata-only changes).
+export class ProjectSnapshotError extends Error {
+ constructor(readonly reason:'changed'|'invalid'|'limit'){super(reason);this.name='ProjectSnapshotError'}
+}
+export async function readProjectTextSnapshot(files:readonly PaperFile[],revision:number,read:()=>Promise<PaperFile[]>,valid:()=>boolean){
+ if(!valid())throw new ProjectSnapshotError('changed')
+ if(files.length>100||!Number.isSafeInteger(revision)||revision<=0)throw new ProjectSnapshotError('invalid')
+ const rows=await read()
+ if(!valid())throw new ProjectSnapshotError('changed')
+ if(!Array.isArray(rows)||rows.length>100||rows.some(f=>!f||typeof f.id!=='string'||typeof f.path!=='string'||!Number.isSafeInteger(f.revision)||(f.kind!=='text'&&f.kind!=='binary')))throw new ProjectSnapshotError('invalid')
+ if(new Set(rows.map(f=>f.id)).size!==rows.length||projectFileFence(rows)!==projectFileFence(files)||rows.some(f=>f.project_head_revision!==revision))throw new ProjectSnapshotError('changed')
+ let total=0
+ const text:PaperFile[]=[]
+ for(const file of rows){
+  if(file.kind!=='text')continue
+  if(typeof file.content!=='string')throw new ProjectSnapshotError('invalid')
+  const size=paperAIBytes(file.content)
+  if(size>1024*1024||(total+=size)>PROJECT_READ_LIMIT)throw new ProjectSnapshotError('limit')
+  text.push(file)
+ }
+ if(!valid())throw new ProjectSnapshotError('changed')
+ return text
+}

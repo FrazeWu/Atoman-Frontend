@@ -75,7 +75,7 @@ async function fixture(page:Page,baseURL:string,activeCompile=false,failedCompil
   if(path==='/papers/access')return ok({allowed:true})
   if(path==='/papers/projects')return ok([project,{...project,id:'fixture-two',name:'Manuscript revision notes',head_revision:2,access_role:'editor'}])
   if(path===prefix)return ok(project)
-  if(path===prefix+'/files')return ok(files.map(f=>({...f,content:''})))
+  if(path===prefix+'/files')return ok(files.map(f=>({...f,project_head_revision:5,content:url.searchParams.get('include')==='content'?f.content:''})))
   const f=files.find(f=>path===prefix+'/files/'+f.id)
   if(f){expect(route.request().method()).toBe('GET');return ok({...f,project_head_revision:5})}
   if(path===prefix+'/ai/suggestions'){const body=route.request().postDataJSON();expect(body).toMatchObject({api_key:'synthetic-prism-model-key',task:'revise',file_id:'main',base_revision:1,consent:true,context:[]});return ok({text:body.source.replace('Scientific workflows','Research workflows'),model:'gpt-4.1-mini',input_tokens:1,output_tokens:1})}
@@ -484,5 +484,67 @@ test('streamed chat and encrypted project history survive reload and support mul
  await renamed.getByRole('button',{name:'确认删除',exact:true}).click()
  await expect(panel.getByRole('button',{name:'研究方法分析',exact:true})).toHaveCount(0)
  await expect(panel.getByRole('button',{name:'解释实验结果',exact:true})).toBeVisible()
+ await expect(page.locator('.cm-content')).toContainText('Scientific workflows')
+})
+
+test('compile repair uses current project snapshots instead of old content ETags',async({page,baseURL})=>{
+ test.setTimeout(90000)
+ const origin=new URL(baseURL!).origin
+ const headers={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET, OPTIONS, POST','access-control-allow-headers':'content-type, x-csrf-token, authorization'}
+ let head=5,reads=0,posts=0,opened=false
+ const current=()=>files.map(f=>({...f,project_head_revision:head}))
+ const failure={...job,id:'failed-context-fixture',status:'failed',source_revision:7,failure_code:'compile_failed',pdf_available:false,created_at:'2026-11-27T00:00:00Z',diagnostics:[{tool:'latex',file:'sections/method.tex',line:2,message:'Undefined control sequence.'}]}
+ await page.setViewportSize({width:1440,height:900})
+ await fixture(page,baseURL!)
+ await page.route('**/papers/projects/'+pid,route=>route.fulfill({headers,json:{data:{...project,head_revision:head}}}))
+ await page.route('**/papers/projects/'+pid+'/files?*',route=>{
+  const url=new URL(route.request().url())
+  if(url.searchParams.get('include')!=='content')return route.fallback()
+  reads++
+  return route.fulfill({headers,json:{data:current()}})
+ })
+ await page.route('**/papers/projects/'+pid+'/files/*',route=>{
+  const f=files.find(f=>new URL(route.request().url()).pathname.endsWith('/files/'+f.id))
+  if(!f)return route.fallback()
+  if(opened&&route.request().method()==='GET'){
+   // A prior content-only ETag cache can return an old project head. AI
+   // preparation must not consult these individual file envelopes.
+   return route.fulfill({headers,json:{data:{...f,project_head_revision:5}}})
+  }
+  return route.fallback()
+ })
+ await page.route('**/papers/projects/'+pid+'/compiles',route=>route.fulfill({headers,json:{data:[failure,job]}}))
+ head=7
+ await page.route('**/papers/projects/'+pid+'/ai/suggestions',async route=>{
+  if(route.request().method()==='OPTIONS')return route.fulfill({headers,status:204})
+  posts++
+  const req=route.request().postDataJSON()
+  expect(req).toMatchObject({task:'project',project_revision:7,consent:true,file_id:'main'})
+  expect(req.instruction).toContain('Undefined control sequence.')
+  expect(req.context).toEqual(expect.arrayContaining([{file_id:'method',revision:1}]))
+  return route.fulfill({headers,json:{data:{text:'Repair proposal',model:req.model,project_revision:7,edits:[]}}})
+ })
+ await page.goto('/papers/'+pid)
+ await expect(page.locator('.cm-content')).toContainText('Scientific workflows',{timeout:45000})
+ const ai=page.getByRole('complementary',{name:'AI 论文助手'}),settings=page.getByRole('dialog',{name:'设置'})
+ await page.getByRole('button',{name:'AI 助手',exact:true}).click()
+ await ai.getByRole('button',{name:'连接 AI 模型',exact:true}).click()
+ await settings.getByLabel('AI API Key').fill('synthetic-context-key')
+ await settings.getByLabel('AI 模型').fill('gpt-4.1-mini')
+ await settings.getByText('使用时保存在此浏览器（无需重复输入密钥）',{exact:true}).click()
+ await settings.getByRole('button',{name:'仅本次使用',exact:true}).click()
+ await expect(settings).toBeHidden()
+ opened=true
+ const before=reads
+ await ai.getByLabel('AI 修改指令').fill('修复编译错误')
+ await ai.getByRole('button',{name:'发送',exact:true}).click()
+ const preview=ai.locator('[aria-label="本次发送范围"]')
+ await expect(preview).toContainText('sections/method.tex')
+ await expect(preview).toContainText('本轮编译诊断')
+ expect(posts).toBe(0)
+ expect(reads).toBe(before+1)
+ await preview.getByRole('button',{name:'确认发送',exact:true}).click()
+ await expect(ai).toContainText('Repair proposal')
+ expect(posts).toBe(1)
  await expect(page.locator('.cm-content')).toContainText('Scientific workflows')
 })

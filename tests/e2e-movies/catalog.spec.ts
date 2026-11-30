@@ -1,11 +1,11 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
 const id='01a10b46-acd6-7096-acc3-2918aa322eef'
 const fallbackID='01a10b46-acd6-7096-acc3-2918aa322eef'.replace(/eef$/,'eee')
 const subject={bangumi_id:123,title:'影视验收样例',match_status:'work_match',source_url:'https://bgm.tv/subject/123',license:'CC BY-SA',episode_count:1,credit_count:1}
 const posterUrl='https://assets.atoman.org/movies/posters/fixture.png'
 const item={id,poster_url:posterUrl,kind:'movie',title:'Fixture Film',original_title:'Fixture Film',localized_title:{title:'影视验收样例',provider:'zhwiki',source_url:'https://zh.wikipedia.org/?curid=123',license:'CC BY-SA (Wikimedia)'},release_year:2024,genres:['drama'],lifecycle_status:'active'}
-test('public movie catalog and shareable drawer with anonymous API fixtures',async({page})=>{
+async function anonymousFixtures(page:Page){
   const externalCalls:string[]=[]
   await page.route(posterUrl,route=>route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==','base64')}))
   await page.route('**/api/v1/**',async route=>{
@@ -20,6 +20,11 @@ test('public movie catalog and shareable drawer with anonymous API fixtures',asy
     if(path.endsWith('/reviews')||path.endsWith('/long-reviews')||path.endsWith('/revisions'))return route.fulfill({json:{data:[]}})
     return route.fulfill({json:{data:[]}})
   })
+  return externalCalls
+}
+
+test('public movie catalog and shareable drawer with anonymous API fixtures',async({page})=>{
+  const externalCalls=await anonymousFixtures(page)
   await page.goto('/movies')
   await expect(page.locator('.movies-home h1')).toHaveText('影视',{timeout:15000})
   await expect(page.locator('.movie-card-main').first()).toContainText(item.localized_title.title)
@@ -52,7 +57,12 @@ test('public movie catalog and shareable drawer with anonymous API fixtures',asy
   await expect(page.locator('.movie-detail h1')).toBeVisible()
   await page.locator('.p-sheet-panel.is-book-route-sheet .sheet-close-btn-floating, .p-sheet-panel.is-book-route-sheet .sheet-close-btn-header, .p-sheet-panel.is-book-route-sheet .sheet-close-btn-bookmark').filter({visible:true}).first().click()
   await expect(page).toHaveURL('/movies?genre=drama')
+  expect(externalCalls).toEqual([])
+})
+
+test('mobile detail has one working back header and keeps the exact filtered list',async({page})=>{
   await page.setViewportSize({width:390,height:844})
+  const externalCalls=await anonymousFixtures(page)
   await page.goto('/movies?genre=drama')
   await expect(page).toHaveURL('/movies?genre=drama')
   await expect(page.locator('.movie-result-count')).toContainText('剧情')
@@ -63,6 +73,7 @@ test('public movie catalog and shareable drawer with anonymous API fixtures',asy
   await page.locator('.movie-card-main').first().click()
   await expect(page.locator('.p-sheet-panel.is-book-route-sheet.is-bottom, .p-sheet-mobile-page.is-book-route-sheet.is-bottom').filter({visible:true}).first()).toBeVisible()
   await expect(page.locator('.movie-detail .rating-control')).toBeVisible()
+  await expect(page.locator('.mobile-topbar__back')).toHaveCount(0)
   await page.locator('.p-sheet-panel.is-book-route-sheet.is-bottom .sheet-close-btn-bookmark, .p-sheet-mobile-page.is-book-route-sheet .p-sheet-mobile-page__back').filter({visible:true}).first().click()
   await expect(page).toHaveURL('/movies?genre=drama')
   await page.getByRole('button',{name:'清除筛选',exact:true}).click()

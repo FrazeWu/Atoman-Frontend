@@ -134,7 +134,9 @@ const watchForm=reactive({status:'' as Watch['status']|'',watched_on:'',public:f
 const blogLink=ref(''),blogSpoiler=ref(false),showEdit=ref(false),metadata=reactive<Metadata>({title:'',original_title:'',description:'',release_date:'',source:''})
 let loadVersion=0,targetVersion=0
 function fail(e:unknown){error.value=e instanceof Error?e.message:'操作失败，请重试'}
-function close(){const target=safeMovieReturn(route.query.from)||'/movies';if(window.history.state?.back===target)router.back();else void router.replace(target)}
+// Follow the book detail rule: an explicit from route is the close destination,
+// independent of stale history after a mobile shell reload or direct deep link.
+function close(){void router.replace(safeMovieReturn(route.query.from)||'/movies')}
 const ratingBusy=ref(false),ratingError=ref('')
 const reportOpen=ref(false),reportID=ref(''),reportReason=ref('')
 const tagOpen=ref(false),tagDraft=ref<string[]>([])

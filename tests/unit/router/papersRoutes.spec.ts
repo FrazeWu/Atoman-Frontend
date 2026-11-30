@@ -13,6 +13,7 @@ describe('Papers private module routing', () => {
     expect(String(invitation?.component)).toContain('PaperInviteView.vue')
     expect(list?.meta?.requiresAuth).toBe(true)
     expect(workspace?.meta?.requiresAuth).toBe(true)
+    expect(workspace?.meta?.hideShortcutTrigger).toBe(true)
     expect(String(list?.component)).toContain('PapersHomeView.vue')
     expect(String(workspace?.component)).toContain('PaperWorkspaceView.vue')
     expect(moduleRooms.papers.publicPathSegment).toBe('papers')

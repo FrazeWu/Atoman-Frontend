@@ -20,6 +20,7 @@ declare module 'vue-router' {
   interface RouteMeta {
     authLayout?: boolean;
     hideFooter?: boolean;
+    hideShortcutTrigger?: boolean;
     playerPresentation?: import("@/composables/music/usePlayerPresentation").ProtectedPresentation;
     hasSidebar?: boolean;
     requiresAuth?: boolean;

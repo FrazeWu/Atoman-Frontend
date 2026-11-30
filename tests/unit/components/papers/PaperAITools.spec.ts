@@ -635,6 +635,30 @@ describe('context preparation after project autosaves',()=>{
    expect(w.props('applyProject')).not.toHaveBeenCalled()
   }finally{w.unmount()}
  })
+ it('does not send an infrastructure failure to the model as a source error',async()=>{
+  const w=create()
+  try{
+   await w.setProps({compileJob:{...failed,failure_code:'isolation_failed'}})
+   await flushPromises()
+   await w.get('[aria-label="AI 修改指令"]').setValue('修复编译错误')
+   await button(w,'发送').trigger('click');await flushPromises()
+   expect(w.text()).toContain('此次失败不是可确认的 LaTeX 源码错误')
+   expect(w.props('compileRepair')).not.toHaveBeenCalled()
+   expect(requestPaperAISuggestion).not.toHaveBeenCalled()
+  }finally{w.unmount()}
+ })
+ it('starts a fresh compilation instead of guessing from an obsolete diagnostic',async()=>{
+  const w=create()
+  try{
+   await w.setProps({compileJob:{...failed,source_revision:6}})
+   await flushPromises()
+   await w.get('[aria-label="AI 修改指令"]').setValue('修复编译错误')
+   await button(w,'发送').trigger('click');await flushPromises()
+   expect(w.props('compileRepair')).toHaveBeenCalledWith(7,'pdflatex')
+   expect(requestPaperAISuggestion).not.toHaveBeenCalled()
+   expect(w.props('applyProject')).not.toHaveBeenCalled()
+  }finally{w.unmount()}
+ })
  it('never sends a stale snapshot and retains an actionable error',async()=>{
   vi.mocked(listPaperFilesWithContent).mockResolvedValueOnce([current,unchanged])
   const w=create()

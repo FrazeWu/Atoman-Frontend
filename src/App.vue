@@ -23,7 +23,7 @@
       <BlogSheetStack />
       <SiteFooter v-if="showDeferredShell && !isAuthRoute && !hideFooter" />
       <AudioPlayer v-if="hasActiveTrack" />
-      <PShortcutHints v-if="!isAuthRoute" />
+      <PShortcutHints v-if="!isAuthRoute" :hide-trigger="hideShortcutTrigger" />
       <PToastHost />
       <PSafeLinkModal />
   </div>
@@ -72,6 +72,7 @@ const apiUrl = useApiUrl()
 const hasSidebar = computed(() => route.matched.some((record) => record.meta.hasSidebar))
 const isAuthRoute = computed(() => route.matched.some((record) => record.meta.authLayout))
 const hideFooter = computed(() => route.matched.some((record) => record.meta.hideFooter === true))
+const hideShortcutTrigger = computed(() => route.matched.some((record) => record.meta.hideShortcutTrigger === true))
 const hasActiveTrack = computed(() => playerPresence.hasCurrentTrack)
 const showDeferredShell = ref(false)
 const presentation = providePlayerPresentation(computed(()=>resolvePlayerRoutePresentation(route)),hasActiveTrack)

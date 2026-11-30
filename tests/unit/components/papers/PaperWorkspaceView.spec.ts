@@ -244,6 +244,38 @@ describe('Papers save and transition regression',()=>{
    expect(vi.mocked(getPaperFile).mock.calls.filter(call=>call[0]==='two'&&call[1]==='chapter')).toHaveLength(initialChapterReads)
   }finally{wrapper.unmount()}
  })
+ it('opens unchanged chapters and their reference tools after saving a different file',async()=>{
+  let head=1
+  const main={...f2,project_head_revision:head}
+  const other={...chapter,project_head_revision:head}
+  vi.mocked(getPaperProject).mockImplementation(async()=>({...two,head_revision:head}) as never)
+  vi.mocked(listPaperFiles).mockImplementation(async()=>[main,other].map(f=>({...f,project_head_revision:head})) as never)
+  vi.mocked(getPaperFile).mockImplementation(async(_pid,id)=>({...([main,other].find(f=>f.id===id)||main),project_head_revision:head}) as never)
+  const router=createRouter({history:createMemoryHistory(),routes:[{path:'/papers/:projectId',component:PaperWorkspaceView}]})
+  await router.push('/papers/two');await router.isReady()
+  const w=mount(defineComponent({render:()=>h(RouterView)}),{global:{plugins:[router]}})
+  try{
+   await flushPromises()
+   expect(w.get('[data-test="editor"]').text()).toBe(main.content)
+   vi.mocked(savePaperFile).mockImplementationOnce(async(_pid,_fid,content)=>{
+    head=2
+    return {...main,content,revision:2,sha256:'a'.repeat(64),project_head_revision:head} as never
+   })
+   w.findComponent(LatexEditor).vm.$emit('update:modelValue','Saved new main source')
+   await nextTick()
+   await w.get('summary[aria-label="更多项目操作"]').trigger('click')
+   await w.findAll('button').find(b=>b.text()==='保存')!.trigger('click')
+   await flushPromises()
+   expect(w.get('[data-test="editor"]').text()).toBe('Saved new main source')
+   const initialReads=vi.mocked(getPaperFile).mock.calls.filter(c=>c[1]===other.id).length
+   await w.findAll('button').find(b=>b.attributes('title')===other.path)!.trigger('click')
+   await flushPromises()
+   expect(w.get('[data-test="editor"]').text()).toBe(other.content)
+   expect(w.text()).not.toContain('项目在读取过程中发生变化')
+   expect(vi.mocked(getPaperFile).mock.calls.filter(c=>c[1]===other.id).length).toBeGreaterThan(initialReads)
+   expect(getPaperProject).toHaveBeenCalledTimes(1)
+  }finally{w.unmount()}
+ })
  it('updates the saved file hash without retaining private text in the manifest',async()=>{
   const {wrapper}=await open()
   try{

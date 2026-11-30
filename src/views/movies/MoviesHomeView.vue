@@ -31,7 +31,7 @@
     </div>
     <div v-if="loading" class="movie-grid movie-catalog-grid" role="status" aria-label="正在加载影视"><PSkeletonCard v-for="n in 12" :key="n" :aspect="tab==='people'?'3/4':'2/3'"/></div>
     <template v-else>
-      <p v-if="!error" class="movie-result-count">{{total.toLocaleString('zh-CN')}} {{tab==='people'?'位人物':'部作品'}}<span v-if="q"> · “{{q}}”</span></p>
+      <p v-if="!error" class="movie-result-count">{{total.toLocaleString('zh-CN')}} {{tab==='people'?'位人物':'部作品'}}<span v-if="q"> · “{{q}}”</span><span v-else-if="tab==='discover'"> · 资料完整作品优先</span></p>
       <div v-if="tab==='people'" class="movie-grid movie-catalog-grid movie-person-grid">
         <RouterLink v-for="p in people" :key="p.id" :to="{path:personPath(p.id),query:{from:route.fullPath}}"><MoviePoster :url="p.portrait_url" :title="p.name" person/><div class="movie-card-copy"><strong>{{p.name}}</strong><small v-if="p.original_name && p.original_name!==p.name">{{p.original_name}}</small></div></RouterLink>
       </div>
@@ -108,7 +108,7 @@ const optionsFor=(values:Record<string,string>,all:string)=>[{value:'',label:all
 const kindOptions=[{value:'',label:'全部作品'},{value:'movie',label:'电影'},{value:'tv',label:'剧集'}]
 const rankOptions=[{value:'high' as const,label:'高分榜'},{value:'popular' as const,label:'近30日热门榜'}]
 const admin=computed(()=>['admin','owner'].includes(auth.user?.role||''))
-const countries={CN:'中国大陆',HK:'中国香港',TW:'中国台湾',JP:'日本',KR:'韩国',US:'美国',GB:'英国',FR:'法国',DE:'德国',IN:'印度'}
+const countries={CN:'中国大陆',HK:'中国香港',MO:'中国澳门',TW:'中国台湾',SG:'新加坡',MY:'马来西亚',JP:'日本',KR:'韩国',US:'美国',GB:'英国',FR:'法国',DE:'德国',IN:'印度'}
 const watchLabels={want:'想看',watching:'在看',watched:'看过'}
 const q=ref(''),category=ref(''),genre=ref(''),country=ref(''),year=ref<number|string>(''),page=ref(1),size=24,total=ref(0),loading=ref(false),busy=ref(false),error=ref(''),message=ref('')
 const works=ref<Movie[]>([]),people=ref<Person[]>([]),ranked=ref<RankedMovie[]>([]),watches=ref<Watch[]>([]),lists=ref<MovieList[]>([]),bookmarks=ref<MovieList[]>([])

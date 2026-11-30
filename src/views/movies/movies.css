@@ -94,3 +94,7 @@
 .movies-home .movie-catalog-filters button.p-button,.movie-detail .movie-line button.p-button,.movie-detail .movie-filters button.p-button,.movie-detail .movie-rating button.p-button{border-color:var(--a-color-border-soft);border-radius:var(--a-radius-button);font-size:.875rem}
 .movies-home .movie-panel,.movie-detail .movie-panel,.movie-source-card{border-color:var(--a-color-border-soft);border-radius:var(--a-radius-card);box-shadow:none}
 @media(max-width:600px){.movies-home .movie-catalog-grid:not(.movie-person-grid){grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem .85rem}.movies-home .movie-catalog-filters>.p-field{flex:1 1 42%;max-width:none;min-width:0}.movies-home .movie-catalog-filters>.p-field:has(input[type=number]){flex:1 1 42%;min-width:0}.movies-home .movie-search-field{flex-basis:100%}}
+
+.movie-plot-attribution,.movie-data-gap small{font-size:.78rem;color:var(--a-color-text-secondary)}
+.movie-plot-attribution a{color:inherit;text-decoration:underline}
+.movie-data-gap p{margin:0}

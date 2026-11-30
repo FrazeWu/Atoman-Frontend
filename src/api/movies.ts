@@ -11,7 +11,7 @@ export interface BangumiDetails extends BangumiSubject {episodes:BangumiEpisode[
 export interface Season { id: string; work_id: string; number: number; title?: string; description?: string; poster_url?: string; release_date?: string }
 export interface SeasonWithEpisodes extends Season {episodes:Episode[];bangumi_source?:BangumiSubject;bangumi_episodes?:BangumiEpisode[]}
 export interface Episode { id: string; number: number; title?: string; release_date?: string; runtime_minutes?: number }
-export interface MovieSource { provider: "wikidata"|"aidb"|"imdb"|"tmdb"|"commons_poster"; external_id: string; url: string; imported: boolean }
+export interface MovieSource { provider: "wikidata"|"aidb"|"imdb"|"tmdb"|"commons_poster"|"zhwiki_plot"|"wikidata_snapshot"; external_id: string; url: string; imported: boolean }
 export interface Detail extends Movie { bangumi_subjects?: BangumiSubject[]; sources?: MovieSource[]; categories: { category: string }[]; aliases: {title: string}[]; credits: { id: string; person: Person; role: string; character?: string }[]; seasons: Season[] }
 export interface Rating { target_id: string; rating_score: number; rating_count: number; weighted_rating_score: number | null; rating_active: boolean; minimum_rating_count: number; viewer_rating?: number }
 export interface RankedMovie extends Rating { title: string; poster_url?: string; kind: string }
@@ -48,6 +48,9 @@ export const genres: Record<string,string> = {action:'动作',adventure:'冒险'
 
 export const genreText = (value: string) => genres[value] || value
 export const categoryText = (value: string) => (labels as Record<string,string>)[value] || value
+export const movieCountryText = (value: string) => ({CN:'中国大陆',HK:'中国香港',MO:'中国澳门',TW:'中国台湾',SG:'新加坡',MY:'马来西亚',JP:'日本',KR:'韩国',US:'美国',GB:'英国',FR:'法国',DE:'德国',CA:'加拿大',AU:'澳大利亚',IN:'印度'} as Record<string,string>)[value] || value
+export const movieLanguageText = (value: string) => ({zh:'汉语',cmn:'普通话',yue:'粤语',nan:'闽南语',hak:'客家话',wuu:'吴语',en:'英语',ja:'日语',ko:'韩语'} as Record<string,string>)[value] || value
+
 
 export interface WatchStats {want:number;watching:number;watched:number;year_watched:number;rating_distribution:{score:number;count:number}[];genres:{genre:string;count:number}[]}
 export interface PopularMovie extends Movie {rating_count:number}

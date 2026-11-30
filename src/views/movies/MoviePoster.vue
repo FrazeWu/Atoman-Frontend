@@ -1,6 +1,13 @@
 <template>
   <PImage class="movie-poster" :src="url" :alt="title" :aspect-ratio="person?'3 / 4':'2 / 3'" :loading="eager?'eager':'lazy'" fit="contain">
-    <template #fallback><component :is="person?UserRound:Film" :size="30" :stroke-width="1.4" aria-hidden="true"/></template>
+    <template #fallback>
+      <UserRound v-if="person" :size="30" :stroke-width="1.4" aria-hidden="true"/>
+      <div v-else class="movie-title-cover" aria-hidden="true">
+        <Film :size="20" :stroke-width="1.3"/>
+        <strong>{{title}}</strong>
+        <small>暂无海报</small>
+      </div>
+    </template>
   </PImage>
 </template>
 <script setup lang="ts">
@@ -10,5 +17,10 @@ defineProps<{url?:string;title:string;person?:boolean;eager?:boolean}>()
 </script>
 <style scoped>
 .movie-poster{width:100%;border:1px solid var(--a-color-border-soft);border-radius:var(--a-radius-card);overflow:hidden;background:var(--a-color-surface-muted)}
-.movie-poster :deep(.p-image-fallback){color:var(--a-color-muted)}
+.movie-poster :deep(.p-image-fallback){color:var(--a-color-text-secondary)}
+.movie-title-cover{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.75rem;padding:12%;width:100%;height:100%;text-align:center;box-sizing:border-box;overflow:hidden}
+.movie-title-cover strong{font-size:clamp(.68rem,1.25vw,1rem);line-height:1.4;font-weight:600;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;color:var(--a-color-text)}
+.movie-title-cover small{font-size:.68rem;line-height:1.25;opacity:.75}
+.mini-poster .movie-title-cover strong,.mini-poster .movie-title-cover small{display:none}
+
 </style>

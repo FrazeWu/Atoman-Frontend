@@ -203,7 +203,7 @@ const authStore = useAuthStore()
 const toast = useToast()
 
 const person = ref<TimelinePerson | null>(null)
-const projectionMode = ref<MapProjectionMode>('mercator')
+const projectionMode = ref<MapProjectionMode>('globe')
 const selectedStopId = ref('')
 const showPersonEditor = ref(false)
 const showHistorySheet = ref(false)

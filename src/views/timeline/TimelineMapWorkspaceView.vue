@@ -14,7 +14,16 @@
       </div>
 
       <div class="tl-map-hud-top__controls">
-        <div class="tl-seg" role="group" aria-label="地图投影切换">
+        <div class="tl-seg" role="group" aria-label="地图形态切换">
+          <button
+            type="button"
+            class="tl-seg__btn"
+            :class="{ 'is-active': projectionMode === 'globe' }"
+            data-testid="map-proj-globe"
+            @click="projectionMode = 'globe'"
+          >
+            三维地球
+          </button>
           <button
             type="button"
             class="tl-seg__btn"
@@ -24,14 +33,35 @@
           >
             平面地图
           </button>
+        </div>
+
+        <div class="tl-seg" role="group" aria-label="地表底图切换">
           <button
             type="button"
             class="tl-seg__btn"
-            :class="{ 'is-active': projectionMode === 'globe' }"
-            data-testid="map-proj-globe"
-            @click="projectionMode = 'globe'"
+            :class="{ 'is-active': baseLayer === 'satellite' }"
+            data-testid="map-base-satellite"
+            @click="baseLayer = 'satellite'"
           >
-            三维地球
+            卫星地球
+          </button>
+          <button
+            type="button"
+            class="tl-seg__btn"
+            :class="{ 'is-active': baseLayer === 'relief' }"
+            data-testid="map-base-relief"
+            @click="baseLayer = 'relief'"
+          >
+            自然山川
+          </button>
+          <button
+            type="button"
+            class="tl-seg__btn"
+            :class="{ 'is-active': baseLayer === 'modern' }"
+            data-testid="map-base-modern"
+            @click="baseLayer = 'modern'"
+          >
+            现代街道
           </button>
         </div>
 
@@ -68,13 +98,107 @@
       </div>
     </header>
 
-    <!-- Main Full-bleed Map -->
+    <!-- Main Full-bleed 3D Globe Stage -->
     <div class="tl-map-stage">
+      <!-- Floating Coordinate & Place Search + Pin Annotation Bar -->
+      <div class="tl-locate-bar" data-testid="map-locate-bar">
+        <div class="tl-locate-bar__main">
+          <input
+            v-model="locateInput"
+            type="text"
+            class="tl-locate-bar__input"
+            data-testid="map-locate-input"
+            placeholder="输入经纬度（如 34.68, 112.45 或 34°41'N 112°27'E）或搜古今地名…"
+            @focus="locateDropdownOpen = true"
+            @input="onLocateInputChange"
+            @keydown.enter.prevent="submitLocateBar"
+          />
+          <button
+            v-if="locateInput"
+            type="button"
+            class="tl-locate-bar__clear"
+            aria-label="清空定位输入"
+            @click="clearLocateBar"
+          >
+            ✕
+          </button>
+          <PButton
+            size="sm"
+            data-testid="map-locate-submit"
+            @click="submitLocateBar"
+          >
+            飞跃定位
+          </PButton>
+          <PButton
+            size="sm"
+            :variant="interactionMode === 'pick-point' ? 'primary' : 'secondary'"
+            data-testid="map-pick-annotate-btn"
+            @click="togglePickAnnotateMode"
+          >
+            {{ interactionMode === 'pick-point' ? '取消选点' : '球面选点标注' }}
+          </PButton>
+        </div>
+
+        <!-- Coordinate / Place Search Dropdown -->
+        <div
+          v-if="locateDropdownOpen && (parsedLocateCoord || geocodeLoading || geocodeCandidates.length || locateHintError)"
+          class="tl-locate-dropdown"
+          data-testid="map-locate-dropdown"
+        >
+          <button
+            v-if="parsedLocateCoord"
+            type="button"
+            class="tl-locate-item tl-locate-item--coord"
+            data-testid="map-locate-coord-option"
+            @click="confirmCoordinateLocate(parsedLocateCoord.lat, parsedLocateCoord.lng)"
+          >
+            <div class="tl-locate-item__top">
+              <span class="tl-locate-badge tl-locate-badge--coord">经纬度直达</span>
+              <strong>{{ formatLatLngCN(parsedLocateCoord.lat, parsedLocateCoord.lng, 5) }}</strong>
+            </div>
+            <div class="tl-locate-item__sub">
+              {{ parsedLocateCoord.orderNote ? `${parsedLocateCoord.orderNote} · ` : '' }}点击飞跃至该地球坐标并打开时间标注面板
+            </div>
+          </button>
+
+          <div v-if="geocodeLoading" class="tl-locate-status">正在检索古今地名与全球地理坐标…</div>
+          <div v-else-if="locateHintError" class="tl-locate-status tl-locate-status--err">{{ locateHintError }}</div>
+
+          <button
+            v-for="(cand, idx) in geocodeCandidates"
+            :key="`${cand.source_kind}-${cand.latitude}-${cand.longitude}-${idx}`"
+            type="button"
+            class="tl-locate-item"
+            data-testid="map-locate-place-option"
+            @click="selectGeocodeCandidate(cand)"
+          >
+            <div class="tl-locate-item__top">
+              <span
+                class="tl-locate-badge"
+                :class="{ 'tl-locate-badge--ancient': cand.source_kind === 'gazetteer' }"
+              >
+                {{ cand.category_label }}
+              </span>
+              <strong>{{ cand.name }}</strong>
+              <span v-if="cand.modern_name && cand.modern_name !== cand.name" class="tl-muted">
+                今{{ cand.modern_name }}
+              </span>
+            </div>
+            <div class="tl-locate-item__sub">
+              <span v-if="cand.admin_path">{{ cand.admin_path }} · </span>
+              <span>{{ formatLatLngCN(cand.latitude, cand.longitude, 4) }}</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
       <TimelineMapCanvas
         v-model:projection-mode="projectionMode"
+        :base-layer="baseLayer"
+        :enable-terrain="layerToggles.terrain3d"
+        :show-reference-labels="layerToggles.referenceLabels"
         :place-label-mode="placeLabelMode"
         :interaction-mode="interactionMode"
-        :show-relief="layerToggles.relief"
         :show-territories="layerToggles.territories"
         :show-waterways="layerToggles.waterways"
         :show-places="layerToggles.places"
@@ -86,11 +210,15 @@
         :events="snapshot?.events || []"
         :trajectories="snapshot?.trajectories || []"
         :heatmap-points="heatmapData?.points || []"
+        :selected-event-id="selectedEvent?.id || null"
         :selected-territory-id="selectedTerritory?.id || null"
         :editing-feature="selectedTerritory"
         :before-geo-json="diffPreview.before"
         :after-geo-json="diffPreview.after"
+        :picked-coordinate="pickedCoord"
+        :focus-target="focusTarget"
         @map-click="onEmptyMapClick"
+        @pick-coordinate="onPickedCoordinate"
         @select-territory="onSelectTerritory"
         @select-event="onSelectEvent"
         @select-place="onSelectPlace"
@@ -107,12 +235,13 @@
       <!-- Compact Layer & Spatial Analysis Dock -->
       <aside v-if="showLayerPanel" class="tl-map-dock">
         <div class="tl-map-dock__section">
-          <div class="tl-map-dock__title">历史图层</div>
-          <label class="tl-check"><input v-model="layerToggles.territories" type="checkbox" /> 诸侯疆域与三家分晋</label>
+          <div class="tl-map-dock__title">地球与历史图层</div>
+          <label class="tl-check"><input v-model="layerToggles.terrain3d" type="checkbox" /> 三维山脉地形起伏</label>
+          <label class="tl-check"><input v-model="layerToggles.referenceLabels" type="checkbox" /> 现代政区与城市参照</label>
+          <label class="tl-check"><input v-model="layerToggles.events" type="checkbox" /> 同期历史事件标点</label>
+          <label class="tl-check"><input v-model="layerToggles.places" type="checkbox" /> 古今地名坐标标点</label>
           <label class="tl-check"><input v-model="layerToggles.waterways" type="checkbox" /> 先秦古水系与禹河故道</label>
-          <label class="tl-check"><input v-model="layerToggles.places" type="checkbox" /> 古今地名标点</label>
-          <label class="tl-check"><input v-model="layerToggles.events" type="checkbox" /> 同期历史事件</label>
-          <label class="tl-check"><input v-model="layerToggles.relief" type="checkbox" /> 自然地形底图</label>
+          <label class="tl-check"><input v-model="layerToggles.territories" type="checkbox" /> 诸侯政权示意范围</label>
         </div>
 
         <div class="tl-map-dock__section">
@@ -137,10 +266,10 @@
         </div>
 
         <div class="tl-map-dock__section">
-          <div class="tl-map-dock__title">叠加人物行迹</div>
+          <div class="tl-map-dock__title">叠加人物时间行迹</div>
           <div class="tl-person-chips">
             <button
-              v-for="p in personOptions.slice(0, 8)"
+              v-for="p in personOptions.slice(0, 12)"
               :key="p.id"
               type="button"
               class="tl-person-chip"
@@ -154,7 +283,7 @@
       </aside>
     </div>
 
-    <!-- Bottom Time Scrubber HUD (respects --a-content-bottom-offset) -->
+    <!-- Bottom Multi-Era Time Scrubber HUD -->
     <footer class="tl-map-hud-bottom">
       <div class="tl-scrubber-controls">
         <PButton size="sm" variant="secondary" @click="stepYear(-10)">-10年</PButton>
@@ -167,15 +296,27 @@
       <input
         v-model.number="year"
         type="range"
-        min="-770"
-        max="-403"
+        :min="sliderBounds.min"
+        :max="sliderBounds.max"
         step="1"
         class="tl-scrubber-slider"
-        aria-label="春秋年份轴"
-        @change="loadSnapshot"
+        aria-label="历史年份轴"
+        @change="onSliderCommit"
       />
 
       <div class="tl-scrubber-window">
+        <div class="tl-year-jump">
+          <input
+            v-model="yearJumpInput"
+            type="number"
+            class="tl-year-jump__input"
+            placeholder="跳转年(前为负)"
+            aria-label="输入年份跳转"
+            @keydown.enter.prevent="applyYearJumpInput"
+          />
+          <PButton size="sm" variant="secondary" @click="applyYearJumpInput">跳转</PButton>
+        </div>
+
         <div class="tl-seg" role="group" aria-label="事件时间窗">
           <button
             v-for="opt in windowYearOptions"
@@ -188,12 +329,13 @@
             {{ opt.label }}
           </button>
         </div>
+
         <PButton size="sm" variant="secondary" @click="jumpYear(-632)">前632 城濮</PButton>
         <PButton size="sm" variant="secondary" @click="jumpYear(-403)">前403 三家分晋</PButton>
       </div>
     </footer>
 
-    <!-- Side Partial PSheet (42rem, allows map interaction) -->
+    <!-- Side Partial PSheet (42rem, allows simultaneous 3D globe interaction) -->
     <PSheet
       :show="drawerOpen"
       mode="partial"
@@ -204,22 +346,61 @@
       @close="closeDrawer"
     >
       <div class="tl-map-drawer">
+        <!-- Mode: Locate & Time/Place Annotation ("定位与时空标注") -->
+        <template v-if="drawerMode === 'annotate' && pickedCoord">
+          <TimelineGlobeAnnotatePane
+            :coordinate="pickedCoord"
+            :default-year="year"
+            :is-authenticated="authStore.isAuthenticated"
+            :person-options="personOptions"
+            :reverse-info="reverseInfo"
+            :reverse-loading="reverseLoading"
+            :initial-place-hint="annotatePlaceHint"
+            @update-coordinate="onManualCoordinateUpdate"
+            @created-event="onCreatedEventAnnotation"
+            @created-trajectory="onCreatedTrajectoryAnnotation"
+            @created-place="onCreatedPlaceAnnotation"
+            @cancel="closeDrawer"
+          />
+        </template>
+
         <!-- Mode: Point Place Trace ("点地溯源") -->
-        <template v-if="drawerMode === 'trace'">
-          <div v-if="drawerLoading" class="tl-drawer-state">正在溯源该地历史沿革…</div>
+        <template v-else-if="drawerMode === 'trace'">
+          <div v-if="drawerLoading" class="tl-drawer-state">正在溯源该坐标地理与历史沿革…</div>
           <template v-else-if="traceResult">
-            <div class="tl-drawer-meta">
-              坐标：{{ traceResult.latitude.toFixed(3) }}°N, {{ traceResult.longitude.toFixed(3) }}°E
+            <div class="tl-trace-head">
+              <div>
+                <div class="tl-trace-head__coord">
+                  {{ formatLatLngCN(traceResult.latitude, traceResult.longitude, 4) }}
+                </div>
+                <div v-if="reverseInfo?.admin_path || reverseInfo?.modern_name" class="tl-muted">
+                  现代位置：{{ reverseInfo.admin_path || reverseInfo.modern_name }}
+                </div>
+              </div>
+              <PButton
+                size="sm"
+                data-testid="trace-to-annotate-btn"
+                @click="openAnnotateAt(traceResult.latitude, traceResult.longitude)"
+              >
+                在此位置添加时间标注
+              </PButton>
             </div>
+
             <section class="tl-drawer-sec">
               <h3>历代归属沿革</h3>
-              <PEmpty v-if="!traceResult.polity_history.length" title="该坐标暂未落入已录入政权版图" description="可点击任意诸侯疆域进行边界核校补充。" />
+              <PEmpty
+                v-if="!traceResult.polity_history.length"
+                title="该坐标暂无政权版图记录"
+                description="可直接点击右上角「在此位置添加时间标注」录入历史事件、人物行迹或古今地名。"
+              />
               <div v-else class="tl-drawer-list">
                 <div v-for="item in traceResult.polity_history" :key="item.feature_id" class="tl-drawer-card">
                   <div class="tl-drawer-card__head">
                     <span class="tl-swatch" :style="{ background: item.color_hex }" />
                     <strong>{{ item.name }}</strong>
-                    <span class="tl-muted">{{ formatHistoricalYear(item.valid_from_year) }} — {{ formatHistoricalYear(item.valid_to_year) }}</span>
+                    <span class="tl-muted">
+                      {{ formatHistoricalYear(item.valid_from_year) }} — {{ formatHistoricalYear(item.valid_to_year) }}
+                    </span>
                   </div>
                   <p v-if="item.change_note" class="tl-drawer-card__desc">{{ item.change_note }}</p>
                 </div>
@@ -262,7 +443,10 @@
         <!-- Mode: Territory Inspector & Boundary Editor -->
         <template v-else-if="drawerMode === 'territory' && selectedTerritory">
           <div class="tl-drawer-meta">
-            <span>有效时段：{{ formatHistoricalYear(selectedTerritory.valid_from_year) }} — {{ formatHistoricalYear(selectedTerritory.valid_to_year) }}</span>
+            <span>
+              有效时段：{{ formatHistoricalYear(selectedTerritory.valid_from_year) }} —
+              {{ formatHistoricalYear(selectedTerritory.valid_to_year) }}
+            </span>
             <span v-if="selectedTerritory.modern_name"> · 今{{ selectedTerritory.modern_name }}</span>
           </div>
           <p v-if="selectedTerritory.change_note" class="tl-drawer-desc">{{ selectedTerritory.change_note }}</p>
@@ -289,7 +473,9 @@
               <PSelect
                 :model-value="boundaryForm.effective_mode"
                 :options="boundaryEffectiveOptions"
-                @update:model-value="(val) => (boundaryForm.effective_mode = String(val) as 'current' | 'split_from_year' | 'custom')"
+                @update:model-value="
+                  (val) => (boundaryForm.effective_mode = String(val) as 'current' | 'split_from_year' | 'custom')
+                "
               />
             </div>
             <div v-if="boundaryForm.effective_mode === 'custom'" class="tl-field-row">
@@ -315,7 +501,10 @@
           </div>
 
           <div v-if="polityAnalysis" class="tl-drawer-sec">
-            <h3>疆域内统计（{{ polityAnalysis.events_count }} 事件 · {{ polityAnalysis.places_count }} 城邑 · {{ polityAnalysis.persons_count }} 人物）</h3>
+            <h3>
+              疆域内统计（{{ polityAnalysis.events_count }} 事件 · {{ polityAnalysis.places_count }} 城邑 ·
+              {{ polityAnalysis.persons_count }} 人物）
+            </h3>
             <div class="tl-drawer-list">
               <div v-for="ev in polityAnalysis.events.slice(0, 12)" :key="ev.id" class="tl-drawer-card">
                 <strong>{{ ev.title }}</strong>
@@ -330,7 +519,8 @@
           <div v-if="drawerLoading" class="tl-drawer-state">正在统计事件分布热力…</div>
           <template v-else-if="heatmapData">
             <div class="tl-drawer-meta">
-              统计范围：{{ formatHistoricalYear(heatmapData.range_start) }} — {{ formatHistoricalYear(heatmapData.range_end) }}，共 {{ heatmapData.total_events }} 条定位事件。
+              统计范围：{{ formatHistoricalYear(heatmapData.range_start) }} —
+              {{ formatHistoricalYear(heatmapData.range_end) }}，共 {{ heatmapData.total_events }} 条定位事件。
             </div>
             <div class="tl-drawer-list">
               <div v-for="cat in heatmapData.category_breakdown" :key="cat.category" class="tl-drawer-card">
@@ -394,7 +584,9 @@
               >
                 <strong>{{ hit.person_a }} × {{ hit.person_b }}</strong>
                 <div class="tl-muted">
-                  {{ hit.place_a }}（{{ formatHistoricalYear(hit.year_a) }}）与 {{ hit.place_b }}（{{ formatHistoricalYear(hit.year_b) }}），相距约 {{ Math.round(hit.distance_km) }} 公里
+                  {{ hit.place_a }}（{{ formatHistoricalYear(hit.year_a) }}）与 {{ hit.place_b }}（{{
+                    formatHistoricalYear(hit.year_b)
+                  }}），相距约 {{ Math.round(hit.distance_km) }} 公里
                 </div>
               </div>
             </div>
@@ -404,12 +596,34 @@
         <!-- Mode: Event Preview -->
         <template v-else-if="drawerMode === 'event' && selectedEvent">
           <div class="tl-drawer-meta">
-            {{ selectedEvent.date_display || formatHistoricalYear(selectedEvent.start_year || 0) }} · {{ selectedEvent.location }}
+            {{ selectedEvent.date_display || formatHistoricalYear(selectedEvent.start_year || 0) }} ·
+            {{ selectedEvent.location }}
+          </div>
+          <div
+            v-if="typeof selectedEvent.latitude === 'number' && typeof selectedEvent.longitude === 'number'"
+            class="tl-muted"
+          >
+            地球坐标：{{ formatLatLngCN(selectedEvent.latitude, selectedEvent.longitude, 4) }}
           </div>
           <p class="tl-drawer-desc">{{ selectedEvent.description || selectedEvent.content }}</p>
-          <RouterLink :to="`/timeline?event=${selectedEvent.id}`" class="tl-drawer-link">
-            前往编年页查看完整词条 →
-          </RouterLink>
+          <div class="tl-drawer-actions">
+            <PButton
+              v-if="typeof selectedEvent.latitude === 'number' && typeof selectedEvent.longitude === 'number'"
+              size="sm"
+              variant="secondary"
+              @click="
+                openAnnotateAt(selectedEvent.latitude!, selectedEvent.longitude!, {
+                  placeId: selectedEvent.place_id || null,
+                  ancientName: selectedEvent.location,
+                })
+              "
+            >
+              在此坐标继续添加标注
+            </PButton>
+            <RouterLink :to="`/timeline?event=${selectedEvent.id}`" class="tl-drawer-link">
+              前往编年页查看完整词条 →
+            </RouterLink>
+          </div>
         </template>
       </div>
     </PSheet>
@@ -435,13 +649,17 @@ import PInput from '@/components/ui/PInput.vue'
 import PSelect from '@/components/ui/PSelect.vue'
 import PSheet from '@/components/ui/PSheet.vue'
 import TimelineEntityHistorySheet from '@/components/timeline/TimelineEntityHistorySheet.vue'
+import TimelineGlobeAnnotatePane from '@/components/timeline/TimelineGlobeAnnotatePane.vue'
 import TimelineMapCanvas, {
+  type MapBaseLayerMode,
+  type MapFocusTarget,
   type MapInteractionMode,
   type MapProjectionMode,
   type PlaceLabelMode,
 } from '@/components/timeline/TimelineMapCanvas.vue'
 import TimelineSourcesEditor from '@/components/timeline/TimelineSourcesEditor.vue'
 import { timelineWikiApi } from '@/api/timeline/wiki'
+import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
 import type {
   TimelineAnalysisEncounters,
@@ -450,18 +668,24 @@ import type {
   TimelineAnalysisRegion,
   TimelineEvent,
   TimelineMapGeoFeature,
+  TimelineMapLocationCandidate,
   TimelineMapPlaceItem,
   TimelineMapSnapshot,
   TimelinePerson,
+  TimelinePlace,
   TimelinePlaceTraceResult,
+  TimelineReverseGeocodeResult,
   TimelineSourceItem,
 } from '@/types/timeline'
 import { formatHistoricalYear } from '@/utils/historicalDate'
+import { formatLatLngCN, parseFlexibleCoordinates } from '@/utils/mapCoordinates'
 
 const route = useRoute()
 const authStore = useAuthStore()
+const toast = useToast()
 
 const year = ref(-632)
+const yearJumpInput = ref('')
 const windowYears = ref(5)
 const windowYearOptions = [
   { label: '仅当年', value: 0 },
@@ -469,6 +693,12 @@ const windowYearOptions = [
   { label: '±10 年', value: 10 },
   { label: '±30 年', value: 30 },
 ]
+
+const sliderBounds = computed(() => ({
+  min: Math.min(-1046, year.value - 30),
+  max: Math.max(year.value > -350 ? 2026 : -221, year.value + 30),
+}))
+
 const boundaryEffectiveOptions = computed(() => [
   { label: '仅修正当前阶段轮廓', value: 'current' },
   { label: `从 ${formatHistoricalYear(year.value)} 起拆分新阶段`, value: 'split_from_year' },
@@ -479,7 +709,9 @@ function setWindowYears(val: number) {
   windowYears.value = val
   void loadSnapshot()
 }
-const projectionMode = ref<MapProjectionMode>('mercator')
+
+const projectionMode = ref<MapProjectionMode>('globe')
+const baseLayer = ref<MapBaseLayerMode>('satellite')
 const placeLabelMode = ref<PlaceLabelMode>('dual')
 const interactionMode = ref<MapInteractionMode>('browse')
 const showLayerPanel = ref(false)
@@ -488,19 +720,43 @@ const isPlaying = ref(false)
 let playTimer: number | null = null
 
 const layerToggles = ref({
-  territories: true,
-  waterways: true,
+  terrain3d: true,
+  referenceLabels: true,
+  territories: false,
+  waterways: false,
   places: true,
   events: true,
-  relief: false,
 })
 
 const snapshot = ref<TimelineMapSnapshot | null>(null)
 const personOptions = ref<TimelinePerson[]>([])
 const selectedPersonIds = ref<string[]>([])
 
+// Locate & Annotate state
+const locateInput = ref('')
+const locateDropdownOpen = ref(false)
+const geocodeLoading = ref(false)
+const locateHintError = ref('')
+const geocodeCandidates = ref<TimelineMapLocationCandidate[]>([])
+let geocodeTimer: number | null = null
+
+const pickedCoord = ref<{ lat: number; lng: number } | null>(null)
+const focusTarget = ref<MapFocusTarget | null>(null)
+let focusSeq = 0
+
+const reverseInfo = ref<TimelineReverseGeocodeResult | null>(null)
+const reverseLoading = ref(false)
+const annotatePlaceHint = ref<{
+  placeId?: string | null
+  ancientName?: string
+  modernName?: string
+  adminPath?: string
+} | null>(null)
+
+const parsedLocateCoord = computed(() => parseFlexibleCoordinates(locateInput.value))
+
 const drawerOpen = ref(false)
-const drawerMode = ref<'trace' | 'territory' | 'heatmap' | 'region' | 'encounters' | 'event'>('trace')
+const drawerMode = ref<'annotate' | 'trace' | 'territory' | 'heatmap' | 'region' | 'encounters' | 'event'>('trace')
 const drawerLoading = ref(false)
 
 const traceResult = ref<TimelinePlaceTraceResult | null>(null)
@@ -527,8 +783,10 @@ const boundaryForm = ref({
 
 const drawerTitle = computed(() => {
   switch (drawerMode.value) {
+    case 'annotate':
+      return '确认地点并添加时间标注'
     case 'trace':
-      return '点地溯源'
+      return '点地溯源与坐标核验'
     case 'territory':
       return selectedTerritory.value?.name || '疆域详情'
     case 'heatmap':
@@ -556,13 +814,218 @@ async function loadSnapshot() {
   }
 }
 
+async function fetchReverseGeocode(lat: number, lng: number) {
+  reverseLoading.value = true
+  try {
+    reverseInfo.value = await timelineWikiApi.reverseGeocodeMapPoint(lat, lng)
+  } catch {
+    reverseInfo.value = null
+  } finally {
+    reverseLoading.value = false
+  }
+}
+
+function triggerGlobeFly(lat: number, lng: number, zoom = 9.2, pitch = 44, sheetOpen = false) {
+  focusSeq += 1
+  focusTarget.value = {
+    lat,
+    lng,
+    zoom,
+    pitch,
+    offsetRight: sheetOpen ? 520 : 0,
+    seq: focusSeq,
+  }
+}
+
+function openAnnotateAt(
+  lat: number,
+  lng: number,
+  hint?: {
+    placeId?: string | null
+    ancientName?: string
+    modernName?: string
+    adminPath?: string
+  } | null,
+  fly = true,
+) {
+  const cleanCoord = {
+    lat: Number(lat.toFixed(6)),
+    lng: Number(lng.toFixed(6)),
+  }
+  pickedCoord.value = cleanCoord
+  annotatePlaceHint.value = hint || null
+  drawerMode.value = 'annotate'
+  drawerOpen.value = true
+  locateDropdownOpen.value = false
+  if (fly) {
+    triggerGlobeFly(cleanCoord.lat, cleanCoord.lng, 9.2, 44, true)
+  }
+  void fetchReverseGeocode(cleanCoord.lat, cleanCoord.lng)
+}
+
+function togglePickAnnotateMode() {
+  if (interactionMode.value === 'pick-point') {
+    interactionMode.value = 'browse'
+    return
+  }
+  interactionMode.value = 'pick-point'
+  showLayerPanel.value = false
+}
+
+function onPickedCoordinate(coord: { lat: number; lng: number }) {
+  if (interactionMode.value === 'pick-point') {
+    interactionMode.value = 'browse'
+  }
+  openAnnotateAt(coord.lat, coord.lng, null, false)
+}
+
+function onManualCoordinateUpdate(payload: { lat: number; lng: number; fly?: boolean }) {
+  pickedCoord.value = { lat: payload.lat, lng: payload.lng }
+  if (payload.fly) {
+    triggerGlobeFly(payload.lat, payload.lng, 9.5, 44, drawerOpen.value)
+  }
+  void fetchReverseGeocode(payload.lat, payload.lng)
+}
+
+function onLocateInputChange() {
+  locateDropdownOpen.value = true
+  locateHintError.value = ''
+  if (geocodeTimer) {
+    window.clearTimeout(geocodeTimer)
+    geocodeTimer = null
+  }
+  const q = locateInput.value.trim()
+  if (!q || parsedLocateCoord.value) {
+    geocodeCandidates.value = []
+    geocodeLoading.value = false
+    return
+  }
+  geocodeLoading.value = true
+  geocodeTimer = window.setTimeout(async () => {
+    try {
+      geocodeCandidates.value = await timelineWikiApi.geocodeMapLocations(q, 8)
+      if (!geocodeCandidates.value.length) {
+        locateHintError.value = '未找到匹配地点，可直接输入经纬度（如 34.6836, 112.4536）或点击「球面选点标注」。'
+      }
+    } catch {
+      geocodeCandidates.value = []
+    } finally {
+      geocodeLoading.value = false
+    }
+  }, 240)
+}
+
+async function submitLocateBar() {
+  locateHintError.value = ''
+  const q = locateInput.value.trim()
+  if (!q) {
+    togglePickAnnotateMode()
+    return
+  }
+  if (parsedLocateCoord.value) {
+    confirmCoordinateLocate(parsedLocateCoord.value.lat, parsedLocateCoord.value.lng)
+    return
+  }
+  if (geocodeCandidates.value.length) {
+    selectGeocodeCandidate(geocodeCandidates.value[0])
+    return
+  }
+  geocodeLoading.value = true
+  try {
+    const hits = await timelineWikiApi.geocodeMapLocations(q, 6)
+    geocodeCandidates.value = hits
+    if (hits.length) {
+      selectGeocodeCandidate(hits[0])
+    } else {
+      locateDropdownOpen.value = true
+      locateHintError.value = '未找到该地名，请检查拼写或直接输入经纬度（纬度, 经度）。'
+    }
+  } finally {
+    geocodeLoading.value = false
+  }
+}
+
+function clearLocateBar() {
+  locateInput.value = ''
+  geocodeCandidates.value = []
+  locateHintError.value = ''
+  locateDropdownOpen.value = false
+}
+
+function confirmCoordinateLocate(lat: number, lng: number) {
+  openAnnotateAt(lat, lng, null, true)
+}
+
+function selectGeocodeCandidate(cand: TimelineMapLocationCandidate) {
+  locateInput.value =
+    cand.source_kind === 'gazetteer' && cand.modern_name && cand.modern_name !== cand.name
+      ? `${cand.name}（今${cand.modern_name}）`
+      : cand.name
+  openAnnotateAt(
+    cand.latitude,
+    cand.longitude,
+    {
+      placeId: cand.place_id || null,
+      ancientName: cand.source_kind === 'gazetteer' ? cand.name : '',
+      modernName: cand.modern_name || cand.name,
+      adminPath: cand.admin_path,
+    },
+    true,
+  )
+}
+
+async function onCreatedEventAnnotation(payload: { event: TimelineEvent; year: number }) {
+  layerToggles.value.events = true
+  year.value = payload.year
+  selectedEvent.value = payload.event
+  await loadSnapshot()
+  drawerMode.value = 'event'
+  toast.success('已在三维地球保存历史事件标注')
+}
+
+async function onCreatedTrajectoryAnnotation(payload: {
+  person: TimelinePerson | null
+  personId: string
+  year: number
+}) {
+  if (payload.person && !personOptions.value.some((p) => p.id === payload.person!.id)) {
+    personOptions.value = [payload.person, ...personOptions.value]
+  }
+  if (!selectedPersonIds.value.includes(payload.personId)) {
+    selectedPersonIds.value = [...selectedPersonIds.value, payload.personId]
+  }
+  year.value = payload.year
+  await loadSnapshot()
+  toast.success('已保存人物行迹节点并在地球连线展示')
+}
+
+async function onCreatedPlaceAnnotation(payload: { place: TimelinePlace }) {
+  layerToggles.value.places = true
+  await loadSnapshot()
+  toast.success(`已收录古今地名「${payload.place.canonical_name}」坐标`)
+}
+
 function stepYear(delta: number) {
   let next = year.value + delta
   if (next === 0) next = delta > 0 ? 1 : -1
-  if (next < -770) next = -770
-  if (next > -403) next = -403
+  if (next < -4000) next = -4000
+  if (next > 2099) next = 2099
   year.value = next
   void loadSnapshot()
+}
+
+function onSliderCommit() {
+  if (year.value === 0) year.value = -1
+  void loadSnapshot()
+}
+
+function applyYearJumpInput() {
+  const parsed = Number.parseInt(yearJumpInput.value.trim(), 10)
+  if (!Number.isFinite(parsed) || parsed === 0) {
+    toast.warning('请输入非零历史年份（公元前请加负号，如 -632 或 208）')
+    return
+  }
+  jumpYear(parsed)
 }
 
 function jumpYear(target: number) {
@@ -579,7 +1042,7 @@ function togglePlay() {
   }
   isPlaying.value = true
   playTimer = window.setInterval(() => {
-    if (year.value >= -403) {
+    if (year.value >= sliderBounds.value.max) {
       togglePlay()
       return
     }
@@ -597,10 +1060,13 @@ function togglePersonOverlay(id: string) {
 }
 
 async function onEmptyMapClick(coord: { lat: number; lng: number }) {
+  locateDropdownOpen.value = false
+  pickedCoord.value = coord
   drawerMode.value = 'trace'
   drawerOpen.value = true
   drawerLoading.value = true
   traceResult.value = null
+  void fetchReverseGeocode(coord.lat, coord.lng)
   try {
     traceResult.value = await timelineWikiApi.tracePlace(coord.lat, coord.lng, year.value)
   } catch {
@@ -619,11 +1085,16 @@ function onSelectTerritory(feat: TimelineMapGeoFeature) {
 
 function onSelectEvent(ev: TimelineEvent) {
   selectedEvent.value = ev
+  if (typeof ev.latitude === 'number' && typeof ev.longitude === 'number') {
+    pickedCoord.value = { lat: ev.latitude, lng: ev.longitude }
+    triggerGlobeFly(ev.latitude, ev.longitude, 7.8, 36)
+  }
   drawerMode.value = 'event'
   drawerOpen.value = true
 }
 
 function onSelectPlace(pl: TimelineMapPlaceItem) {
+  triggerGlobeFly(pl.latitude, pl.longitude, 8.2, 38)
   void onEmptyMapClick({ lat: pl.latitude, lng: pl.longitude })
 }
 
@@ -668,8 +1139,8 @@ async function onRegionDrawn(geojson: string) {
   try {
     regionAnalysis.value = await timelineWikiApi.analyzeRegion({
       geojson,
-      year_start: -770,
-      year_end: -403,
+      year_start: sliderBounds.value.min,
+      year_end: sliderBounds.value.max,
     })
   } finally {
     drawerLoading.value = false
@@ -705,10 +1176,9 @@ function startBoundaryEdit() {
     valid_to_year: String(selectedTerritory.value.valid_to_year),
     change_note: selectedTerritory.value.change_note || '',
     change_summary: '',
-    sources:
-      selectedTerritory.value.sources?.length
-        ? selectedTerritory.value.sources.map((s) => ({ ...s }))
-        : [{ title: '', source_type: 'atlas', volume: '', quote: '', url: '' }],
+    sources: selectedTerritory.value.sources?.length
+      ? selectedTerritory.value.sources.map((s) => ({ ...s }))
+      : [{ title: '', source_type: 'atlas', volume: '', quote: '', url: '' }],
   }
   interactionMode.value = 'edit-boundary'
 }
@@ -783,12 +1253,21 @@ onMounted(async () => {
   const qYear = Number(route.query.year)
   if (Number.isFinite(qYear) && qYear !== 0) year.value = qYear
   if (typeof route.query.person_ids === 'string' && route.query.person_ids.trim()) {
-    selectedPersonIds.value = route.query.person_ids.split(',').map((s) => s.trim()).filter(Boolean)
+    selectedPersonIds.value = route.query.person_ids
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
   }
+  const qLat = Number(route.query.lat)
+  const qLng = Number(route.query.lng)
+  if (Number.isFinite(qLat) && Number.isFinite(qLng) && Math.abs(qLat) <= 90 && Math.abs(qLng) <= 180) {
+    openAnnotateAt(qLat, qLng, null, true)
+  }
+
   await Promise.all([
     loadSnapshot(),
     timelineWikiApi
-      .listPersons({ limit: 30 })
+      .listPersons({ limit: 50 })
       .then((res) => {
         personOptions.value = res.data || []
       })
@@ -798,6 +1277,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   if (playTimer) window.clearInterval(playTimer)
+  if (geocodeTimer) window.clearTimeout(geocodeTimer)
 })
 </script>
 
@@ -807,7 +1287,7 @@ onBeforeUnmount(() => {
   height: calc(100vh - var(--a-topbar-height, 3.5rem));
   display: flex;
   flex-direction: column;
-  background: #f5f1e6;
+  background: #070b14;
   overflow: hidden;
 }
 
@@ -817,7 +1297,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 0.75rem;
   flex-wrap: wrap;
-  padding: 0.65rem 1rem;
+  padding: 0.6rem 1rem;
   background: #ffffff;
   border-bottom: 1px solid var(--a-color-border-soft);
   z-index: 4;
@@ -827,7 +1307,7 @@ onBeforeUnmount(() => {
 .tl-map-hud-top__controls {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.55rem;
   flex-wrap: wrap;
 }
 
@@ -874,7 +1354,7 @@ onBeforeUnmount(() => {
   border: none;
   background: transparent;
   color: var(--a-color-muted);
-  padding: 0.38rem 0.65rem;
+  padding: 0.36rem 0.62rem;
   font-size: 0.76rem;
   font-weight: 500;
   cursor: pointer;
@@ -891,17 +1371,136 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
-.tl-map-changes-chip {
+/* Floating Coordinate & Place Search Bar */
+.tl-locate-bar {
   position: absolute;
   top: 0.75rem;
   left: 0.75rem;
-  z-index: 4;
-  max-width: min(30rem, calc(100% - 1.5rem));
-  padding: 0.45rem 0.75rem;
+  z-index: 6;
+  width: min(36rem, calc(100% - 4.25rem));
+}
+
+.tl-locate-bar__main {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.38rem 0.45rem;
   background: #ffffff;
   border: 1px solid var(--a-color-border-soft);
   border-radius: var(--a-radius-control);
+}
+
+.tl-locate-bar__input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--a-color-fg);
+  font-size: 0.82rem;
+  padding: 0.25rem 0.35rem;
+}
+
+.tl-locate-bar__clear {
+  border: none;
+  background: transparent;
+  color: var(--a-color-muted);
   font-size: 0.78rem;
+  padding: 0.2rem 0.35rem;
+  cursor: pointer;
+}
+
+.tl-locate-dropdown {
+  margin-top: 0.35rem;
+  max-height: 20rem;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-card);
+  display: flex;
+  flex-direction: column;
+}
+
+.tl-locate-item {
+  border: none;
+  border-bottom: 1px solid var(--a-color-border-soft);
+  background: #ffffff;
+  padding: 0.6rem 0.8rem;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+
+.tl-locate-item:last-child {
+  border-bottom: none;
+}
+
+.tl-locate-item:hover {
+  background: #faf9f6;
+}
+
+.tl-locate-item--coord {
+  background: #fdfbf4;
+}
+
+.tl-locate-item__top {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  color: var(--a-color-fg);
+}
+
+.tl-locate-item__sub {
+  font-size: 0.74rem;
+  color: var(--a-color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tl-locate-badge {
+  display: inline-block;
+  padding: 0.1rem 0.4rem;
+  border-radius: 3px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.tl-locate-badge--ancient {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.tl-locate-badge--coord {
+  background: var(--a-color-fg);
+  color: var(--a-color-bg);
+}
+
+.tl-locate-status {
+  padding: 0.65rem 0.8rem;
+  font-size: 0.78rem;
+  color: var(--a-color-muted);
+}
+
+.tl-locate-status--err {
+  color: var(--a-color-danger);
+}
+
+.tl-map-changes-chip {
+  position: absolute;
+  top: 4rem;
+  left: 0.75rem;
+  z-index: 4;
+  max-width: min(30rem, calc(100% - 1.5rem));
+  padding: 0.42rem 0.72rem;
+  background: #ffffff;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
+  font-size: 0.76rem;
   color: var(--a-color-fg);
 }
 
@@ -988,7 +1587,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 0.75rem;
   flex-wrap: wrap;
-  padding: 0.65rem 1rem calc(0.65rem + var(--a-content-bottom-offset, 0px));
+  padding: 0.6rem 1rem calc(0.6rem + var(--a-content-bottom-offset, 0px));
   background: #ffffff;
   border-top: 1px solid var(--a-color-border-soft);
   z-index: 4;
@@ -1003,18 +1602,24 @@ onBeforeUnmount(() => {
 }
 
 .tl-scrubber-slider {
-  flex: 1 1 14rem;
+  flex: 1 1 12rem;
   accent-color: var(--a-color-fg);
 }
 
-.tl-window-select,
-.tl-select {
-  height: var(--a-control-height-sm, 2.25rem);
-  padding: 0 0.6rem;
+.tl-year-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.tl-year-jump__input {
+  width: 6.8rem;
+  height: var(--a-control-height-sm, 2rem);
+  padding: 0 0.5rem;
   border: 1px solid var(--a-color-border-soft);
   border-radius: var(--a-radius-control);
   background: #ffffff;
-  font-size: 0.8rem;
+  font-size: 0.76rem;
 }
 
 .tl-map-drawer {
@@ -1022,6 +1627,24 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+}
+
+.tl-trace-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.75rem;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-card);
+  background: #faf9f6;
+}
+
+.tl-trace-head__coord {
+  font-size: 0.86rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .tl-drawer-state {
@@ -1044,6 +1667,7 @@ onBeforeUnmount(() => {
 
 .tl-drawer-actions {
   display: flex;
+  align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
 }
@@ -1155,5 +1779,56 @@ onBeforeUnmount(() => {
   margin: 0;
   color: var(--a-color-danger);
   font-size: 0.78rem;
+}
+
+@media (max-width: 768px) {
+  .tl-map-workspace {
+    height: calc(100dvh - 7rem);
+    min-height: 34rem;
+  }
+
+  .tl-map-hud-top {
+    padding: 0.4rem 0.65rem;
+    gap: 0.4rem;
+  }
+
+  .tl-map-hud__regnal,
+  .tl-map-changes-chip {
+    display: none;
+  }
+
+  .tl-map-hud-top__controls {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 0.1rem;
+  }
+
+  .tl-seg {
+    flex-shrink: 0;
+  }
+
+  .tl-locate-bar {
+    top: 0.5rem;
+    left: 0.5rem;
+    width: calc(100% - 3.4rem);
+  }
+
+  .tl-locate-bar__main {
+    flex-wrap: nowrap;
+    padding: 0.26rem 0.35rem;
+    gap: 0.25rem;
+  }
+
+  .tl-locate-bar__input {
+    flex: 1 1 auto;
+    font-size: 0.76rem;
+    padding: 0.2rem 0.25rem;
+  }
+
+  .tl-map-hud-bottom {
+    padding: 0.45rem 0.65rem calc(0.45rem + var(--a-content-bottom-offset, 0px));
+    gap: 0.4rem;
+  }
 }
 </style>

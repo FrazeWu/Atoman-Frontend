@@ -566,3 +566,29 @@ export interface TimelineBacklinkItem {
 	excerpt?: string;
 	path: string;
 }
+
+export interface TimelineMapLocationCandidate {
+	source_kind: "gazetteer" | "world";
+	place_id?: string | null;
+	name: string;
+	modern_name: string;
+	admin_path: string;
+	category_label: string;
+	latitude: number;
+	longitude: number;
+}
+
+export interface TimelineReverseGeocodeResult {
+	latitude: number;
+	longitude: number;
+	modern_name: string;
+	admin_path: string;
+	display_name: string;
+	nearest_place?: {
+		id: string;
+		canonical_name: string;
+		modern_name: string;
+		modern_admin_path: string;
+		distance_km: number;
+	} | null;
+}

@@ -27,6 +27,7 @@ import type {
   TimelineImportBatch,
   TimelineImportValidation,
   TimelineMapGeoFeature,
+  TimelineMapLocationCandidate,
   TimelineMapSnapshot,
   TimelinePerson,
   TimelinePersonAlias,
@@ -36,6 +37,7 @@ import type {
   TimelinePlaceTraceResult,
   TimelinePolity,
   TimelineRecentChangeItem,
+  TimelineReverseGeocodeResult,
   TimelineSourceItem,
   TimelineYearCrossSection,
 } from '@/types/timeline'
@@ -266,6 +268,16 @@ export const timelineWikiApi = {
     const q = new URLSearchParams({ lat: String(lat), lng: String(lng), radius_km: String(radiusKm) })
     if (year && year !== 0) q.set('year', String(year))
     return apiGet<TimelinePlaceTraceResult>(`${base}/timeline/places/trace?${q}`)
+  },
+
+  geocodeMapLocations: (query: string, limit = 8) => {
+    const q = new URLSearchParams({ q: query.trim(), limit: String(limit) })
+    return apiGet<TimelineMapLocationCandidate[]>(`${base}/timeline/map/geocode?${q}`)
+  },
+
+  reverseGeocodeMapPoint: (lat: number, lng: number) => {
+    const q = new URLSearchParams({ lat: String(lat), lng: String(lng) })
+    return apiGet<TimelineReverseGeocodeResult>(`${base}/timeline/map/reverse-geocode?${q}`)
   },
 
   listPolities: (params: { page?: number; limit?: number; search?: string; year?: number } = {}) => {

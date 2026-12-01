@@ -1045,7 +1045,7 @@ onMounted(async () => {
       maxPitch: 78,
       attributionControl: false,
     })
-    map.addControl(new maplibre.NavigationControl({ showCompass: true, visualizePitch: true }), 'top-right')
+    map.addControl(new maplibre.NavigationControl({ showCompass: true, visualizePitch: true }), 'bottom-right')
     mapInstance = map
 
     const onStyleReady = () => {
@@ -1273,6 +1273,30 @@ onBeforeUnmount(() => {
   border-radius: var(--a-radius-control);
   font-size: 0.74rem;
   color: var(--a-color-fg);
+}
+
+:deep(.maplibregl-ctrl-bottom-right) {
+  bottom: 3.35rem;
+  right: 0.5rem;
+}
+
+@media (max-width: 768px) {
+  .tl-map-canvas__status-bar {
+    left: 0.5rem;
+    bottom: 0.5rem;
+    padding: 0.24rem 0.45rem;
+    gap: 0.3rem;
+    max-width: calc(100% - 4.25rem);
+  }
+
+  .tl-map-canvas__coords {
+    display: none;
+  }
+
+  :deep(.maplibregl-ctrl-bottom-right) {
+    bottom: 0.5rem;
+    right: 0.35rem;
+  }
 }
 
 .tl-map-canvas__coords {

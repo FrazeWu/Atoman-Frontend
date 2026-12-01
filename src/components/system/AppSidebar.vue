@@ -146,28 +146,33 @@
     <!-- 6. TIMELINE MODULE SIDEBAR -->
     <template v-else-if="currentModule === 'timeline'">
       <PSidebarItem to="/timeline" :index="1" :icon="Clock" exact router-active :is-focused="isSidebarFocused(0)">
-        时间轴首页
+        编年
       </PSidebarItem>
-      <PSidebarItem to="/timeline/map" :index="2" :icon="Map" router-active :is-focused="isSidebarFocused(1)">
-        时空地图
+      <PSidebarItem to="/timeline/map" :index="2" :icon="Globe" router-active :is-focused="isSidebarFocused(1)">
+        地球
       </PSidebarItem>
-      <PSidebarItem to="/timeline/events" :index="3" :icon="FileText" router-active :is-focused="isSidebarFocused(2)">
-        事件库
+      <PSidebarItem
+        to="/timeline/persons"
+        :index="3"
+        :icon="Users"
+        :active="Boolean(route && (route.path.startsWith('/timeline/persons') || route.path.startsWith('/timeline/person/')))"
+        router-active
+        :is-focused="isSidebarFocused(2)"
+      >
+        人物
       </PSidebarItem>
-      <PSidebarItem to="/timeline/persons" :index="4" :icon="Users" router-active :is-focused="isSidebarFocused(3)">
-        人物志
+      <PSidebarItem
+        to="/timeline/wiki"
+        :index="4"
+        :icon="BookOpen"
+        :active="Boolean(route && (route.path.startsWith('/timeline/wiki') || route.path.startsWith('/timeline/events') || route.path.startsWith('/timeline/gazetteer') || route.path.startsWith('/timeline/import')))"
+        router-active
+        :is-focused="isSidebarFocused(3)"
+      >
+        史料库
       </PSidebarItem>
-      <PSidebarItem to="/timeline/gazetteer" :index="5" :icon="Compass" router-active :is-focused="isSidebarFocused(4)">
-        古今地名与政权
-      </PSidebarItem>
-      <PSidebarItem to="/timeline/tools" :index="6" :icon="Scale" router-active :is-focused="isSidebarFocused(5)">
-        读史工具
-      </PSidebarItem>
-      <PSidebarItem to="/timeline/import" :index="7" :icon="Archive" router-active :is-focused="isSidebarFocused(6)">
-        导入导出
-      </PSidebarItem>
-      <PSidebarItem to="/timeline/recent-changes" :index="8" :icon="History" router-active :is-focused="isSidebarFocused(7)">
-        最近更改
+      <PSidebarItem to="/timeline/recent-changes" :index="5" :icon="History" router-active :is-focused="isSidebarFocused(4)">
+        协编记录
       </PSidebarItem>
     </template>
 
@@ -257,10 +262,10 @@ import {
   Compass,
   FileText,
   Folder,
+  Globe,
   History,
   LayoutDashboard,
   Library,
-  Map,
   MessageSquare,
   Mic,
   Mic2,
@@ -519,14 +524,11 @@ const sidebarNavItems = computed<SidebarNavItem[]>(() => {
       ]
     case 'timeline':
       return [
-        { to: '/timeline', label: '时间轴首页', icon: Clock },
-        { to: '/timeline/map', label: '时空地图', icon: Map },
-        { to: '/timeline/events', label: '事件库', icon: FileText },
-        { to: '/timeline/persons', label: '人物志', icon: Users },
-        { to: '/timeline/gazetteer', label: '古今地名与政权', icon: Compass },
-        { to: '/timeline/tools', label: '读史工具', icon: Scale },
-        { to: '/timeline/import', label: '导入导出', icon: Archive },
-        { to: '/timeline/recent-changes', label: '最近更改', icon: History },
+        { to: '/timeline', label: '编年', icon: Clock },
+        { to: '/timeline/map', label: '地球', icon: Globe },
+        { to: '/timeline/persons', label: '人物', icon: Users },
+        { to: '/timeline/wiki', label: '史料库', icon: BookOpen },
+        { to: '/timeline/recent-changes', label: '协编记录', icon: History },
       ]
     case 'studio':
       return [

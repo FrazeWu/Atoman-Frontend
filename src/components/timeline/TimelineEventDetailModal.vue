@@ -15,6 +15,14 @@
       <div v-if="event.location" class="tl-detail-field">
         <span class="tl-field-label">发生地点</span>
         <span>{{ event.location }}</span>
+        <RouterLink
+          v-if="typeof event.latitude === 'number' && typeof event.longitude === 'number'"
+          :to="`/timeline/map?lat=${event.latitude}&lng=${event.longitude}&year=${event.start_year || ''}`"
+          class="tl-link"
+          @click="emit('close')"
+        >
+          在地球定位查看 →
+        </RouterLink>
       </div>
 
       <div v-if="sourcesList.length" class="tl-detail-section">

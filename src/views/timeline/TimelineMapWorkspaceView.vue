@@ -1,106 +1,8 @@
 <template>
   <div class="tl-map-workspace">
-    <!-- Top floating HUD -->
-    <header class="tl-map-hud-top">
-      <div class="tl-map-hud-top__left">
-        <RouterLink to="/timeline" class="tl-map-hud__back">← 专题编年</RouterLink>
-        <div class="tl-map-hud__year-badge">
-          <span class="tl-map-hud__year-main">{{ snapshot?.year_label || formatHistoricalYear(year) }}</span>
-          <span v-if="snapshot?.ganzhi" class="tl-map-hud__year-sub">{{ snapshot.ganzhi }}年</span>
-        </div>
-        <span v-if="snapshot?.regnal_notes?.length" class="tl-map-hud__regnal">
-          {{ snapshot.regnal_notes.slice(0, 2).join(' · ') }}
-        </span>
-      </div>
-
-      <div class="tl-map-hud-top__controls">
-        <div class="tl-seg" role="group" aria-label="地图形态切换">
-          <button
-            type="button"
-            class="tl-seg__btn"
-            :class="{ 'is-active': projectionMode === 'globe' }"
-            data-testid="map-proj-globe"
-            @click="projectionMode = 'globe'"
-          >
-            三维地球
-          </button>
-          <button
-            type="button"
-            class="tl-seg__btn"
-            :class="{ 'is-active': projectionMode === 'mercator' }"
-            data-testid="map-proj-mercator"
-            @click="projectionMode = 'mercator'"
-          >
-            平面地图
-          </button>
-        </div>
-
-        <div class="tl-seg" role="group" aria-label="地表底图切换">
-          <button
-            type="button"
-            class="tl-seg__btn"
-            :class="{ 'is-active': baseLayer === 'satellite' }"
-            data-testid="map-base-satellite"
-            @click="baseLayer = 'satellite'"
-          >
-            卫星地球
-          </button>
-          <button
-            type="button"
-            class="tl-seg__btn"
-            :class="{ 'is-active': baseLayer === 'relief' }"
-            data-testid="map-base-relief"
-            @click="baseLayer = 'relief'"
-          >
-            自然山川
-          </button>
-          <button
-            type="button"
-            class="tl-seg__btn"
-            :class="{ 'is-active': baseLayer === 'modern' }"
-            data-testid="map-base-modern"
-            @click="baseLayer = 'modern'"
-          >
-            现代街道
-          </button>
-        </div>
-
-        <div class="tl-seg" role="group" aria-label="古今地名显示">
-          <button
-            type="button"
-            class="tl-seg__btn"
-            :class="{ 'is-active': placeLabelMode === 'ancient' }"
-            @click="placeLabelMode = 'ancient'"
-          >
-            古地名
-          </button>
-          <button
-            type="button"
-            class="tl-seg__btn"
-            :class="{ 'is-active': placeLabelMode === 'dual' }"
-            @click="placeLabelMode = 'dual'"
-          >
-            古今对照
-          </button>
-          <button
-            type="button"
-            class="tl-seg__btn"
-            :class="{ 'is-active': placeLabelMode === 'modern' }"
-            @click="placeLabelMode = 'modern'"
-          >
-            今地名
-          </button>
-        </div>
-
-        <PButton size="sm" variant="secondary" @click="showLayerPanel = !showLayerPanel">
-          图层与分析
-        </PButton>
-      </div>
-    </header>
-
     <!-- Main Full-bleed 3D Globe Stage -->
     <div class="tl-map-stage">
-      <!-- Floating Coordinate & Place Search + Pin Annotation Bar -->
+      <!-- 1. Top-Left HUD: Coordinate / Place Search + Globe Pin Annotation -->
       <div class="tl-locate-bar" data-testid="map-locate-bar">
         <div class="tl-locate-bar__main">
           <input
@@ -108,7 +10,7 @@
             type="text"
             class="tl-locate-bar__input"
             data-testid="map-locate-input"
-            placeholder="输入经纬度（如 34.68, 112.45 或 34°41'N 112°27'E）或搜古今地名…"
+            placeholder="输入经纬度（34.68, 112.45）或古今地名…"
             @focus="locateDropdownOpen = true"
             @input="onLocateInputChange"
             @keydown.enter.prevent="submitLocateBar"
@@ -135,7 +37,7 @@
             data-testid="map-pick-annotate-btn"
             @click="togglePickAnnotateMode"
           >
-            {{ interactionMode === 'pick-point' ? '取消选点' : '球面选点标注' }}
+            {{ interactionMode === 'pick-point' ? '取消选点' : '落针标注' }}
           </PButton>
         </div>
 
@@ -190,6 +92,167 @@
             </div>
           </button>
         </div>
+
+        <!-- Subtle Year Changes Chip under search bar when available -->
+        <div v-if="snapshot?.year_changes?.length" class="tl-map-changes-chip">
+          <strong>当年变迁：</strong>
+          <span>{{ snapshot.year_changes.slice(0, 2).join('；') }}</span>
+        </div>
+      </div>
+
+      <!-- 2. Top-Right HUD: Quick Reading Tools + Collapsed "视图与图层" Popover -->
+      <div class="tl-map-hud-tr">
+        <div class="tl-map-hud-tr__btns">
+          <PButton
+            size="sm"
+            variant="secondary"
+            data-testid="map-tools-trigger"
+            @click="openToolsSheet({ tab: 'era', year })"
+          >
+            读史工具
+          </PButton>
+          <PButton
+            size="sm"
+            :variant="showLayerPanel ? 'primary' : 'secondary'"
+            data-testid="map-layers-popover-btn"
+            @click="showLayerPanel = !showLayerPanel"
+          >
+            视图与图层
+          </PButton>
+        </div>
+
+        <aside v-if="showLayerPanel" class="tl-map-dock" data-testid="map-layers-popover">
+          <div class="tl-map-dock__section">
+            <div class="tl-map-dock__title">地球形态与地表底图</div>
+            <div class="tl-seg tl-seg--full" role="group" aria-label="地图形态切换">
+              <button
+                type="button"
+                class="tl-seg__btn"
+                :class="{ 'is-active': projectionMode === 'globe' }"
+                data-testid="map-proj-globe"
+                @click="projectionMode = 'globe'"
+              >
+                三维地球
+              </button>
+              <button
+                type="button"
+                class="tl-seg__btn"
+                :class="{ 'is-active': projectionMode === 'mercator' }"
+                data-testid="map-proj-mercator"
+                @click="projectionMode = 'mercator'"
+              >
+                平面地图
+              </button>
+            </div>
+
+            <div class="tl-seg tl-seg--full" role="group" aria-label="地表底图切换">
+              <button
+                type="button"
+                class="tl-seg__btn"
+                :class="{ 'is-active': baseLayer === 'satellite' }"
+                data-testid="map-base-satellite"
+                @click="baseLayer = 'satellite'"
+              >
+                卫星地球
+              </button>
+              <button
+                type="button"
+                class="tl-seg__btn"
+                :class="{ 'is-active': baseLayer === 'relief' }"
+                data-testid="map-base-relief"
+                @click="baseLayer = 'relief'"
+              >
+                自然山川
+              </button>
+              <button
+                type="button"
+                class="tl-seg__btn"
+                :class="{ 'is-active': baseLayer === 'modern' }"
+                data-testid="map-base-modern"
+                @click="baseLayer = 'modern'"
+              >
+                现代街道
+              </button>
+            </div>
+          </div>
+
+          <div class="tl-map-dock__section">
+            <div class="tl-map-dock__title">古今地名显示</div>
+            <div class="tl-seg tl-seg--full" role="group" aria-label="古今地名显示">
+              <button
+                type="button"
+                class="tl-seg__btn"
+                :class="{ 'is-active': placeLabelMode === 'ancient' }"
+                @click="placeLabelMode = 'ancient'"
+              >
+                古地名
+              </button>
+              <button
+                type="button"
+                class="tl-seg__btn"
+                :class="{ 'is-active': placeLabelMode === 'dual' }"
+                @click="placeLabelMode = 'dual'"
+              >
+                古今对照
+              </button>
+              <button
+                type="button"
+                class="tl-seg__btn"
+                :class="{ 'is-active': placeLabelMode === 'modern' }"
+                @click="placeLabelMode = 'modern'"
+              >
+                今地名
+              </button>
+            </div>
+          </div>
+
+          <div class="tl-map-dock__section">
+            <div class="tl-map-dock__title">地球与历史图层</div>
+            <label class="tl-check"><input v-model="layerToggles.terrain3d" type="checkbox" /> 三维山脉地形起伏</label>
+            <label class="tl-check"><input v-model="layerToggles.referenceLabels" type="checkbox" /> 现代政区与城市参照</label>
+            <label class="tl-check"><input v-model="layerToggles.events" type="checkbox" /> 同期历史事件标点</label>
+            <label class="tl-check"><input v-model="layerToggles.places" type="checkbox" /> 古今地名坐标标点</label>
+            <label class="tl-check"><input v-model="layerToggles.waterways" type="checkbox" /> 先秦古水系与禹河故道</label>
+            <label class="tl-check"><input v-model="layerToggles.territories" type="checkbox" /> 诸侯政权示意范围</label>
+          </div>
+
+          <div class="tl-map-dock__section">
+            <div class="tl-map-dock__title">空间叠加分析</div>
+            <div class="tl-analysis-btns">
+              <PButton size="sm" variant="secondary" @click="runHeatmapAnalysis">事件分布热力</PButton>
+              <PButton
+                size="sm"
+                variant="secondary"
+                :disabled="!selectedTerritory"
+                @click="runPolityAnalysis"
+              >
+                疆域内事件与人物
+              </PButton>
+              <PButton size="sm" variant="secondary" @click="startRegionDraw">框选区域编年</PButton>
+              <PButton size="sm" variant="secondary" @click="openEncountersDrawer">人物行迹交汇</PButton>
+            </div>
+            <div v-if="interactionMode === 'draw-region'" class="tl-dock-tip">
+              请在地图上依次点击绘制封闭区域，双击完成自动统计。
+              <button type="button" class="tl-text-btn" @click="interactionMode = 'browse'">取消绘制</button>
+            </div>
+          </div>
+
+          <div class="tl-map-dock__section">
+            <div class="tl-map-dock__title">叠加人物时间行迹</div>
+            <div class="tl-person-chips">
+              <button
+                v-for="p in personOptions.slice(0, 12)"
+                :key="p.id"
+                type="button"
+                class="tl-person-chip"
+                :class="{ 'is-active': selectedPersonIds.includes(p.id) }"
+                @click="togglePersonOverlay(p.id)"
+              >
+                {{ p.name }}
+              </button>
+            </div>
+          </div>
+        </aside>
       </div>
 
       <TimelineMapCanvas
@@ -225,66 +288,18 @@
         @region-drawn="onRegionDrawn"
         @boundary-changed="onBoundaryDraftChanged"
       />
-
-      <!-- Year Changes Floating Chip -->
-      <div v-if="snapshot?.year_changes?.length" class="tl-map-changes-chip">
-        <strong>当年变迁：</strong>
-        <span>{{ snapshot.year_changes.slice(0, 2).join('；') }}</span>
-      </div>
-
-      <!-- Compact Layer & Spatial Analysis Dock -->
-      <aside v-if="showLayerPanel" class="tl-map-dock">
-        <div class="tl-map-dock__section">
-          <div class="tl-map-dock__title">地球与历史图层</div>
-          <label class="tl-check"><input v-model="layerToggles.terrain3d" type="checkbox" /> 三维山脉地形起伏</label>
-          <label class="tl-check"><input v-model="layerToggles.referenceLabels" type="checkbox" /> 现代政区与城市参照</label>
-          <label class="tl-check"><input v-model="layerToggles.events" type="checkbox" /> 同期历史事件标点</label>
-          <label class="tl-check"><input v-model="layerToggles.places" type="checkbox" /> 古今地名坐标标点</label>
-          <label class="tl-check"><input v-model="layerToggles.waterways" type="checkbox" /> 先秦古水系与禹河故道</label>
-          <label class="tl-check"><input v-model="layerToggles.territories" type="checkbox" /> 诸侯政权示意范围</label>
-        </div>
-
-        <div class="tl-map-dock__section">
-          <div class="tl-map-dock__title">空间叠加分析</div>
-          <div class="tl-analysis-btns">
-            <PButton size="sm" variant="secondary" @click="runHeatmapAnalysis">事件分布热力</PButton>
-            <PButton
-              size="sm"
-              variant="secondary"
-              :disabled="!selectedTerritory"
-              @click="runPolityAnalysis"
-            >
-              疆域内事件与人物
-            </PButton>
-            <PButton size="sm" variant="secondary" @click="startRegionDraw">框选区域编年</PButton>
-            <PButton size="sm" variant="secondary" @click="openEncountersDrawer">人物行迹交汇</PButton>
-          </div>
-          <div v-if="interactionMode === 'draw-region'" class="tl-dock-tip">
-            请在地图上依次点击绘制封闭区域，双击完成自动统计。
-            <button type="button" class="tl-text-btn" @click="interactionMode = 'browse'">取消绘制</button>
-          </div>
-        </div>
-
-        <div class="tl-map-dock__section">
-          <div class="tl-map-dock__title">叠加人物时间行迹</div>
-          <div class="tl-person-chips">
-            <button
-              v-for="p in personOptions.slice(0, 12)"
-              :key="p.id"
-              type="button"
-              class="tl-person-chip"
-              :class="{ 'is-active': selectedPersonIds.includes(p.id) }"
-              @click="togglePersonOverlay(p.id)"
-            >
-              {{ p.name }}
-            </button>
-          </div>
-        </div>
-      </aside>
     </div>
 
-    <!-- Bottom Multi-Era Time Scrubber HUD -->
-    <footer class="tl-map-hud-bottom">
+    <!-- 3. Bottom Unified Time Bar (Year / Era Badge + Scrubber Merged Together) -->
+    <footer class="tl-map-hud-bottom" data-testid="map-unified-timebar">
+      <div class="tl-map-hud__year-badge">
+        <span class="tl-map-hud__year-main">{{ snapshot?.year_label || formatHistoricalYear(year) }}</span>
+        <span v-if="snapshot?.ganzhi" class="tl-map-hud__year-sub">{{ snapshot.ganzhi }}年</span>
+        <span v-if="snapshot?.regnal_notes?.length" class="tl-map-hud__regnal">
+          · {{ snapshot.regnal_notes[0] }}
+        </span>
+      </div>
+
       <div class="tl-scrubber-controls">
         <PButton size="sm" variant="secondary" @click="stepYear(-10)">-10年</PButton>
         <PButton size="sm" variant="secondary" @click="stepYear(-1)">-1年</PButton>
@@ -310,7 +325,7 @@
             v-model="yearJumpInput"
             type="number"
             class="tl-year-jump__input"
-            placeholder="跳转年(前为负)"
+            placeholder="年份(前为负)"
             aria-label="输入年份跳转"
             @keydown.enter.prevent="applyYearJumpInput"
           />
@@ -329,9 +344,6 @@
             {{ opt.label }}
           </button>
         </div>
-
-        <PButton size="sm" variant="secondary" @click="jumpYear(-632)">前632 城濮</PButton>
-        <PButton size="sm" variant="secondary" @click="jumpYear(-403)">前403 三家分晋</PButton>
       </div>
     </footer>
 
@@ -659,6 +671,7 @@ import TimelineMapCanvas, {
 } from '@/components/timeline/TimelineMapCanvas.vue'
 import TimelineSourcesEditor from '@/components/timeline/TimelineSourcesEditor.vue'
 import { timelineWikiApi } from '@/api/timeline/wiki'
+import { useTimelineToolsSheet } from '@/composables/timeline/useTimelineToolsSheet'
 import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
 import type {
@@ -683,6 +696,7 @@ import { formatLatLngCN, parseFlexibleCoordinates } from '@/utils/mapCoordinates
 const route = useRoute()
 const authStore = useAuthStore()
 const toast = useToast()
+const { openToolsSheet } = useTimelineToolsSheet()
 
 const year = ref(-632)
 const yearJumpInput = ref('')
@@ -905,7 +919,7 @@ function onLocateInputChange() {
     try {
       geocodeCandidates.value = await timelineWikiApi.geocodeMapLocations(q, 8)
       if (!geocodeCandidates.value.length) {
-        locateHintError.value = '未找到匹配地点，可直接输入经纬度（如 34.6836, 112.4536）或点击「球面选点标注」。'
+        locateHintError.value = '未找到匹配地点，可直接输入经纬度（如 34.6836, 112.4536）或点击「落针标注」。'
       }
     } catch {
       geocodeCandidates.value = []
@@ -1061,6 +1075,7 @@ function togglePersonOverlay(id: string) {
 
 async function onEmptyMapClick(coord: { lat: number; lng: number }) {
   locateDropdownOpen.value = false
+  showLayerPanel.value = false
   pickedCoord.value = coord
   drawerMode.value = 'trace'
   drawerOpen.value = true
@@ -1077,6 +1092,7 @@ async function onEmptyMapClick(coord: { lat: number; lng: number }) {
 }
 
 function onSelectTerritory(feat: TimelineMapGeoFeature) {
+  showLayerPanel.value = false
   selectedTerritory.value = feat
   polityAnalysis.value = null
   drawerMode.value = 'territory'
@@ -1084,21 +1100,23 @@ function onSelectTerritory(feat: TimelineMapGeoFeature) {
 }
 
 function onSelectEvent(ev: TimelineEvent) {
+  showLayerPanel.value = false
   selectedEvent.value = ev
   if (typeof ev.latitude === 'number' && typeof ev.longitude === 'number') {
     pickedCoord.value = { lat: ev.latitude, lng: ev.longitude }
-    triggerGlobeFly(ev.latitude, ev.longitude, 7.8, 36)
+    triggerGlobeFly(ev.latitude, ev.longitude, 7.8, 36, true)
   }
   drawerMode.value = 'event'
   drawerOpen.value = true
 }
 
 function onSelectPlace(pl: TimelineMapPlaceItem) {
-  triggerGlobeFly(pl.latitude, pl.longitude, 8.2, 38)
+  triggerGlobeFly(pl.latitude, pl.longitude, 8.2, 38, true)
   void onEmptyMapClick({ lat: pl.latitude, lng: pl.longitude })
 }
 
 async function runHeatmapAnalysis() {
+  showLayerPanel.value = false
   showHeatmap.value = true
   drawerMode.value = 'heatmap'
   drawerOpen.value = true
@@ -1112,6 +1130,7 @@ async function runHeatmapAnalysis() {
 
 async function runPolityAnalysis() {
   if (!selectedTerritory.value) return
+  showLayerPanel.value = false
   drawerMode.value = 'territory'
   drawerOpen.value = true
   drawerLoading.value = true
@@ -1148,6 +1167,7 @@ async function onRegionDrawn(geojson: string) {
 }
 
 function openEncountersDrawer() {
+  showLayerPanel.value = false
   drawerMode.value = 'encounters'
   drawerOpen.value = true
 }
@@ -1291,100 +1311,26 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-.tl-map-hud-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  padding: 0.6rem 1rem;
-  background: #ffffff;
-  border-bottom: 1px solid var(--a-color-border-soft);
-  z-index: 4;
-}
-
-.tl-map-hud-top__left,
-.tl-map-hud-top__controls {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  flex-wrap: wrap;
-}
-
-.tl-map-hud__back {
-  font-size: 0.8rem;
-  color: var(--a-color-muted);
-  text-decoration: none;
-}
-
-.tl-map-hud__back:hover {
-  color: var(--a-color-fg);
-}
-
-.tl-map-hud__year-badge {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.4rem;
-  padding: 0.25rem 0.65rem;
-  border: 1px solid var(--a-color-fg);
-  border-radius: var(--a-radius-control);
-  background: #faf8f2;
-}
-
-.tl-map-hud__year-main {
-  font-size: 0.92rem;
-  font-weight: 600;
-}
-
-.tl-map-hud__year-sub,
-.tl-map-hud__regnal {
-  font-size: 0.76rem;
-  color: var(--a-color-muted);
-}
-
-.tl-seg {
-  display: inline-flex;
-  border: 1px solid var(--a-color-border-soft);
-  border-radius: var(--a-radius-control);
-  overflow: hidden;
-  background: #ffffff;
-}
-
-.tl-seg__btn {
-  border: none;
-  background: transparent;
-  color: var(--a-color-muted);
-  padding: 0.36rem 0.62rem;
-  font-size: 0.76rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.tl-seg__btn.is-active {
-  background: var(--a-color-fg);
-  color: var(--a-color-bg);
-}
-
 .tl-map-stage {
   position: relative;
   flex: 1;
   min-height: 0;
 }
 
-/* Floating Coordinate & Place Search Bar */
+/* 1. Top-Left Search & Locate Bar */
 .tl-locate-bar {
   position: absolute;
   top: 0.75rem;
   left: 0.75rem;
   z-index: 6;
-  width: min(36rem, calc(100% - 4.25rem));
+  width: min(36rem, calc(100% - 14.5rem));
 }
 
 .tl-locate-bar__main {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.38rem 0.45rem;
+  padding: 0.35rem 0.42rem;
   background: #ffffff;
   border: 1px solid var(--a-color-border-soft);
   border-radius: var(--a-radius-control);
@@ -1433,84 +1379,49 @@ onBeforeUnmount(() => {
   gap: 0.22rem;
 }
 
-.tl-locate-item:last-child {
-  border-bottom: none;
-}
-
-.tl-locate-item:hover {
-  background: #faf9f6;
-}
-
-.tl-locate-item--coord {
-  background: #fdfbf4;
-}
-
-.tl-locate-item__top {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  flex-wrap: wrap;
-  font-size: 0.82rem;
-  color: var(--a-color-fg);
-}
-
-.tl-locate-item__sub {
-  font-size: 0.74rem;
-  color: var(--a-color-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.tl-locate-badge {
-  display: inline-block;
-  padding: 0.1rem 0.4rem;
-  border-radius: 3px;
-  background: #eff6ff;
-  color: #1d4ed8;
-  font-size: 0.7rem;
-  font-weight: 600;
-}
-
-.tl-locate-badge--ancient {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.tl-locate-badge--coord {
-  background: var(--a-color-fg);
-  color: var(--a-color-bg);
-}
-
-.tl-locate-status {
-  padding: 0.65rem 0.8rem;
-  font-size: 0.78rem;
-  color: var(--a-color-muted);
-}
-
-.tl-locate-status--err {
-  color: var(--a-color-danger);
-}
+.tl-locate-item:last-child { border-bottom: none; }
+.tl-locate-item:hover { background: var(--a-color-surface); }
+.tl-locate-item--coord { background: #fdfbf4; }
+.tl-locate-item__top { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; font-size: 0.82rem; color: var(--a-color-fg); }
+.tl-locate-item__sub { font-size: 0.74rem; color: var(--a-color-muted); font-variant-numeric: tabular-nums; }
+.tl-locate-badge { display: inline-block; padding: 0.1rem 0.4rem; border-radius: 3px; background: #eff6ff; color: #1d4ed8; font-size: 0.7rem; font-weight: 600; }
+.tl-locate-badge--ancient { background: #fef3c7; color: #92400e; }
+.tl-locate-badge--coord { background: var(--a-color-fg); color: var(--a-color-bg); }
+.tl-locate-status { padding: 0.65rem 0.8rem; font-size: 0.78rem; color: var(--a-color-muted); }
+.tl-locate-status--err { color: var(--a-color-danger); }
 
 .tl-map-changes-chip {
-  position: absolute;
-  top: 4rem;
-  left: 0.75rem;
-  z-index: 4;
-  max-width: min(30rem, calc(100% - 1.5rem));
-  padding: 0.42rem 0.72rem;
+  margin-top: 0.4rem;
+  max-width: 100%;
+  padding: 0.36rem 0.68rem;
   background: #ffffff;
   border: 1px solid var(--a-color-border-soft);
   border-radius: var(--a-radius-control);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   color: var(--a-color-fg);
 }
 
-.tl-map-dock {
+/* 2. Top-Right Collapsible Controls */
+.tl-map-hud-tr {
   position: absolute;
   top: 0.75rem;
-  right: 3.25rem;
-  z-index: 5;
-  width: min(19rem, calc(100% - 1.5rem));
-  max-height: calc(100% - 1.5rem);
+  right: 0.75rem;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.45rem;
+}
+
+.tl-map-hud-tr__btns {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.tl-map-dock {
+  width: min(19.5rem, calc(100vw - 1.5rem));
+  max-height: calc(100vh - 12rem);
   overflow-y: auto;
   padding: 0.85rem;
   background: #ffffff;
@@ -1521,265 +1432,110 @@ onBeforeUnmount(() => {
   gap: 0.85rem;
 }
 
-.tl-map-dock__section {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-}
+.tl-map-dock__section { display: flex; flex-direction: column; gap: 0.45rem; }
+.tl-map-dock__title { font-size: 0.78rem; font-weight: 600; color: var(--a-color-fg); }
 
-.tl-map-dock__title {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--a-color-fg);
-}
-
-.tl-check {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
-.tl-analysis-btns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.4rem;
-}
-
-.tl-dock-tip {
-  font-size: 0.75rem;
-  color: var(--a-color-muted);
-}
-
-.tl-text-btn {
-  border: none;
-  background: transparent;
-  color: var(--a-color-danger);
-  cursor: pointer;
-  margin-left: 0.35rem;
-}
-
-.tl-person-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-
-.tl-person-chip {
-  padding: 0.25rem 0.55rem;
+.tl-seg {
+  display: inline-flex;
   border: 1px solid var(--a-color-border-soft);
   border-radius: var(--a-radius-control);
+  overflow: hidden;
   background: #ffffff;
-  color: var(--a-color-fg);
+}
+
+.tl-seg--full {
+  width: 100%;
+  display: flex;
+}
+
+.tl-seg--full .tl-seg__btn {
+  flex: 1;
+}
+
+.tl-seg__btn {
+  border: none;
+  border-right: 1px solid var(--a-color-border-soft);
+  background: transparent;
+  color: var(--a-color-muted);
+  padding: 0.36rem 0.6rem;
   font-size: 0.75rem;
+  font-weight: 500;
   cursor: pointer;
 }
 
-.tl-person-chip.is-active {
-  background: var(--a-color-fg);
-  color: var(--a-color-bg);
-  border-color: var(--a-color-fg);
-}
+.tl-seg__btn:last-child { border-right: none; }
+.tl-seg__btn.is-active { background: var(--a-color-fg); color: var(--a-color-bg); }
 
+.tl-check { display: flex; align-items: center; gap: 0.45rem; font-size: 0.78rem; cursor: pointer; }
+.tl-analysis-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+.tl-dock-tip { font-size: 0.75rem; color: var(--a-color-muted); }
+.tl-text-btn { border: none; background: transparent; color: var(--a-color-danger); cursor: pointer; margin-left: 0.35rem; }
+.tl-person-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.tl-person-chip { padding: 0.24rem 0.52rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: #ffffff; color: var(--a-color-fg); font-size: 0.75rem; cursor: pointer; }
+.tl-person-chip.is-active { background: var(--a-color-fg); color: var(--a-color-bg); border-color: var(--a-color-fg); }
+
+/* 3. Bottom Unified Time Bar */
 .tl-map-hud-bottom {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
   flex-wrap: wrap;
-  padding: 0.6rem 1rem calc(0.6rem + var(--a-content-bottom-offset, 0px));
+  padding: 0.55rem 0.9rem calc(0.55rem + var(--a-content-bottom-offset, 0px));
   background: #ffffff;
   border-top: 1px solid var(--a-color-border-soft);
   z-index: 4;
 }
 
+.tl-map-hud__year-badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--a-color-fg);
+  border-radius: var(--a-radius-control);
+  background: var(--a-color-surface);
+}
+
+.tl-map-hud__year-main { font-size: 0.88rem; font-weight: 600; }
+.tl-map-hud__year-sub,
+.tl-map-hud__regnal { font-size: 0.74rem; color: var(--a-color-muted); }
+
 .tl-scrubber-controls,
 .tl-scrubber-window {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.38rem;
   flex-wrap: wrap;
 }
 
-.tl-scrubber-slider {
-  flex: 1 1 12rem;
-  accent-color: var(--a-color-fg);
-}
+.tl-scrubber-slider { flex: 1 1 11rem; accent-color: var(--a-color-fg); }
+.tl-year-jump { display: inline-flex; align-items: center; gap: 0.25rem; }
+.tl-year-jump__input { width: 7rem; height: var(--a-control-height-sm, 2rem); padding: 0 0.5rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: #ffffff; font-size: 0.76rem; }
 
-.tl-year-jump {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.tl-year-jump__input {
-  width: 6.8rem;
-  height: var(--a-control-height-sm, 2rem);
-  padding: 0 0.5rem;
-  border: 1px solid var(--a-color-border-soft);
-  border-radius: var(--a-radius-control);
-  background: #ffffff;
-  font-size: 0.76rem;
-}
-
-.tl-map-drawer {
-  padding: 1rem 1.25rem 2rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.tl-trace-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  padding: 0.75rem;
-  border: 1px solid var(--a-color-border-soft);
-  border-radius: var(--a-radius-card);
-  background: #faf9f6;
-}
-
-.tl-trace-head__coord {
-  font-size: 0.86rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.tl-drawer-state {
-  padding: 2rem 0;
-  text-align: center;
-  color: var(--a-color-muted);
-  font-size: 0.84rem;
-}
-
-.tl-drawer-meta {
-  font-size: 0.8rem;
-  color: var(--a-color-muted);
-}
-
-.tl-drawer-desc {
-  margin: 0;
-  font-size: 0.86rem;
-  line-height: 1.65;
-}
-
-.tl-drawer-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.tl-drawer-sec {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.tl-drawer-sec h3 {
-  margin: 0;
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
-.tl-drawer-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-}
-
-.tl-drawer-card {
-  padding: 0.65rem 0.8rem;
-  border: 1px solid var(--a-color-border-soft);
-  border-radius: var(--a-radius-control);
-  background: #ffffff;
-  font-size: 0.82rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.tl-drawer-card--link {
-  color: var(--a-color-fg);
-  text-decoration: none;
-}
-
-.tl-drawer-card--link:hover {
-  border-color: var(--a-color-fg);
-}
-
-.tl-drawer-card__head {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  flex-wrap: wrap;
-}
-
-.tl-drawer-card__desc {
-  margin: 0;
-  font-size: 0.78rem;
-  color: var(--a-color-muted);
-}
-
-.tl-drawer-link {
-  color: var(--a-color-fg);
-  font-size: 0.84rem;
-  font-weight: 500;
-  text-decoration: underline;
-}
-
-.tl-swatch {
-  width: 0.65rem;
-  height: 0.65rem;
-  border-radius: 2px;
-  display: inline-block;
-}
-
-.tl-boundary-form {
-  padding: 0.85rem;
-  border: 1px solid var(--a-color-border-soft);
-  border-radius: var(--a-radius-card);
-  background: #faf9f6;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.tl-boundary-form__tip {
-  font-size: 0.78rem;
-  color: var(--a-color-muted);
-  line-height: 1.5;
-}
-
-.tl-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.tl-field__label {
-  font-size: 0.78rem;
-  font-weight: 500;
-}
-
-.tl-field-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-}
-
-.tl-muted {
-  color: var(--a-color-muted);
-  font-size: 0.76rem;
-}
-
-.tl-error {
-  margin: 0;
-  color: var(--a-color-danger);
-  font-size: 0.78rem;
-}
+.tl-map-drawer { padding: 1rem 1.25rem 2rem; display: flex; flex-direction: column; gap: 1rem; }
+.tl-trace-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; flex-wrap: wrap; padding: 0.75rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-card); background: var(--a-color-surface); }
+.tl-trace-head__coord { font-size: 0.86rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tl-drawer-state { padding: 2rem 0; text-align: center; color: var(--a-color-muted); font-size: 0.84rem; }
+.tl-drawer-meta { font-size: 0.8rem; color: var(--a-color-muted); }
+.tl-drawer-desc { margin: 0; font-size: 0.86rem; line-height: 1.65; }
+.tl-drawer-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.tl-drawer-sec { display: flex; flex-direction: column; gap: 0.5rem; }
+.tl-drawer-sec h3 { margin: 0; font-size: 0.85rem; font-weight: 600; }
+.tl-drawer-list { display: flex; flex-direction: column; gap: 0.45rem; }
+.tl-drawer-card { padding: 0.65rem 0.8rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: #ffffff; font-size: 0.82rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.tl-drawer-card--link { color: var(--a-color-fg); text-decoration: none; }
+.tl-drawer-card--link:hover { border-color: var(--a-color-fg); }
+.tl-drawer-card__head { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+.tl-drawer-card__desc { margin: 0; font-size: 0.78rem; color: var(--a-color-muted); }
+.tl-drawer-link { color: var(--a-color-fg); font-size: 0.84rem; font-weight: 500; text-decoration: underline; }
+.tl-swatch { width: 0.65rem; height: 0.65rem; border-radius: 2px; display: inline-block; }
+.tl-boundary-form { padding: 0.85rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-card); background: var(--a-color-surface); display: flex; flex-direction: column; gap: 0.75rem; }
+.tl-boundary-form__tip { font-size: 0.78rem; color: var(--a-color-muted); line-height: 1.5; }
+.tl-field { display: flex; flex-direction: column; gap: 0.35rem; }
+.tl-field__label { font-size: 0.78rem; font-weight: 500; }
+.tl-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.tl-muted { color: var(--a-color-muted); font-size: 0.76rem; }
+.tl-error { margin: 0; color: var(--a-color-danger); font-size: 0.78rem; }
 
 @media (max-width: 768px) {
   .tl-map-workspace {
@@ -1787,31 +1543,10 @@ onBeforeUnmount(() => {
     min-height: 34rem;
   }
 
-  .tl-map-hud-top {
-    padding: 0.4rem 0.65rem;
-    gap: 0.4rem;
-  }
-
-  .tl-map-hud__regnal,
-  .tl-map-changes-chip {
-    display: none;
-  }
-
-  .tl-map-hud-top__controls {
-    width: 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 0.1rem;
-  }
-
-  .tl-seg {
-    flex-shrink: 0;
-  }
-
   .tl-locate-bar {
     top: 0.5rem;
     left: 0.5rem;
-    width: calc(100% - 3.4rem);
+    width: calc(100% - 1rem);
   }
 
   .tl-locate-bar__main {
@@ -1824,6 +1559,19 @@ onBeforeUnmount(() => {
     flex: 1 1 auto;
     font-size: 0.76rem;
     padding: 0.2rem 0.25rem;
+  }
+
+  .tl-map-changes-chip {
+    display: none;
+  }
+
+  .tl-map-hud-tr {
+    top: 3.35rem;
+    right: 0.5rem;
+  }
+
+  .tl-map-hud__regnal {
+    display: none;
   }
 
   .tl-map-hud-bottom {

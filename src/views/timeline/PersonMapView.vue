@@ -1,28 +1,31 @@
 <template>
-  <div class="person-map-page">
-    <!-- Left Panel: Person Bio, Aliases & Fused Trajectory -->
-    <aside class="person-panel">
-      <div class="panel-header">
-        <RouterLink to="/timeline/persons" class="back-link">← 返回人物志</RouterLink>
+  <div class="a-page-xl tl-person-archive">
+    <div class="tl-person-top-nav">
+      <RouterLink to="/timeline/persons" class="back-link">← 返回人物志</RouterLink>
+    </div>
 
-        <template v-if="person">
-          <h1 class="person-name">{{ person.name }}</h1>
-          <div v-if="person.aliases?.length" class="person-aliases">
-            <span v-for="al in person.aliases" :key="al.alias" class="person-alias-chip">
-              {{ aliasTypeLabel(al.alias_type) }}：{{ al.alias }}
-            </span>
-          </div>
-          <div v-if="lifespanText" class="person-years">{{ lifespanText }}</div>
-          <p v-if="person.bio" class="person-bio">{{ person.bio }}</p>
+    <div v-if="loading && !person" class="tl-loading">
+      <PSkeleton :rows="6" />
+    </div>
 
-          <div v-if="person.tags?.length" class="person-tags">
-            <span v-for="tag in person.tags" :key="tag" class="a-badge">{{ tag }}</span>
-          </div>
+    <PEmpty
+      v-else-if="!person"
+      title="未找到该历史人物"
+      description="该人物档案可能已移除或合并。"
+    />
 
-          <div class="person-actions">
+    <template v-else>
+      <PPageHeader :title="person.name" mb="1.25rem">
+        <template #action>
+          <div class="tl-person-actions">
             <RouterLink :to="`/timeline/map?person_ids=${person.id}`">
-              <PButton size="sm" variant="secondary">在时空地图中叠加对比</PButton>
+              <PButton size="sm" data-testid="person-open-globe-btn">
+                在地球展开生平行迹（{{ fusedStops.length }} 站）→
+              </PButton>
             </RouterLink>
+            <PButton v-if="authStore.isAuthenticated" size="sm" variant="secondary" @click="openAddStop">
+              + 添加行迹节点
+            </PButton>
             <PButton v-if="authStore.isAuthenticated" size="sm" variant="secondary" @click="showPersonEditor = true">
               编辑人物
             </PButton>
@@ -32,74 +35,117 @@
             </button>
           </div>
         </template>
-      </div>
+      </PPageHeader>
 
-      <section class="locations-section">
-        <div class="locations-header">
-          <span class="locations-title">生平行迹（{{ fusedStops.length }} 处）</span>
-          <PButton v-if="authStore.isAuthenticated" size="sm" @click="openAddStop">添加行迹</PButton>
-        </div>
-
-        <div v-if="!fusedStops.length" class="empty-stops">
-          尚未录入该人物的地理行迹，点击上方“添加行迹”或将其关联至历史事件即可自动成图。
-        </div>
-        <div v-else class="stops-list">
-          <article
-            v-for="(stop, idx) in fusedStops"
-            :key="stop.id"
-            class="stop-item"
-            :class="{ 'is-active': selectedStopId === stop.id }"
-            @click="selectedStopId = stop.id"
-          >
-            <div class="stop-item__top">
-              <span class="stop-idx">{{ idx + 1 }}</span>
-              <span class="stop-date">{{ stop.date_display }}</span>
-              <span v-if="stop.age_at_stop != null" class="stop-age">{{ stop.age_at_stop }}岁</span>
-              <span class="stop-kind">{{ stop.source_kind === 'event' ? '事件自动关联' : '手动行迹' }}</span>
+      <!-- Desktop Two-Column (70% Archive + 20rem Context Column) -->
+      <div class="tl-archive-grid">
+        <div class="person-panel">
+          <div class="tl-person-meta-card">
+            <div v-if="person.aliases?.length" class="person-aliases">
+              <span v-for="al in person.aliases" :key="al.alias" class="person-alias-chip">
+                {{ aliasTypeLabel(al.alias_type) }}：{{ al.alias }}
+              </span>
             </div>
-            <div class="stop-place">{{ stop.place_name }}</div>
-            <div v-if="stop.title" class="stop-note">{{ stop.title }}</div>
-            <div v-if="stop.note" class="stop-note">{{ stop.note }}</div>
-            <div v-if="stop.source" class="stop-source">出处：{{ stop.source }}</div>
-            <div v-if="stop.source_kind === 'manual' && authStore.isAuthenticated" class="stop-actions">
-              <button type="button" class="danger-btn" @click.stop="requestDeleteStop(stop.id)">移除</button>
+            <div v-if="lifespanText" class="person-years">{{ lifespanText }}</div>
+            <p v-if="person.bio" class="person-bio">{{ person.bio }}</p>
+            <div v-if="person.tags?.length" class="person-tags">
+              <span v-for="tag in person.tags" :key="tag" class="a-badge">{{ tag }}</span>
             </div>
-          </article>
-        </div>
-      </section>
-    </aside>
+          </div>
 
-    <!-- Right Map Area -->
-    <div class="person-map-stage">
-      <TimelineMapCanvas
-        :projection-mode="projectionMode"
-        :trajectories="trajectoryOverlay"
-        :events="person?.participated_events || []"
-        :show-territories="false"
-        :show-waterways="false"
-        :show-places="false"
-        :show-events="true"
-        @update:projection-mode="(m) => (projectionMode = m)"
-      />
-      <div class="person-map-proj">
-        <button
-          type="button"
-          class="proj-btn"
-          :class="{ 'is-active': projectionMode === 'mercator' }"
-          @click="projectionMode = 'mercator'"
-        >
-          平面地图
-        </button>
-        <button
-          type="button"
-          class="proj-btn"
-          :class="{ 'is-active': projectionMode === 'globe' }"
-          @click="projectionMode = 'globe'"
-        >
-          三维地球
-        </button>
+          <section class="tl-stops-sec">
+            <div class="tl-sec-head">
+              <h2>生平大事与行迹年表（{{ fusedStops.length }} 处）</h2>
+            </div>
+
+            <PEmpty
+              v-if="!fusedStops.length"
+              compact
+              title="尚未录入生平行迹"
+              description="点击右上角「添加行迹节点」或在地球工作台落针标注，即可自动生成行迹路线。"
+            />
+
+            <div v-else class="stops-list">
+              <article
+                v-for="(stop, idx) in fusedStops"
+                :key="stop.id"
+                class="stop-item"
+                :class="{ 'is-active': selectedStopId === stop.id }"
+                @click="selectedStopId = stop.id"
+              >
+                <div class="stop-item__top">
+                  <span class="stop-idx">第 {{ idx + 1 }} 站</span>
+                  <strong class="stop-date">{{ stop.date_display }}</strong>
+                  <span v-if="stop.age_at_stop != null" class="stop-age">{{ stop.age_at_stop }}岁</span>
+                  <span class="stop-kind">{{ stop.source_kind === 'event' ? '事件自动关联' : '手动行迹' }}</span>
+                </div>
+                <div class="stop-place">{{ stop.place_name }}</div>
+                <div v-if="stop.title" class="stop-note">{{ stop.title }}</div>
+                <div v-if="stop.note" class="stop-note">{{ stop.note }}</div>
+                <div v-if="stop.source" class="stop-source">出处：{{ stop.source }}</div>
+                <div class="stop-actions">
+                  <RouterLink
+                    :to="`/timeline/map?lat=${stop.latitude}&lng=${stop.longitude}&year=${stop.start_year || ''}&person_ids=${person.id}`"
+                    class="tl-globe-jump"
+                  >
+                    地球定位 →
+                  </RouterLink>
+                  <button
+                    v-if="stop.source_kind === 'manual' && authStore.isAuthenticated"
+                    type="button"
+                    class="danger-btn"
+                    @click.stop="requestDeleteStop(stop.id)"
+                  >
+                    移除
+                  </button>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <TimelineRevisionProposal
+            target-kind="person"
+            :target-id="person.id"
+            :target-owner-id="person.user_id"
+            @decided="loadPerson"
+          />
+        </div>
+
+        <!-- Standard 20rem Side Context Column -->
+        <aside class="tl-archive-side">
+          <section class="tl-side-card">
+            <h3>参与历史事件（{{ person.participated_events?.length || 0 }}）</h3>
+            <PEmpty
+              v-if="!person.participated_events?.length"
+              compact
+              title="暂无关联事件"
+              description="在事件词条中关联此人物后将自动汇入生平年表。"
+            />
+            <div v-else class="tl-side-list">
+              <RouterLink
+                v-for="ev in person.participated_events.slice(0, 12)"
+                :key="ev.id"
+                :to="`/timeline?event=${ev.id}`"
+                class="tl-side-link-card"
+              >
+                <strong>{{ ev.title }}</strong>
+                <span>{{ ev.date_display || (ev.start_year ? formatHistoricalYear(ev.start_year) : '') }}</span>
+              </RouterLink>
+            </div>
+          </section>
+
+          <section class="tl-side-card">
+            <h3>空间行迹提示</h3>
+            <p class="tl-side-hint">
+              全站统一使用「地球」工作台呈现三维山川地形、历史人物行迹轨迹与交汇分析，不再在档案页重复嵌入小地图。
+            </p>
+            <RouterLink :to="`/timeline/map?person_ids=${person.id}`">
+              <PButton size="sm" variant="secondary">前往地球叠加分析</PButton>
+            </RouterLink>
+          </section>
+        </aside>
       </div>
-    </div>
+    </template>
 
     <!-- Add Location Stop Sheet -->
     <PSheet
@@ -176,13 +222,16 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PButton from '@/components/ui/PButton.vue'
 import PConfirm from '@/components/ui/PConfirm.vue'
+import PEmpty from '@/components/ui/PEmpty.vue'
 import PInput from '@/components/ui/PInput.vue'
+import PPageHeader from '@/components/ui/PPageHeader.vue'
 import PSheet from '@/components/ui/PSheet.vue'
+import PSkeleton from '@/components/ui/PSkeleton.vue'
 import PTextarea from '@/components/ui/PTextarea.vue'
 import PHistoricalDateInput from '@/components/timeline/PHistoricalDateInput.vue'
 import TimelineEntityHistorySheet from '@/components/timeline/TimelineEntityHistorySheet.vue'
-import TimelineMapCanvas, { type MapProjectionMode } from '@/components/timeline/TimelineMapCanvas.vue'
 import TimelinePersonEditorSheet from '@/components/timeline/TimelinePersonEditorSheet.vue'
+import TimelineRevisionProposal from '@/components/timeline/TimelineRevisionProposal.vue'
 import TimelineSourcesEditor from '@/components/timeline/TimelineSourcesEditor.vue'
 import { timelineWikiApi } from '@/api/timeline/wiki'
 import { useToast } from '@/composables/useToast'
@@ -191,7 +240,6 @@ import { isModeratorRole } from '@/utils/roles'
 import type {
   TimelineFusedTrajectoryStop,
   TimelineHistoricalDateInput,
-  TimelineMapTrajectoryOverlay,
   TimelinePerson,
   TimelineSourceItem,
 } from '@/types/timeline'
@@ -203,7 +251,7 @@ const authStore = useAuthStore()
 const toast = useToast()
 
 const person = ref<TimelinePerson | null>(null)
-const projectionMode = ref<MapProjectionMode>('globe')
+const loading = ref(false)
 const selectedStopId = ref('')
 const showPersonEditor = ref(false)
 const showHistorySheet = ref(false)
@@ -249,18 +297,6 @@ const fusedStops = computed<TimelineFusedTrajectoryStop[]>(() => {
   }))
 })
 
-const trajectoryOverlay = computed<TimelineMapTrajectoryOverlay[]>(() => {
-  if (!person.value || !fusedStops.value.length) return []
-  return [
-    {
-      person_id: person.value.id,
-      name: person.value.name,
-      color_hex: '#7a3e65',
-      stops: fusedStops.value,
-    },
-  ]
-})
-
 function aliasTypeLabel(type: string) {
   switch (type) {
     case 'given':
@@ -279,10 +315,13 @@ function aliasTypeLabel(type: string) {
 async function loadPerson() {
   const id = String(route.params.id || '')
   if (!id) return
+  loading.value = true
   try {
     person.value = await timelineWikiApi.getPerson(id)
   } catch {
     person.value = null
+  } finally {
+    loading.value = false
   }
 }
 
@@ -393,76 +432,28 @@ onMounted(() => void loadPerson())
 </script>
 
 <style scoped>
-.person-map-page {
-  display: flex;
-  height: calc(100vh - 8rem);
-  min-height: 34rem;
-  border: 1px solid var(--a-color-border-soft);
-  border-radius: var(--a-radius-card);
-  overflow: hidden;
-  background: var(--a-color-bg);
+.tl-person-archive {
+  padding-bottom: 4rem;
 }
 
-.person-panel {
-  width: 22rem;
-  flex-shrink: 0;
-  border-right: 1px solid var(--a-color-border-soft);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.panel-header {
-  padding: 1rem 1.15rem;
-  border-bottom: 1px solid var(--a-color-border-soft);
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
+.tl-person-top-nav {
+  margin-bottom: 0.5rem;
 }
 
 .back-link {
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   color: var(--a-color-muted);
   text-decoration: none;
 }
 
-.person-name {
-  margin: 0;
-  font-size: 1.35rem;
-  font-weight: 500;
+.back-link:hover {
+  color: var(--a-color-fg);
 }
 
-.person-aliases {
+.tl-person-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
-}
-
-.person-alias-chip {
-  font-size: 0.72rem;
-  padding: 1px 6px;
-  border: 1px solid var(--a-color-border-soft);
-  border-radius: var(--a-radius-control);
-  color: var(--a-color-muted);
-}
-
-.person-years {
-  font-size: 0.78rem;
-  color: var(--a-color-muted);
-}
-
-.person-bio {
-  margin: 0;
-  font-size: 0.82rem;
-  color: var(--a-color-muted);
-  line-height: 1.55;
-}
-
-.person-tags,
-.person-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.5rem;
   align-items: center;
 }
 
@@ -470,118 +461,198 @@ onMounted(() => void loadPerson())
   border: none;
   background: transparent;
   color: var(--a-color-danger);
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   cursor: pointer;
 }
 
-.locations-section {
-  flex: 1;
-  overflow-y: auto;
+.tl-archive-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--a-recommendation-width, 20rem);
+  gap: var(--a-content-column-gap, 2rem);
+  align-items: start;
+}
+
+.person-panel {
   display: flex;
   flex-direction: column;
+  gap: 1.5rem;
+  min-width: 0;
 }
 
-.locations-header {
+.tl-person-meta-card {
+  padding: 1.05rem 1.2rem;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-card);
+  background: var(--a-color-surface);
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.75rem 1.15rem;
-  border-bottom: 1px solid var(--a-color-border-soft);
+  flex-direction: column;
+  gap: 0.55rem;
 }
 
-.locations-title {
-  font-size: 0.8rem;
+.person-aliases,
+.person-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.person-alias-chip {
+  font-size: 0.74rem;
+  padding: 1px 6px;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
+  background: var(--a-color-bg);
+  color: var(--a-color-muted);
+}
+
+.person-years {
+  font-size: 0.82rem;
+  color: var(--a-color-muted);
+  font-weight: 500;
+}
+
+.person-bio {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--a-color-fg);
+  line-height: 1.65;
+}
+
+.tl-stops-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.tl-sec-head h2 {
+  margin: 0;
+  font-size: 1rem;
   font-weight: 600;
 }
 
-.empty-stops {
-  padding: 1.25rem;
-  font-size: 0.8rem;
-  color: var(--a-color-muted);
-  line-height: 1.55;
-}
-
 .stops-list {
-  padding: 0.75rem;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.6rem;
 }
 
 .stop-item {
-  padding: 0.65rem 0.75rem;
+  padding: 0.85rem 1rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: var(--a-radius-control);
-  cursor: pointer;
+  border-radius: var(--a-radius-card);
+  background: var(--a-color-bg);
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.3rem;
 }
 
 .stop-item.is-active {
   border-color: var(--a-color-fg);
-  background: var(--a-color-surface-muted, #faf9f6);
 }
 
 .stop-item__top {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  font-size: 0.74rem;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
   color: var(--a-color-muted);
 }
 
 .stop-idx {
+  padding: 1px 6px;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
+  color: var(--a-color-fg);
   font-weight: 600;
+}
+
+.stop-date {
   color: var(--a-color-fg);
 }
 
 .stop-kind {
   margin-left: auto;
-  font-size: 0.7rem;
+  font-size: 0.72rem;
 }
 
 .stop-place {
-  font-size: 0.88rem;
-  font-weight: 500;
+  font-size: 0.96rem;
+  font-weight: 600;
 }
 
 .stop-note,
 .stop-source {
-  font-size: 0.76rem;
+  font-size: 0.82rem;
   color: var(--a-color-muted);
+  line-height: 1.5;
 }
 
-.person-map-stage {
-  position: relative;
-  flex: 1;
-  min-width: 0;
+.stop-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-top: 0.25rem;
 }
 
-.person-map-proj {
-  position: absolute;
-  top: 0.75rem;
-  left: 0.75rem;
-  z-index: 4;
-  display: inline-flex;
+.tl-globe-jump {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--a-color-fg);
+  text-decoration: underline;
+}
+
+.tl-archive-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.tl-side-card {
+  padding: 1rem;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-card);
+  background: var(--a-color-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.tl-side-card h3 {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.tl-side-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.tl-side-link-card {
+  padding: 0.55rem 0.7rem;
   border: 1px solid var(--a-color-border-soft);
   border-radius: var(--a-radius-control);
-  overflow: hidden;
-  background: #ffffff;
+  background: var(--a-color-bg);
+  color: var(--a-color-fg);
+  text-decoration: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.8rem;
 }
 
-.proj-btn {
-  border: none;
-  background: transparent;
-  padding: 0.35rem 0.65rem;
+.tl-side-link-card:hover {
+  border-color: var(--a-color-fg);
+}
+
+.tl-side-link-card span,
+.tl-side-hint {
+  margin: 0;
   font-size: 0.76rem;
   color: var(--a-color-muted);
-  cursor: pointer;
-}
-
-.proj-btn.is-active {
-  background: var(--a-color-fg);
-  color: var(--a-color-bg);
+  line-height: 1.55;
 }
 
 .stop-form {
@@ -609,18 +680,10 @@ onMounted(() => void loadPerson())
   color: var(--a-color-danger);
 }
 
-@media (max-width: 900px) {
-  .person-map-page {
-    flex-direction: column;
-    height: auto;
-  }
-  .person-panel {
-    width: 100%;
-    border-right: none;
-    border-bottom: 1px solid var(--a-color-border-soft);
-  }
-  .person-map-stage {
-    height: 24rem;
+@media (max-width: 960px) {
+  .tl-archive-grid {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
   }
 }
 </style>

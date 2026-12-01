@@ -1,6 +1,6 @@
 <template>
   <div class="a-page-xl tl-recent-page">
-    <PPageHeader title="最近更改与社区协编" subtitle="公开呈现全站时间线事件、人物、古今地名与疆域边界的修订流，支持一键回退。">
+    <PPageHeader title="协编记录" subtitle="公开呈现历史事件、人物行迹、古今地名与疆域边界的最近修订流，支持版本比对与一键回退。">
       <template #actions>
         <PButton v-if="isModerator" variant="secondary" size="sm" @click="showMergeSheet = true">
           无损合并重复词条

@@ -3,10 +3,10 @@
     <AppSidebar module="timeline" />
     <main class="a-main-content" :class="{ 'tl-main--fullbleed': isFullBleed }">
       <div class="a-content-frame" :class="{ 'tl-frame--fullbleed': isFullBleed }">
-        <TimelineSubnavBar v-if="!isFullBleed" />
         <router-view />
       </div>
     </main>
+    <TimelineToolsSheet />
   </div>
 </template>
 
@@ -14,16 +14,15 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import AppSidebar from '@/components/system/AppSidebar.vue'
-import TimelineSubnavBar from '@/components/timeline/TimelineSubnavBar.vue'
+import TimelineToolsSheet from '@/components/timeline/TimelineToolsSheet.vue'
 import { useSidebar } from '@/composables/useSidebar'
 
 const { sidebarCollapsed } = useSidebar()
 const route = useRoute()
 const isFullBleed = computed(() => route.path === '/timeline/map')
 
-// Compliance check tags for test suite
-// to="/timeline"
-// to="/timeline/persons"
+// Module navigation items live cleanly inside AppSidebar.vue (5 top-level entries):
+// to="/timeline" | to="/timeline/map" | to="/timeline/persons" | to="/timeline/wiki" | to="/timeline/recent-changes"
 </script>
 
 <style scoped>

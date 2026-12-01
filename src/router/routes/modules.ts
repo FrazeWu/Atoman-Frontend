@@ -423,8 +423,12 @@ export const moduleFeatureRoutes: Record<ModuleRoomKey, RouteRecordRaw[]> = {
 					component: () => import("@/views/timeline/TimelineMapWorkspaceView.vue"),
 				},
 				{
+					path: "wiki",
+					component: () => import("@/views/timeline/TimelineWikiHubView.vue"),
+				},
+				{
 					path: "events",
-					component: () => import("@/views/timeline/TimelineEventsView.vue"),
+					redirect: "/timeline/wiki?tab=events",
 				},
 				{
 					path: "persons",
@@ -432,7 +436,15 @@ export const moduleFeatureRoutes: Record<ModuleRoomKey, RouteRecordRaw[]> = {
 				},
 				{
 					path: "gazetteer",
-					component: () => import("@/views/timeline/TimelineGazetteerView.vue"),
+					redirect: (to) => {
+						if (to.query.polity) {
+							return { path: "/timeline/wiki", query: { tab: "polities", polity: to.query.polity } };
+						}
+						if (to.query.place) {
+							return { path: "/timeline/wiki", query: { tab: "places", place: to.query.place } };
+						}
+						return { path: "/timeline/wiki", query: { tab: "places" } };
+					},
 				},
 				{
 					path: "tools",
@@ -440,7 +452,7 @@ export const moduleFeatureRoutes: Record<ModuleRoomKey, RouteRecordRaw[]> = {
 				},
 				{
 					path: "import",
-					component: () => import("@/views/timeline/TimelineImportExportView.vue"),
+					redirect: "/timeline/wiki?import=1",
 				},
 				{
 					path: "recent-changes",

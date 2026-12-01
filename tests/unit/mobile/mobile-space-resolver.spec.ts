@@ -49,6 +49,6 @@ describe('mobile module navigation ownership', () => {
     expect(SPACE_TABS.podcast.map(t => t.path)).toEqual(['/podcasts', '/podcasts/subscriptions', '/podcasts/favorites', '/podcasts/me'])
     expect(SPACE_TABS.video.map(t => t.path)).toEqual(['/videos', '/videos/search', '/videos/subscriptions', '/videos/favorites'])
     expect(SPACE_TABS.forum.map(t => t.path)).toEqual(['/forum', '/forum/categories', '/forum/search', '/forum/me'])
-    expect(SPACE_TABS.timeline.map(t => t.path)).toEqual(['/timeline', '/timeline/persons', '/timeline/search', '/timeline/me'])
+    expect(SPACE_TABS.timeline.map(t => t.path)).toEqual(['/timeline', '/timeline/map', '/timeline/persons', '/timeline/wiki'])
   })
 })

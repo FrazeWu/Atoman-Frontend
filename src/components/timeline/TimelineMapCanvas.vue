@@ -13,6 +13,18 @@
   >
     <div ref="containerEl" class="tl-map-canvas__viewport" />
 
+    <!-- Subtle loading status until map engine and first base tiles appear -->
+    <div
+      v-if="!noWebGL && loadingPhase !== 'ready'"
+      class="tl-map-canvas__loading"
+      data-testid="map-loading-overlay"
+      role="status"
+      aria-live="polite"
+    >
+      <span class="tl-map-canvas__loading-dot" />
+      <span>{{ loadingPhase === 'engine' ? '正在初始化三维地球…' : '正在载入卫星底图…' }}</span>
+    </div>
+
     <!-- Hover Tooltip for Event / Place / Trajectory Point -->
     <div
       v-if="hoverInfo"
@@ -235,6 +247,8 @@ const rootEl = ref<HTMLElement | null>(null)
 const containerEl = ref<HTMLElement | null>(null)
 const noWebGL = ref(false)
 const mapReady = ref(false)
+const loadingPhase = ref<'engine' | 'tiles' | 'ready'>('engine')
+let loadingFallbackTimer: ReturnType<typeof setTimeout> | null = null
 const effectiveProjection = ref<MapProjectionMode>(props.projectionMode)
 const fallbackBanner = ref('')
 const canRestoreGlobe = ref(false)
@@ -350,13 +364,6 @@ function buildBaseStyle(): StyleSpecification {
         tileSize: 256,
         maxzoom: 18,
       },
-      terrainDem: {
-        type: 'raster-dem',
-        tiles: [`${apiBase}/timeline/tiles/terrain-dem/{z}/{x}/{y}.png`],
-        tileSize: 256,
-        maxzoom: 14,
-        encoding: 'terrarium',
-      },
       territories: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       waterways: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       places: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
@@ -381,21 +388,21 @@ function buildBaseStyle(): StyleSpecification {
         type: 'raster',
         source: 'satellite',
         layout: { visibility: activeBase === 'satellite' ? 'visible' : 'none' },
-        paint: { 'raster-opacity': 1, 'raster-fade-duration': 200 },
+        paint: { 'raster-opacity': 1, 'raster-fade-duration': 120 },
       },
       {
         id: 'relief-raster',
         type: 'raster',
         source: 'relief',
         layout: { visibility: activeBase === 'relief' ? 'visible' : 'none' },
-        paint: { 'raster-opacity': 1, 'raster-fade-duration': 200 },
+        paint: { 'raster-opacity': 1, 'raster-fade-duration': 120 },
       },
       {
         id: 'modern-raster',
         type: 'raster',
         source: 'modern',
         layout: { visibility: activeBase === 'modern' ? 'visible' : 'none' },
-        paint: { 'raster-opacity': 1, 'raster-fade-duration': 200 },
+        paint: { 'raster-opacity': 1, 'raster-fade-duration': 120 },
       },
       {
         id: 'satellite-labels-raster',
@@ -787,6 +794,16 @@ function syncDynamicTerrain() {
       props.enableTerrain && (mapInstance.getZoom() >= 6.0 || mapInstance.getPitch() > 15)
     const current = mapInstance.getTerrain?.()
     if (shouldEnableDem && !current) {
+      if (!mapInstance.getSource('terrainDem')) {
+        const apiBase = useApiUrl()
+        mapInstance.addSource('terrainDem', {
+          type: 'raster-dem',
+          tiles: [`${apiBase}/timeline/tiles/terrain-dem/{z}/{x}/{y}.png`],
+          tileSize: 256,
+          maxzoom: 14,
+          encoding: 'terrarium',
+        })
+      }
       mapInstance.setTerrain({ source: 'terrainDem', exaggeration: 1.45 })
     } else if (!shouldEnableDem && current) {
       mapInstance.setTerrain(null)
@@ -1039,6 +1056,9 @@ onMounted(async () => {
     ) {
       maplibre.setWorkerUrl(maplibreWorkerUrl)
     }
+    if (typeof (maplibre as { setMaxParallelImageRequests?: (n: number) => void }).setMaxParallelImageRequests === 'function') {
+      ;(maplibre as { setMaxParallelImageRequests?: (n: number) => void }).setMaxParallelImageRequests?.(16)
+    }
     const map = new maplibre.Map({
       container: containerEl.value,
       style: buildBaseStyle(),
@@ -1050,9 +1070,23 @@ onMounted(async () => {
     map.addControl(new maplibre.NavigationControl({ showCompass: true, visualizePitch: true }), 'bottom-right')
     mapInstance = map
 
+    const markTilesReady = () => {
+      loadingPhase.value = 'ready'
+      if (loadingFallbackTimer) {
+        clearTimeout(loadingFallbackTimer)
+        loadingFallbackTimer = null
+      }
+    }
+
     const onStyleReady = () => {
       if (mapReady.value) return
       mapReady.value = true
+      if (loadingPhase.value === 'engine') {
+        loadingPhase.value = 'tiles'
+      }
+      if (!loadingFallbackTimer) {
+        loadingFallbackTimer = setTimeout(markTilesReady, 3000)
+      }
       syncSources()
       void syncInteractionMode()
       if (props.focusTarget) {
@@ -1064,7 +1098,18 @@ onMounted(async () => {
       }
     }
     map.on('style.load', onStyleReady)
-    map.on('load', onStyleReady)
+    map.on('load', () => {
+      onStyleReady()
+      markTilesReady()
+    })
+    map.on('sourcedata', (ev) => {
+      if (loadingPhase.value === 'ready') return
+      const activeBase = resolveEffectiveBaseLayer()
+      if (ev.sourceId === activeBase && ev.isSourceLoaded) {
+        markTilesReady()
+      }
+    })
+    map.once('idle', markTilesReady)
 
     map.on('pitch', () => {
       isTilted.value = map.getPitch() > 12
@@ -1168,6 +1213,10 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   stopDrawing()
+  if (loadingFallbackTimer) {
+    clearTimeout(loadingFallbackTimer)
+    loadingFallbackTimer = null
+  }
   if (pickedMarker) {
     pickedMarker.remove()
     pickedMarker = null
@@ -1202,6 +1251,38 @@ onBeforeUnmount(() => {
 .tl-map-canvas__viewport {
   width: 100%;
   height: 100%;
+}
+
+.tl-map-canvas__loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.9rem;
+  background: rgba(9, 15, 29, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--a-radius-control);
+  color: #f8fafc;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.tl-map-canvas__loading-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: #60a5fa;
+  animation: tl-map-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes tl-map-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
 }
 
 .tl-map-canvas__tooltip {

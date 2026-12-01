@@ -323,14 +323,14 @@ describe("runtime loading boundaries", () => {
 		expect(source).toContain("import('./PEditorRuntime.vue')");
 	});
 
-	it("loads the timeline map only in map mode", () => {
+	it("delegates timeline map to /timeline/map and lazy-loads secondary home panels", () => {
 		const source = readSource("src/views/timeline/TimelineHomeView.vue");
 
 		expect(source).not.toMatch(/from 'ol\//);
+		expect(source).not.toContain("TimelineMapPane");
 		expect(source).toContain(
-			"defineAsyncComponent(() => import('@/views/timeline/TimelineMapPane.vue'))",
+			"defineAsyncComponent(() => import('@/components/timeline/TimelineCompareSheet.vue'))",
 		);
-		expect(source).toContain("v-if=\"viewMode === 'map'\"");
 	});
 
 	it("delegates timeline comparison state and route synchronization", () => {

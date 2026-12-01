@@ -9,7 +9,7 @@ test.describe('Navigation', () => {
     { name: '播客', pathname: '/podcasts' },
     { name: '论坛', pathname: '/forum' },
     { name: '辩论', pathname: '/debate' },
-    { name: '时间线', pathname: '/timeline' },
+    { name: '纪年', pathname: '/timeline' },
   ]
 
   for (const link of navLinks) {

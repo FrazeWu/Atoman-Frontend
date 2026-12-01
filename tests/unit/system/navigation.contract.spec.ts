@@ -162,13 +162,17 @@ describe("application navigation contracts", () => {
 		expect(moduleRooms.podcast.name.length).toBeGreaterThan(0);
 	});
 
-	it("keeps timeline layout navigation inside the module", () => {
-		const source = readSource("src/views/timeline/TimelineLayout.vue");
+	it("keeps timeline navigation inside the sidebar module", () => {
+		const layoutSource = readSource("src/views/timeline/TimelineLayout.vue");
+		const sidebarSource = readSource("src/components/system/AppSidebar.vue");
 
-		expect(source).toContain('to="/timeline"');
-		expect(source).toContain('to="/timeline/persons"');
-		expect(source).not.toContain('to="/"');
-		expect(source).not.toContain('to="/persons"');
+		expect(layoutSource).not.toContain("TimelineSubnavBar");
+		expect(layoutSource).toContain('module="timeline"');
+		expect(sidebarSource).toContain("to: '/timeline'");
+		expect(sidebarSource).toContain("to: '/timeline/map'");
+		expect(sidebarSource).toContain("to: '/timeline/persons'");
+		expect(sidebarSource).toContain("to: '/timeline/wiki'");
+		expect(sidebarSource).toContain("to: '/timeline/recent-changes'");
 	});
 
 	it("opens person map pages under the timeline module", () => {

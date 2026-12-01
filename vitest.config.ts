@@ -9,6 +9,7 @@ const runtimeAliases = {
 	'@codemirror/language': path.resolve(__dirname, 'node_modules/@codemirror/language/dist/index.js'),
 	'pdfjs-dist/legacy/build/pdf.worker.mjs?url': path.resolve(__dirname, 'tests/unit/fixtures/pdfWorkerUrl.ts'),
 	'node-unrar-js/dist/js/unrar.wasm?url': path.resolve(__dirname, 'tests/unit/fixtures/unrarWasmUrl.ts'),
+	'maplibre-gl/dist/maplibre-gl-worker.mjs?url': path.resolve(__dirname, 'tests/unit/fixtures/maplibreWorkerUrl.ts'),
 };
 
 // Test workers must not inherit a production Vue runtime from the shell.

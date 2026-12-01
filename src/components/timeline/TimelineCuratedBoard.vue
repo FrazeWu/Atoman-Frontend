@@ -2,7 +2,7 @@
   <section v-if="collections.length" class="tl-curated-board">
     <div class="tl-curated-head">
       <div class="tl-curated-head__left">
-        <span class="tl-curated-kicker">专题编年</span>
+        <span class="tl-curated-kicker">专题年表</span>
         <div class="tl-curated-select-wrap">
           <PSelect
             :model-value="selectedCollectionId"
@@ -16,7 +16,7 @@
         </span>
       </div>
 
-      <div class="tl-curated-head__right">
+      <div v-if="!hideModeSwitch" class="tl-curated-head__right">
         <div class="tl-curated-seg" role="group" aria-label="专题视图切换">
           <button
             type="button"
@@ -44,7 +44,7 @@
           </button>
         </div>
 
-        <RouterLink to="/timeline/map" class="tl-curated-map-link">进入时空地图 →</RouterLink>
+        <RouterLink to="/timeline/map" class="tl-curated-map-link">进入地球 →</RouterLink>
       </div>
     </div>
 
@@ -149,12 +149,24 @@ import {
   resolveCategoryMeta,
 } from '@/utils/historicalDate'
 
+const props = withDefaults(
+  defineProps<{
+    externalMode?: 'lanes' | 'chronicle' | 'causal'
+    hideModeSwitch?: boolean
+  }>(),
+  {
+    externalMode: undefined,
+    hideModeSwitch: false,
+  },
+)
+
 const TimelineCausalGraph = defineAsyncComponent(
   () => import('@/components/timeline/TimelineCausalGraph.vue'),
 )
 
 const emit = defineEmits<{
   'open-event': [event: TimelineEvent]
+  'collections-loaded': [count: number]
 }>()
 
 const route = useRoute()
@@ -171,9 +183,15 @@ function onCollectionSelect(val: string | number) {
 const activeCollection = ref<TimelineCollection | null>(null)
 const loadingDetail = ref(false)
 const hoveredEventId = ref<string | null>(null)
-const subMode = ref<'lanes' | 'chronicle' | 'causal'>(
+const localSubMode = ref<'lanes' | 'chronicle' | 'causal'>(
   typeof window !== 'undefined' && window.innerWidth < 768 ? 'chronicle' : 'lanes',
 )
+const subMode = computed<'lanes' | 'chronicle' | 'causal'>({
+  get: () => props.externalMode ?? localSubMode.value,
+  set: (v) => {
+    localSubMode.value = v
+  },
+})
 
 const minYear = computed(() => activeCollection.value?.min_year ?? -770)
 const maxYear = computed(() => activeCollection.value?.max_year ?? -403)
@@ -224,6 +242,7 @@ onMounted(async () => {
   try {
     const res = await timelineWikiApi.listCollections({ limit: 12 })
     collections.value = res.data || []
+    emit('collections-loaded', collections.value.length)
     if (!collections.value.length) return
     const qCol = typeof route.query.collection === 'string' ? route.query.collection : ''
     const matched = collections.value.find((c) => c.id === qCol || c.slug === qCol)
@@ -232,6 +251,7 @@ onMounted(async () => {
     await loadSelectedCollection()
   } catch {
     collections.value = []
+    emit('collections-loaded', 0)
   }
 })
 </script>

@@ -1,264 +1,239 @@
 <template>
   <div class="tl-page">
-    <PPageHeader title="时间线" mb="1.25rem">
+    <PPageHeader title="编年" subtitle="按年代脉络对照列国大事、人物生平与因果演变，空间定位统一联动「地球」。" mb="1rem">
       <template #action>
         <div class="tl-page-actions">
-          <PButton v-if="authStore.isAuthenticated" variant="secondary" @click="showPersonForm = true">新建人物</PButton>
-          <PButton v-if="authStore.isAuthenticated" @click="openWikiCreate">新建事件</PButton>
+          <PButton variant="secondary" size="sm" data-testid="open-compare-sheet-btn" @click="compareSheetOpen = true">
+            对比池（{{ compareEvents.length }}）
+          </PButton>
+          <PButton variant="secondary" size="sm" @click="openToolsSheet({ tab: 'era' })">
+            读史工具
+          </PButton>
+          <PButton v-if="authStore.isAuthenticated" variant="secondary" size="sm" @click="showPersonForm = true">
+            新建人物
+          </PButton>
+          <PButton v-if="authStore.isAuthenticated" size="sm" @click="openWikiCreate">
+            新建事件
+          </PButton>
         </div>
       </template>
     </PPageHeader>
 
-    <TimelineCuratedBoard @open-event="openDetail" />
+    <!-- Single Unified Control Bar -->
+    <section class="tl-ctrl-bar" aria-label="编年控制栏">
+      <div class="tl-ctrl-bar__group">
+        <div class="tl-seg" role="group" aria-label="内容范围">
+          <button
+            type="button"
+            class="tl-seg__btn"
+            :class="{ 'is-active': scopeMode === 'curated' }"
+            data-testid="chronicle-scope-curated"
+            @click="scopeMode = 'curated'"
+          >
+            精选专题
+          </button>
+          <button
+            type="button"
+            class="tl-seg__btn"
+            :class="{ 'is-active': scopeMode === 'filter' }"
+            data-testid="chronicle-scope-filter"
+            @click="scopeMode = 'filter'"
+          >
+            自由通史筛选
+          </button>
+          <button
+            type="button"
+            class="tl-seg__btn"
+            :class="{ 'is-active': scopeMode === 'compare' }"
+            data-testid="chronicle-scope-compare"
+            @click="scopeMode = 'compare'"
+          >
+            对比池视图（{{ compareEvents.length }}）
+          </button>
+        </div>
 
-    <div class="tl-mobile-toolbar-shell" :class="{ 'tl-mobile-toolbar-shell--collapsed': emptyTimelineDefault && !showEmptyFilters }">
-    <TimelineToolbar
-      v-model:year-start="yearStart"
-      v-model:year-end="yearEnd"
-      v-model:category="filterCategory"
-      v-model:view-mode="viewMode"
-      :batch-selected-count="batchSelectedIds.length"
-      @apply="applyFilter"
-      @reset="resetFilter"
-      @add-batch-to-compare="addBatchToCompare"
-      @clear-batch-selection="clearBatchSelection"
-    />
-    </div>
-    <button
-      v-if="emptyTimelineDefault"
-      type="button"
-      class="tl-mobile-filter-toggle"
-      :aria-expanded="showEmptyFilters"
-      @click="showEmptyFilters = !showEmptyFilters"
-    >{{ showEmptyFilters ? '收起筛选条件' : '展开筛选条件' }}</button>
+        <RouterLink to="/timeline/map" class="tl-globe-link">前往地球查看空间格局 →</RouterLink>
+      </div>
 
-    <div v-if="loading && events.length === 0" class="tl-state-block">
-      <p style="font-weight: 500;">加载中...</p>
-    </div>
+      <div class="tl-seg" role="group" aria-label="时间阅读视图">
+        <button
+          type="button"
+          class="tl-seg__btn"
+          :class="{ 'is-active': readingMode === 'lanes' }"
+          @click="readingMode = 'lanes'"
+        >
+          多轨对照
+        </button>
+        <button
+          type="button"
+          class="tl-seg__btn"
+          :class="{ 'is-active': readingMode === 'chronicle' }"
+          @click="readingMode = 'chronicle'"
+        >
+          编年长卷
+        </button>
+        <button
+          type="button"
+          class="tl-seg__btn"
+          :class="{ 'is-active': readingMode === 'causal' }"
+          @click="readingMode = 'causal'"
+        >
+          因果脉络
+        </button>
+      </div>
+    </section>
 
-    <PEmpty
-      v-else-if="!loading && error && events.length === 0"
-      title="加载失败"
-      description="历史事件加载失败，请刷新页面或稍后重试。"
-    />
+    <!-- Optional Compact Filter Row when scope === 'filter' -->
+    <section v-if="scopeMode === 'filter'" class="tl-filter-strip">
+      <PInput v-model="yearStartInput" type="number" placeholder="起始年（前为负，如 -770）" />
+      <PInput v-model="yearEndInput" type="number" placeholder="结束年（如 -403）" />
+      <PSelect
+        :model-value="filterCategory"
+        :options="categoryOptions"
+        placeholder="全部分类"
+        @update:model-value="(val) => { filterCategory = String(val || ''); applyFilter() }"
+      />
+      <PButton size="sm" @click="applyFilter">筛选</PButton>
+      <PButton size="sm" variant="secondary" @click="resetFilter">重置</PButton>
+    </section>
 
-    <PEmpty v-else-if="!loading && events.length === 0 && compareIds.length === 0" title="暂无历史事件" description="根据年份与分类筛选或创建新事件。" />
+    <!-- Curated Collection Scope -->
+    <template v-if="scopeMode === 'curated'">
+      <TimelineCuratedBoard
+        :external-mode="readingMode"
+        hide-mode-switch
+        @collections-loaded="(n) => (curatedCount = n)"
+        @open-event="openDetail"
+      />
+    </template>
 
-    <div v-else class="tl-shell">
-      <aside class="tl-source-panel">
-        <section class="tl-panel-card">
-          <div class="tl-panel-head">
-            <div>
-              <div class="tl-panel-kicker">对比</div>
-              <h2 class="tl-panel-title">对比池</h2>
+    <!-- Event List / Swimlanes / Causal Fallback (for Filter, Compare, or when no curated collection is loaded) -->
+    <template v-if="scopeMode !== 'curated' || curatedCount === 0">
+      <div v-if="loading && displayedEvents.length === 0" class="tl-state-block">
+        <p style="font-weight: 500;">加载中...</p>
+      </div>
+
+      <PEmpty
+        v-else-if="!loading && error && displayedEvents.length === 0"
+        title="加载失败"
+        description="历史事件加载失败，请刷新页面或稍后重试。"
+      />
+
+      <PEmpty
+        v-else-if="!loading && displayedEvents.length === 0"
+        :title="scopeMode === 'compare' ? '对比池为空' : '未找到历史事件'"
+        :description="scopeMode === 'compare' ? '先在「自由通史筛选」中选择若干事件加入对比池，即可并排对照。' : '请放宽年份或分类筛选条件，或右上角新建历史事件。'"
+        align="center"
+      />
+
+      <!-- Swimlane View (Multi-track) -->
+      <div v-else-if="readingMode === 'lanes' && scopeMode === 'compare'" class="a-card tl-lane-board">
+        <div class="tl-lane-ruler">
+          <div
+            v-for="tick in laneTicks"
+            :key="`${tick.label}-${tick.pct}`"
+            class="tl-lane-ruler-tick"
+            :style="{ left: tick.pct + '%' }"
+          >
+            <div class="tl-lane-ruler-line" />
+            <span class="tl-lane-ruler-label">{{ tick.label }}</span>
+          </div>
+        </div>
+
+        <article
+          v-for="event in compareEvents"
+          :key="event.id"
+          class="tl-lane-row"
+          :class="{ 'tl-lane-row-active': activeCompareId === event.id }"
+        >
+          <div class="tl-lane-info">
+            <div class="tl-lane-info-top">
+              <h3 class="tl-lane-title">{{ event.title }}</h3>
+              <span class="tl-inline-chip">{{ getDurationLabel(event) }}</span>
             </div>
-            <span class="tl-panel-count">{{ compareEvents.length }} 条</span>
+            <div class="tl-lane-range">{{ formatEventRange(event) }}</div>
+            <div class="tl-lane-meta">
+              <span v-if="event.category" class="tl-card-category">{{ resolveCategoryMeta(event.category).label }}</span>
+              <span v-if="event.location" class="tl-card-loc">{{ event.location }}</span>
+            </div>
+            <div class="tl-lane-actions">
+              <button type="button" class="tl-inline-link" @click="openDetail(event)">展开详情</button>
+              <button v-if="canEdit(event)" type="button" class="tl-inline-link" @click="openEdit(event)">编辑</button>
+              <button type="button" class="tl-inline-link danger" @click="removeCompareId(event.id)">移出</button>
+            </div>
           </div>
-
-          <p class="tl-panel-note">自由组合任意事件。泳道会按开始时间和持续时间并排展示。</p>
-
-          <div v-if="compareIds.length && hydratingCompare && !compareEvents.length" class="tl-panel-empty">
-            正在从 URL 恢复对比事件...
-          </div>
-          <div v-else-if="compareEvents.length" class="tl-compare-list">
-            <article
-              v-for="(event, index) in compareEvents"
-              :key="event.id"
-              class="tl-compare-item"
-              :class="{ 'tl-compare-item-active': activeCompareId === event.id }"
-              @click="setActiveCompare(event.id)"
+          <div class="tl-lane-track" @click="setActiveCompare(event.id)">
+            <div class="tl-lane-track-base" />
+            <div
+              class="tl-lane-bar-shell"
+              :class="{ 'tl-lane-bar-shell-point': isInstantEvent(event) }"
+              :style="getLaneStyle(event)"
             >
-              <div class="tl-compare-order">{{ index + 1 }}</div>
-              <div class="tl-compare-body">
-                <div class="tl-compare-title-row">
-                  <h3 class="tl-compare-title">{{ event.title }}</h3>
-                  <span class="tl-inline-chip">{{ getDurationLabel(event) }}</span>
-                </div>
-                <div class="tl-compare-range">{{ formatEventRange(event) }}</div>
-              </div>
-              <div class="tl-compare-actions">
-                <PButton size="sm" variant="secondary" @click.stop="openDetail(event)">详情</PButton>
-                <PButton size="sm" variant="danger" @click.stop="removeCompareId(event.id)">移出</PButton>
-              </div>
-            </article>
-          </div>
-          <PEmpty
-            v-else
-            compact
-            title="对比池为空"
-            description="从时间线添加事件以开始对比"
-            align="center"
-          />
-
-          <div v-if="compareIds.length" class="tl-panel-actions">
-            <button class="tl-action-btn tl-action-btn-secondary" @click="clearComparePool">清空对比池</button>
-          </div>
-        </section>
-
-        <section class="tl-panel-card">
-          <div class="tl-panel-head">
-            <div>
-              <div class="tl-panel-kicker">来源</div>
-              <h2 class="tl-panel-title">事件来源</h2>
-            </div>
-            <span class="tl-panel-count">{{ sortedEvents.length }} 条</span>
-          </div>
-
-          <p class="tl-panel-note">可逐条加入，也可先勾选多条再一次性加入对比池。</p>
-
-          <PEmpty
-            v-if="!sortedEvents.length"
-            compact
-            title="还没有动态"
-            description="关注创作者或去发现广场探索精彩内容"
-            align="center"
-          />
-          <div v-else class="tl-source-list">
-            <article
-              v-for="event in sortedEvents"
-              :key="event.id"
-              class="tl-source-item"
-              :class="{
-                'tl-source-item-compared': isCompared(event.id),
-                'tl-source-item-active': activeCompareId === event.id,
-              }"
-            >
-              <label class="tl-source-select">
-                <input type="checkbox" :checked="isBatchSelected(event.id)" @change="toggleBatchSelection(event.id)" />
-                <span>待比较</span>
-              </label>
-
-              <div class="tl-source-content">
-                <div class="tl-source-top">
-                  <div class="tl-card-date">{{ formatDatetime(event.event_date) }}</div>
-                  <div class="tl-source-badges">
-                    <span v-if="isCompared(event.id)" class="tl-inline-chip">已加入</span>
-                    <span v-if="canMapEvent(event)" class="tl-inline-chip">有坐标</span>
-                  </div>
-                </div>
-
-                <h3 class="tl-source-title">{{ event.title }}</h3>
-                <p v-if="event.description" class="tl-source-desc">{{ event.description }}</p>
-
-                <div class="tl-source-meta">
-                  <span v-if="event.category" class="tl-card-category">{{ event.category }}</span>
-                  <span v-if="event.location" class="tl-card-loc">📍 {{ event.location }}</span>
-                  <span class="tl-source-duration">{{ getDurationLabel(event) }}</span>
-                </div>
-
-                <div class="tl-source-actions">
-                  <button class="tl-action-btn" @click="toggleCompareEvent(event)">
-                    {{ isCompared(event.id) ? '移出对比' : '加入对比' }}
-                  </button>
-                  <button class="tl-action-btn tl-action-btn-secondary" @click="openDetail(event)">展开详情</button>
-                  <button v-if="canEdit(event)" class="tl-action-btn tl-action-btn-secondary" @click="openEdit(event)">编辑</button>
-                </div>
-              </div>
-            </article>
-          </div>
-        </section>
-      </aside>
-
-      <main class="tl-stage">
-        <section v-show="viewMode === 'lanes'" class="tl-stage-pane">
-          <div class="tl-stage-head">
-            <div>
-              <div class="tl-section-kicker">泳道</div>
-              <h2 class="tl-section-title">泳道浏览</h2>
-            </div>
-            <div class="tl-stage-meta">
-              {{ compareEvents.length ? `已对比 ${compareEvents.length} 条` : '等待加入事件' }}
+              <div class="tl-lane-bar" :class="{ 'tl-lane-bar-active': activeCompareId === event.id }" />
+              <div class="tl-lane-bar-caption">{{ getDurationLabel(event) }}</div>
             </div>
           </div>
+        </article>
+      </div>
 
-          <div v-if="compareIds.length && hydratingCompare && !compareEvents.length" class="a-card tl-stage-empty">
-            <div class="tl-empty-title">正在恢复对比池</div>
-            <p>URL 中的事件正在加载，稍后就会生成泳道。</p>
-          </div>
-          <div v-else-if="!compareEvents.length" class="a-card tl-stage-empty">
-            <PEmpty
-              title="对比池为空"
-              description="从时间线添加事件以开始对比"
-              align="center"
-            />
-          </div>
-          <div v-else class="a-card tl-lane-board">
-            <div class="tl-lane-ruler">
-              <div
-                v-for="tick in laneTicks"
-                :key="`${tick.label}-${tick.pct}`"
-                class="tl-lane-ruler-tick"
-                :style="{ left: tick.pct + '%' }"
+      <!-- Causal Graph View for Filtered Events -->
+      <TimelineCausalGraph
+        v-else-if="readingMode === 'causal'"
+        :events="displayedEvents"
+        :relations="[]"
+        @select-event="openDetail"
+      />
+
+      <!-- Chronological List View -->
+      <div v-else class="tl-chronicle-cards">
+        <article v-for="event in displayedEvents" :key="event.id" class="tl-event-card">
+          <div class="tl-event-card__body" @click="openDetail(event)">
+            <div class="tl-event-card__meta">
+              <strong>{{ extractEventDisplayDate(event) }}</strong>
+              <span
+                class="tl-cat-badge"
+                :style="{ color: resolveCategoryMeta(event.category).color, borderColor: resolveCategoryMeta(event.category).color }"
               >
-                <div class="tl-lane-ruler-line" />
-                <span class="tl-lane-ruler-label">{{ tick.label }}</span>
-              </div>
+                {{ event.category_label || resolveCategoryMeta(event.category).label }}
+              </span>
+              <span v-if="event.location" class="tl-muted">{{ event.location }}</span>
+              <span class="tl-muted">{{ getDurationLabel(event) }}</span>
             </div>
+            <h3 class="tl-event-card__title">{{ event.title }}</h3>
+            <p v-if="event.description" class="tl-event-card__desc">{{ event.description }}</p>
+          </div>
 
-            <article
-              v-for="event in compareEvents"
-              :key="event.id"
-              class="tl-lane-row"
-              :class="{ 'tl-lane-row-active': activeCompareId === event.id }"
+          <div class="tl-event-card__actions">
+            <PButton size="sm" variant="secondary" @click="toggleCompareEvent(event)">
+              {{ isCompared(event.id) ? '移出对比' : '加入对比' }}
+            </PButton>
+            <RouterLink
+              v-if="canMapEvent(event)"
+              :to="`/timeline/map?lat=${event.latitude}&lng=${event.longitude}&year=${event.start_year || ''}`"
             >
-              <div class="tl-lane-info">
-                <div class="tl-lane-info-top">
-                  <h3 class="tl-lane-title">{{ event.title }}</h3>
-                  <span class="tl-inline-chip">{{ getDurationLabel(event) }}</span>
-                </div>
-
-                <div class="tl-lane-range">{{ formatEventRange(event) }}</div>
-
-                <div class="tl-lane-meta">
-                  <span v-if="event.category" class="tl-card-category">{{ event.category }}</span>
-                  <span v-if="event.location" class="tl-card-loc">📍 {{ event.location }}</span>
-                </div>
-
-                <div class="tl-lane-actions">
-                  <button class="tl-inline-link" @click="setActiveCompare(event.id)">聚焦</button>
-                  <button class="tl-inline-link" @click="openDetail(event)">详情</button>
-                  <button v-if="canEdit(event)" class="tl-inline-link" @click="openEdit(event)">编辑</button>
-                  <button class="tl-inline-link danger" @click="removeCompareId(event.id)">移出</button>
-                </div>
-              </div>
-
-              <div class="tl-lane-track" @click="setActiveCompare(event.id)">
-                <div class="tl-lane-track-base" />
-                <div
-                  class="tl-lane-bar-shell"
-                  :class="{ 'tl-lane-bar-shell-point': isInstantEvent(event) }"
-                  :style="getLaneStyle(event)"
-                >
-                  <div class="tl-lane-bar" :class="{ 'tl-lane-bar-active': activeCompareId === event.id }" />
-                  <div class="tl-lane-bar-caption">{{ getDurationLabel(event) }}</div>
-                </div>
-              </div>
-            </article>
+              <PButton size="sm" variant="secondary">地球定位 →</PButton>
+            </RouterLink>
+            <PButton size="sm" variant="secondary" @click="openDetail(event)">展开详情</PButton>
+            <PButton v-if="canEdit(event)" size="sm" variant="secondary" @click="openWikiEdit(event)">编辑</PButton>
           </div>
-        </section>
+        </article>
+      </div>
+    </template>
 
-        <section v-if="viewMode === 'map'" class="tl-stage-pane">
-          <div class="tl-stage-head">
-            <div>
-              <div class="tl-section-kicker">地图</div>
-              <h2 class="tl-section-title">地图在线查看</h2>
-            </div>
-            <div class="tl-stage-meta">当前可定位 {{ mapRenderableEvents.length }} 条</div>
-          </div>
-
-          <TimelineMapPane
-            :map-renderable-events="mapRenderableEvents"
-            :compare-count="compareEvents.length"
-            :compare-ids="compareIds"
-            :active-compare-id="activeCompareId"
-            :active-compare-event="activeCompareEvent"
-            @toggle-compare="toggleCompareEvent"
-            @open-detail="openDetail"
-            @focus-compare="setActiveCompare"
-          />
-        </section>
-      </main>
-    </div>
+    <!-- Drawers & Modals -->
+    <TimelineCompareSheet
+      v-if="compareSheetOpen"
+      :show="compareSheetOpen"
+      :events="compareEvents"
+      :active-compare-id="activeCompareId"
+      :format-event-range="formatEventRange"
+      :get-duration-label="getDurationLabel"
+      @close="compareSheetOpen = false"
+      @remove="removeCompareId"
+      @clear="clearComparePool"
+      @open-detail="(ev) => { compareSheetOpen = false; openDetail(ev) }"
+      @focus-compare-scope="() => { compareSheetOpen = false; scopeMode = 'compare'; readingMode = 'lanes' }"
+    />
 
     <TimelineEventDetailModal
       v-if="detailEvent"
@@ -350,11 +325,10 @@
       @cancel="deletingEvent = null"
     />
 
-    <!-- History Modal -->
     <PModal v-if="historyEvent" :title="`历史版本 — ${historyEvent.title}`" @close="closeHistory">
       <div class="a-modal-body">
         <div v-if="loadingHistory" style="color:var(--a-color-muted);font-size:.85rem">加载中...</div>
-        <div v-else-if="historyRevisions.length === 0" style="color:var(--a-color-muted);font-size:.85rem">暂无历史版本</div>
+        <div v-else-if="historyRevisions.length === 0" style="color:var(--a-color-muted);font-size:.85rem">无历史修订</div>
         <div v-else style="display:flex;flex-direction:column;gap:.75rem">
           <div
             v-for="rev in historyRevisions"
@@ -387,53 +361,57 @@ import PModal from '@/components/ui/PModal.vue'
 import PEmpty from '@/components/ui/PEmpty.vue'
 import PPageHeader from '@/components/ui/PPageHeader.vue'
 import PInput from '@/components/ui/PInput.vue'
+import PSelect from '@/components/ui/PSelect.vue'
 import PTextarea from '@/components/ui/PTextarea.vue'
 import PConfirm from '@/components/ui/PConfirm.vue'
-import PDatetimePicker from '@/components/ui/PDatetimePicker.vue'
 import TimelineEventFormSection from '@/components/timeline/TimelineEventFormSection.vue'
 import TimelineEventDetailModal from '@/components/timeline/TimelineEventDetailModal.vue'
 import TimelineCuratedBoard from '@/components/timeline/TimelineCuratedBoard.vue'
-import TimelineEventEditorSheet from '@/components/timeline/TimelineEventEditorSheet.vue'
 import TimelineEntityHistorySheet from '@/components/timeline/TimelineEntityHistorySheet.vue'
-import TimelineToolbar from '@/components/timeline/TimelineToolbar.vue'
-import { moduleRooms } from '@/config/moduleRooms'
 import { useTimelineComparison } from '@/composables/timeline/useTimelineComparison'
 import { useTimelineEventEditor } from '@/composables/timeline/useTimelineEventEditor'
 import { useTimelineHistory } from '@/composables/timeline/useTimelineHistory'
 import { useTimelinePersonCreation } from '@/composables/timeline/useTimelinePersonCreation'
+import { useTimelineToolsSheet } from '@/composables/timeline/useTimelineToolsSheet'
+import {
+  TIMELINE_CATEGORIES,
+  extractEventDisplayDate,
+  resolveCategoryMeta,
+} from '@/utils/historicalDate'
 
-const TimelineMapPane = defineAsyncComponent(() => import('@/views/timeline/TimelineMapPane.vue'))
+const TimelineCompareSheet = defineAsyncComponent(() => import('@/components/timeline/TimelineCompareSheet.vue'))
+const TimelineCausalGraph = defineAsyncComponent(() => import('@/components/timeline/TimelineCausalGraph.vue'))
+const TimelineEventEditorSheet = defineAsyncComponent(() => import('@/components/timeline/TimelineEventEditorSheet.vue'))
 
 const store = useTimelineStore()
 const authStore = useAuthStore()
 const route = useRoute()
+const { openToolsSheet } = useTimelineToolsSheet()
 
 const { events, loading, error } = storeToRefs(store)
 
-const yearStart = ref<number | null>(null)
-const yearEnd = ref<number | null>(null)
-const filterCategory = ref('')
-const showEmptyFilters = ref(false)
-const emptyTimelineDefault = computed(() =>
-  !loading.value && !error.value && events.value.length === 0 &&
-  compareIds.value.length === 0 &&
-  !yearStart.value && !yearEnd.value && !filterCategory.value
-)
+const scopeMode = ref<'curated' | 'filter' | 'compare'>('curated')
+const readingMode = ref<'lanes' | 'chronicle' | 'causal'>('lanes')
+const curatedCount = ref(0)
+const compareSheetOpen = ref(false)
 
+const yearStartInput = ref('')
+const yearEndInput = ref('')
+const filterCategory = ref('')
+
+const categoryOptions = computed(() => [
+  { label: '全部分类', value: '' },
+  ...TIMELINE_CATEGORIES.map((c) => ({ label: c.label, value: c.key })),
+])
 
 const sortedEvents = computed(() =>
-  [...events.value].sort((a, b) => new Date(a.event_date).getTime() - new Date(b.event_date).getTime())
+  [...events.value].sort((a, b) => new Date(a.event_date).getTime() - new Date(b.event_date).getTime()),
 )
 
 const {
-  viewMode,
   compareIds,
   activeCompareId,
-  batchSelectedIds,
-  hydratingCompare,
   compareEvents,
-  activeCompareEvent,
-  mapRenderableEvents,
   laneTicks,
   formatDatetime,
   formatEventRange,
@@ -442,18 +420,18 @@ const {
   isInstantEvent,
   canMapEvent,
   isCompared,
-  isBatchSelected,
-  toggleBatchSelection,
-  clearBatchSelection,
   setActiveCompare,
   upsertHydratedEvent,
   removeHydratedEvent,
   removeCompareId,
   toggleCompareEvent,
-  addBatchToCompare,
   clearComparePool,
   fetchEventById,
 } = useTimelineComparison({ sortedEvents })
+
+const displayedEvents = computed(() =>
+  scopeMode.value === 'compare' ? compareEvents.value : sortedEvents.value,
+)
 
 const {
   detailEvent,
@@ -467,7 +445,6 @@ const {
   tagsInput,
   openDetail,
   refreshDecidedEvent,
-  openCreate,
   openEdit,
   closeForm,
   submitForm,
@@ -487,7 +464,6 @@ const {
   historyRevisions,
   loadingHistory,
   closeHistory,
-  openHistory,
 } = useTimelineHistory()
 
 const {
@@ -505,17 +481,19 @@ const canEdit = (event: TimelineEvent) =>
 onBeforeUnmount(() => store.cancelEventRequests())
 
 const applyFilter = () => {
+  const ys = yearStartInput.value.trim() ? Number(yearStartInput.value) : undefined
+  const ye = yearEndInput.value.trim() ? Number(yearEndInput.value) : undefined
   store.fetchEvents({
     category: filterCategory.value || undefined,
-    yearStart: yearStart.value || undefined,
-    yearEnd: yearEnd.value || undefined,
+    yearStart: Number.isFinite(ys) ? ys : undefined,
+    yearEnd: Number.isFinite(ye) ? ye : undefined,
     limit: 200,
   })
 }
 
 const resetFilter = () => {
-  yearStart.value = null
-  yearEnd.value = null
+  yearStartInput.value = ''
+  yearEndInput.value = ''
   filterCategory.value = ''
   store.fetchEvents({ limit: 200 })
 }
@@ -582,9 +560,164 @@ watch(
   () => { void applyRouteQuery() },
   { immediate: true },
 )
-
 </script>
 
 <style scoped>
 @import "./timelineHome.css";
+
+.tl-page {
+  padding-bottom: 4rem;
+}
+
+.tl-page-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.tl-ctrl-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-card);
+  background: var(--a-color-surface);
+}
+
+.tl-ctrl-bar__group {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.tl-seg {
+  display: inline-flex;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
+  overflow: hidden;
+  background: var(--a-color-bg);
+}
+
+.tl-seg__btn {
+  border: none;
+  border-right: 1px solid var(--a-color-border-soft);
+  background: var(--a-color-bg);
+  color: var(--a-color-muted);
+  padding: 0.42rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tl-seg__btn:last-child {
+  border-right: none;
+}
+
+.tl-seg__btn.is-active {
+  background: var(--a-color-fg);
+  color: var(--a-color-bg);
+}
+
+.tl-globe-link {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--a-color-fg);
+  text-decoration: underline;
+}
+
+.tl-filter-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr auto auto;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.75rem 0.85rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-card);
+  background: var(--a-color-bg);
+}
+
+.tl-chronicle-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.tl-event-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 0.95rem 1.1rem;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-card);
+  background: var(--a-color-bg);
+}
+
+.tl-event-card:hover {
+  border-color: var(--a-color-border);
+}
+
+.tl-event-card__body {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.tl-event-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  margin-bottom: 0.3rem;
+}
+
+.tl-cat-badge {
+  font-size: 0.72rem;
+  padding: 1px 6px;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
+}
+
+.tl-event-card__title {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.tl-event-card__desc {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--a-color-muted);
+  line-height: 1.55;
+}
+
+.tl-event-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.tl-muted {
+  color: var(--a-color-muted);
+}
+
+@media (max-width: 900px) {
+  .tl-filter-strip {
+    grid-template-columns: 1fr 1fr;
+  }
+  .tl-event-card {
+    flex-direction: column;
+  }
+}
 </style>

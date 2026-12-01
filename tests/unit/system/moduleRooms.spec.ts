@@ -8,7 +8,7 @@ describe('module room naming config', () => {
     expect(moduleRooms.blog).toMatchObject({ name: '博客', helper: '内容视图' })
     expect(moduleRooms.forum).toMatchObject({ name: '论坛', helper: '讨论与发帖' })
     expect(moduleRooms.debate).toMatchObject({ name: '辩论', helper: '辩题讨论' })
-    expect(moduleRooms.timeline).toMatchObject({ name: '时间线', helper: '人物时间线' })
+    expect(moduleRooms.timeline).toMatchObject({ name: '纪年', helper: '人物时间线' })
     expect(moduleRooms.podcast).toMatchObject({ name: '播客', helper: '内容视图' })
     expect(moduleRooms.video).toMatchObject({ name: '视频', helper: '内容视图' })
     expect(moduleRooms.papers).toMatchObject({ name: '论文', helper: '私有 LaTeX 写作', publicPathSegment: 'papers' })

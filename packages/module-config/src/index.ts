@@ -81,7 +81,7 @@ export const moduleRooms: Record<ModuleRoomKey, ModuleRoom> = {
 		key: "timeline",
 		homePath: "/",
 		publicPathSegment: "timeline",
-		name: "时间线",
+		name: "纪年",
 		helper: "人物时间线",
 		homepageSub: "记录人物与事件，查看时间脉络和地图。",
 	},

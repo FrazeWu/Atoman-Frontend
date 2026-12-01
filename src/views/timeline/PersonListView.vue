@@ -62,7 +62,10 @@
         <!-- Actions -->
         <template #actions>
           <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
-            <span class="person-link">查看地图轨迹 →</span>
+            <span class="person-link">查看档案与行迹 →</span>
+            <RouterLink :to="`/timeline/map?person_ids=${person.id}`" class="person-link" @click.stop>
+              地球看行迹 →
+            </RouterLink>
             <template v-if="canManage(person)">
               <button class="card-action-btn" @click.stop="startEdit(person)" title="编辑">✎ 编辑</button>
               <button

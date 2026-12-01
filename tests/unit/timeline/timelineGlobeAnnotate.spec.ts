@@ -210,4 +210,16 @@ describe('TimelineGlobeAnnotatePane three-mode time/place annotation', () => {
     )
     expect(wrapper.emitted('created-place')).toBeTruthy()
   })
+
+  it('builds map tile URLs from useApiUrl instead of hardcoded relative /api/v1 paths', async () => {
+    const fs = await import('node:fs')
+    const path = await import('node:path')
+    const source = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/timeline/TimelineMapCanvas.vue'),
+      'utf8',
+    )
+    expect(source).toContain("import { useApiUrl } from '@/composables/useApiUrl'")
+    expect(source).toContain('${apiBase}/timeline/tiles/satellite/{z}/{x}/{y}.jpg')
+    expect(source).not.toContain("'/api/v1/timeline/tiles/")
+  })
 })

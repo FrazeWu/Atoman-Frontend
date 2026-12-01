@@ -140,6 +140,7 @@ import type {
   TimelineMapPlaceItem,
   TimelineMapTrajectoryOverlay,
 } from '@/types/timeline'
+import { useApiUrl } from '@/composables/useApiUrl'
 import { extractEventDisplayDate, resolveCategoryMeta } from '@/utils/historicalDate'
 import { formatLatLngCN } from '@/utils/mapCoordinates'
 
@@ -309,6 +310,7 @@ function resolveEffectiveBaseLayer(): MapBaseLayerMode {
 }
 
 function buildBaseStyle(): StyleSpecification {
+  const apiBase = useApiUrl()
   const activeBase = resolveEffectiveBaseLayer()
   const isSatellite = activeBase === 'satellite'
   return {
@@ -326,31 +328,31 @@ function buildBaseStyle(): StyleSpecification {
     sources: {
       satellite: {
         type: 'raster',
-        tiles: ['/api/v1/timeline/tiles/satellite/{z}/{x}/{y}.jpg'],
+        tiles: [`${apiBase}/timeline/tiles/satellite/{z}/{x}/{y}.jpg`],
         tileSize: 256,
         maxzoom: 18,
       },
       satelliteLabels: {
         type: 'raster',
-        tiles: ['/api/v1/timeline/tiles/satellite-labels/{z}/{x}/{y}.png'],
+        tiles: [`${apiBase}/timeline/tiles/satellite-labels/{z}/{x}/{y}.png`],
         tileSize: 256,
         maxzoom: 18,
       },
       relief: {
         type: 'raster',
-        tiles: ['/api/v1/timeline/tiles/relief/{z}/{x}/{y}.jpg'],
+        tiles: [`${apiBase}/timeline/tiles/relief/{z}/{x}/{y}.jpg`],
         tileSize: 256,
         maxzoom: 16,
       },
       modern: {
         type: 'raster',
-        tiles: ['/api/v1/timeline/tiles/modern/{z}/{x}/{y}.png'],
+        tiles: [`${apiBase}/timeline/tiles/modern/{z}/{x}/{y}.png`],
         tileSize: 256,
         maxzoom: 18,
       },
       terrainDem: {
         type: 'raster-dem',
-        tiles: ['/api/v1/timeline/tiles/terrain-dem/{z}/{x}/{y}.png'],
+        tiles: [`${apiBase}/timeline/tiles/terrain-dem/{z}/{x}/{y}.png`],
         tileSize: 256,
         maxzoom: 14,
         encoding: 'terrarium',

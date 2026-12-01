@@ -149,6 +149,47 @@ describe('Mobile Independent Feed & Blog Views', () => {
       expect(tabSubscriptions.classes()).toContain('is-active')
       expect(tabRecommend.classes()).not.toContain('is-active')
     })
+
+    it('persists star and bookmark actions via feed store and rolls back on failure', async () => {
+      const { useAuthStore } = await import('@/stores/auth')
+      const { useFeedStore } = await import('@/stores/feed')
+      const auth = useAuthStore()
+      auth.token = 'jwt-token'
+      auth.isAuthenticated = true
+      auth.user = { id: 'u-1', uuid: 'u-1', username: 'reader', email: 'r@example.com', role: 'user' } as any
+
+      const feedStore = useFeedStore()
+      const starSpy = vi.spyOn(feedStore, 'toggleStar').mockResolvedValueOnce(true).mockResolvedValueOnce(null)
+      const readingSpy = vi.spyOn(feedStore, 'toggleReadingListItem').mockResolvedValueOnce(true)
+
+      const wrapper = mount(FeedStreamView, {
+        props: {
+          initialArticles: mockArticles.map((item) => ({ ...item })),
+        },
+        global: {
+          plugins: [pinia, router],
+        },
+      })
+      await wrapper.vm.$nextTick()
+
+      const firstCard = wrapper.findAll('[data-testid="feed-article-item"]')[0]
+      const likeBtn = firstCard.find('button[aria-label="赞"]')
+      const bookmarkBtn = firstCard.find('button[aria-label="稍后阅读"]')
+
+      await likeBtn.trigger('click')
+      await Promise.resolve()
+      expect(starSpy).toHaveBeenCalledWith('art-1')
+      expect(likeBtn.classes()).toContain('is-active')
+
+      await likeBtn.trigger('click')
+      await Promise.resolve()
+      expect(likeBtn.classes()).toContain('is-active')
+
+      await bookmarkBtn.trigger('click')
+      await Promise.resolve()
+      expect(readingSpy).toHaveBeenCalledWith('art-1')
+      expect(bookmarkBtn.classes()).toContain('is-active')
+    })
   })
 
   describe('FeedSourcesView.vue', () => {

@@ -23,6 +23,9 @@ vi.mock('@/api/client', () => ({
 
 vi.mock('@/api/musicV1', () => ({
   getMusicHome: vi.fn(),
+  getMusicBookmarkIds: vi.fn().mockResolvedValue({ album_ids: [], artist_ids: [], playlist_ids: [] }),
+  createAlbumBookmark: vi.fn().mockResolvedValue({ id: 'bm-1' }),
+  deleteAlbumBookmark: vi.fn().mockResolvedValue({ deleted: true }),
   listPublicMusicPlaylists: vi.fn(),
   listMusicPlaylists: vi.fn(),
   listPlaylistBookmarks: vi.fn().mockResolvedValue({ data: [], total: 0 }),
@@ -790,6 +793,44 @@ describe('Mobile Independent Music Views & Player', () => {
       const shuffleBtn = wrapper.find('[data-testid="shuffle-play-btn"]')
       await shuffleBtn.trigger('click')
       expect(playSpy).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ id: 's-20' })]), 0)
+    })
+
+    it('persists album favorite toggles via bookmark API and rolls back on failure', async () => {
+      const { useAuthStore } = await import('@/stores/auth')
+      const auth = useAuthStore()
+      auth.token = 'jwt-token'
+      auth.isAuthenticated = true
+      auth.user = { id: 'u-1', uuid: 'u-1', username: 'listener', email: 'l@example.com', role: 'user' } as any
+
+      vi.mocked(musicApi.getMusicBookmarkIds).mockResolvedValueOnce({
+        album_ids: [],
+        artist_ids: [],
+        playlist_ids: [],
+      })
+      vi.mocked(musicApi.createAlbumBookmark).mockResolvedValueOnce({ id: 'bm-1' } as any)
+      vi.mocked(musicApi.deleteAlbumBookmark).mockRejectedValueOnce(new Error('network'))
+
+      const wrapper = mount(MusicAlbumDetailView, {
+        props: {
+          initialAlbum: mockAlbum,
+          initialSongs: mockSongs,
+        },
+        global: {
+          plugins: [pinia, router],
+        },
+      })
+      await flushPromises()
+
+      const favBtn = wrapper.find('[data-testid="album-favorite-btn"]')
+      await favBtn.trigger('click')
+      await flushPromises()
+      expect(musicApi.createAlbumBookmark).toHaveBeenCalledWith('alb-2049')
+      expect(favBtn.classes()).toContain('is-active')
+
+      await favBtn.trigger('click')
+      await flushPromises()
+      expect(musicApi.deleteAlbumBookmark).toHaveBeenCalledWith('alb-2049')
+      expect(favBtn.classes()).toContain('is-active')
     })
   })
 

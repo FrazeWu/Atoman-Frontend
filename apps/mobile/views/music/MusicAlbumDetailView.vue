@@ -96,7 +96,8 @@
               class="mobile-album-detail__icon-btn"
               :class="{ 'is-active': albumFavorited }"
               data-testid="album-favorite-btn"
-              aria-label="收藏专辑"
+              :aria-label="albumFavorited ? '取消收藏' : '收藏'"
+              :disabled="albumBookmarkBusy"
               @click="toggleAlbumFavorite"
             >
               <MIcon
@@ -357,7 +358,13 @@
 import MobileSongPlaylistPicker from '@mobile/components/music/MobileSongPlaylistPicker.vue'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getMusicAlbum } from '@/api/musicV1'
+import {
+  createAlbumBookmark,
+  deleteAlbumBookmark,
+  getMusicAlbum,
+  getMusicBookmarkIds,
+} from '@/api/musicV1'
+import { useAuthStore } from '@/stores/auth'
 import { useAudioPlayerStore } from '@/stores/player'
 import type { Song } from '@/types'
 import {
@@ -395,6 +402,7 @@ const props = withDefaults(
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
 const player = useAudioPlayerStore()
 const {
   favoriteSongIds,
@@ -408,6 +416,7 @@ const album = ref<AlbumDetailData | null>(props.initialAlbum || null)
 const songs = ref<Song[]>([...(props.initialSongs || [])].sort(compareAlbumTracks))
 const isScrolled = ref(false)
 const albumFavorited = ref(false)
+const albumBookmarkBusy = ref(false)
 const activeMenuSong = ref<Song | null>(null)
 const toastMessage = ref('')
 let toastTimer: ReturnType<typeof setTimeout> | null = null
@@ -574,9 +583,47 @@ function handleGoArtistFromMenu(song: Song) {
   }
 }
 
-function toggleAlbumFavorite() {
-  albumFavorited.value = !albumFavorited.value
-  showToast(albumFavorited.value ? '已收藏专辑' : '已取消收藏')
+async function syncAlbumBookmarkState(albumId: string, generation: number) {
+  if (!albumId || !authStore.isAuthenticated || typeof getMusicBookmarkIds !== 'function') {
+    if (generation === detailGeneration) {
+      albumFavorited.value = false
+    }
+    return
+  }
+  try {
+    const ids = await getMusicBookmarkIds()
+    if (generation === detailGeneration) {
+      albumFavorited.value = Array.isArray(ids?.album_ids) && ids.album_ids.includes(albumId)
+    }
+  } catch {
+    // Keep current UI state on background bookmark sync error.
+  }
+}
+
+async function toggleAlbumFavorite() {
+  const id = String(album.value?.id || route.params.albumId || '')
+  if (!id || albumBookmarkBusy.value) return
+  if (!authStore.isAuthenticated) {
+    showToast('请先登录后再收藏专辑')
+    return
+  }
+
+  const nextState = !albumFavorited.value
+  albumFavorited.value = nextState
+  albumBookmarkBusy.value = true
+  try {
+    if (nextState) {
+      await createAlbumBookmark(id)
+    } else {
+      await deleteAlbumBookmark(id)
+    }
+    showToast(nextState ? '已收藏专辑' : '已取消收藏')
+  } catch {
+    albumFavorited.value = !nextState
+    showToast('收藏操作失败，请稍后重试')
+  } finally {
+    albumBookmarkBusy.value = false
+  }
 }
 
 function onWindowScroll() {
@@ -657,6 +704,7 @@ async function loadAlbumData(force = false) {
     if (songs.value.length > 0) {
       void loadFavoriteSongs(songs.value.map((s) => String(s.id)))
     }
+    void syncAlbumBookmarkState(data.id, generation)
   } catch {
     if (generation === detailGeneration) loadError.value = '专辑加载失败，请检查网络后重试。'
   } finally {
@@ -692,7 +740,11 @@ onMounted(() => {
   if (typeof window !== 'undefined') {
     window.addEventListener('scroll', onWindowScroll, { passive: true })
   }
-  void loadAlbumData()
+  if (props.initialAlbum?.id) {
+    void syncAlbumBookmarkState(String(props.initialAlbum.id), detailGeneration)
+  } else {
+    void loadAlbumData()
+  }
 })
 
 onUnmounted(() => {

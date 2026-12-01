@@ -132,6 +132,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MAvatar from '@mobile/components/ui/MAvatar.vue'
 import MIcon from '@mobile/components/ui/MIcon.vue'
+import { useAuthStore } from '@/stores/auth'
 import { useFeedStore } from '@/stores/feed'
 import { apiRequestResult } from '@/api/client'
 import { useApi } from '@/composables/useApi'
@@ -173,6 +174,7 @@ const emit = defineEmits<{
 const router = useRouter()
 const route = useRoute()
 const api = useApi()
+const authStore = useAuthStore()
 const feedStore = useFeedStore()
 
 const activeTab = ref<'recommend' | 'subscriptions'>(
@@ -188,6 +190,8 @@ const articlesList = ref<FeedArticleItem[]>(props.initialArticles ? [...props.in
 const loading = ref(props.initialArticles === undefined)
 const loadError = ref('')
 let requestGeneration = 0
+const pendingLikeIds = new Set<string>()
+const pendingBookmarkIds = new Set<string>()
 
 const articles = computed(() => {
   if (props.initialArticles) return props.initialArticles
@@ -229,12 +233,39 @@ function handleArticleClick(event: MouseEvent, article: FeedArticleItem) {
   void router.push(path)
 }
 
-function toggleLike(article: FeedArticleItem) {
-  article.liked = !article.liked
-  if (article.liked) {
-    article.likes_count = (article.likes_count || 0) + 1
-  } else if (article.likes_count) {
-    article.likes_count -= 1
+function requireAuthForAction(): boolean {
+  if (authStore.isAuthenticated) return true
+  void router.push({ path: '/login', query: { redirect: route.fullPath } })
+  return false
+}
+
+async function toggleLike(article: FeedArticleItem) {
+  if (!article.id || pendingLikeIds.has(article.id)) return
+  if (!requireAuthForAction()) return
+
+  const previousLiked = Boolean(article.liked)
+  const previousCount = article.likes_count || 0
+  const nextLiked = !previousLiked
+
+  article.liked = nextLiked
+  article.likes_count = nextLiked ? previousCount + 1 : Math.max(0, previousCount - 1)
+  pendingLikeIds.add(article.id)
+
+  try {
+    if (typeof feedStore.toggleStar === 'function') {
+      const persisted = await feedStore.toggleStar(article.id)
+      if (persisted === null) {
+        article.liked = previousLiked
+        article.likes_count = previousCount
+      } else {
+        article.liked = persisted
+      }
+    }
+  } catch {
+    article.liked = previousLiked
+    article.likes_count = previousCount
+  } finally {
+    pendingLikeIds.delete(article.id)
   }
 }
 
@@ -243,13 +274,26 @@ function openComments(article: FeedArticleItem) {
 }
 
 async function toggleBookmark(article: FeedArticleItem) {
-  article.bookmarked = !article.bookmarked
-  if (article.id && feedStore && typeof feedStore.toggleReadingListItem === 'function') {
-    try {
-      await feedStore.toggleReadingListItem(article.id)
-    } catch {
-      // ignore
+  if (!article.id || pendingBookmarkIds.has(article.id)) return
+  if (!requireAuthForAction()) return
+
+  const previousBookmarked = Boolean(article.bookmarked)
+  article.bookmarked = !previousBookmarked
+  pendingBookmarkIds.add(article.id)
+
+  try {
+    if (typeof feedStore.toggleReadingListItem === 'function') {
+      const saved = await feedStore.toggleReadingListItem(article.id)
+      if (saved === null) {
+        article.bookmarked = previousBookmarked
+      } else {
+        article.bookmarked = saved
+      }
     }
+  } catch {
+    article.bookmarked = previousBookmarked
+  } finally {
+    pendingBookmarkIds.delete(article.id)
   }
 }
 
@@ -281,6 +325,25 @@ function formatTime(isoString?: string): string {
   }
 }
 
+function isFeedItemStarred(id: string): boolean {
+  return Boolean(id && feedStore.starredItemIds?.has(id))
+}
+
+function isFeedItemBookmarked(id: string): boolean {
+  return Boolean(id && (feedStore.readingListItemIds?.has(id) || feedStore.bookmarkedPostIds?.has(id)))
+}
+
+async function syncMembershipFlags(generation: number) {
+  if (!authStore.isAuthenticated || typeof feedStore.fetchAllMembershipIds !== 'function') return
+  await feedStore.fetchAllMembershipIds()
+  if (generation !== requestGeneration) return
+  articlesList.value = articlesList.value.map((item) => ({
+    ...item,
+    liked: Boolean(item.liked || isFeedItemStarred(item.id)),
+    bookmarked: Boolean(item.bookmarked || isFeedItemBookmarked(item.id)),
+  }))
+}
+
 async function fetchArticles() {
   if (props.initialArticles) return
   const generation = ++requestGeneration
@@ -289,7 +352,12 @@ async function fetchArticles() {
   articlesList.value = []
   try {
     if (activeTab.value === 'subscriptions') {
-      await feedStore.fetchTimeline()
+      await Promise.all([
+        feedStore.fetchTimeline(),
+        authStore.isAuthenticated && typeof feedStore.fetchAllMembershipIds === 'function'
+          ? feedStore.fetchAllMembershipIds()
+          : Promise.resolve(),
+      ])
       if (generation !== requestGeneration) return
       const timeline = feedStore.timeline || []
       articlesList.value = timeline
@@ -297,8 +365,9 @@ async function fetchArticles() {
           const feedItem = item.feed_item
           const post = item.post
           const title = feedItem?.title || post?.title || ''
+          const id = feedItem?.id || post?.id || ''
           return {
-            id: feedItem?.id || post?.id || '',
+            id,
             title,
             summary: feedItem?.summary || post?.summary || '',
             author: {
@@ -309,32 +378,38 @@ async function fetchArticles() {
             published_at: feedItem?.published_at || post?.published_at || item.published_at,
             likes_count: post?.likes_count || 0,
             comments_count: post?.comments_count || 0,
-            bookmarked: Boolean(post?.bookmarked),
+            liked: Boolean(feedItem?.is_starred || isFeedItemStarred(id)),
+            bookmarked: Boolean(post?.bookmarked || isFeedItemBookmarked(id)),
           }
         })
         .filter((item) => Boolean(item.title))
     } else {
       // Primary: recommended articles API
+      const membershipSyncPromise = syncMembershipFlags(generation)
       const recRes = await apiRequestResult(`${api.url}/feed/recommend/articles?page=1&page_size=20&mode=hot`)
       if (generation !== requestGeneration) return
       const recItems = recRes.ok && Array.isArray(recRes.data?.data) ? recRes.data.data : []
       if (recItems.length > 0) {
         articlesList.value = recItems
-          .map((item: any) => ({
-            id: String(item.id),
-            title: item.title || '',
-            summary: item.summary || item.description || '',
-            author: {
-              name: item.source_title || '推荐',
-              avatar: item.source_image_url || item.image_url || '',
-            },
-            source_title: item.source_title,
-            published_at: item.last_published_at || item.published_at || item.created_at,
-            likes_count: item.view_count || 0,
-            comments_count: item.bookmark_count || 0,
-            bookmarked: false,
-            target_path: item.target_path || (item.id ? `/feed/article/${item.id}` : undefined),
-          }))
+          .map((item: any) => {
+            const id = String(item.id)
+            return {
+              id,
+              title: item.title || '',
+              summary: item.summary || item.description || '',
+              author: {
+                name: item.source_title || '推荐',
+                avatar: item.source_image_url || item.image_url || '',
+              },
+              source_title: item.source_title,
+              published_at: item.last_published_at || item.published_at || item.created_at,
+              likes_count: item.likes_count || 0,
+              comments_count: item.bookmark_count || 0,
+              liked: isFeedItemStarred(id),
+              bookmarked: Boolean(item.bookmarked || isFeedItemBookmarked(id)),
+              target_path: item.target_path || (item.id ? `/feed/article/${item.id}` : undefined),
+            }
+          })
           .filter((item: FeedArticleItem) => Boolean(item.title))
       } else {
         // Fallback: explore feed API
@@ -345,8 +420,9 @@ async function fetchArticles() {
         articlesList.value = exploreItems
           .map((raw: any) => {
             const item = raw.feed_item || raw.post || raw
+            const id = String(item.id || raw.id || '')
             return {
-              id: String(item.id || raw.id || ''),
+              id,
               title: item.title || '',
               summary: item.summary || item.snippet || item.description || '',
               author: {
@@ -357,12 +433,14 @@ async function fetchArticles() {
               published_at: item.published_at || raw.published_at || item.created_at,
               likes_count: item.likes_count || 0,
               comments_count: item.comments_count || 0,
-              bookmarked: Boolean(item.bookmarked),
+              liked: Boolean(item.is_starred || isFeedItemStarred(id)),
+              bookmarked: Boolean(item.bookmarked || isFeedItemBookmarked(id)),
               target_path: item.url || (item.id ? `/feed/article/${item.id}` : undefined),
             }
           })
           .filter((item: FeedArticleItem) => Boolean(item.title))
       }
+      await membershipSyncPromise
     }
   } catch {
     if (generation === requestGeneration) {

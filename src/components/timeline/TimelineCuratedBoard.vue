@@ -1,5 +1,9 @@
 <template>
-  <section v-if="collections.length" class="tl-curated-board">
+  <section v-if="loadingList && !collections.length" class="tl-curated-board tl-curated-skeleton" aria-busy="true">
+    <div class="tl-curated-skeleton__bar" />
+    <div v-for="i in 3" :key="i" class="tl-curated-skeleton__row" />
+  </section>
+  <section v-else-if="collections.length" class="tl-curated-board">
     <div class="tl-curated-head">
       <div class="tl-curated-head__left">
         <span class="tl-curated-kicker">专题年表</span>
@@ -181,6 +185,7 @@ function onCollectionSelect(val: string | number) {
   void loadSelectedCollection()
 }
 const activeCollection = ref<TimelineCollection | null>(null)
+const loadingList = ref(true)
 const loadingDetail = ref(false)
 const hoveredEventId = ref<string | null>(null)
 const localSubMode = ref<'lanes' | 'chronicle' | 'causal'>(
@@ -252,6 +257,8 @@ onMounted(async () => {
   } catch {
     collections.value = []
     emit('collections-loaded', 0)
+  } finally {
+    loadingList.value = false
   }
 })
 </script>
@@ -489,6 +496,26 @@ onMounted(async () => {
   color: var(--a-color-muted);
   display: flex;
   gap: 0.4rem;
+}
+
+.tl-curated-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.tl-curated-skeleton__bar {
+  width: 42%;
+  height: 2rem;
+  border-radius: var(--a-radius-control);
+  background: var(--a-color-surface);
+}
+
+.tl-curated-skeleton__row {
+  width: 100%;
+  height: 4.5rem;
+  border-radius: var(--a-radius-control);
+  background: var(--a-color-surface);
 }
 
 @media (max-width: 768px) {

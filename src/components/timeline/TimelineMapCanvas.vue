@@ -408,9 +408,9 @@ function buildBaseStyle(): StyleSpecification {
         id: 'satellite-labels-raster',
         type: 'raster',
         source: 'satelliteLabels',
+        // Defer reference labels until first satellite frame lands so initial tile requests stay lean.
         layout: {
-          visibility:
-            activeBase === 'satellite' && props.showReferenceLabels ? 'visible' : 'none',
+          visibility: 'none',
         },
         paint: { 'raster-opacity': 0.88 },
       },
@@ -1075,6 +1075,14 @@ onMounted(async () => {
       if (loadingFallbackTimer) {
         clearTimeout(loadingFallbackTimer)
         loadingFallbackTimer = null
+      }
+      if (
+        mapInstance &&
+        resolveEffectiveBaseLayer() === 'satellite' &&
+        props.showReferenceLabels &&
+        mapInstance.getLayer('satellite-labels-raster')
+      ) {
+        mapInstance.setLayoutProperty('satellite-labels-raster', 'visibility', 'visible')
       }
     }
 

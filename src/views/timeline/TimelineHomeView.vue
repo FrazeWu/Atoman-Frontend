@@ -713,6 +713,18 @@ watch(
 }
 
 @media (max-width: 900px) {
+  .tl-page-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .tl-ctrl-bar {
+    padding: 0.55rem 0.65rem;
+    gap: 0.5rem;
+  }
+  .tl-ctrl-bar__group {
+    width: 100%;
+    gap: 0.5rem;
+  }
   .tl-filter-strip {
     grid-template-columns: 1fr 1fr;
   }

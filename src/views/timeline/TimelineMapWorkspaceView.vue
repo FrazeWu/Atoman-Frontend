@@ -3,14 +3,14 @@
     <!-- Main Full-bleed 3D Globe Stage -->
     <div class="tl-map-stage">
       <!-- 1. Top-Left HUD: Coordinate / Place Search + Globe Pin Annotation -->
-      <div class="tl-locate-bar" data-testid="map-locate-bar">
+      <div class="tl-locate-bar" :class="{ 'is-drawer-open': drawerOpen }" data-testid="map-locate-bar">
         <div class="tl-locate-bar__main">
           <input
             v-model="locateInput"
             type="text"
             class="tl-locate-bar__input"
             data-testid="map-locate-input"
-            placeholder="输入经纬度（34.68, 112.45）或古今地名…"
+            placeholder="输入经纬度或古今地名…"
             @focus="locateDropdownOpen = true"
             @input="onLocateInputChange"
             @keydown.enter.prevent="submitLocateBar"
@@ -94,7 +94,7 @@
         </div>
 
         <!-- Subtle Year Changes Chip under search bar when available -->
-        <div v-if="snapshot?.year_changes?.length" class="tl-map-changes-chip">
+        <div v-if="snapshot?.year_changes?.length && !locateDropdownOpen" class="tl-map-changes-chip">
           <strong>当年变迁：</strong>
           <span>{{ snapshot.year_changes.slice(0, 2).join('；') }}</span>
         </div>
@@ -301,11 +301,11 @@
       </div>
 
       <div class="tl-scrubber-controls">
-        <PButton size="sm" variant="secondary" @click="stepYear(-10)">-10年</PButton>
+        <PButton size="sm" variant="secondary" class="tl-scrubber-decade" @click="stepYear(-10)">-10年</PButton>
         <PButton size="sm" variant="secondary" @click="stepYear(-1)">-1年</PButton>
         <PButton size="sm" @click="togglePlay">{{ isPlaying ? '暂停' : '演进播放' }}</PButton>
         <PButton size="sm" variant="secondary" @click="stepYear(1)">+1年</PButton>
-        <PButton size="sm" variant="secondary" @click="stepYear(10)">+10年</PButton>
+        <PButton size="sm" variant="secondary" class="tl-scrubber-decade" @click="stepYear(10)">+10年</PButton>
       </div>
 
       <input
@@ -325,8 +325,8 @@
             v-model="yearJumpInput"
             type="number"
             class="tl-year-jump__input"
-            placeholder="年份(前为负)"
-            aria-label="输入年份跳转"
+            placeholder="年份"
+            aria-label="输入年份跳转（公元前为负）"
             @keydown.enter.prevent="applyYearJumpInput"
           />
           <PButton size="sm" variant="secondary" @click="applyYearJumpInput">跳转</PButton>
@@ -1326,6 +1326,10 @@ onBeforeUnmount(() => {
   width: min(36rem, calc(100% - 14.5rem));
 }
 
+.tl-locate-bar.is-drawer-open {
+  max-width: calc(100% - var(--a-comment-sheet-width, 32rem) - 1.5rem);
+}
+
 .tl-locate-bar__main {
   display: flex;
   align-items: center;
@@ -1575,8 +1579,30 @@ onBeforeUnmount(() => {
   }
 
   .tl-map-hud-bottom {
-    padding: 0.45rem 0.65rem calc(0.45rem + var(--a-content-bottom-offset, 0px));
-    gap: 0.4rem;
+    padding: 0.42rem 0.55rem calc(0.42rem + var(--a-content-bottom-offset, 0px));
+    gap: 0.35rem;
+  }
+
+  .tl-scrubber-decade {
+    display: none;
+  }
+
+  .tl-scrubber-slider {
+    flex: 1 1 100%;
+    order: 3;
+    height: 1.25rem;
+  }
+
+  .tl-scrubber-window {
+    width: 100%;
+    justify-content: space-between;
+    order: 4;
+    gap: 0.3rem;
+  }
+
+  .tl-year-jump__input {
+    width: 4.4rem;
+    padding: 0 0.35rem;
   }
 }
 </style>

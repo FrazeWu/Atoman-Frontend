@@ -152,7 +152,7 @@
           </div>
           <p v-if="pol.description" class="tl-gaz-card__desc">{{ pol.description }}</p>
           <div class="tl-gaz-card__actions">
-            <RouterLink :to="`/timeline/map?year=${pol.start_year}`" class="tl-link">地球查看</RouterLink>
+            <RouterLink :to="`/timeline/map?year=${pol.start_year}`" class="tl-link">地球定位 →</RouterLink>
             <PButton v-if="authStore.isAuthenticated" size="sm" variant="secondary" @click="openEditPolity(pol)">编辑</PButton>
             <PButton size="sm" variant="secondary" @click="openHistory('polity', pol.id, pol.name)">版本</PButton>
           </div>
@@ -619,10 +619,12 @@ onMounted(() => {
 .tl-seg__btn:last-child { border-right: none; }
 .tl-seg__btn.is-active { background: var(--a-color-fg); color: var(--a-color-bg); }
 
-.tl-hub-search { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; flex: 1; justify-content: flex-end; }
-.tl-hub-search__kw { width: 12.5rem; }
-.tl-hub-search__cat { width: 8rem; }
-.tl-hub-search__yr { width: 5.5rem; }
+.tl-hub-search { display: flex; align-items: center; gap: 0.45rem; flex-wrap: nowrap; flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
+.tl-hub-search__kw { flex: 0 1 11.5rem; width: 11.5rem; min-width: 8.5rem; }
+.tl-hub-search__cat { flex: 0 0 7.2rem; width: 7.2rem; }
+.tl-hub-search__yr { flex: 0 0 5.2rem; width: 5.2rem; }
+.tl-hub-search :deep(.p-field),
+.tl-hub-search :deep(.p-input-wrap) { margin-bottom: 0; width: 100%; }
 
 .tl-events-list { display: flex; flex-direction: column; gap: 0.65rem; }
 .tl-event-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: 1rem 1.15rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-card); background: var(--a-color-bg); }
@@ -654,7 +656,25 @@ onMounted(() => {
 .tl-error { margin: 0; color: var(--a-color-danger); font-size: 0.8rem; }
 
 @media (max-width: 900px) {
-  .tl-hub-search { justify-content: flex-start; }
+  .tl-hub-search { justify-content: flex-start; flex-wrap: wrap; width: 100%; }
+  .tl-hub-search__kw { flex: 1 1 100%; width: 100%; }
+  .tl-hub-search__cat { flex: 1 1 8rem; width: auto; }
+  .tl-hub-search__yr { flex: 1 1 5rem; width: auto; }
   .tl-event-row { flex-direction: column; }
+}
+
+@media (max-width: 640px) {
+  .tl-seg {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .tl-seg__btn {
+    padding: 0.44rem 0.2rem;
+    font-size: 0.74rem;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 </style>

@@ -8,7 +8,7 @@
 
     <!-- Search -->
     <div class="person-search-bar">
-      <PInput v-model="searchText" :disabled="deleting || !!deletingPerson" placeholder="按姓名、名、字、谥号检索（如：重耳、仲尼）…" class="person-search-input" @keyup.enter="doSearch" />
+      <PInput v-model="searchText" :disabled="deleting || !!deletingPerson" placeholder="按姓名、字、号或谥号检索…" class="person-search-input" @keyup.enter="doSearch" />
       <PButton variant="secondary" :disabled="deleting || !!deletingPerson" @click="doSearch">搜索</PButton>
     </div>
 
@@ -35,6 +35,7 @@
       <PContentCard
         v-for="person in persons"
         :key="person.id"
+        force-show-actions
         @click="router.push(`/timeline/person/${person.id}`)"
       >
         <!-- Meta -->
@@ -62,7 +63,9 @@
         <!-- Actions -->
         <template #actions>
           <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
-            <span class="person-link">查看档案与行迹 →</span>
+            <RouterLink :to="`/timeline/person/${person.id}`" class="person-link" @click.stop>
+              查看档案与行迹 →
+            </RouterLink>
             <RouterLink :to="`/timeline/map?person_ids=${person.id}`" class="person-link" @click.stop>
               地球看行迹 →
             </RouterLink>
@@ -364,6 +367,8 @@ onMounted(() => {
 }
 
 .person-search-input {
+  flex: 1;
+  min-width: 14rem;
   max-width: 24rem;
 }
 

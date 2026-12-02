@@ -95,7 +95,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
 import PIcon from '@/components/ui/PIcon.vue'
 import { useSidebar } from '@/composables/useSidebar'
@@ -190,6 +190,12 @@ const goBack = () => {
 const isDark = ref(false)
 const isScrolled = ref(false)
 
+const syncScrollState = () => {
+  const mainContent = document.querySelector('.a-main-content')
+  const mainScrolled = mainContent instanceof HTMLElement && mainContent.scrollTop > 0
+  isScrolled.value = window.scrollY > 0 || mainScrolled
+}
+
 const handleScroll = (event: Event) => {
   const target = event.target
   if (target === document || target === window) {
@@ -211,10 +217,7 @@ onMounted(() => {
     document.documentElement.classList.add('dark')
   }
   window.addEventListener('scroll', handleScroll, { capture: true, passive: true })
-  const mainContent = document.querySelector('.a-main-content')
-  isScrolled.value = mainContent instanceof HTMLElement
-    ? mainContent.scrollTop > 0
-    : window.scrollY > 0
+  syncScrollState()
 
   mobileViewportQuery = window.matchMedia?.('(max-width: 720px)') ?? null
   syncMobileViewport()
@@ -225,6 +228,10 @@ onMounted(() => {
 onBeforeUnmount(() => {
   mobileViewportQuery?.removeEventListener('change', syncMobileViewport)
   window.removeEventListener('scroll', handleScroll, { capture: true })
+})
+
+watch(() => route.fullPath, () => {
+  void nextTick(syncScrollState)
 })
 
 watch(isAuthRoute, (isAuthRoute, wasAuthRoute) => {
@@ -298,17 +305,15 @@ const toggleTheme = (event: MouseEvent) => {
   position: absolute;
   left: calc(50% + var(--a-sidebar-width, 0px) / 2);
   bottom: 0;
-  width: 0;
+  width: 20px;
   height: 1px;
   transform: translateX(-50%);
-  background: var(--a-color-border-soft, rgba(0, 0, 0, 0.12));
-  opacity: 0;
-  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease, left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  background: var(--a-color-fg);
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .topbar.is-scrolled::after {
   width: calc((100% - var(--a-sidebar-width, 0px)) * 0.75);
-  opacity: 1;
 }
 
 :root.dark .topbar,

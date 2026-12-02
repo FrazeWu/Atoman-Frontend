@@ -158,6 +158,12 @@ describe("AppTopbar route reactivity", () => {
 
 		expect(wrapper.get(".topbar").classes()).toContain("is-scrolled");
 
+		mainContent.scrollTop = 0;
+		await router.push("/music");
+		await flushPromises();
+
+		expect(wrapper.get(".topbar").classes()).not.toContain("is-scrolled");
+
 		mainContent.remove();
 		wrapper.unmount();
 	});

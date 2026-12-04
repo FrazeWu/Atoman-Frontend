@@ -143,6 +143,41 @@ describe('PortalView', () => {
     vi.useRealTimers()
   })
 
+  it.each([
+    { label: 'HTTP 200 空正文', status: 200, body: '' },
+    { label: '缺少数据', status: 200, body: '{}' },
+    { label: '数据为空', status: 200, body: '{"data":null}' },
+    { label: '模块列表无效', status: 200, body: '{"data":{"featured":[],"sections":null}}' },
+    { label: '模块内容无效', status: 200, body: '{"data":{"featured":[],"sections":[{"items":null}]}}' },
+    { label: 'HTTP 404', status: 404, body: '{}' },
+  ])('$label 显示错误，重试成功后恢复内容', async ({ status, body }) => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(body, { status }))
+    const wrapper = mount(PortalView, { global: { stubs: { PButton: true } } })
+    await flushPortal()
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('还没有可展示的热点内容')
+
+    await wrapper.get('.p-content-progress__retry-link').trigger('click')
+    await flushPortal()
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('第一篇文章')
+    wrapper.unmount()
+  })
+
+  it('有效的空列表仍展示正常空状态', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({
+      data: { featured: [], sections: [] },
+    }), { status: 200 }))
+    const wrapper = mount(PortalView, { global: { stubs: { PButton: true } } })
+    await flushPortal()
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('还没有可展示的热点内容')
+    wrapper.unmount()
+  })
+
   it('在热门内容加载期间预留每个模块的稳定区块', () => {
     observeImmediately = false
 

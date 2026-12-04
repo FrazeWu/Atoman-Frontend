@@ -215,7 +215,7 @@ function playPodcast(feedItem: FeedItem) {
 }
 
 async function reportReadEvent(feedItem: FeedItem) {
-  if (!feedItem.feed_source_id) return
+  if (!authStore.isAuthenticated || !feedItem.feed_source_id) return
   try {
     await apiRequestResult(`${api.url}/feed/events/read`, {
       method: 'POST',

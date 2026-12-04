@@ -134,7 +134,7 @@
           <div class="mobile-books-discover__hero-cover">
             <img
               v-if="heroBook.cover_url"
-              :src="heroBook.cover_url"
+              :src="getCoverUrl(heroBook)"
               :alt="heroBook.title"
               class="mobile-books-discover__hero-img"
             />
@@ -238,7 +238,7 @@
       </div>
 
       <!-- Empty State -->
-      <div v-else class="mobile-books-discover__empty" data-testid="books-discover-empty">
+      <div v-else-if="filteredWorks.length === 0" class="mobile-books-discover__empty" data-testid="books-discover-empty">
         <div class="mobile-books-discover__empty-icon">
           <MIcon name="books" size="lg" />
         </div>
@@ -259,6 +259,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { searchCatalogWorks } from '@/api/bookCatalog'
 import { searchLocation, unifiedSearchEnabled } from '@/utils/searchUrl'
+import { resolveMediaURL } from '@/utils/mediaUrl'
 import { highRatedWorks, type WorkRating } from '@/api/bookCommunity'
 import type { BookPublicWork } from '@/api/books'
 import PHighlightText from '@/components/ui/PHighlightText.vue'
@@ -384,7 +385,7 @@ const heroBook = computed<DiscoverWorkItem | null>(() => filteredWorks.value[0] 
 const listWorks = computed(() => filteredWorks.value.filter((work) => work.id !== heroBook.value?.id))
 
 function getCoverUrl(work: DiscoverWorkItem): string | undefined {
-  return work.cover_url
+  return work.cover_url ? resolveMediaURL(work.cover_url) : undefined
 }
 
 function getAuthors(work: DiscoverWorkItem): string {

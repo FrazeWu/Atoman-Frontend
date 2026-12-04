@@ -1,3 +1,5 @@
+import { useApiUrl } from '@/composables/useApiUrl'
+
 const localObjectStorageHosts = new Set(['localhost', '127.0.0.1', '0.0.0.0'])
 const imageProxyHosts = new Set([
   'assets.atoman.org',
@@ -15,6 +17,13 @@ export type MediaImageOptions = {
 }
 
 export function resolveMediaURL(url: string) {
+  if (url.startsWith('/api/')) {
+    try {
+      return new URL(url, useApiUrl()).toString()
+    } catch {
+      return url
+    }
+  }
   if (!import.meta.env.DEV) return url
 
   try {

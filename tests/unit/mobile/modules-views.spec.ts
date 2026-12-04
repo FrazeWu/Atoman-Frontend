@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -37,6 +37,10 @@ describe('Mobile Independent Module Views (Task 5)', () => {
       ],
     })
     vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   describe('BooksDiscoverView.vue', () => {
@@ -81,6 +85,38 @@ describe('Mobile Independent Module Views (Task 5)', () => {
       expect(wrapper.text()).toContain('设计心理学')
       expect(wrapper.text()).toContain('唐·诺曼')
       expect(wrapper.text()).toContain('8.8')
+      expect(wrapper.find('[data-testid="books-discover-empty"]').exists()).toBe(false)
+    })
+
+    it('does not show the empty state when the only work is in the hero card', () => {
+      const wrapper = mount(BooksDiscoverView, {
+        props: { initialWorks: mockWorks.slice(0, 1) },
+        global: { plugins: [pinia, router] },
+      })
+
+      expect(wrapper.find('[data-testid="books-hero-card"]').exists()).toBe(true)
+      expect(wrapper.findAll('[data-testid="book-catalog-item"]')).toHaveLength(0)
+      expect(wrapper.find('[data-testid="books-discover-empty"]').exists()).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('resolves hero and list cover paths to the configured API host', () => {
+      vi.stubEnv('VITE_API_URL', 'https://api.example.test/api/v1')
+      const wrapper = mount(BooksDiscoverView, {
+        props: {
+          initialWorks: mockWorks.map((work, index) => ({
+            ...work,
+            cover_url: `/api/v1/books/editions/edition-${index}/cover`,
+          })),
+        },
+        global: { plugins: [pinia, router] },
+      })
+
+      expect(wrapper.get('.mobile-books-discover__hero-img').attributes('src'))
+        .toBe('https://api.example.test/api/v1/books/editions/edition-0/cover')
+      expect(wrapper.get('.mobile-books-discover__cover-img').attributes('src'))
+        .toBe('https://api.example.test/api/v1/books/editions/edition-1/cover')
+      wrapper.unmount()
     })
 
     it('clicking book item navigates to detail /books/work/:id', async () => {

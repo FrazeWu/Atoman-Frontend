@@ -97,7 +97,7 @@ describe("FeedItemDetailView", () => {
       .spyOn(feedStore, "markItemsRead")
       .mockResolvedValue(true);
 
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
       if (url.includes("/feed/items/feed-item-1")) {
         return response({
@@ -134,6 +134,17 @@ describe("FeedItemDetailView", () => {
     await flushPromises();
 
     expect(markItemsRead).toHaveBeenCalledWith(["feed-item-1"]);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining("/feed/events/read"),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          source_type: "external_rss",
+          source_id: "source-1",
+          event_type: "detail_open",
+        }),
+      }),
+    );
   });
 
   it("在移动端打开当前 RSS 来源的文章列表", async () => {
@@ -183,7 +194,7 @@ describe("FeedItemDetailView", () => {
   });
 
   it("未登录时也显示 RSS 来源订阅按钮并引导登录", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       if (String(input).includes("/feed/items/feed-item-1")) {
         return response({
           item: {
@@ -228,6 +239,7 @@ describe("FeedItemDetailView", () => {
     });
     await flushPromises();
 
+    expect(fetchSpy.mock.calls.some(([input]) => String(input).includes("/feed/events/read"))).toBe(false);
     await wrapper.get('[data-test="subscribe"]').trigger("click");
     await flushPromises();
 

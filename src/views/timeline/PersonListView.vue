@@ -60,24 +60,28 @@
           {{ person.bio }}
         </template>
 
-        <!-- Actions -->
-        <template #actions>
-          <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
+        <!-- Always-visible quick links -->
+        <template #footer>
+          <div class="person-card-links">
             <RouterLink :to="`/timeline/person/${person.id}`" class="person-link" @click.stop>
               查看档案与行迹 →
             </RouterLink>
             <RouterLink :to="`/timeline/map?person_ids=${person.id}`" class="person-link" @click.stop>
               地球看行迹 →
             </RouterLink>
-            <template v-if="canManage(person)">
-              <button class="card-action-btn" @click.stop="startEdit(person)" title="编辑">✎ 编辑</button>
-              <button
-                class="card-action-btn card-action-danger"
-                :disabled="loading || deleting || !!deletingPerson"
-                @click.stop="startDelete(person)"
-                title="删除"
-              >✕ 删除</button>
-            </template>
+          </div>
+        </template>
+
+        <!-- Management Actions -->
+        <template v-if="canManage(person)" #actions>
+          <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap">
+            <button class="card-action-btn" @click.stop="startEdit(person)" title="编辑">✎ 编辑</button>
+            <button
+              class="card-action-btn card-action-danger"
+              :disabled="loading || deleting || !!deletingPerson"
+              @click.stop="startDelete(person)"
+              title="删除"
+            >✕ 删除</button>
           </div>
         </template>
       </PContentCard>
@@ -343,11 +347,19 @@ onMounted(() => {
   color: var(--a-color-muted);
   margin-bottom: 0.5rem;
 }
+.person-card-links {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-top: 0.45rem;
+}
 .person-link {
-  font-size: 0.75rem;
+  font-size: 0.78rem;
   font-weight: 500;
   letter-spacing: 0;
-  color: var(--a-color-muted);
+  color: var(--a-color-fg);
+  text-decoration: underline;
 }
 
 .form-group { margin-bottom: 1rem; }

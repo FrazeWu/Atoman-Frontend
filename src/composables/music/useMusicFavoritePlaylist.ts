@@ -28,6 +28,11 @@ export function useMusicFavoritePlaylist() {
 	);
 
 	async function loadPlaylists() {
+		if (!authStore.isAuthenticated) {
+			playlists.value = [];
+			favoritePlaylistId.value = "";
+			return playlists.value;
+		}
 		const response = await listMusicPlaylists({ page: 1, page_size: 100 });
 		playlists.value = response.data || [];
 		favoritePlaylistId.value = String(
@@ -49,7 +54,7 @@ export function useMusicFavoritePlaylist() {
 		isCurrent: () => boolean = () => true,
 	) {
 		const uniqueIds = [...new Set(songIds.filter(Boolean))];
-		if (!uniqueIds.length) {
+		if (!authStore.isAuthenticated || !uniqueIds.length) {
 			if (isCurrent()) favoriteSongIds.value = new Set();
 			return favoriteSongIds.value;
 		}

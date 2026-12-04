@@ -194,6 +194,23 @@ vi.mock("@/components/music/MusicCreationArtistStep.vue", () => ({
 	},
 }));
 
+// 流程测试只保留实际预览，避免等待无关表单组件的冷编译。
+vi.mock("@/components/music/MusicCreationAlbumSeedStep.vue", () => ({
+	__esModule: true,
+	default: {
+		name: "MusicCreationAlbumSeedStep",
+		template: "<section />",
+	},
+}));
+
+vi.mock("@/components/music/MusicCreationAlbumDetailsStep.vue", () => ({
+	__esModule: true,
+	default: {
+		name: "MusicCreationAlbumDetailsStep",
+		template: "<section />",
+	},
+}));
+
 vi.mock("@/composables/useMusicDrawers", () => ({
 	useMusicDrawers: () => ({
 		state: drawerMocks.state,
@@ -1042,10 +1059,9 @@ describe("MusicCreationFlowDrawer", () => {
 
 		const wrapper = mount(MusicCreationFlowDrawer);
 		await flushPromises();
-		await vi.dynamicImportSettled();
 		await nextTick();
 
-		expect(wrapper.text()).toContain("编辑歌曲");
+		expect(wrapper.get('[data-testid="music-creation-finish-button"]').text()).toBe("保存");
 		const flow = drawerMocks.state.value.creationFlow;
 		if (!flow) throw new Error("creation flow missing");
 		expect(flow.draft.albumDetails).toMatchObject({

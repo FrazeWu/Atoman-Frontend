@@ -826,6 +826,7 @@ function decorateOutboundLinks(html: string, preserveSingleRoot = false): string
         { ...markdownMediaSanitizeOptions, RETURN_DOM_FRAGMENT: true },
       )
     : DOMPurify.sanitize(html, { ...markdownMediaSanitizeOptions, RETURN_DOM_FRAGMENT: true });
+  if (!fragment) return "";
   const trustedFrame = (src: string) => (
     /^https:\/\/(?:www\.youtube\.com|youtube\.com)\/embed\/[A-Za-z0-9_-]{11}(?:[?#]|$)/.test(src)
     || /^https:\/\/player\.bilibili\.com\/player\.html\?bvid=BV[A-Za-z0-9]+(?:&|$)/.test(src)

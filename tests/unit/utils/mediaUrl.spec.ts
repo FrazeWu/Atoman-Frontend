@@ -17,8 +17,25 @@ describe('resolveMediaURL', () => {
   })
 
   it('preserves CDN URLs', () => {
+    vi.stubEnv('VITE_API_URL', 'https://api.example.test/api/v1')
     expect(resolveMediaURL('https://cdn.example.test/blog/images/user/image.jpg'))
       .toBe('https://cdn.example.test/blog/images/user/image.jpg')
+  })
+
+  it.each(['https://api.example.test', 'https://api.example.test/api/v1'])(
+    'resolves API media paths against the configured API host %s',
+    (apiURL) => {
+      vi.stubEnv('DEV', false)
+      vi.stubEnv('VITE_API_URL', apiURL)
+      expect(resolveMediaURL('/api/v1/books/editions/edition-1/cover'))
+        .toBe('https://api.example.test/api/v1/books/editions/edition-1/cover')
+    },
+  )
+
+  it('preserves API media paths when using the same-origin proxy', () => {
+    vi.stubEnv('VITE_API_URL', '/api/v1')
+    expect(resolveMediaURL('/api/v1/books/editions/edition-1/cover'))
+      .toBe('/api/v1/books/editions/edition-1/cover')
   })
 
   it('adds the playback CORS marker to production audio URLs', () => {

@@ -414,13 +414,14 @@ async function loadHotContent() {
       credentials: 'include',
       headers: { Accept: 'application/json' },
     })
-    if (response.status === 404) {
-      hotContent.value = { featured: [], sections: [] }
-      return
-    }
     if (!response.ok) throw new Error('服务端返回异常')
-    const payload = await Promise.resolve(response.data) as { data?: PortalHotResponse }
-    hotContent.value = payload.data ?? { featured: [], sections: [] }
+    const payload = await Promise.resolve(response.data) as { data?: PortalHotResponse } | null
+    const content = payload?.data
+    if (!content || !Array.isArray(content.featured) || !Array.isArray(content.sections)
+      || content.sections.some((section) => !section || !Array.isArray(section.items))) {
+      throw new Error('热点内容加载失败，请稍后重试。')
+    }
+    hotContent.value = content
   } catch (err) {
     const message = err instanceof Error ? err.message : '未知错误'
     error.value = message

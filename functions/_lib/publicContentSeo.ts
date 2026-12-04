@@ -960,7 +960,7 @@ export function buildPublicContentHtml(html: string, item: PublicContentSeo) {
 		const candidate = text(value);
 		try {
 			const url = new URL(candidate);
-			return url.origin === canonicalOrigin && /^\/(?:music\/(?:artist|album|song)|books\/(?:work|edition)|videos\/(?:watch|collections))\/[a-f0-9-]{36}$/i.test(url.pathname)
+			return url.origin === canonicalOrigin && /^\/(?:music\/(?:artist|album|song)|books\/(?:work|edition)|movies\/(?:work|person)|videos\/(?:watch|collections))\/[a-f0-9-]{36}$/i.test(url.pathname)
 				? url.pathname : undefined;
 		} catch { return undefined; }
 	};
@@ -993,6 +993,8 @@ export function buildPublicContentHtml(html: string, item: PublicContentSeo) {
 		.map((link) => ({ href: safeLink(link.href), label: text(link.label) }))
 		.filter((link): link is { href: string; label: string } => Boolean(link.href && link.label));
 	const relatedHeading = item.path.startsWith("/music/artist/") ? "公开专辑"
+		: item.path.startsWith("/movies/work/") ? "演职人员"
+		: item.path.startsWith("/movies/person/") ? "相关影视作品"
 		: item.path.startsWith("/books/work/") ? "出版版本"
 		: item.path.startsWith("/books/edition/") ? "所属作品"
 		: item.path.startsWith("/books/lists/") ? "书单作品"

@@ -22,7 +22,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("short-lived anonymous public HTML edge cache", () => {
   it("only allows canonical anonymous public pages and recognized pagination", () => {
     for (const url of [detail, "https://www.atoman.org/posts/articles?page=2",
-      "https://www.atoman.org/", "https://www.atoman.org/books"]) {
+      "https://www.atoman.org/", "https://www.atoman.org/books", "https://www.atoman.org/movies", "https://www.atoman.org/movies/film"]) {
       expect(publicSeoHtmlKey(new Request(url), releaseA), url).toBeDefined();
     }
     expect(publicSeoHtmlKey(new Request(detail), releaseA)?.url).toContain("__atoman_cache/");
@@ -31,6 +31,8 @@ describe("short-lived anonymous public HTML edge cache", () => {
       "https://atoman.org/books",
       "https://www.atoman.org/music/history",
       "https://www.atoman.org/mail",
+      "https://www.atoman.org/movies/me",
+      "https://www.atoman.org/movies/manage",
       "https://www.atoman.org/posts/articles?page=0",
       "https://www.atoman.org/posts/articles?page=9999",
       "https://www.atoman.org/posts/articles?page=2&sort=latest",
@@ -50,6 +52,9 @@ describe("short-lived anonymous public HTML edge cache", () => {
       headers: { accept: "application/json" },
     }), releaseA)).toBeUndefined();
     expect(publicSeoHtmlKey(new Request(detail, { method: "POST" }), releaseA)).toBeUndefined();
+    for (const value of ["NO-CACHE", "no-store", "max-age=0"]) {
+      expect(publicSeoHtmlKey(new Request(detail, { headers: { "cache-control": value } }), releaseA)).toBeUndefined();
+    }
   });
 
   it("uses different keys for different deployed shells at the same public URL", async () => {

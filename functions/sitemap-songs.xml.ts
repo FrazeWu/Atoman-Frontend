@@ -1,9 +1,12 @@
 import { createSeoApiFetcher, type SeoOriginBinding } from "./_lib/seoOriginFetcher";
 import { buildSitemapXml, resolveApiBase, type SitemapItem } from "./_lib/blogSeo";
 
+import { publicSitemapCacheKey, queuePublicSitemapCache, readPublicSitemapCache, runtimeSitemapCache } from "./_lib/publicSitemapEdgeCache";
+
 type SongsSitemapContext = {
   request: Request;
   env: { VITE_API_URL?: string; SEO_ORIGIN?: SeoOriginBinding };
+  waitUntil?: (job: Promise<unknown>) => void;
 };
 
 const canonicalOrigin = "https://www.atoman.org";
@@ -17,11 +20,12 @@ type PublicSong = {
   lifecycle_status?: unknown;
 };
 
-function responseXml(xml: string, cacheControl: string) {
+function responseXml(xml: string, cacheControl: string, complete: boolean) {
   return new Response(xml, {
     headers: {
       "content-type": "application/xml; charset=UTF-8",
       "cache-control": cacheControl,
+      "x-atoman-sitemap-status": complete ? "complete" : "partial",
     },
   });
 }
@@ -47,6 +51,22 @@ export async function onRequest(context: SongsSitemapContext) {
   if (page !== null && page > maxPages) {
     return new Response("Songs sitemap page out of range", { status: 404 });
   }
+
+  const key = publicSitemapCacheKey(context.request, true);
+  const cache = key ? runtimeSitemapCache() : undefined;
+  const visitorCacheControl = page === null ? "public, max-age=300, s-maxage=900" :
+    "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
+  if (key && cache) {
+    const hit = await readPublicSitemapCache(key, cache, visitorCacheControl);
+    if (hit) return hit;
+  }
+  const finish = (xml: string, complete = true) => {
+    const response = responseXml(xml, complete ? visitorCacheControl : "no-store", complete);
+    if (complete && key && cache && context.waitUntil) {
+      queuePublicSitemapCache(key, response, cache, (job) => context.waitUntil!(job));
+    }
+    return response;
+  };
 
   const defaultApi = url.origin.includes("atoman.org") ? "https://api.atoman.org/api" : undefined;
   const apiBase = resolveApiBase(context.env.VITE_API_URL || defaultApi, url.origin);
@@ -83,13 +103,12 @@ export async function onRequest(context: SongsSitemapContext) {
     <loc>${canonicalOrigin}/sitemap-songs.xml?page=${i + 1}</loc>
   </sitemap>`
       ).join("\n");
-      return responseXml(
+      return finish(
         `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${entries}
 </sitemapindex>
 `,
-        "public, max-age=300, s-maxage=900",
       );
     }
 
@@ -109,10 +128,8 @@ ${entries}
       });
     }
     if (entries.size === 0) return unavailable();
-    return responseXml(
-      buildSitemapXml([...entries.values()], canonicalOrigin),
-      "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
-    );
+    const expected = Math.min(pageSize, meta.total - (page - 1) * pageSize);
+    return finish(buildSitemapXml([...entries.values()], canonicalOrigin), entries.size === expected);
   } catch (error) {
     console.warn("Songs sitemap source failed:", error);
     return unavailable();

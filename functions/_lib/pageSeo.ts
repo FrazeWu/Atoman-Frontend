@@ -389,6 +389,15 @@ export function buildStaticPageHtml(
 			`<meta data-default-meta name="twitter:image" content="${defaultImage}">`,
 		);
 	}
+	if (meta && !noIndex && path !== "/" && !["/about", "/terms", "/privacy"].includes(path) && publicSectionLinks[path]) {
+        const canonical = canonicalOrigin + path + pageSuffix;
+        const schema = { "@context": "https://schema.org", "@type": "CollectionPage",
+            "@id": canonical + "#webpage", url: canonical,
+            name: pageTitle || meta.title, description: meta.description,
+            inLanguage: "zh-CN", isPartOf: { "@id": canonicalOrigin + "/#website" } };
+        tags.push('<script data-default-meta type="application/ld+json">' +
+            JSON.stringify(schema).replace(/</g, "\\u003c") + '</script>');
+    }
 	if (path === "/" && meta) {
 		tags.push('<script data-default-meta type="application/ld+json">' +
 			JSON.stringify(homeIdentityJsonLd()).replace(/</g, "\\u003c") + '</script>');
@@ -403,7 +412,7 @@ export function buildStaticPageHtml(
 				/\s*<(?:meta|link)(?=[^>]*data-default-meta)(?=[^>]*(?:rel=["']canonical["']|property=["']og:url["']))[^>]*>/gi,
 				"",
 			);
-	if (path === "/" && meta) {
+	if (meta && (path === "/" || (!noIndex && !["/about", "/terms", "/privacy"].includes(path) && publicSectionLinks[path]))) {
 		// Replace the shell's WebSite node instead of publishing a duplicate.
 		cleanHtml = cleanHtml.replace(/\s*<script(?=[^>]*\bdata-default-meta\b)(?=[^>]*type=["']application\/ld\+json["'])[^>]*>[\s\S]*?<\/script>/gi, "");
 	}

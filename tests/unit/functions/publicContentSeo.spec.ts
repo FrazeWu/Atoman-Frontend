@@ -21,6 +21,19 @@ function json(data: unknown, status = 200) {
 }
 
 describe("public content SEO", () => {
+    it("retains public movie credits as crawlable links without accepting external or private routes", async () => {
+        const id = "01a10b46-acd6-7096-acc3-2918aa322eef";
+        const person = "01a10b46-acd6-7096-acc3-2918aa322eee";
+        const fetcher = vi.fn(async () => json({data:{id,title:"Fixture",kind:"tv",lifecycle_status:"active",credits:[{person:{id:person,name:"Public credit"}}]}})) as unknown as typeof fetch;
+        const lookup = await resolvePublicContentSeo("/movies/work/"+id,undefined,"https://www.atoman.org",fetcher);
+        const item = lookup.content!;
+        item.relatedLinks!.push({href:"https://other.example/movies/person/"+person,label:"External"},{href:"https://www.atoman.org/movies/me",label:"Private"});
+        const html = buildPublicContentHtml(shell,item);
+        expect(html).toContain('<h2>演职人员</h2>');
+        expect(html).toContain('href="/movies/person/'+person+'">Public credit</a>');
+        expect(html).not.toContain('>External</a>');
+        expect(html).not.toContain('>Private</a>');
+    });
     it("indexes published movies and people but not private lists or drafts", async () => {
         const id = "01a10b46-acd6-7096-acc3-2918aa322eef";
         const fetcher = (data: unknown) => vi.fn(async () => json({ data })) as unknown as typeof fetch;

@@ -150,16 +150,16 @@ async function requestPublicJson(url, method, env, forceRefresh = false) {
 // Other pages still populate the same private cache on the first public read.
 const warmPaths = [
   "/api/v1/blog/seo/sitemap",
-  "/api/v1/blog/posts?page=1&page_size=8",
+  "/api/v1/blog/posts?page=1&page_size=8&view=summary",
   "/api/v1/blog/posts?page=1&page_size=20&view=summary",
-  "/api/v1/music/songs?page=1&page_size=1",
+  "/api/v1/music/songs?page=1&page_size=1&view=summary",
   "/api/v1/music/songs?page=1&page_size=20&view=summary",
-  "/api/v1/music/songs?page=2&page_size=20&view=summary",
-  "/api/v1/music/songs?page=1&page_size=100",
+  "/api/v1/music/artists?page=1&page_size=8",
+  "/api/v1/music/songs?page=1&page_size=100&view=summary",
   "/api/v1/music/artists?page=1&page_size=12",
   "/api/v1/music/albums?page=1&page_size=12",
-  "/api/v1/books/works?limit=100&offset=0",
-  "/api/v1/forum/topics?page=1&page_size=8",
+  "/api/v1/books/works",
+  "/api/v1/music/albums?page=1&page_size=8",
   "/api/v1/podcast/episodes",
 ];
 

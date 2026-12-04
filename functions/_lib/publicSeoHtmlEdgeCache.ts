@@ -7,6 +7,7 @@ const publicSections = new Set([
   "/books", "/books/lists", "/music", "/music/artists", "/music/albums",
   "/music/songs", "/forum", "/debate", "/podcasts", "/videos",
   "/about", "/timeline",
+  "/movies", "/movies/film", "/movies/tv", "/movies/people", "/movies/rankings", "/movies/lists",
 ]);
 const details = /^\/(?:music\/(?:artist|album|song)|books\/(?:work|edition|lists)|posts\/post|forum\/topic|debate|podcasts\/episode|videos\/(?:watch|collections))\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const archivePaths = new Set(["/posts/articles", "/music/songs"]);
@@ -23,9 +24,9 @@ export function publicSeoHtmlKey(request: Request, shellDigest: string): Request
   // Require the exact HTML shell digest, never a client-supplied version.
   if (!/^[a-f0-9]{64}$/.test(shellDigest)) return undefined;
   if (request.method !== "GET") return undefined;
-  if (["cookie", "authorization", "range", "if-none-match", "if-modified-since"].some((h) => request.headers.has(h)))
+  if (["cookie", "authorization", "range", "if-none-match", "if-modified-since", "if-match", "if-unmodified-since"].some((h) => request.headers.has(h)))
     return undefined;
-  if (request.headers.get("cache-control")?.includes("no-cache") || request.headers.get("pragma")?.includes("no-cache"))
+  if (/\b(?:no-cache|no-store|max-age\s*=\s*0)\b/i.test(request.headers.get("cache-control") || "") || /\bno-cache\b/i.test(request.headers.get("pragma") || ""))
     return undefined;
   const accept = request.headers.get("accept") || "";
   if (accept.includes("application/json") && !accept.includes("text/html")) return undefined;

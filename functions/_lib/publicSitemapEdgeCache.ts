@@ -6,22 +6,31 @@ export const sitemapCacheControl = "public, max-age=60, s-maxage=120";
 const cacheNamespace = "atoman-public-sitemap-v1";
 const ttlSeconds = 120;
 
-export function publicSitemapCacheKey(request: Request): Request | undefined {
+export function publicSitemapCacheKey(request: Request, songs = false): Request | undefined {
   if (request.method !== "GET" || ["cookie", "authorization", "range", "if-none-match",
     "if-modified-since", "if-match", "if-unmodified-since"].some((header) => request.headers.has(header))) return undefined;
   if (/\b(?:no-cache|no-store|max-age\s*=\s*0)\b/i.test(request.headers.get("cache-control") || "") ||
       /\bno-cache\b/i.test(request.headers.get("pragma") || "")) return undefined;
 
   const url = new URL(request.url);
-  if (url.origin !== "https://www.atoman.org" || url.pathname !== "/sitemap.xml" || url.search) return undefined;
-  return new Request(url.origin + "/__atoman_cache/" + cacheNamespace + "/sitemap.xml");
+  if (url.origin !== "https://www.atoman.org") return undefined;
+  if (!songs) {
+    if (url.pathname !== "/sitemap.xml" || url.search) return undefined;
+  } else {
+    if (url.pathname !== "/sitemap-songs.xml") return undefined;
+    const keys = [...url.searchParams.keys()];
+    const page = url.searchParams.get("page") || "";
+    if (keys.length && (keys.length !== 1 || keys[0] !== "page" ||
+        !/^[1-9][0-9]{0,3}$/.test(page) || Number(page) > 1000)) return undefined;
+  }
+  return new Request(url.origin + "/__atoman_cache/" + cacheNamespace + url.pathname + url.search);
 }
 
 export function runtimeSitemapCache(): SeoHtmlCache | undefined {
   return runtimeSeoHtmlCache();
 }
 
-export async function readPublicSitemapCache(key: Request, cache: SeoHtmlCache): Promise<Response | undefined> {
+export async function readPublicSitemapCache(key: Request, cache: SeoHtmlCache, visitorCacheControl = sitemapCacheControl): Promise<Response | undefined> {
   try {
     const response = await cache.match(key);
     if (!response || response.status !== 200 ||
@@ -29,7 +38,7 @@ export async function readPublicSitemapCache(key: Request, cache: SeoHtmlCache):
         !(response.headers.get("content-type") || "").includes("application/xml") ||
         response.headers.has("set-cookie")) return undefined;
     const headers = new Headers(response.headers);
-    headers.set("cache-control", sitemapCacheControl);
+    headers.set("cache-control", visitorCacheControl);
     headers.set("x-atoman-sitemap-cache", "HIT");
     return new Response(response.body, { status: 200, headers });
   } catch { return undefined; }

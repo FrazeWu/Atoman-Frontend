@@ -10,6 +10,7 @@ backend="${ATOMAN_BACKEND_DIR:-$root/../Atoman-Backend}"
 export RATING_ACCEPTANCE_PORT="${RATING_ACCEPTANCE_PORT:-5187}"
 export RATING_ACCEPTANCE_BACKEND_PORT="${RATING_ACCEPTANCE_BACKEND_PORT:-8187}"
 db_port="${RATING_ACCEPTANCE_DB_PORT:-56437}"
+db_name="rating_acceptance_test"
 export RATING_ACCEPTANCE_BASE_URL="http://127.0.0.1:$RATING_ACCEPTANCE_PORT"
 backend_url="http://127.0.0.1:$RATING_ACCEPTANCE_BACKEND_PORT"
 tmp="$(mktemp -d)"
@@ -44,12 +45,12 @@ wait_for() {
 cd "$root"
 [[ -f "$backend/internal/app/rating_acceptance_test.go" ]] || { echo '请通过 ATOMAN_BACKEND_DIR 指定含验收 fixture 的后端仓库。' >&2; exit 1; }
 [[ -x node_modules/.bin/vite ]] || bun install --frozen-lockfile
-docker run --rm -d --name "$container" -e POSTGRES_DB=rating_acceptance -e POSTGRES_HOST_AUTH_METHOD=trust -p "127.0.0.1:$db_port:5432" postgres:16-alpine >/dev/null
+docker run --rm -d --name "$container" -e "POSTGRES_DB=$db_name" -e POSTGRES_HOST_AUTH_METHOD=trust -p "127.0.0.1:$db_port:5432" postgres:16-alpine >/dev/null
 for ((i=0; i<30; i++)); do
   docker exec "$container" pg_isready -U postgres >/dev/null 2>&1 && break
   sleep 1
 done
-export TEST_POSTGRES_DSN="postgres://postgres@127.0.0.1:$db_port/rating_acceptance?sslmode=disable"
+export TEST_POSTGRES_DSN="postgres://postgres@127.0.0.1:$db_port/$db_name?sslmode=disable"
 (
   cd "$backend"
   GOFLAGS="${GOFLAGS:-} -buildvcs=false" go test -c -o "$tmp/api.test" ./internal/app

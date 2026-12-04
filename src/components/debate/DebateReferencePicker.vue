@@ -94,7 +94,7 @@ import { referenceApi, type ReferenceResourceType, type ReferenceTarget } from '
 import PButton from '@/components/ui/PButton.vue'
 import PInput from '@/components/ui/PInput.vue'
 import type { DebateResourceKind } from '@/types'
-import { resourceKinds } from '@/utils/resourceReferences'
+import { resourceKindLabels, resourceKinds } from '@/utils/resourceReferences'
 
 const props = withDefaults(defineProps<{
   excludeDebateId?: string
@@ -110,26 +110,7 @@ const emit = defineEmits<{
   select: [token: string, target: ReferenceTarget]
 }>()
 
-const kindLabels: Record<string, string> = {
-  post: '文章',
-  short_note: '短笺',
-  thread: '主题',
-  debate: '辩题',
-  feed: '订阅源',
-  article: '资讯',
-  artist: '艺术家',
-  album: '专辑',
-  song: '歌曲',
-  playlist: '歌单',
-  podcast: '播客',
-  episode: '单集',
-  video: '视频',
-  person: '人物',
-  event: '事件',
-  channel: '频道',
-  collection: '合集',
-  comment: '评论',
-}
+const kindLabels: Record<string, string> = resourceKindLabels
 
 const query = ref('')
 const selectedKind = ref<'all' | DebateResourceKind>('all')
@@ -216,7 +197,8 @@ function pickToken(item: ReferenceTarget, stance: '' | 'support' | 'oppose') {
 }
 
 .debate-ref-picker__kind-select {
-  min-height: 2.375rem;
+  min-height: var(--a-control-height-md, 2.5rem);
+  height: var(--a-control-height-md, 2.5rem);
   padding: 0 10px;
   border: 1px solid var(--a-color-border-soft);
   border-radius: var(--a-radius-control);
@@ -224,6 +206,7 @@ function pickToken(item: ReferenceTarget, stance: '' | 'support' | 'oppose') {
   color: var(--a-color-text);
   font: inherit;
   font-size: 13px;
+  box-shadow: none !important;
 }
 
 .debate-ref-picker__state {

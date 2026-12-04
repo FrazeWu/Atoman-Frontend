@@ -49,10 +49,44 @@
 
         <div v-if="item.target_label || item.target_preview" class="challenge-card__target">
           <strong v-if="item.target_label" class="challenge-card__target-label">{{ item.target_label }}</strong>
-          <p v-if="item.target_preview" class="challenge-card__target-preview">{{ item.target_preview }}</p>
+          <p v-if="item.target_preview" class="challenge-card__target-preview">
+            <template v-for="(seg, idx) in renderSegments(item.target_preview, item)" :key="idx">
+              <span v-if="seg.type === 'text'">{{ seg.text }}</span>
+              <a
+                v-else-if="seg.href"
+                :href="seg.href"
+                class="challenge-inline-ref"
+                @click="navigateInlineRef($event, seg.href)"
+              >
+                <span class="challenge-inline-ref__kind">{{ seg.kindLabel }}</span>
+                <span class="challenge-inline-ref__title">{{ seg.label }}</span>
+              </a>
+              <span v-else class="challenge-inline-ref">
+                <span class="challenge-inline-ref__kind">{{ seg.kindLabel }}</span>
+                <span class="challenge-inline-ref__title">{{ seg.label }}</span>
+              </span>
+            </template>
+          </p>
         </div>
 
-        <p class="challenge-card__rationale">{{ item.rationale }}</p>
+        <p class="challenge-card__rationale">
+          <template v-for="(seg, idx) in renderSegments(item.rationale, item)" :key="idx">
+            <span v-if="seg.type === 'text'">{{ seg.text }}</span>
+            <a
+              v-else-if="seg.href"
+              :href="seg.href"
+              class="challenge-inline-ref"
+              @click="navigateInlineRef($event, seg.href)"
+            >
+              <span class="challenge-inline-ref__kind">{{ seg.kindLabel }}</span>
+              <span class="challenge-inline-ref__title">{{ seg.label }}</span>
+            </a>
+            <span v-else class="challenge-inline-ref">
+              <span class="challenge-inline-ref__kind">{{ seg.kindLabel }}</span>
+              <span class="challenge-inline-ref__title">{{ seg.label }}</span>
+            </span>
+          </template>
+        </p>
 
         <PReferenceCardList
           v-if="item.references?.length"
@@ -111,6 +145,7 @@ import { useRouter } from 'vue-router'
 import PReferenceCardList from '@/components/shared/PReferenceCardList.vue'
 import PButton from '@/components/ui/PButton.vue'
 import PEmpty from '@/components/ui/PEmpty.vue'
+import { referenceHref } from '@/composables/useReferenceRendering'
 import { useAuthStore } from '@/stores/auth'
 import type {
   DebateChallenge,
@@ -118,16 +153,19 @@ import type {
   DebateChallengeTargetType,
   DebateChallengeVoteDecision,
 } from '@/types'
+import { segmentTextWithReferences, type ReferenceDisplayInfo } from '@/utils/resourceReferences'
 
 const props = withDefaults(defineProps<{
   challenges: DebateChallenge[]
   loading?: boolean
   archived?: boolean
   votingChallengeId?: string
+  extraReferenceLookup?: ReadonlyMap<string, ReferenceDisplayInfo>
 }>(), {
   loading: false,
   archived: false,
   votingChallengeId: '',
+  extraReferenceLookup: undefined,
 })
 
 const emit = defineEmits<{
@@ -201,6 +239,48 @@ function formatDate(value: string) {
   return `${year}/${month}/${day}`
 }
 
+const baseLookup = computed(() => {
+  const map = new Map<string, ReferenceDisplayInfo>(props.extraReferenceLookup)
+  for (const item of props.challenges) {
+    for (const ref of item.references ?? []) {
+      if (!ref.target_type || !ref.target_id) continue
+      const href = ref.available
+        ? referenceHref({ module: ref.module, path: ref.path })
+        : undefined
+      map.set(`${ref.target_type}:${ref.target_id}`, {
+        label: ref.label || ref.subtitle || '',
+        href,
+        available: Boolean(ref.available),
+      })
+    }
+  }
+  return map
+})
+
+function renderSegments(text: string, item: DebateChallenge) {
+  const lookup = new Map<string, ReferenceDisplayInfo>(baseLookup.value)
+  for (const ref of item.references ?? []) {
+    if (!ref.target_type || !ref.target_id) continue
+    const href = ref.available
+      ? referenceHref({ module: ref.module, path: ref.path })
+      : undefined
+    lookup.set(`${ref.target_type}:${ref.target_id}`, {
+      label: ref.label || ref.subtitle || '',
+      href,
+      available: Boolean(ref.available),
+    })
+  }
+  return segmentTextWithReferences(text, lookup)
+}
+
+function navigateInlineRef(event: MouseEvent, href: string) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  if (href.startsWith('/') && !href.startsWith('//')) {
+    event.preventDefault()
+    void router.push(href)
+  }
+}
+
 async function handleVote(item: DebateChallenge, decision: DebateChallengeVoteDecision) {
   if (!authStore.isAuthenticated && !(await authStore.restoreSession())) {
     await router.push('/login')
@@ -235,7 +315,8 @@ async function handleVote(item: DebateChallenge, decision: DebateChallengeVoteDe
 }
 
 .challenge-panel__filter {
-  min-height: 36px;
+  min-height: var(--a-control-height-sm, 2.25rem);
+  height: var(--a-control-height-sm, 2.25rem);
   padding: 0 12px;
   border: 1px solid var(--a-color-border-soft);
   border-radius: var(--a-radius-control);
@@ -244,13 +325,14 @@ async function handleVote(item: DebateChallenge, decision: DebateChallengeVoteDe
   cursor: pointer;
   font: inherit;
   font-size: 13px;
+  font-weight: 500;
 }
 
 .challenge-panel__filter.is-active {
   border-color: var(--a-color-primary);
-  background: var(--a-color-surface-muted);
-  color: var(--a-color-text);
-  font-weight: 600;
+  background: color-mix(in srgb, var(--a-color-primary) 7%, var(--a-color-bg));
+  color: var(--a-color-primary);
+  font-weight: 500;
 }
 
 .challenge-panel__note {
@@ -343,7 +425,8 @@ async function handleVote(item: DebateChallenge, decision: DebateChallengeVoteDe
   display: grid;
   gap: 4px;
   padding: 8px 10px;
-  border-left: 2px solid var(--a-color-border);
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
   background: var(--a-color-surface-muted);
 }
 
@@ -357,15 +440,51 @@ async function handleVote(item: DebateChallenge, decision: DebateChallengeVoteDe
   margin: 0;
   color: var(--a-color-text-secondary);
   font-size: 12px;
+  line-height: 1.6;
 }
 
 .challenge-card__rationale {
   margin: 0;
   color: var(--a-color-text);
   font-size: 14px;
-  line-height: 1.6;
+  line-height: 1.65;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.challenge-inline-ref {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: baseline;
+  gap: 5px;
+  margin-inline: 2px;
+  margin-block: 2px;
+  padding: 1px 6px;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
+  background: var(--a-color-bg);
+  color: var(--a-color-text);
+  font-size: 0.9em;
+  line-height: 1.45;
+  text-decoration: none;
+  vertical-align: middle;
+}
+
+a.challenge-inline-ref:hover {
+  border-color: var(--a-color-primary);
+  color: var(--a-color-primary);
+}
+
+.challenge-inline-ref__kind {
+  color: var(--a-color-muted);
+  font-size: 0.82em;
+  white-space: nowrap;
+}
+
+.challenge-inline-ref__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
 }
 
 .challenge-card__footer {

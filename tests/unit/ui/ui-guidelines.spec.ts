@@ -49,6 +49,7 @@ describe("UI 准则", () => {
 		const sources = [
 			"src/views/auth/LoginView.vue",
 			"src/views/blog/PostEditorView.vue",
+			"src/views/debate/DebateTopicView.vue",
 			"src/views/feed/FeedItemDetailView.vue",
 			"src/views/music/LibraryView.vue",
 			"src/views/portal/PortalView.vue",

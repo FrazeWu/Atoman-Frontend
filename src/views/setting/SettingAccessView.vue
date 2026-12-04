@@ -406,6 +406,7 @@ function routeSectionId(hash: string) {
 }
 
 function scrollToRouteSection() {
+  if (selectedModule.value) return
   const id = routeSectionId(route.hash)
   if (!id) return
   void nextTick(() => {
@@ -687,9 +688,11 @@ onMounted(async () => {
   border-bottom: 1px solid var(--a-color-border-soft);
 }
 
-.setting-access__detail-settings > span {
+.setting-access__detail-settings > span,
+.setting-access__detail-settings--stack label > span {
   display: grid;
   gap: 0.25rem;
+  min-width: 0;
 }
 
 .setting-access__detail-settings small {

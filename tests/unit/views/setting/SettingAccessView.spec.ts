@@ -190,4 +190,24 @@ describe('SettingAccessView section sync', () => {
       challenge_min_votes: 3,
     })
   })
+
+  it('skips background scrollIntoView when opening a detail sheet from hash', async () => {
+    const originalScrollIntoView = HTMLElement.prototype.scrollIntoView
+    const scrollIntoView = vi.fn()
+    HTMLElement.prototype.scrollIntoView = scrollIntoView
+    routerMocks.route.hash = '#detail-debate'
+    try {
+      const wrapper = mount(SettingAccessView, { global: { stubs } })
+      await flushPromises()
+      expect(wrapper.find('[data-test="detail-sheet"]').exists()).toBe(true)
+      expect(scrollIntoView).not.toHaveBeenCalled()
+    } finally {
+      routerMocks.route.hash = ''
+      if (originalScrollIntoView) {
+        HTMLElement.prototype.scrollIntoView = originalScrollIntoView
+      } else {
+        delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView
+      }
+    }
+  })
 })

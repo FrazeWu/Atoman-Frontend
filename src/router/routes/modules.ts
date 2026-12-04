@@ -416,6 +416,7 @@ export const moduleFeatureRoutes: Record<ModuleRoomKey, RouteRecordRaw[]> = {
 				{
 					path: ":id",
 					component: () => import("@/views/debate/DebateTopicView.vue"),
+					meta: { restoreSession: true },
 				},
 			],
 		},

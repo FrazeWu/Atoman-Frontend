@@ -156,7 +156,10 @@
         <h3>内容已更新</h3>
         <div v-if="conflictSnapshots" class="wiki-conflict__versions">
           <article data-test="wiki-conflict-base">
-            <h4>基础版本 <small>{{ conflict.base_revision_id }}</small></h4>
+            <h4>
+              基础版本
+              <small v-if="conflictSnapshots.baseVersionNumber">v{{ conflictSnapshots.baseVersionNumber }}</small>
+            </h4>
             <dl>
               <div><dt>标题</dt><dd>{{ snapshotValue(conflictSnapshots.base, 'title') }}</dd></div>
               <div><dt>说明</dt><dd>{{ snapshotValue(conflictSnapshots.base, 'description') }}</dd></div>
@@ -165,7 +168,10 @@
             </dl>
           </article>
           <article data-test="wiki-conflict-current">
-            <h4>当前版本 <small>{{ conflict.current_revision_id }}</small></h4>
+            <h4>
+              当前版本
+              <small v-if="conflictSnapshots.currentVersionNumber">v{{ conflictSnapshots.currentVersionNumber }}</small>
+            </h4>
             <dl>
               <div><dt>标题</dt><dd>{{ snapshotValue(conflictSnapshots.current, 'title') }}</dd></div>
               <div><dt>说明</dt><dd>{{ snapshotValue(conflictSnapshots.current, 'description') }}</dd></div>
@@ -281,6 +287,8 @@ const conflict = ref<WikiConflict | null>(null)
 const conflictSnapshots = ref<{
   base: DebateRevisionSnapshot | null
   current: DebateRevisionSnapshot | null
+  baseVersionNumber?: number
+  currentVersionNumber?: number
   draft: DebateRevisionSnapshot
 } | null>(null)
 const conflictSnapshotStatus = ref<'idle' | 'loading' | 'loaded' | 'error'>('idle')
@@ -507,6 +515,8 @@ async function loadConflictSnapshots(context: WikiConflict, session: number) {
   conflictSnapshots.value = {
     base: baseRevision?.snapshot ?? null,
     current: currentRevision?.snapshot ?? null,
+    baseVersionNumber: baseRevision?.version_number,
+    currentVersionNumber: currentRevision?.version_number,
     draft: context.draft,
   }
   conflictSnapshotStatus.value = baseRevision && currentRevision ? 'loaded' : 'error'
@@ -667,10 +677,9 @@ async function save() {
 
 .wiki-conflict {
   padding: 1rem;
-  border: 1px solid var(--a-color-border-soft);
-  border-left: 3px solid var(--a-color-danger);
+  border: 1px solid color-mix(in srgb, var(--a-color-danger) 45%, var(--a-color-border-soft));
   border-radius: var(--a-radius-card);
-  background: var(--a-color-bg);
+  background: color-mix(in srgb, var(--a-color-danger) 4%, var(--a-color-bg));
 }
 
 .wiki-conflict h3 {
@@ -750,7 +759,7 @@ async function save() {
 }
 
 .reference-picker__mode {
-  min-height: 34px;
+  min-height: var(--a-control-height-sm, 2.25rem);
   padding: 0 0.75rem;
   border: 1px solid var(--a-color-border-soft);
   border-radius: var(--a-radius-control);
@@ -759,13 +768,14 @@ async function save() {
   cursor: pointer;
   font: inherit;
   font-size: 0.82rem;
+  font-weight: 500;
 }
 
 .reference-picker__mode.is-active {
   border-color: var(--a-color-primary);
-  background: var(--a-color-surface-muted);
-  color: var(--a-color-text);
-  font-weight: 600;
+  background: color-mix(in srgb, var(--a-color-primary) 7%, var(--a-color-bg));
+  color: var(--a-color-primary);
+  font-weight: 500;
 }
 
 .wiki-editor__footer {

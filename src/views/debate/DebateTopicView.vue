@@ -1,7 +1,17 @@
 <template>
   <section class="debate-page">
-    <div v-if="loading && !debate" class="debate-page__state">加载中...</div>
-    <div v-else-if="!debate" class="debate-page__state">辩题不存在</div>
+    <div v-if="loading && !debate" class="debate-page__skeleton" role="status">
+      <span class="debate-page__sr-only">加载中...</span>
+      <PSkeleton width="28%" height="16px" />
+      <PSkeleton width="72%" height="32px" />
+      <PSkeleton width="88%" height="18px" />
+      <PSkeleton width="100%" height="200px" />
+    </div>
+    <PEmpty
+      v-else-if="!debate"
+      title="辩题不存在"
+      description="该辩题可能已被移除或链接有误。"
+    />
 
     <template v-else>
       <RouterLink to="/debate" class="debate-page__back">
@@ -13,13 +23,30 @@
         <div class="debate-header__content">
           <div class="debate-header__eyebrow">
             <span v-if="debate.status === 'archived'" class="debate-header__archive">已归档</span>
-            <span>{{ conclusionText }}</span>
+            <span
+              class="debate-header__conclusion"
+              :class="{
+                'is-yes': currentDirection === 'yes',
+                'is-no': currentDirection === 'no',
+              }"
+            >
+              {{ conclusionText }}
+            </span>
+            <span v-if="isEvidenceWeak" class="debate-header__weak">证据薄弱</span>
           </div>
           <h1>{{ debate.title }}</h1>
           <p v-if="debate.description" class="debate-header__description">{{ debate.description }}</p>
           <div class="debate-header__meta">
+            <span v-if="debate.user?.username">由 {{ debate.user.username }} 发起</span>
             <span>{{ versionText }}</span>
             <span>更新于 {{ formatDate(debate.updated_at) }}</span>
+            <span
+              v-for="tag in debate.tags"
+              :key="tag"
+              class="debate-header__tag"
+            >
+              #{{ tag }}
+            </span>
           </div>
         </div>
 
@@ -44,6 +71,24 @@
           </PButton>
         </div>
       </header>
+
+      <div
+        v-if="ownedVoteSummary"
+        class="debate-compact-consensus"
+        aria-label="共识快览"
+      >
+        <div class="debate-compact-consensus__info">
+          <strong>{{ conclusionText }}</strong>
+          <span>{{ ownedVoteSummary.yes_votes }} 是 / {{ ownedVoteSummary.no_votes }} 否 · {{ ownedVoteSummary.total_votes }} 人参与</span>
+        </div>
+        <button
+          type="button"
+          class="debate-compact-consensus__jump"
+          @click="scrollToVotePanel"
+        >
+          参与投票
+        </button>
+      </div>
 
       <div class="debate-layout">
         <section class="debate-workspace" aria-label="辩题内容">
@@ -81,35 +126,42 @@
               v-html="renderedContent"
             />
             <p v-else class="debate-workspace__empty">暂无正文</p>
-            <PReferenceCardList
-              v-if="debateCitationReferences.length"
-              :references="debateCitationReferences"
-            />
             <div
-              v-if="citationActionItems.length"
-              class="debate-citations-actions"
+              v-if="debateCitationReferences.length"
+              class="debate-citations-wrap"
               data-test="wiki-citation-actions"
             >
-              <div
-                v-for="item in citationActionItems"
-                :key="item.key"
-                class="debate-citation-action"
-              >
-                <span class="debate-citation-action__label">{{ item.label }}</span>
-                <span v-if="item.rejected" class="debate-citation-action__badge is-rejected">已驳回</span>
-                <span v-else-if="item.openChallenge" class="debate-citation-action__badge is-open">
-                  质询中（{{ item.openChallenge.uphold_votes }} 支持 / {{ item.openChallenge.dismiss_votes }} 驳回）
-                </span>
-                <button
-                  v-else-if="item.canChallenge"
-                  type="button"
-                  class="debate-citation-action__btn"
-                  :data-test="`challenge-citation-${item.targetId}`"
-                  @click="openChallengeModal(item)"
-                >
-                  质询引用
-                </button>
-              </div>
+              <PReferenceCardList :references="debateCitationReferences">
+                <template #item-extra="{ card }">
+                  <div
+                    v-if="citationActionByCardKey.get(card.key)"
+                    class="debate-card-citation-bar"
+                  >
+                    <span
+                      v-if="citationActionByCardKey.get(card.key)!.rejected"
+                      class="debate-citation-action__badge is-rejected"
+                    >
+                      已被社区裁决驳回
+                    </span>
+                    <span
+                      v-else-if="citationActionByCardKey.get(card.key)!.openChallenge"
+                      class="debate-citation-action__badge is-open"
+                    >
+                      质询投票中（{{ citationActionByCardKey.get(card.key)!.openChallenge!.uphold_votes }} 支持 / {{ citationActionByCardKey.get(card.key)!.openChallenge!.dismiss_votes }} 驳回）
+                    </span>
+                    <span v-else class="debate-card-citation-bar__hint">可对该引用的准确性或时效发起核查</span>
+                    <button
+                      v-if="citationActionByCardKey.get(card.key)!.canChallenge"
+                      type="button"
+                      class="debate-citation-action__btn"
+                      :data-test="`challenge-citation-${citationActionByCardKey.get(card.key)!.targetId}`"
+                      @click="openChallengeModal(citationActionByCardKey.get(card.key)!)"
+                    >
+                      质询引用
+                    </button>
+                  </div>
+                </template>
+              </PReferenceCardList>
             </div>
             <p v-if="reconfirmError" data-test="reconfirm-error" class="debate-content__error" role="alert">
               {{ reconfirmError }}
@@ -120,9 +172,10 @@
               :entries="entries"
               :loading="entriesLoading"
               :can-moderate="isAdmin"
-              :current-user-id="String(authStore.user?.id || '')"
+              :current-user-id="authStore.user?.uuid || String(authStore.user?.id || '')"
               :mutating="entryMutating"
               :action-error="entryError"
+              :extra-reference-lookup="topicReferenceLookup"
               @create="handleCreateEntry"
               @update="handleUpdateEntry"
               @delete="handleDeleteEntry"
@@ -170,6 +223,7 @@
               :loading="challengesLoading"
               :archived="debate.status === 'archived'"
               :voting-challenge-id="votingChallengeId"
+              :extra-reference-lookup="topicReferenceLookup"
               @vote="handleVoteChallenge"
               @remove-vote="handleRemoveChallengeVote"
               @filter-change="handleChallengeFilterChange"
@@ -177,7 +231,7 @@
           </div>
         </section>
 
-        <aside class="debate-sidebar" aria-label="投票">
+        <aside id="debate-vote-aside" class="debate-sidebar" aria-label="投票">
           <DebateVotePanel
             :summary="ownedVoteSummary"
             :loading="voteLoading"
@@ -197,6 +251,7 @@
         :target-type="challengeModal.targetType"
         :target-id="challengeModal.targetId"
         :target-label="challengeModal.targetLabel"
+        :reference-lookup="topicReferenceLookup"
         :submitting="challengeSubmitting"
         :error="challengeModalError"
         @close="challengeModal.show = false"
@@ -243,8 +298,11 @@ import DebateStructuredPanel from '@/components/debate/DebateStructuredPanel.vue
 import DebateVotePanel from '@/components/debate/DebateVotePanel.vue'
 import DebateWikiEditor from '@/components/debate/DebateWikiEditor.vue'
 import PButton from '@/components/ui/PButton.vue'
+import PEmpty from '@/components/ui/PEmpty.vue'
+import PSkeleton from '@/components/ui/PSkeleton.vue'
 import PReferenceCardList from '@/components/shared/PReferenceCardList.vue'
 import { useMarkdownRenderer } from '@/composables/useMarkdownRenderer'
+import { referenceHref } from '@/composables/useReferenceRendering'
 import { useAuthStore } from '@/stores/auth'
 import { useDebateStore } from '@/stores/debate'
 import type {
@@ -265,7 +323,11 @@ import type {
   UpdateDebateEntryInput,
 } from '@/types'
 import { normalizeDebateReferences } from '@/utils/debateReferences'
-import { parseResourceReferences } from '@/utils/resourceReferences'
+import {
+  parseResourceReferences,
+  resourceKindLabels,
+  type ReferenceDisplayInfo,
+} from '@/utils/resourceReferences'
 
 type DebateTab = 'content' | 'tree' | 'graph' | 'challenges'
 type RelationView = 'tree' | 'graph'
@@ -289,26 +351,7 @@ const tabs = computed(() => [
   },
 ])
 
-const kindLabels: Record<DebateResourceKind, string> = {
-  post: '文章',
-  short_note: '短笺',
-  thread: '主题',
-  debate: '辩题',
-  feed: '订阅源',
-  article: '文章',
-  artist: '艺术家',
-  album: '专辑',
-  song: '歌曲',
-  playlist: '歌单',
-  podcast: '播客',
-  episode: '单集',
-  video: '视频',
-  person: '人物',
-  event: '事件',
-  channel: '频道',
-  collection: '合集',
-  comment: '评论',
-}
+const kindLabels: Record<DebateResourceKind, string> = resourceKindLabels
 
 const route = useRoute()
 const router = useRouter()
@@ -359,7 +402,7 @@ const relationBaseRequestSequence: Record<RelationView, number> = { tree: 0, gra
 const relationViewEpoch: Record<RelationView, number> = { tree: 0, graph: 0 }
 
 const routeDebateID = computed(() => String(route.params.id || ''))
-const isAdmin = computed(() => authStore.user?.role === 'admin')
+const isAdmin = computed(() => authStore.user?.role === 'admin' || authStore.user?.role === 'owner')
 const debate = computed(() => {
   if (!routeDebateSettled.value || debateStore.currentDebate?.id !== routeDebateID.value) return null
   return debateStore.currentDebate
@@ -368,6 +411,7 @@ const debateCitationReferences = computed(() => normalizeDebateReferences(debate
 
 interface CitationActionItem {
   key: string
+  cardKey: string
   label: string
   targetType: DebateChallengeTargetType
   targetId: string
@@ -394,8 +438,10 @@ const citationActionItems = computed<CitationActionItem[]>(() => debateCitationR
     && !(reference.relation && reference.relation.state === 'unavailable')
     && !targetId.startsWith('legacy-reference-'),
   )
+  const cardKey = `${reference.target.type}:${reference.target.id || reference.target.label.trim()}`
   return {
     key: targetId || `${reference.target.type}:${reference.target.id}:${index}`,
+    cardKey,
     label: reference.target.label || reference.raw,
     targetType,
     targetId,
@@ -405,10 +451,68 @@ const citationActionItems = computed<CitationActionItem[]>(() => debateCitationR
     canChallenge,
   }
 }))
+
+const citationActionByCardKey = computed(() => {
+  const map = new Map<string, CitationActionItem>()
+  for (const item of citationActionItems.value) {
+    if (!map.has(item.cardKey)) {
+      map.set(item.cardKey, item)
+    }
+  }
+  return map
+})
+
+const topicReferenceLookup = computed(() => {
+  const map = new Map<string, ReferenceDisplayInfo>()
+  for (const ref of debateCitationReferences.value) {
+    const href = ref.target.available
+      ? referenceHref({ module: ref.target.module, path: ref.target.path })
+      : undefined
+    map.set(`${ref.target.type}:${ref.target.id}`, {
+      label: ref.target.label || '',
+      href,
+      available: Boolean(ref.target.available),
+      rejected: isReferenceRejected(ref),
+    })
+  }
+  for (const entry of entries.value) {
+    for (const ref of entry.references ?? []) {
+      if (!ref.target_type || !ref.target_id) continue
+      const href = ref.available
+        ? referenceHref({ module: ref.module, path: ref.path })
+        : undefined
+      map.set(`${ref.target_type}:${ref.target_id}`, {
+        label: ref.label || ref.subtitle || '',
+        href,
+        available: Boolean(ref.available),
+        rejected: entry.status === 'rejected',
+      })
+    }
+  }
+  for (const item of challenges.value) {
+    for (const ref of item.references ?? []) {
+      if (!ref.target_type || !ref.target_id) continue
+      const href = ref.available
+        ? referenceHref({ module: ref.module, path: ref.path })
+        : undefined
+      map.set(`${ref.target_type}:${ref.target_id}`, {
+        label: ref.label || ref.subtitle || '',
+        href,
+        available: Boolean(ref.available),
+      })
+    }
+  }
+  return map
+})
+
 const ownedVoteSummary = computed(() => (
   voteLoadState.value === 'ready' && voteOwnerID.value === routeDebateID.value
     ? debateStore.voteSummary
     : null
+))
+const isEvidenceWeak = computed(() => Boolean(
+  (currentDirection.value === 'yes' || currentDirection.value === 'no')
+  && (ownedVoteSummary.value?.evidence_weak ?? debate.value?.stats?.evidence_weak),
 ))
 const loading = computed(() => !routeDebateSettled.value || debateStore.loading)
 const voteLoading = computed(() => (
@@ -434,8 +538,16 @@ const conclusionText = computed(() => {
 })
 const versionText = computed(() => {
   const revisionID = debate.value?.current_revision_id
-  return revisionID ? `版本 ${revisionID.slice(0, 8)}` : '当前版本'
+  if (revisionID) {
+    const matched = debateStore.revisions?.find(item => item.id === revisionID)
+    if (matched?.version_number) return `v${matched.version_number}`
+  }
+  return '协作正文'
 })
+
+function scrollToVotePanel() {
+  document.getElementById('debate-vote-aside')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 const renderedContent = computed(() => renderDebateContent(
   debate.value?.content ?? '',
   debate.value?.references ?? [],
@@ -1057,11 +1169,12 @@ async function handleContentClick(event: MouseEvent) {
 }
 
 function formatDate(value: string) {
-  return new Date(value).toLocaleDateString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  })
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}/${month}/${day}`
 }
 </script>
 
@@ -1074,11 +1187,22 @@ function formatDate(value: string) {
   color: var(--a-color-text);
 }
 
-.debate-page__state {
+.debate-page__skeleton {
   display: grid;
-  min-height: 50vh;
-  place-items: center;
-  color: var(--a-color-muted);
+  gap: 14px;
+  padding: 16px 0 48px;
+}
+
+.debate-page__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .debate-page__back {
@@ -1108,10 +1232,61 @@ function formatDate(value: string) {
 .debate-header__content { min-width: 0; }
 .debate-header__eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--a-color-muted); font-size: 12px; }
 .debate-header__archive { padding: 2px 7px; border: 1px solid var(--a-color-border-soft); background: var(--a-color-surface-muted); border-radius: var(--a-radius-control); color: var(--a-color-text-secondary); }
-.debate-header h1 { max-width: 880px; margin: 0; overflow-wrap: anywhere; font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 600; line-height: 1.25; letter-spacing: -0.015em; }
+.debate-header__conclusion { padding: 2px 7px; border-radius: var(--a-radius-control); background: var(--a-color-surface-muted); color: var(--a-color-text-secondary); font-weight: 500; }
+.debate-header__conclusion.is-yes { background: color-mix(in srgb, var(--a-color-primary) 10%, var(--a-color-bg)); color: var(--a-color-primary); }
+.debate-header__conclusion.is-no { border: 1px solid var(--a-color-border-soft); background: var(--a-color-surface-muted); color: var(--a-color-text-secondary); }
+.debate-header__weak { padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--a-color-warning) 45%, var(--a-color-border-soft)); border-radius: var(--a-radius-control); background: color-mix(in srgb, var(--a-color-warning) 8%, var(--a-color-bg)); color: var(--a-color-warning); font-weight: 500; }
+.debate-header h1 { max-width: 880px; margin: 0; overflow-wrap: anywhere; font-size: 2rem; font-weight: 500; line-height: 1.25; letter-spacing: 0; }
 .debate-header__description { max-width: 760px; margin: 10px 0 0; color: var(--a-color-text-secondary); line-height: 1.6; }
-.debate-header__meta { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 10px; color: var(--a-color-muted); font-size: 12px; }
+.debate-header__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; color: var(--a-color-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.debate-header__tag { padding: 1px 6px; border-radius: var(--a-radius-control); background: color-mix(in srgb, var(--a-color-primary) 8%, transparent); color: var(--a-color-primary); font-weight: 500; }
 .debate-header__actions { display: flex; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+.debate-compact-consensus {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-card);
+  background: var(--a-color-surface);
+  font-size: 12px;
+}
+
+.debate-compact-consensus__info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+  color: var(--a-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.debate-compact-consensus__info strong {
+  color: var(--a-color-text);
+  font-weight: var(--a-font-weight-strong, 500);
+}
+
+.debate-compact-consensus__jump {
+  flex-shrink: 0;
+  min-height: var(--a-control-height-sm, 2.25rem);
+  padding: 0 12px;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
+  background: var(--a-color-bg);
+  color: var(--a-color-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.debate-compact-consensus__jump:hover {
+  border-color: var(--a-color-primary);
+}
 
 .debate-layout {
   display: grid;
@@ -1125,9 +1300,9 @@ function formatDate(value: string) {
 .debate-tabs { display: flex; min-width: 0; border-bottom: 1px solid var(--a-color-border-soft); }
 .debate-tabs__button { min-width: 88px; min-height: 44px; padding: 0 16px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: transparent; color: var(--a-color-muted); cursor: pointer; font: inherit; font-size: 13px; }
 .debate-tabs__button:hover { color: var(--a-color-text); }
-.debate-tabs__button.is-active { border-bottom-color: var(--a-color-primary); color: var(--a-color-text); font-weight: 600; }
+.debate-tabs__button.is-active { border-bottom-color: var(--a-color-primary); color: var(--a-color-text); font-weight: var(--a-font-weight-strong, 500); }
 .debate-content { padding: 1.25rem 0 0; }
-.debate-content__prose { overflow-wrap: anywhere; }
+.debate-content__prose { overflow-wrap: anywhere; line-height: 1.8; }
 .debate-content__error { margin: 16px 0 0; color: var(--a-color-danger); font-size: 13px; }
 .debate-workspace__empty { margin: 0; padding: 1.5rem 0; color: var(--a-color-muted); text-align: center; font-size: 0.875rem; }
 .debate-graph { min-width: 0; padding-top: 16px; }
@@ -1136,7 +1311,7 @@ function formatDate(value: string) {
 .debate-graph__line { width: 24px; border-top: 2px solid; }
 .debate-graph__line--support { border-color: var(--a-color-success); }
 .debate-graph__line--oppose { border-color: var(--a-color-danger); border-top-style: solid; }
-.debate-sidebar { min-width: 0; }
+.debate-sidebar { min-width: 0; scroll-margin-top: calc(var(--a-topbar-height, 56px) + 1rem); }
 
 .debate-content :deep(.debate-reference) {
   display: inline-flex;
@@ -1144,13 +1319,14 @@ function formatDate(value: string) {
   align-items: baseline;
   gap: 6px;
   margin-inline: 2px;
-  padding: 2px 6px;
+  margin-block: 3px;
+  padding: 2px 8px;
   border: 1px solid var(--a-color-border-soft);
   border-radius: var(--a-radius-control);
-  background: var(--a-color-bg);
+  background: var(--a-color-surface);
   color: var(--a-color-text);
-  line-height: 1.5;
-  vertical-align: baseline;
+  line-height: 1.45;
+  vertical-align: middle;
 }
 
 .debate-content :deep(.debate-reference__kind),
@@ -1159,52 +1335,47 @@ function formatDate(value: string) {
 .debate-content :deep(.debate-reference__title) { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
 .debate-content :deep(.debate-reference--stale) {
   border-style: solid;
-  border-bottom: 2px solid var(--a-color-warning);
+  border-color: color-mix(in srgb, var(--a-color-warning) 55%, var(--a-color-border-soft));
 }
 .debate-content :deep(.debate-reference--stale .debate-reference__state) { color: var(--a-color-warning); }
 .debate-content :deep(.debate-reference--unavailable .debate-reference__title) { text-decoration: line-through; }
 .debate-content :deep(.debate-reference--unavailable .debate-reference__state) { color: var(--a-color-danger); }
-.debate-content :deep(.debate-reference__action) { min-height: 28px; padding: 0 6px; border: 0; border-radius: var(--a-radius-control); background: var(--a-color-bg); color: var(--a-color-text); cursor: pointer; font: inherit; font-size: 0.78em; font-weight: 500; }
-.debate-content :deep(.debate-reference__action:hover:not(:disabled)) { color: var(--a-color-primary); }
+.debate-content :deep(.debate-reference__action) { min-height: 26px; padding: 0 6px; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: var(--a-color-bg); color: var(--a-color-primary); cursor: pointer; font: inherit; font-size: 0.78em; font-weight: 500; }
+.debate-content :deep(.debate-reference__action:hover:not(:disabled)) { border-color: var(--a-color-primary); }
 .debate-content :deep(.debate-reference__action:focus-visible) { outline: 2px solid var(--a-color-primary); outline-offset: 1px; }
 .debate-content :deep(.debate-reference__action:disabled) { cursor: wait; opacity: 0.6; }
 .debate-content :deep(.debate-reference--rejected) {
-  border-color: var(--a-color-danger);
+  border-color: color-mix(in srgb, var(--a-color-danger) 55%, var(--a-color-border-soft));
 }
 .debate-content :deep(.debate-reference--rejected .debate-reference__title) { text-decoration: line-through; }
 .debate-content :deep(.debate-reference--rejected .debate-reference__state) { color: var(--a-color-danger); }
 .debate-content :deep(.debate-reference__challenge) {
   padding: 1px 5px;
-  border: 1px solid var(--a-color-warning);
+  border: 1px solid color-mix(in srgb, var(--a-color-warning) 50%, var(--a-color-border-soft));
   border-radius: var(--a-radius-control);
   color: var(--a-color-warning);
   font-size: 0.72em;
   white-space: nowrap;
 }
 
-.debate-citations-actions {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--a-color-border-soft);
-  border-radius: var(--a-radius-control);
-  background: var(--a-color-surface-muted);
+.debate-citations-wrap {
+  min-width: 0;
 }
 
-.debate-citation-action {
+.debate-card-citation-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--a-color-border-soft);
   font-size: 12px;
 }
 
-.debate-citation-action__label {
-  color: var(--a-color-text-secondary);
-  min-width: 0;
-  overflow-wrap: anywhere;
+.debate-card-citation-bar__hint {
+  color: var(--a-color-muted);
+  font-size: 11px;
 }
 
 .debate-citation-action__badge {
@@ -1212,27 +1383,30 @@ function formatDate(value: string) {
   border: 1px solid var(--a-color-border-soft);
   border-radius: var(--a-radius-control);
   font-size: 11px;
+  font-weight: 500;
 }
 
 .debate-citation-action__badge.is-open {
-  border-color: var(--a-color-warning);
+  border-color: color-mix(in srgb, var(--a-color-warning) 50%, var(--a-color-border-soft));
   color: var(--a-color-warning);
 }
 
 .debate-citation-action__badge.is-rejected {
-  border-color: var(--a-color-danger);
+  border-color: color-mix(in srgb, var(--a-color-danger) 50%, var(--a-color-border-soft));
   color: var(--a-color-danger);
 }
 
 .debate-citation-action__btn {
+  min-height: 28px;
   border: 1px solid var(--a-color-border-soft);
   border-radius: var(--a-radius-control);
   background: var(--a-color-bg);
-  color: var(--a-color-text);
-  padding: 3px 10px;
+  color: var(--a-color-text-secondary);
+  padding: 0 10px;
   cursor: pointer;
   font: inherit;
   font-size: 12px;
+  font-weight: 500;
 }
 
 .debate-citation-action__btn:hover {
@@ -1244,20 +1418,23 @@ function formatDate(value: string) {
   min-width: 0;
 }
 
-@media (max-width: 1023px) {
+@media (max-width: 1180px) {
+  .debate-compact-consensus {
+    display: flex;
+  }
+
   .debate-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.5rem;
   }
-  .debate-sidebar { grid-row: 1; }
 }
 
 @media (max-width: 767px) {
   .debate-page { padding: 0 0 calc(4rem + var(--a-content-bottom-offset, 0px)); }
-  .debate-header { align-items: flex-start; flex-direction: column; gap: 20px; }
-  .debate-header h1 { font-size: 26px; }
+  .debate-header { align-items: flex-start; flex-direction: column; gap: 16px; }
+  .debate-header h1 { font-size: 1.625rem; }
   .debate-header__actions { width: 100%; justify-content: flex-start; }
-  .debate-layout { gap: 24px; padding-top: 20px; }
+  .debate-layout { gap: 20px; padding-top: 16px; }
   .debate-tabs { overflow-x: auto; }
   .debate-tabs__button { flex: 1 0 auto; }
 }

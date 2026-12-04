@@ -400,7 +400,7 @@ onMounted(() => {
 .debate-hall-header__title {
   margin: 0;
   font-size: 1.125rem;
-  font-weight: 600;
+  font-weight: var(--a-font-weight-strong, 500);
   color: var(--a-color-text, #0f172a);
 }
 
@@ -424,7 +424,7 @@ onMounted(() => {
 
 .debate-tab.is-active {
   color: var(--a-color-text, #0f172a);
-  font-weight: 600;
+  font-weight: var(--a-font-weight-strong, 500);
 }
 
 .debate-tab.is-active::after {
@@ -434,8 +434,8 @@ onMounted(() => {
   left: 0;
   right: 0;
   height: 2px;
-  background-color: var(--a-color-primary, #0f172a);
-  border-radius: 1px;
+  background-color: var(--a-color-primary, #2563eb);
+  border-radius: 0;
 }
 
 .debate-hall-content {
@@ -469,7 +469,7 @@ onMounted(() => {
 .debate-topic-card__title {
   margin: 0 0 6px 0;
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: var(--a-font-weight-strong, 500);
   line-height: 1.4;
   color: var(--a-color-text, #0f172a);
 }
@@ -550,12 +550,12 @@ onMounted(() => {
 
 .text-aff {
   color: var(--a-color-primary, #2563eb);
-  font-weight: 600;
+  font-weight: var(--a-font-weight-strong, 500);
 }
 
 .text-neg {
   color: var(--a-color-danger, #dc2626);
-  font-weight: 600;
+  font-weight: var(--a-font-weight-strong, 500);
 }
 
 /* Mine View styles */
@@ -591,7 +591,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   font-size: 1.125rem;
-  font-weight: 600;
+  font-weight: var(--a-font-weight-strong, 500);
 }
 
 .debate-mine-info {
@@ -603,7 +603,7 @@ onMounted(() => {
 .debate-mine-name {
   margin: 0;
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: var(--a-font-weight-strong, 500);
   color: var(--a-color-text, #0f172a);
 }
 
@@ -633,7 +633,7 @@ onMounted(() => {
 .debate-section-title {
   margin: 0 0 12px 0;
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: var(--a-font-weight-strong, 500);
   color: var(--a-color-text, #0f172a);
 }
 

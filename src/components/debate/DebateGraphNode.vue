@@ -122,7 +122,7 @@ const emit = defineEmits<{ expand: [nodeId: string] }>()
   border-radius: var(--a-radius-control);
   padding: 4px 8px;
   font-size: 10px;
-  font-weight: 600;
+  font-weight: var(--a-font-weight-strong);
   white-space: nowrap;
 }
 

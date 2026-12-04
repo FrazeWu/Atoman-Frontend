@@ -621,7 +621,7 @@ onMounted(() => {
 
 .tl-hub-search { display: flex; align-items: center; gap: 0.45rem; flex-wrap: nowrap; flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
 .tl-hub-search__kw { flex: 0 1 11.5rem; width: 11.5rem; min-width: 8.5rem; }
-.tl-hub-search__cat { flex: 0 0 7.2rem; width: 7.2rem; }
+.tl-hub-search__cat { flex: 0 0 8.8rem; width: 8.8rem; }
 .tl-hub-search__yr { flex: 0 0 5.2rem; width: 5.2rem; }
 .tl-hub-search :deep(.p-field),
 .tl-hub-search :deep(.p-input-wrap) { margin-bottom: 0; width: 100%; }

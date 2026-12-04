@@ -8,6 +8,16 @@ const shell =
 	'<!doctype html><html><head><title>Atoman</title><meta data-default-meta name="description" content="old"><link data-default-meta rel="canonical" href="https://www.atoman.org/"></head><body></body></html>';
 
 describe("static page SEO", () => {
+    it("describes public collection pages rather than repeating the home WebSite schema", () => {
+        const input = shell.replace("</head>", '<script data-default-meta type="application/ld+json">{"@type":"WebSite"}</script></head>');
+        const html = buildStaticPageHtml(input, "/music/songs", "www.atoman.org", new URLSearchParams("page=2"));
+        const scripts = [...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)];
+        expect(scripts).toHaveLength(1);
+        const data = JSON.parse(scripts[0][1]);
+        expect(data["@type"]).toBe("CollectionPage");
+        expect(data.url).toBe("https://www.atoman.org/music/songs?page=2");
+        expect(buildStaticPageHtml(input, "/movies/me", "www.atoman.org")).not.toContain('"@type":"CollectionPage"');
+    });
 	it("provides distinct, substantive descriptions for important public hubs", () => {
 		const paths = [
 			"/", "/feed", "/posts", "/posts/articles", "/books", "/books/lists",

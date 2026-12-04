@@ -26,7 +26,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("Private SEO R2 resilience", () => {
   it("keeps cron refresh within the Workers Free 50-subrequest budget", async () => {
     const SEO_CACHE = cacheStore();
-    const PRIVATE_ORIGIN = { fetch: vi.fn(async () => new Response('{"data":[]}', {
+    const PRIVATE_ORIGIN = { fetch: vi.fn(async (_url: string) => new Response('{"data":[]}', {
       headers: { "content-type": "application/json" },
     })) };
     await worker.scheduled({}, { SEO_CACHE, PRIVATE_ORIGIN });
@@ -35,6 +35,10 @@ describe("Private SEO R2 resilience", () => {
     expect(PRIVATE_ORIGIN.fetch.mock.calls.length).toBe(12);
     expect(subrequests).toBeLessThanOrEqual(50);
     expect(SEO_CACHE.map.size).toBe(12);
+    const requests = PRIVATE_ORIGIN.fetch.mock.calls.map(([url]) => String(url));
+    for (const path of ["/books/works", "/music/artists?page=1&page_size=8", "/music/albums?page=1&page_size=8", "/music/songs?page=1&page_size=1&view=summary", "/music/songs?page=1&page_size=100&view=summary", "/blog/posts?page=1&page_size=8&view=summary"]) {
+      expect(requests).toContain("https://api.atoman.org/api/v1" + path);
+    }
   });
 
   it("serves repeated public JSON from a private cache without another VPC request", async () => {

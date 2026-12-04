@@ -98,9 +98,20 @@ export async function onRequest(context: SitemapContext) {
 		payload.data
 			.filter((item) => isAllowedSitemapPath(item.path))
 			.forEach((item) => itemsByPath.set(item.path, item));
+        // The optional movie sitemap and public catalogue do not depend on
+        // one another. Settle both together instead of serializing their
+        // network round trips; preserve the existing partial/fallback rules.
+        const [publicResult, movieResult] = await Promise.allSettled([
+            collectPublicSitemapResult(apiBase, seoFetcher),
+            seoFetcher(apiBase + "/movies/seo/sitemap", {
+                headers: { Accept: "application/json" },
+                signal: AbortSignal.timeout(7000),
+            }),
+        ]);
 		let complete = false;
 		try {
-			const publicItems = await collectPublicSitemapResult(apiBase, seoFetcher);
+            if (publicResult.status === "rejected") throw publicResult.reason;
+			const publicItems = publicResult.value;
 			complete = publicItems.complete;
 			publicItems.items.filter((item) => isAllowedSitemapPath(item.path)).forEach((item) => {
 				const existing = itemsByPath.get(item.path);
@@ -113,10 +124,8 @@ export async function onRequest(context: SitemapContext) {
         // Optional module: a disabled or not-yet-deployed movies endpoint must
         // not make the existing sitemap permanently partial.
         try {
-            const movieResponse = await seoFetcher(apiBase+"/movies/seo/sitemap", {
-                headers: {Accept:"application/json"},
-                signal: AbortSignal.timeout(7000),
-            });
+            if (movieResult.status === "rejected") throw movieResult.reason;
+            const movieResponse = movieResult.value;
             if (movieResponse.ok) {
                 const moviePayload = await movieResponse.json() as {data?: unknown};
                 if (!isSitemapItems(moviePayload.data)) complete = false;

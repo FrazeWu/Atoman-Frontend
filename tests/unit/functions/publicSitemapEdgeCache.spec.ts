@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { onRequest as songHandler } from "../../../functions/sitemap-songs.xml";
 import { onRequest as sitemapHandler } from "../../../functions/sitemap.xml";
 import { publicSitemapCacheKey } from "../../../functions/_lib/publicSitemapEdgeCache";
 
@@ -27,6 +28,42 @@ function setupCache() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("short-lived complete public sitemap cache", () => {
+  it("caches song index and individual pages independently, bypassing explicit refresh", async () => {
+    const { cache, jobs, context } = setupCache();
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const q = new URL(String(input)).searchParams;
+      const count = q.get("page_size") === "1" || q.get("page") === "2" ? 1 : 100;
+      return json(Array.from({length: count}, (_, i) => ({ id: "019ff396-4b75-7320-a447-" + String(i).padStart(12, "0"), lifecycle_status: "active" })), { total: 101 });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const base = "https://www.atoman.org/sitemap-songs.xml";
+    for (const url of [base, base + "?page=1", base + "?page=2"]) {
+      const ctx = { ...context, request: new Request(url) };
+      const first = await songHandler(ctx);
+      expect(first.status).toBe(200);
+      const xml = await first.text();
+      await Promise.all(jobs);
+      const second = await songHandler(ctx);
+      expect(second.headers.get("x-atoman-sitemap-cache")).toBe("HIT");
+      expect(await second.text()).toBe(xml);
+    }
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(cache.entries.size).toBe(3);
+    for (const query of ["?page=1&page=2", "?x=1", "?page=1001"]) {
+      expect(publicSitemapCacheKey(new Request(base + query), true)).toBeUndefined();
+    }
+    await songHandler({ ...context, request: new Request(base, { headers: { "cache-control": "no-cache" } }) });
+    expect(fetcher).toHaveBeenCalledTimes(4);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("unavailable", {status: 503})));
+    const miss = await songHandler({ ...context, request: new Request(base + "?page=3") });
+    expect(miss.status).toBe(503);
+    expect(cache.entries.size).toBe(3);
+    vi.stubGlobal("fetch", vi.fn(async () => json([{ id: "019ff396-4b75-7320-a447-ae78d0dd8189" }], { total: 301 })));
+    const partial = await songHandler({ ...context, request: new Request(base + "?page=3") });
+    expect(partial.headers.get("x-atoman-sitemap-status")).toBe("partial");
+    expect(partial.headers.get("cache-control")).toBe("no-store");
+    expect(cache.entries.size).toBe(3);
+  });
   it("bypasses noncanonical, authenticated, conditional and explicit refresh requests", () => {
     expect(publicSitemapCacheKey(new Request(sitemapUrl))?.url).toContain("/__atoman_cache/");
     for (const url of ["https://atoman.org/sitemap.xml", sitemapUrl + "?x=1", "https://www.atoman.org/sitemap-songs.xml", "http://www.atoman.org/sitemap.xml"])
@@ -34,6 +71,24 @@ describe("short-lived complete public sitemap cache", () => {
     for (const [name, value] of [["cookie", "a=1"], ["authorization", "Bearer example"], ["range", "bytes=0-1"], ["if-none-match", "x"], ["if-modified-since", "x"], ["cache-control", "max-age=0"], ["cache-control", "no-store"], ["pragma", "no-cache"]])
       expect(publicSitemapCacheKey(new Request(sitemapUrl, { headers: { [name]: value } })), name).toBeUndefined();
     expect(publicSitemapCacheKey(new Request(sitemapUrl, { method: "HEAD" }))).toBeUndefined();
+  });
+
+  it("starts the independent movie sitemap before public catalog reads finish", async () => {
+    const { context } = setupCache();
+    let release!: () => void;
+    const waitForCatalogue = new Promise<void>(resolve => { release = resolve; });
+    let movieStarted = false;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const path = pathOf(input);
+      if (path.endsWith("/music/artists")) await waitForCatalogue;
+      if (path.endsWith("/movies/seo/sitemap")) { movieStarted = true; release(); }
+      return completeFixture(input);
+    }));
+    const pending = sitemapHandler(context);
+    try {
+      await vi.waitFor(() => expect(movieStarted).toBe(true));
+    } finally { release(); }
+    expect((await pending).headers.get("x-atoman-sitemap-status")).toBe("complete");
   });
 
   it("avoids all ten upstream reads on the next anonymous request and preserves XML", async () => {

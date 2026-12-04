@@ -35,6 +35,15 @@
         </button>
       </div>
 
+      <div
+        v-if="totals.total_votes > 0"
+        class="vote-panel__ratio"
+        aria-hidden="true"
+      >
+        <span class="vote-panel__ratio-yes" :style="{ width: `${yesPercent}%` }" />
+        <span class="vote-panel__ratio-no" :style="{ width: `${100 - yesPercent}%` }" />
+      </div>
+
       <p class="vote-panel__threshold">
         共识阈值：至少 {{ minVotes }} 人参与且任一方超过 {{ thresholdPercent }}%
       </p>
@@ -124,6 +133,11 @@ const totals = computed(() => ({
   no_votes: props.summary?.no_votes ?? 0,
   total_votes: props.summary?.total_votes ?? 0,
 }))
+const yesPercent = computed(() => {
+  const total = totals.value.total_votes
+  if (total <= 0) return 50
+  return Math.round((totals.value.yes_votes / total) * 100)
+})
 const minVotes = computed(() => props.summary?.conclusion_min_votes ?? 5)
 const thresholdPercent = computed(() => props.summary?.conclusion_threshold_percent ?? 75)
 const activeEvidenceCount = computed(() => props.summary?.active_evidence_count ?? 0)
@@ -250,6 +264,27 @@ async function chooseEvidence(rating: DebateEvidenceRating) {
   opacity: 0.5;
 }
 
+.vote-panel__ratio {
+  display: flex;
+  height: 4px;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: var(--a-radius-control);
+  background: var(--a-color-border-soft);
+}
+
+.vote-panel__ratio-yes {
+  height: 100%;
+  background: var(--a-color-primary);
+  transition: width var(--a-motion-state) var(--a-motion-ease-enter);
+}
+
+.vote-panel__ratio-no {
+  height: 100%;
+  background: color-mix(in srgb, var(--a-color-danger) 75%, var(--a-color-border));
+  transition: width var(--a-motion-state) var(--a-motion-ease-enter);
+}
+
 .vote-panel__threshold {
   margin: 0;
   color: var(--a-color-muted);
@@ -259,10 +294,9 @@ async function chooseEvidence(rating: DebateEvidenceRating) {
 .vote-panel__weak-warning {
   margin: 0;
   padding: 10px 12px;
-  border: 1px solid var(--a-color-border-soft);
-  border-left: 3px solid var(--a-color-warning);
+  border: 1px solid color-mix(in srgb, var(--a-color-warning) 40%, var(--a-color-border-soft));
   border-radius: var(--a-radius-control);
-  background: var(--a-color-surface-muted);
+  background: color-mix(in srgb, var(--a-color-warning) 6%, var(--a-color-bg));
   color: var(--a-color-text-secondary);
   font-size: 12px;
   line-height: 1.5;
@@ -297,7 +331,7 @@ async function chooseEvidence(rating: DebateEvidenceRating) {
 .vote-panel__evidence-btn {
   display: flex;
   min-width: 0;
-  min-height: 36px;
+  min-height: var(--a-control-height-sm);
   align-items: center;
   justify-content: space-between;
   gap: 6px;
@@ -309,10 +343,16 @@ async function chooseEvidence(rating: DebateEvidenceRating) {
   cursor: pointer;
   font: inherit;
   font-size: 12px;
+  transition: border-color var(--a-motion-micro) ease, background-color var(--a-motion-micro) ease;
 }
 
 .vote-panel__evidence-btn:hover {
   border-color: var(--a-color-primary);
+}
+
+.vote-panel__evidence-btn:focus-visible {
+  outline: 2px solid var(--a-color-primary);
+  outline-offset: 2px;
 }
 
 .vote-panel__evidence-btn.is-selected {

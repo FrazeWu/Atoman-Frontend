@@ -123,6 +123,9 @@ describe('DebateStructuredPanel', () => {
     expect(wrapper.text()).toContain('核心支持论点')
     expect(wrapper.text()).toContain('流行病学综述')
     expect(wrapper.text()).toContain('样本时间跨度过短')
+    expect(wrapper.get('[data-test="entry-card-ev-1"] .entry-card__content').text()).not.toContain(POST_ID)
+    expect(wrapper.get('[data-test="entry-card-ev-1"] .entry-inline-ref').text()).toContain('流行病学综述')
+    expect(wrapper.get('[data-test="entry-card-ev-rejected"] .entry-card__content').text()).not.toContain(POST_ID)
     expect(wrapper.find('[data-test="edit-entry-ev-1"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="challenge-entry-ev-1"]').exists()).toBe(true)
 

@@ -66,11 +66,12 @@ function hasEvidenceSnapshot(item: DebateConclusionEvent) {
 }
 
 function formatDate(isoString: string) {
-  try {
-    return new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(isoString))
-  } catch {
-    return isoString
-  }
+  const date = new Date(isoString)
+  if (Number.isNaN(date.getTime())) return isoString
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}/${month}/${day}`
 }
 
 function formatDateFull(isoString: string) {
@@ -95,11 +96,11 @@ function formatDateFull(isoString: string) {
 }
 
 .conclusion-timeline__heading {
-  margin: 0 0 16px;
+  margin: 0 0 14px;
   color: var(--a-color-text);
   font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-weight: var(--a-font-weight-strong);
+  letter-spacing: 0;
 }
 
 .conclusion-timeline__list {
@@ -113,7 +114,7 @@ function formatDateFull(isoString: string) {
 .conclusion-timeline__item {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 10px;
 }
 
 .conclusion-timeline__badge {
@@ -123,18 +124,19 @@ function formatDateFull(isoString: string) {
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: 50%;
+  border: 1px solid transparent;
+  border-radius: var(--a-radius-control);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--a-font-weight-strong);
 }
 
 .conclusion-timeline__badge.is-yes {
-  background: color-mix(in srgb, var(--a-color-success) 15%, transparent);
+  background: color-mix(in srgb, var(--a-color-success) 12%, var(--a-color-bg));
   color: var(--a-color-success);
 }
 
 .conclusion-timeline__badge.is-no {
-  background: color-mix(in srgb, var(--a-color-danger) 15%, transparent);
+  background: color-mix(in srgb, var(--a-color-danger) 12%, var(--a-color-bg));
   color: var(--a-color-danger);
 }
 
@@ -142,7 +144,7 @@ function formatDateFull(isoString: string) {
   display: grid;
   gap: 3px;
   min-width: 0;
-  padding-top: 4px;
+  padding-top: 2px;
 }
 
 .conclusion-timeline__label {
@@ -151,12 +153,12 @@ function formatDateFull(isoString: string) {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--a-font-weight-strong);
 }
 
 .conclusion-timeline__weak {
   padding: 1px 6px;
-  border: 1px solid var(--a-color-warning);
+  border: 1px solid color-mix(in srgb, var(--a-color-warning) 45%, var(--a-color-border-soft));
   border-radius: var(--a-radius-control);
   color: var(--a-color-warning);
   font-size: 11px;
@@ -196,10 +198,10 @@ function formatDateFull(isoString: string) {
 .conclusion-timeline__time {
   color: var(--a-color-muted);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
-/* 最新一条加深强调 */
 .conclusion-timeline__item.is-latest .conclusion-timeline__badge {
-  box-shadow: 0 0 0 2px var(--a-color-border);
+  border-color: currentColor;
 }
 </style>

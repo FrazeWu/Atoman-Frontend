@@ -92,6 +92,7 @@ describe('host-scoped route tables', () => {
     expect(ruleIndex).toBeGreaterThanOrEqual(0)
     expect(ruleIndex).toBeLessThan(topicIndex)
     expect(children[ruleIndex]?.meta?.requiresAuth).toBeUndefined()
+    expect(children[topicIndex]?.meta?.restoreSession).toBe(true)
   })
 
   it('registers inbox as a top-level route only', () => {

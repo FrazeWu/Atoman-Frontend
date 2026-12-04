@@ -9,7 +9,12 @@
   >
     <h3 v-if="heading && !compact" class="p-reference-card-list__heading">{{ heading }}</h3>
     <div class="p-reference-card-list__items">
-      <template v-for="card in cards" :key="card.key">
+      <div
+        v-for="card in cards"
+        :key="card.key"
+        class="p-ref-card-entry"
+        :class="{ 'has-extra': Boolean($slots['item-extra']) }"
+      >
         <a
           v-if="card.available && card.href !== '#'"
           :href="card.href"
@@ -64,7 +69,11 @@
           <p v-if="card.label" class="p-ref-card__title p-ref-card__title--muted">{{ card.label }}</p>
           <p class="p-ref-card__unavailable-note">该引用来源已删除或不可访问</p>
         </div>
-      </template>
+
+        <div v-if="$slots['item-extra']" class="p-ref-card__extra">
+          <slot name="item-extra" :card="card" />
+        </div>
+      </div>
     </div>
   </section>
 </template>
@@ -126,6 +135,7 @@ const resourceTypeLabels: Record<string, string> = {
 
 interface ReferenceCardItem {
   key: string
+  referenceId?: string
   targetType: string
   targetId: string
   typeLabel: string
@@ -137,6 +147,7 @@ interface ReferenceCardItem {
   href: string
   available: boolean
   relation?: DebateReferenceRelation
+  challenge?: ContentReference['challenge']
 }
 
 function isContentReference(item: ReferenceItem): item is ContentReference {
@@ -170,8 +181,11 @@ const cards = computed<ReferenceCardItem[]>(() => {
     let sourceName: string
     let publishedAt: string | undefined
     let relation: DebateReferenceRelation | undefined
+    let referenceId: string | undefined
+    let challenge: ContentReference['challenge'] | undefined
 
     if (isContentReference(item)) {
+      referenceId = item.id
       targetType = item.target.type
       isUser = (item.target.type as string) === 'user'
       targetId = item.target.id
@@ -184,6 +198,7 @@ const cards = computed<ReferenceCardItem[]>(() => {
       sourceName = item.target.source_name?.trim() || subtitle
       publishedAt = item.target.published_at
       relation = item.relation
+      challenge = item.challenge
     } else {
       targetType = item.target_type
       isUser = item.kind === 'user' || item.target_type === 'user'
@@ -214,6 +229,7 @@ const cards = computed<ReferenceCardItem[]>(() => {
 
     result.push({
       key: dedupKey,
+      referenceId,
       targetType: targetType as ReferenceTargetType,
       targetId,
       typeLabel: resourceTypeLabels[targetType] || targetType,
@@ -225,6 +241,7 @@ const cards = computed<ReferenceCardItem[]>(() => {
       href,
       available,
       relation,
+      challenge,
     })
   }
 
@@ -266,9 +283,9 @@ function handleCardClick(event: MouseEvent, href: string) {
 .p-reference-card-list__heading {
   margin: 0;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: var(--a-font-weight-strong, 500);
   color: var(--a-color-muted);
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
 }
 
 .p-reference-card-list__items {
@@ -280,6 +297,38 @@ function handleCardClick(event: MouseEvent, href: string) {
   gap: 0.45rem;
 }
 
+.p-ref-card-entry {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.p-ref-card-entry.has-extra {
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-card, 4px);
+  background: var(--a-color-bg);
+  overflow: hidden;
+  transition: border-color var(--a-motion-micro, 140ms) ease;
+}
+
+.p-ref-card-entry.has-extra:hover {
+  border-color: var(--a-color-border);
+}
+
+.p-ref-card-entry.has-extra > .p-ref-card {
+  border: 0;
+  border-radius: 0;
+}
+
+.p-ref-card__extra {
+  padding: 0 0.9rem 0.65rem;
+  background: var(--a-color-bg);
+}
+
+.p-ref-card__extra:empty {
+  display: none;
+}
+
 .p-ref-card {
   display: flex;
   flex-direction: column;
@@ -287,16 +336,24 @@ function handleCardClick(event: MouseEvent, href: string) {
   padding: 0.75rem 0.9rem;
   border: 1px solid var(--a-color-border-soft);
   border-radius: var(--a-radius-card, 4px);
-  background: var(--a-color-bg-subtle, rgba(15, 23, 42, 0.02));
+  background: var(--a-color-surface);
   color: var(--a-color-fg);
   text-decoration: none;
   box-shadow: none;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: border-color var(--a-motion-micro, 140ms) ease, background-color var(--a-motion-micro, 140ms) ease;
+}
+
+.p-ref-card-entry.has-extra > .p-ref-card {
+  background: var(--a-color-bg);
 }
 
 a.p-ref-card:hover {
-  border-color: var(--a-color-border-strong, var(--a-color-border));
-  background: var(--a-color-bg-hover, rgba(15, 23, 42, 0.04));
+  border-color: var(--a-color-border);
+  background: var(--a-color-surface-muted);
+}
+
+.p-ref-card-entry.has-extra > a.p-ref-card:hover {
+  background: var(--a-color-surface);
 }
 
 .p-reference-card-list.is-compact .p-ref-card {
@@ -338,24 +395,24 @@ a.p-ref-card:hover {
 }
 
 .p-ref-card__stance--support {
-  background: var(--a-color-success-soft, rgba(16, 185, 129, 0.1));
-  color: var(--a-color-success, #059669);
+  background: color-mix(in srgb, var(--a-color-success) 10%, var(--a-color-bg));
+  color: var(--a-color-success);
 }
 
 .p-ref-card__stance--oppose {
-  background: var(--a-color-danger-soft, rgba(239, 68, 68, 0.1));
-  color: var(--a-color-danger, #dc2626);
+  background: color-mix(in srgb, var(--a-color-danger) 10%, var(--a-color-bg));
+  color: var(--a-color-danger);
 }
 
 .p-ref-card__stale {
-  background: var(--a-color-warning-soft, rgba(245, 158, 11, 0.12));
-  color: var(--a-color-warning, #b45309);
+  background: color-mix(in srgb, var(--a-color-warning) 10%, var(--a-color-bg));
+  color: var(--a-color-warning);
 }
 
 .p-ref-card__title {
   margin: 0;
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: var(--a-font-weight-strong, 500);
   line-height: 1.4;
   color: var(--a-color-fg);
 }

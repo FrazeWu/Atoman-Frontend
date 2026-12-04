@@ -3,7 +3,7 @@
     <header class="structured-panel__header">
       <div class="structured-panel__title-wrap">
         <h2 class="structured-panel__heading">结构化论据与反驳</h2>
-        <span class="structured-panel__sub">按论点、站内证据与反驳分层展示，证据须引用站内内容</span>
+        <span class="structured-panel__sub">{{ panelSummaryText }}</span>
       </div>
 
       <div class="structured-panel__toolbar">
@@ -114,16 +114,18 @@
       <DebateReferencePicker
         v-if="activeCreate.entryType === 'evidence'"
         :exclude-debate-id="debateId"
-        @select="(token) => appendCreateToken(token)"
+        @select="(token, target) => appendCreateToken(token, target)"
       />
+
+      <AttachedRefStrip :items="createAttachedRefs" @remove="detachCreateToken" />
 
       <PReferenceField
         v-model="createDraft.content"
         data-test="create-entry-content"
         variant="textarea"
         :rows="4"
-        :label="activeCreate.entryType === 'evidence' ? '证据正文（必须包含至少一条 @类型:ID 站内引用）' : '详细说明'"
-        :placeholder="activeCreate.entryType === 'evidence' ? '先通过上方检索或输入 @ 插入至少一条站内资料，再补充证据摘要...' : '展开说明该论点的推论路径...'"
+        :label="activeCreate.entryType === 'evidence' ? '证据说明（须引用至少一条站内依据）' : '详细说明'"
+        :placeholder="activeCreate.entryType === 'evidence' ? '从上方检索并插入站内资料后，在此概括该证据支撑的关键事实或数据...' : '展开说明该论点的推论路径...'"
       />
 
       <p v-if="formError || actionError" class="structured-form__error" data-test="structured-form-error" role="alert">
@@ -198,7 +200,7 @@
           </div>
         </template>
         <template v-else>
-          <p class="entry-card__content">{{ claim.content }}</p>
+          <EntryRichText :entry="claim" class="entry-card__content" />
           <PReferenceCardList v-if="claim.references?.length" :references="claim.references" :compact="true" />
         </template>
 
@@ -254,14 +256,15 @@
           <DebateReferencePicker
             v-if="activeCreate.entryType === 'evidence'"
             :exclude-debate-id="debateId"
-            @select="(token) => appendCreateToken(token)"
+            @select="(token, target) => appendCreateToken(token, target)"
           />
+          <AttachedRefStrip :items="createAttachedRefs" @remove="detachCreateToken" />
           <PReferenceField
             v-model="createDraft.content"
             data-test="create-entry-content"
             variant="textarea"
             :rows="3"
-            :label="activeCreate.entryType === 'evidence' ? '证据内容（必须包含至少一条 @类型:ID 站内引用）' : '反驳说明'"
+            :label="activeCreate.entryType === 'evidence' ? '证据说明（须引用至少一条站内依据）' : '反驳说明'"
           />
           <p v-if="formError || actionError" class="structured-form__error" data-test="structured-form-error" role="alert">
             {{ formError || actionError }}
@@ -312,8 +315,9 @@
                 <DebateReferencePicker
                   v-if="child.entry_type === 'evidence'"
                   :exclude-debate-id="debateId"
-                  @select="(token) => appendEditToken(token)"
+                  @select="(token, target) => appendEditToken(token, target)"
                 />
+                <AttachedRefStrip :items="editAttachedRefs" @remove="detachEditToken" />
                 <PReferenceField v-model="editDraft.content" data-test="edit-entry-content" variant="textarea" :rows="3" />
                 <p v-if="formError || actionError" class="structured-form__error" role="alert">{{ formError || actionError }}</p>
                 <div class="structured-form__actions">
@@ -325,7 +329,7 @@
               </div>
             </template>
             <template v-else>
-              <p class="entry-card__content">{{ child.content }}</p>
+              <EntryRichText :entry="child" class="entry-card__content" />
               <PReferenceCardList v-if="child.references?.length" :references="child.references" :compact="true" />
             </template>
 
@@ -431,7 +435,7 @@
                   </div>
                 </template>
                 <template v-else>
-                  <p class="entry-card__content">{{ grandchild.content }}</p>
+                  <EntryRichText :entry="grandchild" class="entry-card__content" />
                   <PReferenceCardList v-if="grandchild.references?.length" :references="grandchild.references" :compact="true" />
                 </template>
 
@@ -487,7 +491,8 @@
 
         <template v-if="editingEntryId === ev.id">
           <div class="structured-inline-edit" :data-test="`edit-form-${ev.id}`">
-            <DebateReferencePicker :exclude-debate-id="debateId" @select="(token) => appendEditToken(token)" />
+            <DebateReferencePicker :exclude-debate-id="debateId" @select="(token, target) => appendEditToken(token, target)" />
+            <AttachedRefStrip :items="editAttachedRefs" @remove="detachEditToken" />
             <PReferenceField v-model="editDraft.content" data-test="edit-entry-content" variant="textarea" :rows="3" />
             <p v-if="formError || actionError" class="structured-form__error" role="alert">{{ formError || actionError }}</p>
             <div class="structured-form__actions">
@@ -499,7 +504,7 @@
           </div>
         </template>
         <template v-else>
-          <p class="entry-card__content">{{ ev.content }}</p>
+          <EntryRichText :entry="ev" class="entry-card__content" />
           <PReferenceCardList v-if="ev.references?.length" :references="ev.references" :compact="true" />
         </template>
 
@@ -595,7 +600,7 @@
               </div>
             </template>
             <template v-else>
-              <p class="entry-card__content">{{ reply.content }}</p>
+              <EntryRichText :entry="reply" class="entry-card__content" />
               <PReferenceCardList v-if="reply.references?.length" :references="reply.references" :compact="true" />
             </template>
 
@@ -637,8 +642,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, defineComponent, h, ref, watch, type PropType } from 'vue'
 import { useRouter } from 'vue-router'
+import type { ReferenceTarget } from '@/api/reference/references'
 import DebateReferencePicker from '@/components/debate/DebateReferencePicker.vue'
 import PReferenceCardList from '@/components/shared/PReferenceCardList.vue'
 import PReferenceField from '@/components/shared/PReferenceField.vue'
@@ -646,6 +652,7 @@ import PButton from '@/components/ui/PButton.vue'
 import PConfirm from '@/components/ui/PConfirm.vue'
 import PEmpty from '@/components/ui/PEmpty.vue'
 import PInput from '@/components/ui/PInput.vue'
+import { referenceHref } from '@/composables/useReferenceRendering'
 import { useAuthStore } from '@/stores/auth'
 import type {
   CreateDebateEntryInput,
@@ -654,7 +661,15 @@ import type {
   DebateEntryType,
   UpdateDebateEntryInput,
 } from '@/types'
-import { hasInvalidDebateReferenceSyntax, parseResourceReferences } from '@/utils/resourceReferences'
+import {
+  hasInvalidDebateReferenceSyntax,
+  humanizeReferenceTokens,
+  parseResourceReferences,
+  removeReferenceToken,
+  segmentTextWithReferences,
+  type InlineReferenceSegment,
+  type ReferenceDisplayInfo,
+} from '@/utils/resourceReferences'
 
 const props = withDefaults(defineProps<{
   debateId: string
@@ -665,6 +680,7 @@ const props = withDefaults(defineProps<{
   currentUserId?: string
   mutating?: boolean
   actionError?: string
+  extraReferenceLookup?: ReadonlyMap<string, ReferenceDisplayInfo>
 }>(), {
   archived: false,
   loading: false,
@@ -672,6 +688,7 @@ const props = withDefaults(defineProps<{
   currentUserId: '',
   mutating: false,
   actionError: '',
+  extraReferenceLookup: undefined,
 })
 
 const emit = defineEmits<{
@@ -707,6 +724,151 @@ const editDraft = ref<{ stance: DebateEntryStance; title: string; content: strin
 
 const formError = ref('')
 const confirmDeleteTarget = ref<DebateEntry | null>(null)
+const pickedLookup = ref<Map<string, ReferenceDisplayInfo>>(new Map())
+
+const panelSummaryText = computed(() => {
+  if (props.entries.length === 0) {
+    return '按论点、站内证据与反驳分层展示，证据须引用站内内容'
+  }
+  const claims = props.entries.filter((item) => item.entry_type === 'claim').length
+  const evidence = props.entries.filter((item) => item.entry_type === 'evidence' && item.status === 'active').length
+  const rebuttals = props.entries.filter((item) => item.entry_type === 'rebuttal').length
+  return `论点 ${claims} · 有效证据 ${evidence} · 反驳 ${rebuttals} · 证据须引用站内内容`
+})
+
+const mergedReferenceLookup = computed(() => {
+  const map = new Map<string, ReferenceDisplayInfo>(props.extraReferenceLookup)
+  for (const entry of props.entries) {
+    for (const ref of entry.references ?? []) {
+      if (!ref.target_type || !ref.target_id) continue
+      const href = ref.available
+        ? referenceHref({ module: ref.module, path: ref.path })
+        : undefined
+      map.set(`${ref.target_type}:${ref.target_id}`, {
+        label: ref.label || ref.subtitle || '',
+        href,
+        available: Boolean(ref.available),
+        rejected: entry.status === 'rejected',
+      })
+    }
+  }
+  for (const [key, info] of pickedLookup.value.entries()) {
+    map.set(key, info)
+  }
+  return map
+})
+
+type ReferenceSegment = Extract<InlineReferenceSegment, { type: 'reference' }>
+
+const createAttachedRefs = computed<ReferenceSegment[]>(() => (
+  segmentTextWithReferences(createDraft.value.content, mergedReferenceLookup.value)
+    .filter((seg): seg is ReferenceSegment => seg.type === 'reference')
+))
+
+const editAttachedRefs = computed<ReferenceSegment[]>(() => (
+  segmentTextWithReferences(editDraft.value.content, mergedReferenceLookup.value)
+    .filter((seg): seg is ReferenceSegment => seg.type === 'reference')
+))
+
+function navigateInlineHref(event: MouseEvent, href: string) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  if (href.startsWith('/') && !href.startsWith('//')) {
+    event.preventDefault()
+    void router.push(href)
+  }
+}
+
+const EntryRichText = defineComponent({
+  name: 'EntryRichText',
+  props: {
+    entry: {
+      type: Object as PropType<DebateEntry>,
+      required: true,
+    },
+  },
+  setup(componentProps) {
+    return () => {
+      const localLookup = new Map<string, ReferenceDisplayInfo>(mergedReferenceLookup.value)
+      for (const ref of componentProps.entry.references ?? []) {
+        if (!ref.target_type || !ref.target_id) continue
+        const href = ref.available
+          ? referenceHref({ module: ref.module, path: ref.path })
+          : undefined
+        localLookup.set(`${ref.target_type}:${ref.target_id}`, {
+          label: ref.label || ref.subtitle || '',
+          href,
+          available: Boolean(ref.available),
+          rejected: componentProps.entry.status === 'rejected',
+        })
+      }
+      const segments = segmentTextWithReferences(componentProps.entry.content, localLookup)
+      return h(
+        'p',
+        { class: 'entry-card__content' },
+        segments.map((seg, idx) => {
+          if (seg.type === 'text') return seg.text
+          const children = [
+            h('span', { class: 'entry-inline-ref__kind' }, seg.kindLabel),
+            h('span', { class: 'entry-inline-ref__title' }, seg.label),
+          ]
+          if (seg.href) {
+            return h(
+              'a',
+              {
+                key: `${seg.raw}-${idx}`,
+                href: seg.href,
+                class: ['entry-inline-ref', { 'is-rejected': seg.rejected }],
+                onClick: (event: MouseEvent) => navigateInlineHref(event, seg.href!),
+              },
+              children,
+            )
+          }
+          return h(
+            'span',
+            {
+              key: `${seg.raw}-${idx}`,
+              class: ['entry-inline-ref', { 'is-rejected': seg.rejected }],
+            },
+            children,
+          )
+        }),
+      )
+    }
+  },
+})
+
+const AttachedRefStrip = defineComponent({
+  name: 'AttachedRefStrip',
+  props: {
+    items: {
+      type: Array as PropType<ReferenceSegment[]>,
+      required: true,
+    },
+  },
+  emits: ['remove'],
+  setup(componentProps, { emit: emitLocal }) {
+    return () => {
+      if (!componentProps.items.length) return null
+      return h('div', { class: 'structured-attached-refs', 'aria-label': '已关联站内依据' }, [
+        h('span', { class: 'structured-attached-refs__label' }, '已关联依据：'),
+        ...componentProps.items.map((item, idx) => h('span', { key: `${item.raw}-${idx}`, class: 'structured-attached-refs__chip' }, [
+          h('span', { class: 'structured-attached-refs__kind' }, item.kindLabel),
+          h('span', { class: 'structured-attached-refs__title' }, item.label),
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'structured-attached-refs__remove',
+              'aria-label': `移除引用 ${item.label}`,
+              onClick: () => emitLocal('remove', item.raw),
+            },
+            '×',
+          ),
+        ])),
+      ])
+    }
+  },
+})
 
 const visibleClaims = computed(() => props.entries.filter((entry) => (
   entry.entry_type === 'claim'
@@ -798,16 +960,36 @@ function cancelCreate() {
   formError.value = ''
 }
 
-function appendCreateToken(token: string) {
+function rememberPickedTarget(target?: ReferenceTarget) {
+  if (!target) return
+  const next = new Map(pickedLookup.value)
+  next.set(`${target.type}:${target.id}`, {
+    label: target.label,
+    available: target.available,
+  })
+  pickedLookup.value = next
+}
+
+function appendCreateToken(token: string, target?: ReferenceTarget) {
+  rememberPickedTarget(target)
   const current = createDraft.value.content.trimEnd()
   createDraft.value.content = current ? `${current} ${token}` : token
   formError.value = ''
 }
 
-function appendEditToken(token: string) {
+function appendEditToken(token: string, target?: ReferenceTarget) {
+  rememberPickedTarget(target)
   const current = editDraft.value.content.trimEnd()
   editDraft.value.content = current ? `${current} ${token}` : token
   formError.value = ''
+}
+
+function detachCreateToken(rawToken: string) {
+  createDraft.value.content = removeReferenceToken(createDraft.value.content, rawToken)
+}
+
+function detachEditToken(rawToken: string) {
+  editDraft.value.content = removeReferenceToken(editDraft.value.content, rawToken)
 }
 
 function validateEntryDraft(entryType: DebateEntryType, title: string, content: string): string {
@@ -818,10 +1000,10 @@ function validateEntryDraft(entryType: DebateEntryType, title: string, content: 
     return '请填写内容'
   }
   if (hasInvalidDebateReferenceSyntax(content)) {
-    return '内容包含无效的 @站内资源 引用格式'
+    return '内容包含无效的站内资源引用格式'
   }
   if (entryType === 'evidence' && parseResourceReferences(content).length === 0) {
-    return '证据必须至少引用一条站内资源（可通过上方检索插入 @类型:ID）'
+    return '请至少引用一条站内资源作为证据依据（可通过上方搜索插入）'
   }
   return ''
 }
@@ -875,8 +1057,8 @@ function submitEdit(entry: DebateEntry) {
 
 async function requestChallenge(entry: DebateEntry) {
   if (!(await ensureAuthenticated())) return
-  const trimmed = entry.content.trim()
-  const preview = trimmed.length > 60 ? `${trimmed.slice(0, 60)}…` : trimmed
+  const humanized = humanizeReferenceTokens(entry.content.trim(), mergedReferenceLookup.value)
+  const preview = humanized.length > 60 ? `${humanized.slice(0, 60)}…` : humanized
   emit('challenge', {
     targetType: 'entry',
     targetId: entry.id,
@@ -917,7 +1099,7 @@ function confirmDelete() {
 .structured-panel__heading {
   margin: 0;
   font-size: 18px;
-  font-weight: 600;
+  font-weight: var(--a-font-weight-strong, 500);
   color: var(--a-color-text);
 }
 
@@ -1055,7 +1237,7 @@ function confirmDelete() {
   display: grid;
   gap: 10px;
   padding-left: 14px;
-  border-left: 2px solid var(--a-color-border-soft);
+  border-left: 1px solid var(--a-color-border-soft);
 }
 
 .entry-card__header {
@@ -1072,7 +1254,7 @@ function confirmDelete() {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .entry-card__stance,
@@ -1086,12 +1268,12 @@ function confirmDelete() {
 }
 
 .entry-card__stance.is-support {
-  background: color-mix(in srgb, var(--a-color-primary) 12%, var(--a-color-bg));
+  background: color-mix(in srgb, var(--a-color-primary) 10%, var(--a-color-bg));
   color: var(--a-color-primary);
 }
 
 .entry-card__stance.is-oppose {
-  background: color-mix(in srgb, var(--a-color-danger) 12%, var(--a-color-bg));
+  background: color-mix(in srgb, var(--a-color-danger) 10%, var(--a-color-bg));
   color: var(--a-color-danger);
 }
 
@@ -1111,19 +1293,20 @@ function confirmDelete() {
 }
 
 .entry-card__challenge-pill {
-  border: 1px solid var(--a-color-warning);
+  border: 1px solid color-mix(in srgb, var(--a-color-warning) 50%, var(--a-color-border-soft));
   color: var(--a-color-warning);
 }
 
 .entry-card__meta {
   color: var(--a-color-muted);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .entry-card__title {
   margin: 0;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: var(--a-font-weight-strong, 500);
   color: var(--a-color-text);
   overflow-wrap: anywhere;
 }
@@ -1132,26 +1315,147 @@ function confirmDelete() {
   margin: 0;
   color: var(--a-color-text-secondary);
   font-size: 14px;
-  line-height: 1.65;
+  line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.entry-action-link {
+.entry-card__content :deep(.entry-inline-ref) {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: baseline;
+  gap: 5px;
+  margin-inline: 2px;
+  margin-block: 2px;
+  padding: 1px 6px;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
+  background: var(--a-color-surface);
+  color: var(--a-color-text);
+  font-size: 0.9em;
+  line-height: 1.45;
+  text-decoration: none;
+  vertical-align: middle;
+}
+
+.entry-card__content :deep(a.entry-inline-ref:hover) {
+  border-color: var(--a-color-primary);
+  color: var(--a-color-primary);
+}
+
+.entry-card__content :deep(.entry-inline-ref.is-rejected) {
+  border-color: color-mix(in srgb, var(--a-color-danger) 50%, var(--a-color-border-soft));
+}
+
+.entry-card__content :deep(.entry-inline-ref.is-rejected .entry-inline-ref__title) {
+  text-decoration: line-through;
+}
+
+.entry-card__content :deep(.entry-inline-ref__kind) {
+  color: var(--a-color-muted);
+  font-size: 0.82em;
+  white-space: nowrap;
+}
+
+.entry-card__content :deep(.entry-inline-ref__title) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+:deep(.structured-attached-refs) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+:deep(.structured-attached-refs__label) {
+  color: var(--a-color-muted);
+  font-size: 12px;
+}
+
+:deep(.structured-attached-refs__chip) {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
+  background: var(--a-color-surface-muted);
+  font-size: 12px;
+}
+
+:deep(.structured-attached-refs__kind) {
+  color: var(--a-color-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+:deep(.structured-attached-refs__title) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--a-color-text);
+  font-weight: 500;
+}
+
+:deep(.structured-attached-refs__remove) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
   padding: 0;
   border: 0;
+  border-radius: var(--a-radius-control);
+  background: transparent;
+  color: var(--a-color-muted);
+  cursor: pointer;
+  font: inherit;
+  line-height: 1;
+}
+
+:deep(.structured-attached-refs__remove:hover) {
+  color: var(--a-color-danger);
+}
+
+.entry-action-link {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--a-radius-control);
   background: transparent;
   color: var(--a-color-muted);
   cursor: pointer;
   font: inherit;
   font-size: 12px;
+  font-weight: 500;
+  transition: color var(--a-motion-micro) ease, background-color var(--a-motion-micro) ease;
 }
 
 .entry-action-link:hover {
+  background: var(--a-color-surface-muted);
   color: var(--a-color-primary);
 }
 
+.entry-action-link:focus-visible {
+  outline: 2px solid var(--a-color-primary);
+  outline-offset: 1px;
+}
+
 .entry-action-link--danger:hover {
+  background: color-mix(in srgb, var(--a-color-danger) 8%, var(--a-color-bg));
   color: var(--a-color-danger);
+}
+
+@media (max-width: 767px) {
+  .entry-action-link {
+    min-height: var(--a-control-height-sm, 2.25rem);
+  }
 }
 </style>

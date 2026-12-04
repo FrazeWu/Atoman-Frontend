@@ -21,6 +21,49 @@ export const resourceKinds = [
   'comment',
 ] as const satisfies readonly DebateResourceKind[]
 
+export const resourceKindLabels: Record<DebateResourceKind, string> = {
+  post: '文章',
+  short_note: '短笺',
+  thread: '主题',
+  debate: '辩题',
+  feed: '订阅源',
+  article: '资讯',
+  artist: '艺术家',
+  album: '专辑',
+  song: '歌曲',
+  playlist: '歌单',
+  podcast: '播客',
+  episode: '单集',
+  video: '视频',
+  person: '人物',
+  event: '事件',
+  channel: '频道',
+  collection: '合集',
+  comment: '评论',
+}
+
+export interface ReferenceDisplayInfo {
+  label?: string
+  href?: string
+  available?: boolean
+  rejected?: boolean
+}
+
+export type InlineReferenceSegment =
+  | { type: 'text'; text: string }
+  | {
+      type: 'reference'
+      raw: string
+      kind: DebateResourceKind
+      kindLabel: string
+      id: string
+      qualifier: ResourceReferenceQualifier
+      label: string
+      href?: string
+      available: boolean
+      rejected: boolean
+    }
+
 export type ResourceReferenceQualifier = '' | 'support' | 'oppose'
 
 export interface ResourceReference {
@@ -345,4 +388,67 @@ export function hasInvalidDebateReferenceSyntax(content: string) {
     if (!validReferences.has(candidate)) return true
   }
   return false
+}
+
+export function segmentTextWithReferences(
+  content: string,
+  lookup?: ReadonlyMap<string, ReferenceDisplayInfo>,
+): InlineReferenceSegment[] {
+  if (!content) return []
+  const parsed = parseResourceReferences(content)
+  if (parsed.length === 0) {
+    return [{ type: 'text', text: content }]
+  }
+
+  const segments: InlineReferenceSegment[] = []
+  let cursor = 0
+  for (const reference of parsed) {
+    if (reference.from > cursor) {
+      segments.push({ type: 'text', text: content.slice(cursor, reference.from) })
+    }
+    const key = `${reference.kind}:${reference.id}`
+    const info = lookup?.get(key)
+    const kindLabel = resourceKindLabels[reference.kind] || reference.kind
+    const available = info?.available !== false
+    const href = available && info?.href && info.href !== '#' ? info.href : undefined
+    segments.push({
+      type: 'reference',
+      raw: reference.raw,
+      kind: reference.kind,
+      kindLabel,
+      id: reference.id,
+      qualifier: reference.qualifier,
+      label: info?.label?.trim() || `站内${kindLabel}`,
+      href,
+      available,
+      rejected: Boolean(info?.rejected),
+    })
+    cursor = reference.to
+  }
+  if (cursor < content.length) {
+    segments.push({ type: 'text', text: content.slice(cursor) })
+  }
+  return segments
+}
+
+export function humanizeReferenceTokens(
+  content: string,
+  lookup?: ReadonlyMap<string, ReferenceDisplayInfo>,
+): string {
+  return segmentTextWithReferences(content, lookup)
+    .map((segment) => (
+      segment.type === 'text'
+        ? segment.text
+        : `「${segment.kindLabel} · ${segment.label}」`
+    ))
+    .join('')
+}
+
+export function removeReferenceToken(content: string, rawToken: string): string {
+  const parsed = parseResourceReferences(content)
+  const match = parsed.find((item) => item.raw === rawToken)
+  if (!match) return content
+  const before = content.slice(0, match.from)
+  const after = content.slice(match.to)
+  return `${before}${after}`.replace(/[ \t]{2,}/g, ' ').trim()
 }

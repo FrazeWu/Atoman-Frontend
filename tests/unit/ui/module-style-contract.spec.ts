@@ -65,6 +65,15 @@ const blogFeedFiles = [
 ];
 const remainingModuleFiles = [
 	"src/views/debate/DebateHomeView.vue",
+	"src/views/debate/DebateTopicView.vue",
+	"src/views/debate/DebateRulesView.vue",
+	"src/components/debate/DebateStructuredPanel.vue",
+	"src/components/debate/DebateChallengePanel.vue",
+	"src/components/debate/DebateChallengeModal.vue",
+	"src/components/debate/DebateVotePanel.vue",
+	"src/components/debate/DebateConclusionTimeline.vue",
+	"src/components/debate/DebateReferencePicker.vue",
+	"src/components/debate/DebateWikiEditor.vue",
 	"src/views/forum/ForumHomeView.vue",
 	"src/views/forum/ForumSearchView.vue",
 	"src/views/forum/ForumTopicView.vue",

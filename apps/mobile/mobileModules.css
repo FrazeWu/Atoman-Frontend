@@ -17,7 +17,8 @@
   white-space: nowrap;
 }
 
-.mobile-app-shell .mobile-module-layout .books-nav {
+.mobile-app-shell .mobile-module-layout .books-nav,
+.mobile-app-shell .mobile-module-layout .debate-page__back {
   display: none;
 }
 

@@ -121,4 +121,36 @@ describe('DebateChallengePanel', () => {
     expect(routerPush).toHaveBeenCalledWith('/login')
     expect(wrapper.emitted('vote')).toBeUndefined()
   })
+
+  it('将质询摘要与理由中的站内 @kind:uuid 引用渲染为可读内联标签', () => {
+    const refId = '44444444-4444-4444-8444-444444444444'
+    const wrapper = mount(DebateChallengePanel, {
+      props: {
+        challenges: [
+          {
+            ...sampleChallenges[0]!,
+            target_preview: `原证据引述 @post:${refId}`,
+            rationale: `请核对最新报告 @post:${refId}`,
+            references: [
+              {
+                kind: 'resource',
+                target_type: 'post',
+                target_id: refId,
+                start: 0,
+                end: 10,
+                label: '核心城区道路监测报告',
+                module: 'blog',
+                path: `/post/${refId}`,
+                available: true,
+              },
+            ],
+          },
+        ],
+      },
+    })
+
+    const cardText = wrapper.get('[data-test="challenge-card-ch-open-1"]').text()
+    expect(cardText).toContain('核心城区道路监测报告')
+    expect(cardText).not.toContain(refId)
+  })
 })

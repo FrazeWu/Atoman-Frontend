@@ -734,4 +734,25 @@ describe('DebateTopicView relation experience', () => {
     focusSpy.mockRestore()
     wrapper.unmount()
   })
+
+  it('向结构化论据区传递 user.uuid、owner 版主权限，并在头部不暴露原始修订哈希', async () => {
+    const authStore = useAuthStore()
+    authStore.isAuthenticated = true
+    authStore.user = { id: 1, uuid: 'user-uuid-owner', username: 'fafa', role: 'owner' } as never
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    const panel = wrapper.findComponent({ name: 'DebateStructuredPanel' })
+    expect(panel.props('currentUserId')).toBe('user-uuid-owner')
+    expect(panel.props('canModerate')).toBe(true)
+    expect(wrapper.find('.debate-header').text()).not.toContain('版本 revision')
+    expect(wrapper.find('.debate-header').text()).toContain('#医学')
+
+    authStore.user = { id: 2, uuid: 'user-uuid-member', username: 'member', role: 'user' } as never
+    await flushPromises()
+    expect(panel.props('currentUserId')).toBe('user-uuid-member')
+    expect(panel.props('canModerate')).toBe(false)
+    wrapper.unmount()
+  })
 })

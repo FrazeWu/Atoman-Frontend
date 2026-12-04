@@ -49,12 +49,36 @@
           @select="appendReferenceToken"
         />
 
+        <div
+          v-if="attachedReferences.length > 0"
+          class="challenge-modal__attached"
+          aria-label="已附带反证引用"
+        >
+          <span class="challenge-modal__attached-label">已附带反证：</span>
+          <span
+            v-for="(item, idx) in attachedReferences"
+            :key="`${item.raw}-${idx}`"
+            class="challenge-modal__attached-chip"
+          >
+            <span class="challenge-modal__attached-kind">{{ item.kindLabel }}</span>
+            <span class="challenge-modal__attached-title">{{ item.label }}</span>
+            <button
+              type="button"
+              class="challenge-modal__attached-remove"
+              :aria-label="`移除引用 ${item.label}`"
+              @click="detachReference(item.raw)"
+            >
+              ×
+            </button>
+          </span>
+        </div>
+
         <PReferenceField
           v-model="rationale"
           data-test="challenge-rationale"
           variant="textarea"
           :rows="4"
-          placeholder="说明该引用或证据为何不成立，可用 @类型:ID 附带站内反证资料..."
+          placeholder="说明该引用或证据为何存疑，可点击右上角检索并附带站内反证资料..."
         />
       </div>
 
@@ -82,6 +106,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import type { ReferenceTarget } from '@/api/reference/references'
 import DebateReferencePicker from '@/components/debate/DebateReferencePicker.vue'
 import PReferenceField from '@/components/shared/PReferenceField.vue'
 import PButton from '@/components/ui/PButton.vue'
@@ -90,7 +115,12 @@ import type {
   DebateChallengeReasonCode,
   DebateChallengeTargetType,
 } from '@/types'
-import { hasInvalidDebateReferenceSyntax } from '@/utils/resourceReferences'
+import {
+  hasInvalidDebateReferenceSyntax,
+  removeReferenceToken,
+  segmentTextWithReferences,
+  type ReferenceDisplayInfo,
+} from '@/utils/resourceReferences'
 
 const props = withDefaults(defineProps<{
   show: boolean
@@ -98,10 +128,12 @@ const props = withDefaults(defineProps<{
   targetType: DebateChallengeTargetType
   targetId: string
   targetLabel?: string
+  referenceLookup?: ReadonlyMap<string, ReferenceDisplayInfo>
   submitting?: boolean
   error?: string
 }>(), {
   targetLabel: '',
+  referenceLookup: undefined,
   submitting: false,
   error: '',
 })
@@ -127,6 +159,20 @@ const reasonCode = ref<DebateChallengeReasonCode>('mismatch')
 const rationale = ref('')
 const showPicker = ref(false)
 const localError = ref('')
+const pickedLookup = ref<Map<string, ReferenceDisplayInfo>>(new Map())
+
+const mergedLookup = computed(() => {
+  const map = new Map<string, ReferenceDisplayInfo>(props.referenceLookup)
+  for (const [key, info] of pickedLookup.value.entries()) {
+    map.set(key, info)
+  }
+  return map
+})
+
+const attachedReferences = computed(() => (
+  segmentTextWithReferences(rationale.value, mergedLookup.value)
+    .filter((segment): segment is Extract<typeof segment, { type: 'reference' }> => segment.type === 'reference')
+))
 
 const targetTypeText = computed(() => {
   if (props.targetType === 'relation') return '跨辩题关系'
@@ -142,13 +188,23 @@ watch(
     rationale.value = ''
     showPicker.value = false
     localError.value = ''
+    pickedLookup.value = new Map()
   },
 )
 
-function appendReferenceToken(token: string) {
+function appendReferenceToken(token: string, target?: ReferenceTarget) {
+  if (target) {
+    const next = new Map(pickedLookup.value)
+    next.set(`${target.type}:${target.id}`, { label: target.label, available: target.available })
+    pickedLookup.value = next
+  }
   const current = rationale.value.trimEnd()
   rationale.value = current ? `${current} ${token}` : token
   localError.value = ''
+}
+
+function detachReference(rawToken: string) {
+  rationale.value = removeReferenceToken(rationale.value, rawToken)
 }
 
 function handleSubmit() {
@@ -233,9 +289,9 @@ function handleSubmit() {
 
 .challenge-modal__reason.is-selected {
   border-color: var(--a-color-primary);
-  background: var(--a-color-surface-muted);
-  color: var(--a-color-text);
-  font-weight: 600;
+  background: color-mix(in srgb, var(--a-color-primary) 7%, var(--a-color-bg));
+  color: var(--a-color-primary);
+  font-weight: var(--a-font-weight-strong, 500);
 }
 
 .challenge-modal__rationale-head {
@@ -246,13 +302,79 @@ function handleSubmit() {
 }
 
 .challenge-modal__picker-toggle {
-  padding: 0;
-  border: 0;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--a-radius-control);
   background: transparent;
   color: var(--a-color-primary);
   cursor: pointer;
   font: inherit;
   font-size: 12px;
+  font-weight: 500;
+}
+
+.challenge-modal__picker-toggle:hover {
+  background: var(--a-color-surface-muted);
+}
+
+.challenge-modal__attached {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.challenge-modal__attached-label {
+  color: var(--a-color-muted);
+  font-size: 12px;
+}
+
+.challenge-modal__attached-chip {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
+  background: var(--a-color-surface-muted);
+  font-size: 12px;
+}
+
+.challenge-modal__attached-kind {
+  color: var(--a-color-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.challenge-modal__attached-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--a-color-text);
+  font-weight: 500;
+}
+
+.challenge-modal__attached-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--a-radius-control);
+  background: transparent;
+  color: var(--a-color-muted);
+  cursor: pointer;
+  font: inherit;
+  line-height: 1;
+}
+
+.challenge-modal__attached-remove:hover {
+  color: var(--a-color-danger);
 }
 
 .challenge-modal__error {

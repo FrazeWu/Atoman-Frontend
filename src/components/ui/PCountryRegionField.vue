@@ -284,6 +284,7 @@ const props = withDefaults(defineProps<{
   triggerTestId?: string
   searchTestId?: string
   optionPrefix?: string
+  abovePlayer?: boolean
 }>(), {
   label: '地区',
   placeholder: '选择国家或地区',
@@ -292,6 +293,7 @@ const props = withDefaults(defineProps<{
   triggerTestId: 'artist-nationality-trigger',
   searchTestId: 'artist-nationality-search-input',
   optionPrefix: 'artist-nationality-option-',
+  abovePlayer: true,
 })
 
 const emit = defineEmits<{
@@ -424,7 +426,7 @@ function chooseCountry(country: CountryOption) {
       :show="panelOpen"
       title="国籍选择"
       size="lg"
-      above-player
+      :above-player="abovePlayer"
       @close="closePanel"
     >
       <div data-test="artist-nationality-dialog" class="country-field-dialog">

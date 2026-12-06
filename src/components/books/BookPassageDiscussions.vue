@@ -2,7 +2,7 @@
   <div>
     <PButton variant="ghost" @click="browse">本版本的段落讨论</PButton>
     <p v-if="error" role="alert">{{ error }}</p>
-    <PSheet :show="opened" title="段落讨论" mode="partial" teleport-mobile @close="opened = false">
+    <PSheet player-presentation="topbar" :show="opened" title="段落讨论" mode="partial" teleport-mobile @close="opened = false">
       <section class="private-books private-books__editor">
         <p>讨论绑定当前文件版本。私人批注不会自动公开；在下方主动发表的评论将公开。</p>
         <PButton v-if="selected" variant="ghost" @click="selected = null">返回段落列表</PButton>

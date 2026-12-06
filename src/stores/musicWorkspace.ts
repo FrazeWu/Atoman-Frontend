@@ -330,7 +330,7 @@ const artistLayer = (id: string): MusicSheetLayer => ({
 	key: `artist:${id}`,
 	kind: "artist",
 	title: "艺术家详情",
-	route: `/music/artist/${id}`,
+	route: `/music/artist/${encodeURIComponent(id)}`,
 	payload: { artistId: id },
 });
 
@@ -338,7 +338,7 @@ const albumLayer = (id: string): MusicSheetLayer => ({
 	key: `album:${id}`,
 	kind: "album",
 	title: "专辑详情",
-	route: `/music/album/${id}`,
+	route: `/music/album/${encodeURIComponent(id)}`,
 	payload: { albumId: id },
 });
 
@@ -367,7 +367,7 @@ const playlistLayer = (id: string): MusicSheetLayer => ({
 	key: `playlist:${id}`,
 	kind: "playlist",
 	title: "歌单详情",
-	route: `/music/playlist/${id}`,
+	route: `/music/playlist/${encodeURIComponent(id)}`,
 	payload: { playlistId: id },
 });
 

@@ -175,7 +175,7 @@ import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, r
 import { useRouter } from 'vue-router'
 import PIcon from '@/components/ui/PIcon.vue'
 const TopbarSearchSection = defineAsyncComponent(() => import('@/components/system/TopbarSearchSection.vue'))
-import { useDialogFocus } from '@/composables/useDialogFocus'
+import { hasActiveDialog, useDialogFocus } from '@/composables/useDialogFocus'
 import { useGlobalSearch } from '@/composables/useGlobalSearch'
 import { useSiteAccessStore } from '@/stores/siteAccess'
 import { searchLocation, unifiedSearchEnabled } from '@/utils/searchUrl'
@@ -276,30 +276,26 @@ const openSearchHref = async (href: string) => {
 }
 
 const handleDocumentKeydown = (event: KeyboardEvent) => {
+  if (event.defaultPrevented) return
   const target = event.target as HTMLElement | null
   const isTypingContext = target?.isContentEditable
     || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName || '')
 
-  // Escape 键关闭搜索
-  if (event.key === 'Escape' && showSearch.value) {
-    event.preventDefault()
-    closeSearch()
-    return
-  }
-
   // ⌘K 或 Ctrl+K 触发
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+    if (!showSearch.value && hasActiveDialog()) return
     event.preventDefault()
     if (!showSearch.value) void openSearch()
     else closeSearch()
     return
   }
 
-  // 快捷 / 键打开搜索 (未在输入框内聚焦时)
+  // 快捷 / 键打开搜索 (未在输入框内聚焦且无活跃弹窗时)
   if (
     event.key === '/' &&
     !showSearch.value &&
-    !isTypingContext
+    !isTypingContext &&
+    !hasActiveDialog()
   ) {
     event.preventDefault()
     void openSearch()
@@ -406,7 +402,7 @@ onBeforeUnmount(() => {
   position: fixed;
   inset: 0;
   z-index: var(--a-z-global-menu);
-  background: var(--a-color-overlay-soft, rgba(15, 23, 42, 0.45));
+  background: rgba(15, 23, 42, 0.45);
   display: flex;
   justify-content: center;
   align-items: flex-start;

@@ -110,4 +110,21 @@ describe("PToast", () => {
     expect(renderedToast()?.querySelector(".p-toast-message")?.textContent).toBe("提示内容");
     wrapper.unmount();
   });
+
+  it("stacks multiple PToast instances without overlapping", () => {
+    const first = mount(PToast, {
+      props: { message: "第一条", modelValue: true },
+    });
+    const second = mount(PToast, {
+      props: { message: "第二条", modelValue: true },
+    });
+
+    const toasts = Array.from(document.body.querySelectorAll<HTMLElement>(".p-toast"));
+    expect(toasts).toHaveLength(2);
+    expect(toasts[0]?.style.top).toContain("+ 0px");
+    expect(toasts[1]?.style.top).toContain("+ 52px");
+
+    first.unmount();
+    second.unmount();
+  });
 });

@@ -15,8 +15,17 @@ export interface UseDialogFocusOptions {
     | "close-button"
     | false
     | HTMLElement
-    | (() => HTMLElement | null);
-  lockScroll?: boolean;
+    | (() => HTMLElement | null)
+    | Ref<
+        | "auto"
+        | "first-input"
+        | "close-button"
+        | false
+        | HTMLElement
+        | (() => HTMLElement | null)
+      >;
+  lockScroll?: boolean | Ref<boolean>;
+  trapFocus?: boolean | Ref<boolean>;
   isTopLayer?: boolean | Ref<boolean>;
 }
 
@@ -33,6 +42,7 @@ export const CLOSE_BUTTON_SELECTOR = [
   '[aria-label="关闭"]',
   ".p-modal-close-floating",
   ".sheet-close-btn-bookmark",
+  ".sheet-close-btn-floating",
 ].join(",");
 
 export const FORM_INPUT_SELECTOR = [
@@ -104,7 +114,7 @@ export function hasActiveDialog(): boolean {
   if (typeof document !== "undefined") {
     return Boolean(
       document.querySelector(
-        '.p-modal[aria-modal="true"], .p-sheet[aria-modal="true"], .p-modal-backdrop, .p-sheet-backdrop, [role="dialog"][aria-modal="true"], .p-image-lightbox'
+        '.p-modal[aria-modal="true"], .p-sheet[aria-modal="true"], .p-sheet-panel, .p-sheet-mobile-page, .p-modal-backdrop, .p-sheet-backdrop, .p-sheet-mobile-backdrop, [role="dialog"][aria-modal="true"], .p-image-lightbox'
       )
     );
   }
@@ -137,6 +147,8 @@ export function useDialogFocus(
   let isListening = false;
 
   const eligible = () => options.isTopLayer === undefined || Boolean(unref(options.isTopLayer));
+  const shouldTrapFocus = () => options.trapFocus === undefined || Boolean(unref(options.trapFocus));
+  const shouldLockScroll = () => options.lockScroll === undefined || Boolean(unref(options.lockScroll));
   const isCurrentTopLayer = (): boolean => {
     // A lower sheet can mount after the visual top sheet. Its explicit
     // layer state must not prevent the real top dialog handling Escape.
@@ -148,7 +160,7 @@ export function useDialogFocus(
   };
 
   const lockBodyScroll = () => {
-    if (options.lockScroll === false) return;
+    if (!shouldLockScroll()) return;
     if (hasLockedScroll) return;
     hasLockedScroll = true;
     if (typeof document !== "undefined" && document.documentElement) {
@@ -198,7 +210,7 @@ export function useDialogFocus(
     if (!root.value) return;
     if (!isCurrentTopLayer()) return;
 
-    const initial = options.initialFocus ?? "auto";
+    const initial = unref(options.initialFocus) ?? "auto";
     if (initial === false) return;
 
     if (initial instanceof HTMLElement && initial.isConnected) {
@@ -277,13 +289,14 @@ export function useDialogFocus(
 
   const handleKeydown = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
+      if (event.defaultPrevented) return;
       if (!isCurrentTopLayer()) return;
       event.preventDefault();
       close();
       return;
     }
 
-    if (event.key !== "Tab") return;
+    if (event.key !== "Tab" || !shouldTrapFocus()) return;
 
     const elements = getFocusableElements(root.value);
     if (elements.length === 0) {
@@ -327,6 +340,7 @@ export function useDialogFocus(
 
   const handleGlobalFocusIn = (event: FocusEvent) => {
     if (isTrappingFocus) return;
+    if (!shouldTrapFocus()) return;
     if (!isCurrentTopLayer()) return;
     if (!root.value) return;
     const target = event.target as HTMLElement | null;
@@ -389,6 +403,31 @@ export function useDialogFocus(
     },
     { immediate: true },
   );
+
+  if (options.lockScroll !== undefined) {
+    watch(
+      () => shouldLockScroll(),
+      (locked) => {
+        if (!open.value) return;
+        if (locked) {
+          lockBodyScroll();
+        } else {
+          unlockBodyScroll();
+        }
+      },
+    );
+  }
+
+  if (options.trapFocus !== undefined) {
+    watch(
+      () => shouldTrapFocus(),
+      (trap, wasTrap) => {
+        if (open.value && trap && !wasTrap) {
+          void focusDialog();
+        }
+      },
+    );
+  }
 
   if (options.isTopLayer !== undefined) {
     watch(

@@ -4,14 +4,14 @@
     class="p-help-tooltip"
     :class="[
       `p-help-tooltip--${size}`,
-      `p-help-tooltip--${placement}`,
+      `p-help-tooltip--${effectivePlacement}`,
       { 'is-open': isOpen }
     ]"
     @mouseenter="onMouseEnter"
     @mouseleave="onMouseLeave"
     @focusin="onFocusIn"
     @focusout="onFocusOut"
-    @keydown.esc="close"
+    @keydown.esc="handleEscape"
   >
     <!-- 默认问号按钮或自定义触发元素 -->
     <slot name="trigger" :is-open="isOpen" :toggle="toggle">
@@ -31,6 +31,7 @@
     <!-- 浮层内容 -->
     <div
       v-if="isOpen"
+      ref="popoverRef"
       :id="tooltipId"
       class="p-help-tooltip__popover"
       role="tooltip"
@@ -52,7 +53,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { HelpCircle } from 'lucide-vue-next'
 
 const props = withDefaults(defineProps<{
@@ -82,8 +83,17 @@ const emit = defineEmits<{
 
 const isOpen = ref(false)
 const isPinned = ref(false)
+const flippedVertical = ref(false)
 const rootRef = ref<HTMLElement | null>(null)
+const popoverRef = ref<HTMLElement | null>(null)
 const tooltipId = `p-help-tooltip-${getCurrentInstance()?.uid ?? 'unknown'}`
+
+const effectivePlacement = computed(() => {
+  if (!flippedVertical.value) return props.placement
+  if (props.placement.startsWith('top')) return props.placement.replace('top', 'bottom') as typeof props.placement
+  if (props.placement.startsWith('bottom')) return props.placement.replace('bottom', 'top') as typeof props.placement
+  return props.placement
+})
 
 const iconSize = computed(() => (props.size === 'sm' ? 14 : 16))
 
@@ -95,19 +105,47 @@ function clearHoverTimeout() {
   hoverTimeout = null
 }
 
+async function updatePlacement() {
+  await nextTick()
+  if (!isOpen.value || !rootRef.value || typeof window === 'undefined') {
+    flippedVertical.value = false
+    return
+  }
+  const rect = rootRef.value.getBoundingClientRect()
+  const scrollHost = rootRef.value.closest<HTMLElement>('.p-modal-body, .sheet-content, .p-sheet-mobile-page__content')
+  const hostRect = scrollHost?.getBoundingClientRect()
+  const topEdge = hostRect ? Math.max(0, hostRect.top) : 0
+  const bottomEdge = hostRect ? Math.min(window.innerHeight, hostRect.bottom) : window.innerHeight
+  const popHeight = popoverRef.value?.offsetHeight || 120
+  if (props.placement.startsWith('top')) {
+    flippedVertical.value = (rect.top - topEdge) < popHeight && (bottomEdge - rect.bottom) > (rect.top - topEdge)
+  } else {
+    flippedVertical.value = (bottomEdge - rect.bottom) < popHeight && (rect.top - topEdge) > (bottomEdge - rect.bottom)
+  }
+}
+
 function open() {
   clearHoverTimeout()
   if (isOpen.value) return
   isOpen.value = true
+  void updatePlacement()
   emit('open')
 }
 
 function close() {
   clearHoverTimeout()
   isPinned.value = false
+  flippedVertical.value = false
   if (!isOpen.value) return
   isOpen.value = false
   emit('close')
+}
+
+function handleEscape(event: KeyboardEvent) {
+  if (!isOpen.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  close()
 }
 
 function toggle() {
@@ -131,6 +169,7 @@ function onMouseLeave() {
 }
 
 function onFocusIn() {
+  if (props.trigger === 'click') return
   open()
 }
 

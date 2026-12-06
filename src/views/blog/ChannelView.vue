@@ -146,14 +146,19 @@
     </template>
 
     <!-- Collection Modal -->
-    <PModal v-if="collectionModalOpen" @close="collectionModalOpen = false">
+    <PModal
+      :show="collectionModalOpen"
+      :closable="!collectionSaving"
+      :close-on-backdrop="!collectionSaving"
+      @close="!collectionSaving && (collectionModalOpen = false)"
+    >
       <h3 class="a-subtitle" style="margin-bottom:1.5rem">{{ editingCollection ? '编辑合集' : '新建合集' }}</h3>
       <div style="display:flex;flex-direction:column;gap:1rem">
-        <PInput v-model="collectionForm.name" placeholder="合集名称*" />
-        <PTextarea v-model="collectionForm.description" placeholder="合集描述（可选）" :rows="3" />
+        <PInput v-model="collectionForm.name" placeholder="合集名称*" :disabled="collectionSaving" />
+        <PTextarea v-model="collectionForm.description" placeholder="合集描述（可选）" :rows="3" :disabled="collectionSaving" />
       </div>
       <div class="modal-actions">
-        <PButton label="取消" variant="secondary" size="sm" @click="collectionModalOpen = false" />
+        <PButton label="取消" variant="secondary" size="sm" :disabled="collectionSaving" @click="collectionModalOpen = false" />
         <div class="collection-action">
           <PButton :disabled="!collectionForm.name.trim() || collectionSaving" :loading="collectionSaving" loading-text="保存中..." size="sm" @click="saveCollection">
             {{ editingCollection ? '更新' : '创建' }}
@@ -678,7 +683,7 @@ onMounted(() => {
   position: fixed;
   bottom: 1.5rem;
   right: 1.5rem;
-  z-index: var(--a-layer-normal-sheet-panel, 310);
+  z-index: var(--a-z-popover, 45);
   display: flex;
   align-items: center;
   gap: 0.375rem;

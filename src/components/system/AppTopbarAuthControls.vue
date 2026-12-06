@@ -64,8 +64,21 @@
 
   <NotificationToastStack />
 
-  <div class="dropdown-wrap" :class="{ 'is-open': activeDropdown === 'user' }" data-dropdown="user">
-    <button class="user-btn" @click="toggleDropdown('user')">
+  <div
+    class="dropdown-wrap"
+    :class="{ 'is-open': activeDropdown === 'user' }"
+    data-dropdown="user"
+    @keydown.esc="handleUserMenuEscape"
+  >
+    <button
+      ref="userBtnRef"
+      type="button"
+      class="user-btn"
+      aria-haspopup="menu"
+      :aria-expanded="activeDropdown === 'user'"
+      aria-controls="topbar-user-menu"
+      @click="toggleDropdown('user')"
+    >
       <span class="user-avatar">
         <img v-if="avatarSrc" :src="avatarSrc" :alt="`${authStore.user?.username || '用户'}的头像`" />
         <span v-else>{{ userInitial }}</span>
@@ -74,18 +87,18 @@
       <span class="chevron" :style="activeDropdown === 'user' ? 'transform:rotate(180deg)' : ''">▾</span>
     </button>
     <Transition name="user-menu">
-      <div v-if="activeDropdown === 'user'" class="dropdown user-dropdown">
-        <RouterLink to="/me" class="dropdown-item" @click="closeDropdown">我的</RouterLink>
-        <RouterLink :to="userSettingsPath" class="dropdown-item" @click="closeDropdown">用户设置</RouterLink>
-        <RouterLink v-if="showSiteSettings" to="/site/setting" class="dropdown-item" @click="closeDropdown">站点设置</RouterLink>
-        <button class="dropdown-item dropdown-item-danger" @click="logout">退出登录</button>
+      <div v-if="activeDropdown === 'user'" id="topbar-user-menu" class="dropdown user-dropdown" role="menu">
+        <RouterLink to="/me" class="dropdown-item" role="menuitem" @click="closeDropdown">我的</RouterLink>
+        <RouterLink :to="userSettingsPath" class="dropdown-item" role="menuitem" @click="closeDropdown">用户设置</RouterLink>
+        <RouterLink v-if="showSiteSettings" to="/site/setting" class="dropdown-item" role="menuitem" @click="closeDropdown">站点设置</RouterLink>
+        <button type="button" class="dropdown-item dropdown-item-danger" role="menuitem" @click="logout">退出登录</button>
       </div>
     </Transition>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Mail } from 'lucide-vue-next'
 import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -120,6 +133,7 @@ const notificationUnreadCount = computed(() => {
 })
 
 const activeDropdown = ref<string | null>(null)
+const userBtnRef = ref<HTMLButtonElement | null>(null)
 let notifHoverTimer: ReturnType<typeof setTimeout> | null = null
 const userInitial = computed(() => (authStore.user?.username || '?').charAt(0).toUpperCase())
 const avatarSrc = computed(() => authStore.user?.avatar_url ? resolveMediaURL(authStore.user.avatar_url) : '')
@@ -145,6 +159,15 @@ const closeDropdown = () => {
     notifHoverTimer = null
   }
   activeDropdown.value = null
+}
+
+const handleUserMenuEscape = async (event: KeyboardEvent) => {
+  if (activeDropdown.value !== 'user') return
+  event.preventDefault()
+  event.stopPropagation()
+  closeDropdown()
+  await nextTick()
+  userBtnRef.value?.focus()
 }
 
 const handleNotificationMouseEnter = () => {

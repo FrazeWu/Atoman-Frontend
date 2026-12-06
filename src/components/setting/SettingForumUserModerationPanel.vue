@@ -28,14 +28,22 @@
       </div>
     </section>
 
-    <PModal v-model="modalOpen" :title="actionLabel(draft.action)" size="sm">
+    <PModal
+      :model-value="modalOpen"
+      :title="actionLabel(draft.action)"
+      size="sm"
+      :closable="!submitting"
+      :close-on-backdrop="!submitting"
+      @update:model-value="!submitting && (modalOpen = $event)"
+    >
       <div class="user-moderation__form">
-        <PInput v-if="requiresReason" id="moderation-reason" v-model="draft.reason" data-test="action-reason" label="原因" placeholder="输入原因" />
+        <PInput v-if="requiresReason" id="moderation-reason" v-model="draft.reason" data-test="action-reason" label="原因" placeholder="输入原因" :disabled="submitting" />
         <template v-if="draft.action === 'silence'">
           <PSelect
             id="moderation-duration"
             :model-value="draft.duration_hours"
             label="时长"
+            :disabled="submitting"
             :options="[
               { label: '24 小时', value: 24 },
               { label: '72 小时', value: 72 },
@@ -50,12 +58,14 @@
             type="number"
             min="1"
             max="2160"
+            :disabled="submitting"
             aria-label="禁言小时数"
             @update:model-value="customDuration = Number($event)"
           />
         </template>
+        <p v-if="error" class="user-moderation__error" role="alert">{{ error }}</p>
       </div>
-      <template #footer><PButton variant="secondary" @click="modalOpen = false">取消</PButton><PButton data-test="action-submit" :disabled="submitting || (requiresReason && !draft.reason.trim())" @click="submitAction">确认</PButton></template>
+      <template #footer><PButton variant="secondary" :disabled="submitting" @click="modalOpen = false">取消</PButton><PButton data-test="action-submit" :disabled="submitting || (requiresReason && !draft.reason.trim())" @click="submitAction">确认</PButton></template>
     </PModal>
   </section>
 </template>
@@ -91,7 +101,7 @@ function updateDuration(value: string | number) {
 async function response<T>(raw: { ok: boolean; data: unknown }, fallback: string): Promise<{ data: T; meta?: { total?: number } }> { const body = (raw.data || {}) as { data?: T; meta?: { total?: number }; error?: { message?: string } }; if (!raw.ok) throw new Error(body.error?.message || fallback); return { data: body.data as T, meta: body.meta } }
 async function searchUsers() { const generation = ++searchGeneration; searching.value = true; error.value = ''; try { const params = new URLSearchParams({ q: query.value.trim(), page_size: '20' }); const result = (await response<SearchUser[]>(await apiRequestResult(`${api.v1.forum.moderationUsers}?${params}`, { headers: headers() }), '搜索用户失败')).data || []; if (generation === searchGeneration) users.value = result } catch (cause) { if (generation === searchGeneration) error.value = cause instanceof Error ? cause.message : '搜索用户失败' } finally { if (generation === searchGeneration) searching.value = false } }
 async function selectUser(user: SearchUser) { selected.value = user; actions.value = []; const id = user.uuid || ''; loadingActions.value = true; try { const result = await response<Action[]>(await apiRequestResult(`${api.v1.forum.userActions}?user_id=${id}&page=1&page_size=50`, { headers: headers() }), '加载处罚历史失败'); if (selected.value?.uuid === id) actions.value = result.data || [] } catch (cause) { if (selected.value?.uuid === id) error.value = cause instanceof Error ? cause.message : '加载处罚历史失败' } finally { if (selected.value?.uuid === id) loadingActions.value = false } }
-function openAction(action: string) { if (!canModerate.value || !selected.value?.uuid) return; targetUserId.value = selected.value.uuid; draft.action = action; draft.reason = ''; draft.duration_hours = 24; customDuration.value = 24; modalOpen.value = true }
+function openAction(action: string) { if (!canModerate.value || !selected.value?.uuid) return; error.value = ''; targetUserId.value = selected.value.uuid; draft.action = action; draft.reason = ''; draft.duration_hours = 24; customDuration.value = 24; modalOpen.value = true }
 async function submitAction() { const id = targetUserId.value, action = draft.action; if (!id) return; submitting.value = true; error.value = ''; const duration = draft.duration_hours === 'custom' ? customDuration.value : draft.duration_hours; try { const result = await response<Action>(await apiRequestResult(api.v1.forum.applyUserAction(id), { method: 'POST', headers: headers(true), body: JSON.stringify({ action, reason: draft.reason.trim(), ...(action === 'silence' ? { duration_hours: duration } : {}) }) }), '操作失败'); if (selected.value?.uuid === id) { actions.value = [result.data, ...actions.value]; if (action === 'ban') selected.value.is_active = false; if (action === 'unban') selected.value.is_active = true } modalOpen.value = false } catch (cause) { error.value = cause instanceof Error ? cause.message : '操作失败' } finally { submitting.value = false } }
 function roleLabel(role?: string) { return ({ owner: '所有者', admin: '管理员', user: '用户' } as Record<string, string>)[role || 'user'] || role || '用户' }
 function actionLabel(action: string) { return ({ warning: '警告', silence: '禁言', unsilence: '解除禁言', ban: '封禁', unban: '解封' } as Record<string, string>)[action] || action }

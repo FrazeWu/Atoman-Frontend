@@ -518,10 +518,10 @@ function handleSave() {
     close-type="header"
     panel-class="lyric-editor-drawer"
     class="music-lyric-editor-drawer"
-    @close="emit('close')"
+    @close="!saving && emit('close')"
   >
     <header v-if="presentation === 'page'" class="music-lyric-editor-drawer__page-header">
-      <button type="button" class="music-lyric-editor-drawer__back" aria-label="返回播放器" @click="emit('close')">
+      <button type="button" class="music-lyric-editor-drawer__back" :disabled="saving" aria-label="返回播放器" @click="!saving && emit('close')">
         <ChevronLeft :size="20" aria-hidden="true" />
         <span>返回</span>
       </button>

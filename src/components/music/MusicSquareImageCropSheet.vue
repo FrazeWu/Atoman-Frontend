@@ -257,7 +257,7 @@ onBeforeUnmount(() => {
     close-type="header"
     :layer-index="layerIndex"
     :stack-size="stackSize"
-    @close="$emit('cancel')"
+    @close="!confirming && $emit('cancel')"
   >
     <div class="crop-sheet" data-testid="music-square-crop-sheet">
       <div class="crop-sheet__copy">

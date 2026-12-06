@@ -198,14 +198,26 @@ body:has(.studio-layout) {
 	body:has(.studio-layout.is-sidebar-collapsed) {
 		--a-sidebar-width: var(--a-sidebar-collapsed-width);
 	}
-	body:has(.mail-page),
+}
+
+@media (min-width: 1181px) {
 	body:has(.mail-workspace) {
-		--a-sidebar-width: 220px;
+		--a-sidebar-width: 236px;
 	}
+}
+
+@media (max-width: 1180px) and (min-width: 951px) {
+	body:has(.mail-workspace) {
+		--a-sidebar-width: 190px;
+	}
+}
+
+@media (min-width: 1024px) {
 	body:has(.setting-management-layout),
 	body:has(.user-settings) {
 		--a-sidebar-width: 12rem;
 	}
+	body:has(.setting-management-layout.is-directory-collapsed),
 	body:has(.setting-management-layout:has(.p-directory-panel.is-collapsed)),
 	body:has(.user-settings:has(.p-directory-panel.is-collapsed)) {
 		--a-sidebar-width: var(--a-sidebar-collapsed-width);
@@ -213,7 +225,6 @@ body:has(.studio-layout) {
 }
 
 @media (max-width: 950px) {
-	body:has(.mail-page),
 	body:has(.mail-workspace) {
 		--a-sidebar-width: 0px;
 	}
@@ -985,6 +996,13 @@ body:has(.studio-layout) {
 	border-radius: var(--a-radius-control);
 	padding: 0.25rem;
 }
+.a-dropdown-panel--up,
+.a-popover-panel--up,
+.p-dropdown-panel--up,
+.p-popover-panel--up {
+	top: auto;
+	bottom: calc(100% + 4px);
+}
 .a-dropdown-panel--left,
 .a-popover-panel--left,
 .p-dropdown-panel--left,
@@ -1406,6 +1424,10 @@ html:not([data-atoman-app="mobile"]) .mobile-bottom-nav {
 	body:has(.app-shell.has-sidebar),
 	body:has(.studio-layout) {
 		--a-sidebar-width: 4.5rem;
+	}
+	body:has(.setting-management-layout),
+	body:has(.user-settings) {
+		--a-sidebar-width: 0px;
 	}
 	.has-sidebar {
 		--a-sidebar-width: 4.5rem;

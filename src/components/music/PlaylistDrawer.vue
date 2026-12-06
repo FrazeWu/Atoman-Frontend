@@ -206,7 +206,9 @@ function startEditPlaylist() {
 }
 
 function cancelEditPlaylist() {
+  if (saving.value || deleting.value || coverUploading.value) return
   syncEditForm(playlist.value)
+  errorMessage.value = ''
   editing.value = false
 }
 
@@ -746,6 +748,8 @@ watch(
   <PlaylistEditSheet
     :show="editing"
     :index="editSheetIndex"
+    :stack-size="stackSize + (editing ? 1 : 0)"
+    :is-top-layer="topLayer && !deletePending"
     :name="editName"
     :description="editDescription"
     :is-public="editIsPublic"
@@ -753,6 +757,7 @@ watch(
     :cover-uploading="coverUploading"
     :saving="saving"
     :deleting="deleting"
+    :error="errorMessage"
     @close="cancelEditPlaylist"
     @save="savePlaylist"
     @delete="deletePlaylist"

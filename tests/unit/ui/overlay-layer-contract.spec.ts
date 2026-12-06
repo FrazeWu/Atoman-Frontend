@@ -107,6 +107,7 @@ describe("overlay layer contract", () => {
 		expect(lyricsSource).toContain("z-index: var(--a-z-player-lyrics);");
 		expect(topbarSource).toContain("z-index: var(--a-z-navigation);");
 		expect(topbarSource).toContain("z-index: var(--a-z-global-menu);");
+		expect(topbarSource).toContain(".topbar:has(.notif-dropdown-wrap.is-open)");
 		expect(topbarAuthSource).toContain("z-index: var(--a-z-global-menu);");
 		expect(globalSearchSource).toContain("z-index: var(--a-z-global-menu);");
 		expect(mobileNavSource).toContain("z-index: var(--a-z-navigation);");

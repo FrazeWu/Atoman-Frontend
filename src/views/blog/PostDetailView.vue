@@ -97,7 +97,7 @@ defineExpose({ post, loading, errorStatus, isAcademic, bookmarked, postEmbeds, m
   position: fixed;
   bottom: 1.5rem;
   right: 1.5rem;
-  z-index: var(--a-layer-normal-sheet-panel, 310);
+  z-index: var(--a-z-popover, 45);
   display: flex;
   align-items: center;
   gap: 0.375rem;

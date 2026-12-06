@@ -81,18 +81,22 @@
           <span>编辑</span>
         </button>
       </div>
-      <div v-if="showSongPlaylistPicker" class="mobile-song-view__picker-backdrop" @click.self="closeSongPlaylistPicker" @touchstart.stop @touchmove.stop @touchend.stop>
-        <div role="dialog" aria-modal="true" aria-label="选择歌单" class="mobile-song-view__picker">
-          <div class="mobile-song-view__picker-header"><strong>加入歌单</strong><button type="button" @click="closeSongPlaylistPicker">关闭</button></div>
-          <p v-if="playlistPickerError" role="alert">{{ playlistPickerError }}</p>
-          <p v-if="playlistPickerBusy" role="status">正在处理…</p>
-          <label v-for="item in playlists" :key="item.id" class="mobile-song-view__picker-item">
-            <input type="radio" name="song-playlist-target" v-model="selectedPlaylistId" :value="item.id" :disabled="playlistPickerBusy" />
-            {{ item.name }}<span v-if="item.kind === 'favorite'">（默认）</span>
-          </label>
-          <button type="button" class="mobile-song-view__picker-confirm" :disabled="playlistPickerBusy || !selectedPlaylistId" @click="confirmSongPlaylist">确认添加</button>
-        </div>
-      </div>
+      <Teleport to="body" :disabled="isTest">
+        <Transition name="fade">
+          <div v-if="showSongPlaylistPicker" class="mobile-song-view__picker-backdrop" @click.self="closeSongPlaylistPicker" @touchstart.stop @touchmove.stop @touchend.stop>
+            <div ref="pickerPanelRef" role="dialog" aria-modal="true" aria-label="选择歌单" tabindex="-1" class="mobile-song-view__picker" @keydown="handlePickerKeydown">
+              <div class="mobile-song-view__picker-header"><strong>加入歌单</strong><button type="button" :disabled="playlistPickerSubmitting" @click="closeSongPlaylistPicker">关闭</button></div>
+              <p v-if="playlistPickerError" role="alert">{{ playlistPickerError }}</p>
+              <p v-if="playlistPickerLoading || playlistPickerSubmitting" role="status">正在处理…</p>
+              <label v-for="item in playlists" :key="item.id" class="mobile-song-view__picker-item">
+                <input type="radio" name="song-playlist-target" v-model="selectedPlaylistId" :value="item.id" :disabled="playlistPickerLoading || playlistPickerSubmitting" />
+                {{ item.name }}<span v-if="item.kind === 'favorite'">（默认）</span>
+              </label>
+              <button type="button" class="mobile-song-view__picker-confirm" :disabled="playlistPickerLoading || playlistPickerSubmitting || !selectedPlaylistId" @click="confirmSongPlaylist">{{ playlistPickerSubmitting ? '添加中…' : '确认添加' }}</button>
+            </div>
+          </div>
+        </Transition>
+      </Teleport>
       <p v-if="feedback" class="mobile-song-view__feedback" role="status">{{ feedback }}</p>
 
       <dl class="mobile-song-view__metadata">
@@ -129,8 +133,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onDeactivated, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useDialogFocus } from '@/composables/useDialogFocus'
 import MIcon from '@mobile/components/ui/MIcon.vue'
 import { getMusicSongDetail, type MusicSongDetail, type MusicSongListItem } from '@/api/musicV1'
 import { usePlayerStore } from '@/stores/player'
@@ -243,32 +248,49 @@ function showFeedback(message: string) {
   feedback.value = message
 }
 
+const isTest = typeof process !== 'undefined' && (process.env?.NODE_ENV === 'test' || process.env?.VITEST === 'true')
 const showSongPlaylistPicker = ref(false)
 const selectedPlaylistId = ref('')
-const playlistPickerBusy = ref(false)
+const playlistPickerLoading = ref(false)
+const playlistPickerSubmitting = ref(false)
 const playlistPickerError = ref('')
 const pendingSongId = ref('')
+const pickerPanelRef = ref<HTMLElement | null>(null)
+let playlistPickerGeneration = 0
 function closeSongPlaylistPicker() {
-  if (playlistPickerBusy.value) return
+  if (playlistPickerSubmitting.value) return
+  playlistPickerGeneration += 1
   showSongPlaylistPicker.value = false
+  playlistPickerLoading.value = false
   pendingSongId.value = ''
 }
+const { handleKeydown: handlePickerKeydown } = useDialogFocus(showSongPlaylistPicker, pickerPanelRef, closeSongPlaylistPicker, {
+  initialFocus: false,
+  trapFocus: false,
+  lockScroll: true,
+  preventScroll: true,
+})
 async function openSongPlaylistPicker() {
   if (!song.value || !requireLogin()) return
+  const request = ++playlistPickerGeneration
   pendingSongId.value = String(song.value.id)
   selectedPlaylistId.value = ''
   playlistPickerError.value = ''
   showSongPlaylistPicker.value = true
-  playlistPickerBusy.value = true
+  playlistPickerLoading.value = true
   try {
     const available = await loadPlaylists()
+    if (request !== playlistPickerGeneration) return
     selectedPlaylistId.value = String(available.find(item => item.kind === 'favorite')?.id || available[0]?.id || '')
-  } catch { playlistPickerError.value = '读取歌单失败，请重试' }
-  finally { playlistPickerBusy.value = false }
+  } catch {
+    if (request === playlistPickerGeneration) playlistPickerError.value = '读取歌单失败，请重试'
+  } finally {
+    if (request === playlistPickerGeneration) playlistPickerLoading.value = false
+  }
 }
 async function confirmSongPlaylist() {
-  if (!pendingSongId.value || !selectedPlaylistId.value || playlistPickerBusy.value) return
-  playlistPickerBusy.value = true
+  if (!pendingSongId.value || !selectedPlaylistId.value || playlistPickerLoading.value || playlistPickerSubmitting.value) return
+  playlistPickerSubmitting.value = true
   playlistPickerError.value = ''
   try {
     await addSongToPlaylist(selectedPlaylistId.value, pendingSongId.value)
@@ -276,8 +298,14 @@ async function confirmSongPlaylist() {
     pendingSongId.value = ''
     showFeedback('已添加到歌单')
   } catch { playlistPickerError.value = '添加失败，请重试' }
-  finally { playlistPickerBusy.value = false }
+  finally { playlistPickerSubmitting.value = false }
 }
+onDeactivated(() => {
+  if (!playlistPickerSubmitting.value) closeSongPlaylistPicker()
+})
+watch(() => route.fullPath, () => {
+  if (!playlistPickerSubmitting.value) closeSongPlaylistPicker()
+})
 
 function queueSong() {
   if (!song.value?.audio_url || !detail.value?.playable) return
@@ -544,8 +572,10 @@ watch(songId, loadSong, { immediate: true })
 </style>
 
 <style scoped>
-.mobile-song-view__picker-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:var(--a-z-player-modal,760);display:flex;align-items:flex-end;justify-content:center}
-.mobile-song-view__picker{width:100%;max-width:540px;max-height:70dvh;overflow:auto;background:var(--a-color-surface);padding:20px;border-radius:16px 16px 0 0;overscroll-behavior:contain}
+.mobile-song-view__picker-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:var(--a-z-player-modal,760);display:flex;align-items:flex-end;justify-content:center;overscroll-behavior:contain}
+.mobile-song-view__picker{width:100%;max-width:540px;max-height:70dvh;overflow:auto;background:var(--a-color-surface);padding:20px 20px calc(20px + env(safe-area-inset-bottom, 0px));border-radius:16px 16px 0 0;overscroll-behavior:contain}
+.fade-enter-active,.fade-leave-active{transition:opacity .2s ease}
+.fade-enter-from,.fade-leave-to{opacity:0}
 .mobile-song-view__picker-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .mobile-song-view__picker-item{display:flex;align-items:center;gap:10px;min-height:48px}
 .mobile-song-view__picker-item input{width:18px;height:18px}

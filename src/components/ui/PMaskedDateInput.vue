@@ -488,7 +488,7 @@ onUnmounted(() => window.removeEventListener('click', handleClickOutside))
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  z-index: 120;
+  z-index: var(--a-z-popover, 45);
   width: 280px;
   padding: 0.85rem;
   background: var(--a-color-bg);

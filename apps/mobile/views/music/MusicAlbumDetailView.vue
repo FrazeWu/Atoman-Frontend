@@ -258,6 +258,9 @@
       <div
         v-if="activeMenuSong"
         class="mobile-action-sheet"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="activeMenuSong.title"
         data-testid="song-action-sheet"
       >
         <div class="mobile-action-sheet__handle" />
@@ -356,7 +359,7 @@
 
 <script setup lang="ts">
 import MobileSongPlaylistPicker from '@mobile/components/music/MobileSongPlaylistPicker.vue'
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   createAlbumBookmark,
@@ -758,6 +761,25 @@ watch(() => route.params.albumId, (id, previous) => {
   detailGeneration += 1
   if (id && id !== previous) void loadAlbumData()
 })
+onDeactivated(() => {
+  activeMenuSong.value = null
+  pickerSongId.value = ''
+  if (toastTimer) {
+    clearTimeout(toastTimer)
+    toastTimer = null
+  }
+  toastMessage.value = ''
+})
+watch(() => route.fullPath, () => {
+  activeMenuSong.value = null
+  pickerSongId.value = ''
+})
+onUnmounted(() => {
+  if (toastTimer) {
+    clearTimeout(toastTimer)
+    toastTimer = null
+  }
+})
 </script>
 
 <style scoped>
@@ -833,7 +855,7 @@ watch(() => route.params.albumId, (id, previous) => {
   font-size: 12px;
   padding: 8px 18px;
   border-radius: 20px;
-  z-index: 200;
+  z-index: var(--a-z-toast, 900);
   pointer-events: none;
   white-space: nowrap;
 }

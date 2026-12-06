@@ -61,7 +61,7 @@ onBeforeUnmount(()=>{document.removeEventListener('pointerdown',handleOutside);w
 .topbar-player__trigger{position:relative}
 .topbar-player__playing{position:absolute;width:5px;height:5px;top:5px;right:3px;border-radius:50%;background:var(--a-color-primary,#2563eb)}
 .topbar-player__name{max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
-.topbar-player__panel{position:fixed;width:min(300px,calc(100vw - 20px));box-sizing:border-box;background:var(--a-color-bg);color:var(--a-color-fg);border:1px solid var(--a-color-border);border-radius:6px;padding:12px;z-index:calc(var(--a-z-player-modal-backdrop,750) - 1);box-shadow:none;display:grid;gap:7px;font-size:12px}
+.topbar-player__panel{position:fixed;width:min(300px,calc(100vw - 20px));box-sizing:border-box;background:var(--a-color-bg);color:var(--a-color-fg);border:1px solid var(--a-color-border);border-radius:6px;padding:12px;z-index:calc(var(--a-z-player,720) + 1);box-shadow:none;display:grid;gap:7px;font-size:12px}
 .topbar-player__heading{display:flex;align-items:center;gap:6px;justify-content:space-between;min-width:0}
 .topbar-player__heading>div{min-width:0;display:grid;gap:2px}
 .topbar-player__heading strong,.topbar-player__heading small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

@@ -102,7 +102,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type {
   AutoAddSubscriptionPayload,
   FeedSourceCategory,
@@ -309,6 +309,13 @@ watch(() => props.show, (show) => {
 
 watch(() => props.resetKey, () => {
   resetForm()
+})
+
+onBeforeUnmount(() => {
+  if (resolveTimer) {
+    clearTimeout(resolveTimer)
+    resolveTimer = null
+  }
 })
 </script>
 

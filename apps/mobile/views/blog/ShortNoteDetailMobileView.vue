@@ -551,7 +551,7 @@ onMounted(() => {
 /* Bottom Reply Bar */
 .detail-reply-bar {
   position: fixed;
-  bottom: var(--mobile-keyboard-height, 0px);
+  bottom: max(var(--mobile-keyboard-height, 0px), var(--mobile-app-player-reserved-height, 0px));
   left: 0;
   right: 0;
   background: var(--a-color-bg, #ffffff);
@@ -560,7 +560,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 10px;
-  z-index: 20;
+  z-index: var(--a-z-navigation, 100);
   transition: bottom 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
   box-shadow: none !important;
 }

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { mount } from '@vue/test-utils'
 
 import PSelect from '@/components/ui/PSelect.vue'
@@ -75,5 +77,44 @@ describe('PSelect', () => {
     expect(hintDiv.text()).toBe('请选择符合规则的类型')
     expect(hintDiv.attributes('id')).toBe(trigger.attributes('aria-describedby'))
     expect(wrapper.find('.p-field-error').exists()).toBe(false)
+  })
+
+  it('stops Escape propagation only when open and uses --a-z-dropdown token', async () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/components/ui/PSelect.vue'), 'utf8')
+    expect(source).toContain('z-index: var(--a-z-dropdown);')
+    expect(source).not.toContain('z-index: 50;')
+
+    const parentEscaped = vi.fn()
+    const host = document.createElement('div')
+    host.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') parentEscaped()
+    })
+    document.body.appendChild(host)
+
+    const wrapper = mount(PSelect, {
+      attachTo: host,
+      props: {
+        modelValue: 'album',
+        options: [
+          { label: 'Album', value: 'album' },
+          { label: 'EP', value: 'ep' },
+        ],
+      },
+    })
+
+    const trigger = wrapper.get('.p-select-trigger')
+    // Closed: Escape should bubble to parent dialog
+    await trigger.trigger('keydown', { key: 'Escape' })
+    expect(parentEscaped).toHaveBeenCalledTimes(1)
+
+    // Open: Escape closes select and does not bubble to parent dialog
+    await trigger.trigger('click')
+    expect(wrapper.find('.p-select-panel').exists()).toBe(true)
+    await trigger.trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('.p-select-panel').exists()).toBe(false)
+    expect(parentEscaped).toHaveBeenCalledTimes(1)
+
+    wrapper.unmount()
+    host.remove()
   })
 })

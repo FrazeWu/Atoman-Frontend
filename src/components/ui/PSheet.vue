@@ -2,7 +2,7 @@
   <Teleport v-if="isMobile" to="body" :disabled="isTest || !teleportMobile">
   <Transition name="fade" appear>
     <div
-      v-if="isMobile && show && showBackdrop && isTopLayer"
+      v-if="isMobile && show && showBackdrop && effectiveIsTopLayer"
       class="p-sheet-mobile-backdrop"
       :class="backdropClass"
       :style="{ zIndex: backdropZIndex }"
@@ -16,10 +16,14 @@
       v-if="isMobile && show"
       ref="mobilePanelRef"
       class="p-sheet-mobile-page"
-      :class="[panelClass, `is-${side}`, `is-${mode}`, {'p-sheet-mobile-page--above-player':abovePlayer}]"
+      :class="[panelClass, `is-${side}`, `is-${mode}`, {'p-sheet-mobile-page--above-player':effectiveAbovePlayer}]"
       :style="[mobileSheetStyle, dragStyle]"
-      role="region"
+      :role="role"
+      aria-modal="true"
       :aria-label="railTitle"
+      :aria-describedby="ariaDescribedby || undefined"
+      tabindex="-1"
+      @keydown="handlePanelKeydown"
     >
       <header v-if="title || slots.header" ref="mobileHeaderRef" class="p-sheet-mobile-page__header">
         <button type="button" class="p-sheet-mobile-page__back" :aria-label="closeLabel" @click="$emit('close')">
@@ -47,14 +51,14 @@
     <div
       class="p-sheet-root"
       :class="{
-        'p-sheet-root--above-player': abovePlayer,
+        'p-sheet-root--above-player': effectiveAbovePlayer,
         'p-sheet-root--partial': isPartial,
       }"
     >
       <!-- Backdrop to catch clicks outside the sheet -->
       <Transition name="fade" appear>
         <div
-          v-if="show && showBackdrop && isTopLayer && !(allowBackgroundInteraction && isPartial)"
+          v-if="show && showBackdrop && effectiveIsTopLayer && !(allowBackgroundInteraction && isPartial)"
           class="p-sheet-backdrop"
           :class="backdropClass"
           :style="{ top: backdropTop, zIndex: backdropZIndex, left: backdropLeft }"
@@ -72,15 +76,16 @@
             `is-${side}`,
             panelClass,
             {
-              'is-shifted': isShifted,
+              'is-shifted': effectiveIsShifted,
               'is-partial': isPartial,
               'is-partial-pending': partialRequested && !partialResolved,
               'is-reading-mode': readingMode,
             },
           ]"
           :style="sheetStyle"
-          role="dialog"
+          :role="role"
           :aria-label="railTitle"
+          :aria-describedby="ariaDescribedby || undefined"
           :data-layer-index="effectiveLayerIndex"
           tabindex="-1"
           @keydown="handlePanelKeydown"
@@ -100,12 +105,12 @@
               </button>
 
               <button
-                v-if="!isTopLayer"
+                v-if="!effectiveIsTopLayer"
                 class="sheet-layer-title sheet-layer-title--action"
                 type="button"
                 :aria-label="`返回${railTitle}`"
                 :title="`返回${railTitle}`"
-                @click="$emit('activate')"
+                @click="handleRailActivate"
               >
                 <span>{{ railTitle }}</span>
               </button>
@@ -201,14 +206,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, useSlots, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, onScopeDispose, provide, reactive, ref, useSlots, watch } from 'vue'
 import { getActivePinia } from 'pinia'
 import { X, ChevronLeft, ChevronUp, ChevronDown } from 'lucide-vue-next'
 import { isStandaloneMobileApp } from '@/utils/appRuntime'
 import { useDialogFocus } from '@/composables/useDialogFocus'
 import { useSheetGesture } from '@/composables/useSheetGesture'
 import { useSheetStore } from '@/stores/sheet'
-import { usePlayerPresentation, usePlayerPresentationLease, type ProtectedPresentation } from '@/composables/music/usePlayerPresentation'
+import { ABOVE_PLAYER_INHERIT_KEY, usePlayerPresentation, usePlayerPresentationLease, type ProtectedPresentation } from '@/composables/music/usePlayerPresentation'
 
 const isTest = typeof process !== 'undefined' && (process.env?.NODE_ENV === 'test' || process.env?.VITEST === 'true')
 
@@ -218,6 +223,8 @@ const props = withDefaults(defineProps<{
   show: boolean
   title?: string
   ariaLabel?: string
+  role?: 'dialog' | 'alertdialog'
+  ariaDescribedby?: string
   mode?: 'full' | 'partial'
   partialAnchor?: HTMLElement | null
   partialTopAnchor?: HTMLElement | null
@@ -255,6 +262,8 @@ const props = withDefaults(defineProps<{
   navigationDirection?: 'previous' | 'next'
 }>(), {
   title: '',
+  role: 'dialog',
+  ariaDescribedby: '',
   mode: 'full',
   partialAnchor: null,
   partialTopAnchor: null,
@@ -273,7 +282,7 @@ const props = withDefaults(defineProps<{
   showBackdrop: true,
   abovePlayer: false,
   teleport: true,
-  teleportMobile: false,
+  teleportMobile: true,
   focusOnOpen: true,
   trapFocus: true,
   allowBackgroundInteraction: false,
@@ -292,8 +301,10 @@ const emit = defineEmits<{
 
 const presentation=usePlayerPresentation()
 usePlayerPresentationLease(()=>props.playerPresentation,()=>props.show)
+const inheritedAbovePlayer = inject(ABOVE_PLAYER_INHERIT_KEY, undefined)
 // Promote the entire active sheet stack together, not just a parent editor.
-const effectiveAbovePlayer=computed(()=>props.abovePlayer||Boolean(presentation?.hasTrack.value&&['topbar','background'].includes(presentation.mode.value)))
+const effectiveAbovePlayer=computed(()=>props.abovePlayer||Boolean(inheritedAbovePlayer?.value)||Boolean(presentation?.hasTrack.value&&['topbar','background'].includes(presentation.mode.value)))
+provide(ABOVE_PLAYER_INHERIT_KEY, effectiveAbovePlayer)
 const slots = useSlots()
 const panelRef = ref<HTMLElement | null>(null)
 const mobilePanelRef = ref<HTMLElement | null>(null)
@@ -327,41 +338,99 @@ const showBookmarkTab = computed(() => !showLayerRail.value && (effectiveCloseTy
 const showHeaderClose = computed(() => !showLayerRail.value && (effectiveCloseType.value === 'header' || effectiveCloseType.value === 'both'))
 const hasHeader = computed(() => Boolean(slots.header) || showHeaderClose.value)
 const railTitle = computed(() => props.title || props.ariaLabel || '页面')
-const closeLabel = computed(() => props.isTopLayer
+
+interface SheetChildRegistration {
+  isFull: boolean
+  close: () => void
+}
+interface SheetParentControl {
+  setChildState: (token: symbol, entry: SheetChildRegistration | null) => void
+}
+const sheetParentControlKey = 'p-sheet-parent-control'
+const parentSheetControl = inject<SheetParentControl | null>(sheetParentControlKey, null)
+const activeChildSheets = reactive(new Map<symbol, SheetChildRegistration>())
+provide<SheetParentControl>(sheetParentControlKey, {
+  setChildState(token, entry) {
+    if (entry) activeChildSheets.set(token, entry)
+    else activeChildSheets.delete(token)
+  },
+})
+
+const hasOpenChildSheet = computed(() => activeChildSheets.size > 0)
+const hasOpenFullChildSheet = computed(() => [...activeChildSheets.values()].some((entry) => entry.isFull))
+const effectiveIsTopLayer = computed(() => props.isTopLayer && !hasOpenChildSheet.value)
+const effectiveIsShifted = computed(() => props.isShifted || hasOpenFullChildSheet.value)
+
+const selfChildToken = Symbol('p-sheet-child')
+const closeLabel = computed(() => effectiveIsTopLayer.value
   ? `关闭${railTitle.value}`
   : `关闭${railTitle.value}及上方页面`)
 
-const sheetOpen = computed(() => (
-  props.show
-  && !isMobile.value
+const sheetDialogOpen = computed(() => props.show)
+const activeDialogRoot = computed(() => (isMobile.value ? mobilePanelRef.value : panelRef.value))
+const sheetTrapFocus = computed(() => (
+  !isMobile.value
+  && props.trapFocus
   && (!partialRequested.value || (partialResolved.value && !isPartial.value))
 ))
-const isTopLayerRef = computed(() => props.isTopLayer && props.trapFocus)
+const sheetLockScroll = computed(() => (
+  !partialRequested.value || (partialResolved.value && !isPartial.value)
+))
+const sheetInitialFocus = computed<'auto' | false>(() => (
+  !isMobile.value && props.focusOnOpen && sheetTrapFocus.value ? 'auto' : false
+))
+const isTopLayerRef = computed(() => effectiveIsTopLayer.value)
 const { handleKeydown } = useDialogFocus(
-  sheetOpen,
-  panelRef,
+  sheetDialogOpen,
+  activeDialogRoot,
   () => emit('close'),
   {
-    initialFocus: props.focusOnOpen ? 'auto' : false,
+    initialFocus: sheetInitialFocus,
+    trapFocus: sheetTrapFocus,
+    lockScroll: sheetLockScroll,
     isTopLayer: isTopLayerRef,
     preventScroll: true,
   },
 )
 const handlePanelKeydown = (event: KeyboardEvent) => {
-  if (!props.isTopLayer || !props.trapFocus) return
-  if (sheetOpen.value) {
-    handleKeydown(event)
-  } else if (event.key === 'Escape') {
-    event.preventDefault()
-    emit('close')
-  }
+  if (!effectiveIsTopLayer.value) return
+  handleKeydown(event)
 }
 
 const handleLayerWheel = (event: WheelEvent) => {
-  if (!props.isTopLayer) {
+  if (!effectiveIsTopLayer.value) {
     event.preventDefault()
   }
 }
+
+const handleRailActivate = () => {
+  if (hasOpenChildSheet.value && props.isTopLayer) {
+    for (const child of [...activeChildSheets.values()]) {
+      child.close()
+    }
+  }
+  emit('activate')
+}
+
+watch(
+  [() => props.show, isPartial],
+  ([open, partial]) => {
+    if (!parentSheetControl) return
+    if (open) {
+      parentSheetControl.setChildState(selfChildToken, {
+        isFull: !partial,
+        close: () => emit('close'),
+      })
+    } else {
+      parentSheetControl.setChildState(selfChildToken, null)
+    }
+  },
+  { immediate: true, flush: 'sync' },
+)
+
+onScopeDispose(() => {
+  parentSheetControl?.setChildState(selfChildToken, null)
+})
 
 const transitionName = computed(() => {
   if (isMobile.value) return 'slide-up'
@@ -399,10 +468,25 @@ const effectiveLayerIndex = computed(() => (
 provide('p-sheet-layer-index', effectiveLayerIndex)
 
 let partialResizeObserver: ResizeObserver | undefined
+let partialViewportListenersBound = false
 
 const disconnectPartialObserver = () => {
   partialResizeObserver?.disconnect()
   partialResizeObserver = undefined
+}
+
+const bindPartialViewportListeners = () => {
+  if (partialViewportListenersBound || typeof window === 'undefined') return
+  window.addEventListener('resize', updatePartialBounds)
+  window.addEventListener('scroll', updatePartialBounds, { capture: true, passive: true })
+  partialViewportListenersBound = true
+}
+
+const unbindPartialViewportListeners = () => {
+  if (!partialViewportListenersBound || typeof window === 'undefined') return
+  window.removeEventListener('resize', updatePartialBounds)
+  window.removeEventListener('scroll', updatePartialBounds, true)
+  partialViewportListenersBound = false
 }
 
 const updatePartialBounds = () => {
@@ -411,9 +495,12 @@ const updatePartialBounds = () => {
   partialResolved.value = false
 
   if (!partialRequested.value || typeof window === 'undefined') {
+    unbindPartialViewportListeners()
     partialResolved.value = true
     return
   }
+
+  bindPartialViewportListeners()
 
   const parentLayerIndex = effectiveLayerIndex.value - 1
   const parentPanel = props.partialAnchor
@@ -440,7 +527,7 @@ const updatePartialBounds = () => {
     ? Math.max(0, containerRight - contentRect.right - gutterWidth)
     : 0
   const availableRatio = containerWidth ? availableWidth / containerWidth : 0
-  if (!props.partialWidth && availableRatio < 0.2) {
+  if ((props.partialAnchor || !props.partialWidth) && availableRatio < 0.2) {
     partialResolved.value = true
     emit('mode-change', 'full')
     return
@@ -483,14 +570,6 @@ const updatePartialBounds = () => {
   emit('mode-change', 'partial')
 }
 
-const handlePartialEscape = (event: KeyboardEvent) => {
-  // 全宽层由焦点管理处理 Esc，避免它抢先关闭上方的非模态评论层。
-  if (!isPartial.value || !props.show || !props.isTopLayer || event.defaultPrevented || event.key !== 'Escape') return
-  event.preventDefault()
-  event.stopPropagation()
-  emit('close')
-}
-
 watch(
   [
     partialRequested,
@@ -506,13 +585,12 @@ watch(
 )
 
 onMounted(() => {
-  window.addEventListener('keydown', handlePartialEscape, true)
   void nextTick(updatePartialBounds)
 })
 
 onBeforeUnmount(() => {
   disconnectPartialObserver()
-  window.removeEventListener('keydown', handlePartialEscape, true)
+  unbindPartialViewportListeners()
 })
 
 const layerInset = computed(() => effectiveLayerIndex.value * 32)
@@ -627,7 +705,7 @@ const mobileSheetStyle = computed(() => {
   flex-direction: column;
   min-width: 0;
   max-width: 100vw;
-  padding: 1rem 0 2rem;
+  padding: max(1rem, env(safe-area-inset-top, 0px)) 0 2rem;
   border-left: 1px solid var(--a-color-border-soft);
   background: var(--a-color-bg);
   box-shadow: none !important;
@@ -729,6 +807,7 @@ const mobileSheetStyle = computed(() => {
   min-height: 0;
   overflow-y: auto;
   overflow-x: clip;
+  overscroll-behavior: contain;
   padding: 0 1rem calc(64px + env(safe-area-inset-bottom, 0px) + var(--a-content-bottom-offset, 0px));
 }
 
@@ -737,6 +816,7 @@ const mobileSheetStyle = computed(() => {
   inset: 0;
   z-index: var(--a-z-sheet-backdrop);
   background: color-mix(in srgb, #000000 12%, transparent);
+  overscroll-behavior: contain;
 }
 
 .p-sheet-layer {

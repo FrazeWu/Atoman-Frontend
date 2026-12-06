@@ -338,6 +338,9 @@
       <div
         v-if="activeMenuSong"
         class="mobile-action-sheet"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="activeMenuSong.title"
         data-testid="song-action-sheet"
       >
         <div class="mobile-action-sheet__handle" />
@@ -440,7 +443,7 @@
 
 <script setup lang="ts">
 import MobileSongPlaylistPicker from '@mobile/components/music/MobileSongPlaylistPicker.vue'
-import { onMounted, ref, watch, computed } from 'vue'
+import { onBeforeUnmount, onDeactivated, onMounted, ref, watch, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   getMusicArtist,
@@ -834,6 +837,25 @@ function openAlbum(id: string) {
 
 onMounted(() => {
   void loadArtistData()
+})
+onDeactivated(() => {
+  activeMenuSong.value = null
+  pickerSongId.value = ''
+  if (toastTimer) {
+    clearTimeout(toastTimer)
+    toastTimer = null
+  }
+  toastMessage.value = ''
+})
+watch(() => route.fullPath, () => {
+  activeMenuSong.value = null
+  pickerSongId.value = ''
+})
+onBeforeUnmount(() => {
+  if (toastTimer) {
+    clearTimeout(toastTimer)
+    toastTimer = null
+  }
 })
 watch(() => route.params.artistId, (id, previous) => {
   detailGeneration += 1
@@ -1615,7 +1637,7 @@ watch(() => route.params.artistId, (id, previous) => {
   padding: 8px 18px;
   border-radius: 20px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-  z-index: 200;
+  z-index: var(--a-z-toast, 900);
   white-space: nowrap;
   pointer-events: none;
 }

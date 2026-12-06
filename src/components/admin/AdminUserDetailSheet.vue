@@ -247,6 +247,7 @@ let userRequestGeneration = 0
 
 watch(() => [props.show, props.userId] as const, ([show, userId]) => {
   userRequestGeneration++
+  pendingRevoke.value = null
   if (!show || !userId) return
   tab.value = 'overview'
   loginEvents.value = []

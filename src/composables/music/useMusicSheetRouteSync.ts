@@ -14,6 +14,12 @@ const musicEntityRoutePattern = /^\/music\/(?:artist|album|song|playlist)\/[^/]+
 const retainedRoute = (layers: readonly { route?: string }[]) =>
   [...layers].reverse().find(layer => layer.route)?.route ?? '/music'
 
+function matchesLayerRoute(layerRoute: string | undefined, fullPath: string, path: string): boolean {
+  if (!layerRoute) return false
+  if (layerRoute === fullPath) return true
+  return !layerRoute.includes('?') && layerRoute === path
+}
+
 export function useMusicSheetRouteSync(router: Router) {
   const drawers = useMusicDrawers()
 
@@ -21,13 +27,14 @@ export function useMusicSheetRouteSync(router: Router) {
     const stopLayersWatch = watch(drawers.layers, async (layers, previousLayers) => {
       const top = layers.at(-1)
       const currentPath = router.currentRoute.value.fullPath
+      const currentRoutePath = router.currentRoute.value.path
 
       if (layers.length < previousLayers.length) {
         const removedLayers = previousLayers
           .slice(layers.length)
         const removedRouteLayers = removedLayers.filter(layer => layer.route)
         const currentRouteWasRemoved = removedRouteLayers
-          .some(layer => layer.route === currentPath)
+          .some(layer => matchesLayerRoute(layer.route, currentPath, currentRoutePath))
 
         if (currentRouteWasRemoved && removedRouteLayers.length > 0) {
           const back = window.history.state?.back
@@ -43,7 +50,7 @@ export function useMusicSheetRouteSync(router: Router) {
         }
       }
 
-      if (top?.route && top.route !== currentPath) {
+      if (top?.route && !matchesLayerRoute(top.route, currentPath, currentRoutePath)) {
         // Navigation arrows replace the payload while retaining the sheet key.
         // Replacing the current history entry prevents closing the sheet from
         // navigating back into the entity that was replaced.
@@ -60,7 +67,7 @@ export function useMusicSheetRouteSync(router: Router) {
 
     const stopRouteWatch = watch(() => router.currentRoute.value.fullPath, (fullPath) => {
       const path = router.currentRoute.value.path
-      const matchingLayer = drawers.layers.value.find(layer => layer.route === fullPath)
+      const matchingLayer = drawers.layers.value.find(layer => matchesLayerRoute(layer.route, fullPath, path))
       if (matchingLayer) {
         drawers.popToLayer(matchingLayer.key)
         return
@@ -99,7 +106,7 @@ export function useMusicSheetRouteSync(router: Router) {
   function syncEntityRoute(key: string, open: () => void) {
     if (drawers.layers.value.some(layer => layer.key === key)) {
       drawers.popToLayer(key)
-    } else if (drawers.layers.value.some(layer => layer.route === router.currentRoute.value.fullPath)) {
+    } else if (drawers.layers.value.some(layer => matchesLayerRoute(layer.route, router.currentRoute.value.fullPath, router.currentRoute.value.path))) {
       // Current-sheet navigation updates the layer route while preserving its key.
       // The route view must reuse that layer instead of opening a duplicate one.
       return

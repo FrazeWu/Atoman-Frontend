@@ -146,4 +146,32 @@ describe('BlogSheetStack', () => {
     expect(sheets.layers.value.map(layer => layer.key)).toEqual(['post:post-1'])
     wrapper.unmount()
   })
+
+  it('keeps open sheets on same-path query or hash updates', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/posts', component: { template: '<div />' } },
+      ],
+    })
+    await router.push('/posts')
+    await router.isReady()
+
+    const sheets = useBlogSheets()
+    const wrapper = mount(BlogSheetStack, {
+      global: {
+        plugins: [router],
+        stubs: {
+          BlogPostSheet: { template: '<div />' },
+        },
+      },
+    })
+
+    sheets.openPost('post-1', '文章一')
+    await router.replace('/posts?tab=hot#top')
+    await router.isReady()
+
+    expect(sheets.layers.value.map(layer => layer.key)).toEqual(['post:post-1'])
+    wrapper.unmount()
+  })
 })

@@ -1,7 +1,7 @@
 <template>
-  <PModal :model-value="open" title="举报消息" :above-player="abovePlayer" @update:model-value="emit('close')">
-    <div class="dm-report-modal"><label>原因<select v-model="reason" data-testid="dm-report-reason"><option value="spam">垃圾信息</option><option value="harassment">骚扰</option><option value="hate">仇恨内容</option><option value="other">其他</option></select></label><label>补充说明<textarea v-model="detail" rows="3" placeholder="补充情况（可选）" /></label></div>
-    <template #footer><div class="dm-report-modal__actions"><PButton variant="secondary" @click="emit('close')">取消</PButton><PButton data-testid="dm-report-submit" :disabled="!reason || submitting" @click="submit">提交举报</PButton><PActionFeedback :message="displayError" /></div></template>
+  <PModal :model-value="open" title="举报消息" :above-player="abovePlayer" :closable="!submitting" :close-on-backdrop="!submitting" @update:model-value="!submitting && emit('close')">
+    <div class="dm-report-modal"><label>原因<select v-model="reason" data-testid="dm-report-reason" :disabled="submitting"><option value="spam">垃圾信息</option><option value="harassment">骚扰</option><option value="hate">仇恨内容</option><option value="other">其他</option></select></label><label>补充说明<textarea v-model="detail" rows="3" :disabled="submitting" placeholder="补充情况（可选）" /></label></div>
+    <template #footer><div class="dm-report-modal__actions"><PButton variant="secondary" :disabled="submitting" @click="emit('close')">取消</PButton><PButton data-testid="dm-report-submit" :disabled="!reason || submitting" @click="submit">提交举报</PButton><PActionFeedback :message="displayError" /></div></template>
   </PModal>
 </template>
 <script setup lang="ts">

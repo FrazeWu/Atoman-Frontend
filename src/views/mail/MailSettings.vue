@@ -4,6 +4,7 @@
     title="邮箱设置"
     mode="full"
     close-type="header"
+    top="calc(var(--a-topbar-height) + 56px)"
     panel-class="mail-workspace__sheet-panel mail-settings-sheet"
     :side="side || (isMobile ? 'bottom' : 'right')"
     :layer-index="layerIndex"
@@ -38,9 +39,9 @@
       <section class="mail-settings__clients"><h2>邮件客户端</h2><dl><dt>邮箱账号</dt><dd>{{ address }}</dd><dt>IMAP</dt><dd>mail.atoman.org · 993 · SSL/TLS</dd><dt>SMTP</dt><dd>mail.atoman.org · 465 · SSL/TLS，或 587 · STARTTLS</dd></dl><p>为每个客户端单独创建密码。</p><form class="mail-settings__password-form" @submit.prevent="makePassword"><PInput v-model="passwordName" label="客户端名称" placeholder="例如 iPhone 邮件" maxlength="80" aria-label="客户端名称" /><PButton type="submit" size="sm" :disabled="!passwordName.trim() || passwordWorking" :loading="passwordWorking">创建密码</PButton></form><div v-if="createdPassword" class="mail-settings__new-password" role="status"><strong>请保存新密码，仅显示这一次。</strong><code>{{ createdPassword }}</code><PButton variant="secondary" size="sm" @click="copyPassword">{{ copied ? '已复制' : '复制密码' }}</PButton><PButton type="button" variant="ghost" size="sm" @click="createdPassword = ''">我已保存</PButton></div><div v-for="password in passwords" :key="password.id" class="mail-settings__password"><div><strong>{{ password.name }}</strong><small>{{ mailTime(password.created_at, true) }}</small></div><PButton variant="secondary" size="sm" :disabled="passwordWorking" @click="confirmRevokeId = password.id">撤销</PButton></div><PEmpty v-if="!passwords.length && !loading" compact title="尚未创建客户端密码" description="建议为每台设备分别生成密码，以便单独撤销。" /></section>
     </div>
   </PSheet>
-  <PModal :show="Boolean(confirmRevokeId)" title="撤销客户端密码" size="sm" @close="confirmRevokeId = ''">
+  <PModal :show="Boolean(confirmRevokeId)" title="撤销客户端密码" size="sm" :closable="!passwordWorking" :close-on-backdrop="!passwordWorking" @close="!passwordWorking && (confirmRevokeId = '')">
     <p>撤销后，使用此密码连接的邮件客户端将无法继续收发邮件。</p>
-    <template #footer><PButton variant="secondary" @click="confirmRevokeId = ''">取消</PButton><PButton variant="danger" :loading="passwordWorking" @click="confirmRevoke">确认撤销</PButton></template>
+    <template #footer><PButton variant="secondary" :disabled="passwordWorking" @click="confirmRevokeId = ''">取消</PButton><PButton variant="danger" :loading="passwordWorking" @click="confirmRevoke">确认撤销</PButton></template>
   </PModal>
 </template>
 <script setup lang="ts">

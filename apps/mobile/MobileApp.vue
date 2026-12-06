@@ -18,6 +18,7 @@
     <MobileSpaceDrawer
       :open="isDrawerOpen"
       :current-space="currentSpace"
+      :teleport="!isTest"
       @update:open="isDrawerOpen = $event"
       @select-space="handleSelectSpace"
       @close="isDrawerOpen = false"
@@ -58,6 +59,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useMailUnreadStore } from '@/stores/mailUnread'
 import { searchLocation, unifiedSearchEnabled } from '@/utils/searchUrl'
 import { usePlayerPresenceStore } from '@/stores/playerPresence'
+import { providePlayerPresentation, resolvePlayerRoutePresentation } from '@/composables/music/usePlayerPresentation'
 import { usePageViewReporting } from '@/composables/usePageViewReporting'
 import { useApiUrl } from '@/composables/useApiUrl'
 import { scheduleGoogleAnalytics } from '@/utils/analytics'
@@ -96,6 +98,25 @@ const authStore = useAuthStore()
 const mailUnread = useMailUnreadStore()
 const playerPresence = usePlayerPresenceStore()
 const apiUrl = useApiUrl()
+const isTest = typeof process !== 'undefined' && (process.env?.NODE_ENV === 'test' || process.env?.VITEST === 'true')
+const hasActiveTrack = computed(() => playerPresence.hasCurrentTrack)
+const presentation = providePlayerPresentation(
+  computed(() => resolvePlayerRoutePresentation(route)),
+  hasActiveTrack,
+)
+
+watch([hasActiveTrack, presentation.mode], ([active, mode]) => {
+  if (typeof document === 'undefined') return
+  if (active) {
+    document.documentElement.dataset.playerActive = 'true'
+    document.documentElement.dataset.playerPinned = String(mode === 'full' || mode === 'cover')
+    document.documentElement.dataset.playerPresentation = mode
+  } else {
+    delete document.documentElement.dataset.playerActive
+    delete document.documentElement.dataset.playerPinned
+    delete document.documentElement.dataset.playerPresentation
+  }
+}, { immediate: true, flush: 'sync' })
 
 const isAuthRoute = computed(() => {
   const p = (route.path || '/').replace(/\/$/, '') || '/'
@@ -195,6 +216,21 @@ const showMobilePlayer = computed(() => (
   playerPresence.hasCurrentTrack && !isFullscreenPlayerRoute.value
 ))
 
+watch(
+  [showMobileBottomNav, showMobilePlayer],
+  ([hasNav, hasPlayer]) => {
+    if (typeof document === 'undefined') return
+    const navOffset = hasNav ? '56px + env(safe-area-inset-bottom, 0px)' : '0px'
+    const playerOffset = hasPlayer ? '56px' : '0px'
+    const safeBottom = !hasNav && hasPlayer ? 'env(safe-area-inset-bottom, 0px)' : '0px'
+    document.documentElement.style.setProperty(
+      '--a-content-bottom-offset',
+      `calc(${navOffset} + ${playerOffset} + ${safeBottom})`,
+    )
+  },
+  { immediate: true },
+)
+
 const mobileRouteTransition = useMobileRouteMotion()
 
 const handleBack = () => {
@@ -212,6 +248,13 @@ const lastActiveSpace = ref<MobileSpace>('global')
 
 const currentSpace = computed<MobileSpace>(() =>
   resolveMobileSpace(route.path || '/', route.query.module, lastActiveSpace.value)
+)
+
+watch(
+  () => route.fullPath,
+  () => {
+    isDrawerOpen.value = false
+  },
 )
 
 watch(
@@ -311,6 +354,12 @@ onMounted(() => mailUnread.start())
 onBeforeUnmount(() => {
   inboxStoreRef.value?.disconnect()
   mailUnread.stop()
+  if (typeof document !== 'undefined') {
+    delete document.documentElement.dataset.playerActive
+    delete document.documentElement.dataset.playerPinned
+    delete document.documentElement.dataset.playerPresentation
+    document.documentElement.style.removeProperty('--a-content-bottom-offset')
+  }
 })
 </script>
 

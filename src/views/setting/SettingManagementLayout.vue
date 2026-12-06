@@ -14,7 +14,10 @@
       </template>
     </PPageHeader>
 
-    <div class="setting-management-layout__shell">
+    <div
+      class="setting-management-layout__shell"
+      :class="{ 'is-directory-collapsed': directoryCollapsed }"
+    >
       <PDirectoryNav
         v-model:collapsed="directoryCollapsed"
         :items="directoryItems"
@@ -67,7 +70,8 @@ function selectDirectoryItem(id: string) {
 
 <style scoped>
 .setting-management-layout { display: grid; gap: 1.5rem; }
-.setting-management-layout__shell { display: grid; grid-template-columns: max(12rem, var(--a-sidebar-width)) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.setting-management-layout__shell { display: grid; grid-template-columns: var(--a-sidebar-width, 12rem) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.setting-management-layout__shell.is-directory-collapsed { grid-template-columns: var(--a-sidebar-collapsed-width) minmax(0, 1fr); }
 .setting-management-layout__directory-trigger { display: none; align-self: start; }
 
 .setting-management-layout__shell :deep(.p-directory-shell),

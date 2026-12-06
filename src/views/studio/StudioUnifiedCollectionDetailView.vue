@@ -115,7 +115,14 @@
       </ol>
     </template>
 
-    <PModal v-model="candidateModalOpen" title="添加内容" size="lg">
+    <PModal
+      :model-value="candidateModalOpen"
+      title="添加内容"
+      size="lg"
+      :closable="!candidateSaving"
+      :close-on-backdrop="!candidateSaving"
+      @update:model-value="!candidateSaving && (candidateModalOpen = $event)"
+    >
       <form class="studio-collection-detail__candidate-search" @submit.prevent="loadCandidates">
         <PInput v-model="candidateSearch" label="搜索内容" placeholder="输入标题" />
         <PButton type="submit" variant="secondary" :loading="candidateLoading" aria-label="搜索内容" title="搜索内容">
@@ -141,10 +148,17 @@
       </ul>
     </PModal>
 
-    <PModal v-model="removalModalOpen" title="移除内容" size="sm">
+    <PModal
+      :model-value="removalModalOpen"
+      title="移除内容"
+      size="sm"
+      :closable="!removing"
+      :close-on-backdrop="!removing"
+      @update:model-value="!removing && (removalModalOpen = $event)"
+    >
       <p class="studio-collection-detail__confirm">确定从此合集中移除「{{ pendingRemoval?.title || itemLabels[pendingRemoval?.module || 'blog'] }}」吗？</p>
       <template #footer>
-        <PButton variant="secondary" @click="pendingRemoval = null">取消</PButton>
+        <PButton variant="secondary" :disabled="removing" @click="pendingRemoval = null">取消</PButton>
         <PButton variant="danger" :loading="removing" @click="removePending">移除</PButton>
       </template>
     </PModal>

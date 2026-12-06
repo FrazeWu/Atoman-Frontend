@@ -199,7 +199,14 @@
   />
 
   <!-- Report Modal -->
-  <PModal v-if="reportModal.show" title="举报内容" size="sm" @close="reportModal.show = false">
+  <PModal
+    :show="reportModal.show"
+    title="举报内容"
+    size="sm"
+    :closable="!reportSubmitting"
+    :close-on-backdrop="!reportSubmitting"
+    @close="closeReportModal"
+  >
     <div style="display:flex;flex-direction:column;gap:1rem">
       <div class="a-field">
         <label class="a-field-label">举报类型</label>
@@ -210,15 +217,16 @@
         <PSelect
           v-model="reportForm.reason"
           :options="reportReasonOptions"
+          :disabled="reportSubmitting"
           placeholder="请选择原因"
         />
       </div>
-      <PTextarea v-model="reportForm.note" label="补充说明" :rows="3" placeholder="输入详细说明" />
+      <PTextarea v-model="reportForm.note" label="补充说明" :rows="3" :disabled="reportSubmitting" placeholder="输入详细说明" />
     </div>
     <div v-if="reportFeedback" class="report-feedback">{{ reportFeedback }}</div>
     <template #footer>
-      <PButton variant="secondary" @click="reportModal.show = false">取消</PButton>
-      <PButton @click="submitReport">提交举报</PButton>
+      <PButton variant="secondary" :disabled="reportSubmitting" @click="closeReportModal">取消</PButton>
+      <PButton :loading="reportSubmitting" :disabled="reportSubmitting" @click="submitReport">提交举报</PButton>
     </template>
   </PModal>
 
@@ -379,6 +387,10 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
+  if (reportCloseTimer) {
+    clearTimeout(reportCloseTimer)
+    reportCloseTimer = null
+  }
 })
 
 // Report & Featured
@@ -401,32 +413,56 @@ const openReportModal = (targetId: string) => {
   reportFeedback.value = ''
 }
 
+const reportSubmitting = ref(false)
+let reportCloseTimer: ReturnType<typeof setTimeout> | null = null
+
+const closeReportModal = () => {
+  if (reportSubmitting.value) return
+  if (reportCloseTimer) {
+    clearTimeout(reportCloseTimer)
+    reportCloseTimer = null
+  }
+  reportModal.value.show = false
+  reportFeedback.value = ''
+}
+
 const submitReport = async () => {
+  if (reportSubmitting.value) return
   if (!reportForm.value.reason.trim()) {
     reportFeedback.value = '请选择举报原因'
     return
   }
-  const res = await apiRequestResult(`${api.url}/forum/report`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${authStore.token}`,
-    },
-    body: JSON.stringify({
-      target_type: 'topic',
-      target_id: reportModal.value.targetId,
-      reason: reportForm.value.reason,
-      note: reportForm.value.note,
-    }),
-  })
-  if (res.ok) {
-    reportFeedback.value = '举报已提交'
-    setTimeout(() => { reportModal.value.show = false; reportFeedback.value = '' }, 1200)
-  } else if (res.status === 409) {
-    reportFeedback.value = '您已举报过此内容'
-  } else {
-    const d = await Promise.resolve(res.data).catch(() => ({}))
-    reportFeedback.value = `举报失败: ${(d as { error?: string }).error || '未知错误'}`
+  reportSubmitting.value = true
+  try {
+    const res = await apiRequestResult(`${api.url}/forum/report`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authStore.token}`,
+      },
+      body: JSON.stringify({
+        target_type: 'topic',
+        target_id: reportModal.value.targetId,
+        reason: reportForm.value.reason,
+        note: reportForm.value.note,
+      }),
+    })
+    if (res.ok) {
+      reportFeedback.value = '举报已提交'
+      if (reportCloseTimer) clearTimeout(reportCloseTimer)
+      reportCloseTimer = setTimeout(() => {
+        reportCloseTimer = null
+        reportModal.value.show = false
+        reportFeedback.value = ''
+      }, 1200)
+    } else if (res.status === 409) {
+      reportFeedback.value = '您已举报过此内容'
+    } else {
+      const d = await Promise.resolve(res.data).catch(() => ({}))
+      reportFeedback.value = `举报失败: ${(d as { error?: string }).error || '未知错误'}`
+    }
+  } finally {
+    reportSubmitting.value = false
   }
 }
 

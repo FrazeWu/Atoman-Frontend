@@ -375,6 +375,7 @@ import PSelect from '@/components/ui/PSelect.vue'
 import PCheckbox from '@/components/ui/PCheckbox.vue'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { usePlayerPresentationLease } from '@/composables/music/usePlayerPresentation'
+import { useDetailsMenuAutoClose } from '@/composables/useDetailsMenuAutoClose'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ApiErrorResponseError } from '@/api/client'
 import { ChevronDown, ChevronRight, Folder, FolderOpen, FileCode2, FileText, Image as ImageIcon, Plus, Upload, PanelLeftClose, Sparkles, Search, BookOpen, History, Layers, GitBranch, ClipboardCheck, FileClock, Users, RefreshCw, X, Maximize2, Minimize2, ArrowLeft, ArrowRight, PanelLeft, Columns2, FileCode, FileOutput, Download, Save, ListTree, FolderTree, Settings, FilePlus, Ellipsis, CloudCheck } from 'lucide-vue-next'
@@ -2212,13 +2213,14 @@ watch(projectId, () => {
 
 function onShortcut(e:KeyboardEvent){
  if(e.defaultPrevented||e.isComposing||e.repeat)return
- if(quickOpen.value||confirmationMessage.value)return
+ if(quickOpen.value||confirmationMessage.value||settingsOpen.value)return
  if((e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='s'&&writeAccess.value&&!collaborationOpen.value){e.preventDefault();saveNow();return}
  if((e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='p'&&canSwitchWorkspaceFile.value){e.preventDefault();openQuick();return}
  if(e.key==='Escape'&&focusMode.value){e.preventDefault();leaveFocus();return}
  if(e.key==='Escape'&&compactLayout.value&&showFiles.value){e.preventDefault();showFiles.value=false;return}
  if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();void compileNow()}
 }
+useDetailsMenuAutoClose('.papers-workspace__menu[open]')
 onMounted(() => {
   window.addEventListener('keydown',onShortcut)
   window.addEventListener('resize',onViewportChange)

@@ -21,6 +21,7 @@ import ModuleCreateAction from '@/components/studio/ModuleCreateAction.vue'
 import VideoDetailRouteSheet from '@/views/video/VideoDetailRouteSheet.vue'
 import { useSidebar } from '@/composables/useSidebar'
 import { useVideoBookmarks } from '@/composables/useVideoBookmarks'
+import { closeOverlayWithHistoryFallback, STUDIO_EDITOR_OVERLAY_PATTERNS } from '@/router/overlayHistory'
 import { useAuthStore } from '@/stores/auth'
 
 const { sidebarCollapsed } = useSidebar()
@@ -29,11 +30,10 @@ const authStore = useAuthStore()
 const bookmarks = useVideoBookmarks()
 
 function closeDetailOverlay() {
-  if (typeof window !== 'undefined' && window.history.length > 1 && window.history.state?.back) {
-    router.back()
-    return
-  }
-  void router.replace('/videos')
+  closeOverlayWithHistoryFallback(router, '/videos', [
+    /^\/videos\/watch\//,
+    ...STUDIO_EDITOR_OVERLAY_PATTERNS,
+  ])
 }
 
 watch(

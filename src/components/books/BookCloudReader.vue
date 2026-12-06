@@ -46,7 +46,7 @@
     <BookChapterNoteEditor v-if="chapterDraft" :key="`${chapterDraft.id}:${chapterDraft.version}`" ref="chapterEditor" :draft="chapterDraft" :busy="chapterBusy" :frozen="Boolean(chapterPending)" :conflict="chapterConflict" :error="chapterError" @save="saveChapterNote" @close="closeChapterNote" />
     <PButton v-if="chapterPending && !chapterConflict" variant="secondary" :disabled="chapterBusy" @click="performChapterNote">重试保存章节笔记</PButton>
     <BookHighlightEditor v-if="draft" :key="`${draft.id}:${draft.version}`" ref="editor" :draft="draft" :busy="markBusy" :frozen="Boolean(pendingMark)" :conflict="markConflict" :error="markError" allow-discussion @discuss="passages?.discuss(draft.anchor)" @save="saveHighlight" @delete="deleteHighlight(draft)" @resolve-conflict="resolveMarkConflictKeepLocal" @close="draft = undefined" />
-    <PSheet :show="!!deletingHighlight" title="删除划线与公开分享" mode="partial" @close="deletingHighlight = undefined">
+    <PSheet player-presentation="topbar" :show="!!deletingHighlight" title="删除划线与公开分享" mode="partial" @close="!markBusy && (deletingHighlight = undefined)">
       <div v-if="deletingHighlight" class="cloud-reader__share-warning">
         <p>删除此私人划线后，默认撤销所有包含它的有效分享链接。已发布快照不会被自动修改。</p>
         <template v-if="highlightShareImpact?.total">
@@ -55,7 +55,7 @@
           <label><input v-model="keepHighlightShared" type="checkbox" aria-label="明确保留已发布划线分享" /> 我明确同意保留公开快照，删除私人划线后仍允许他人访问。</label>
         </template>
         <div class="cloud-reader__share-actions">
-          <PButton variant="secondary" @click="deletingHighlight = undefined">取消</PButton>
+          <PButton variant="secondary" :disabled="markBusy" @click="deletingHighlight = undefined">取消</PButton>
           <PButton variant="danger" :disabled="markBusy" @click="confirmDeleteHighlight">{{ keepHighlightShared?'删除并保留分享':'删除并撤销相关分享' }}</PButton>
         </div>
       </div>

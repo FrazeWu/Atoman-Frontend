@@ -356,7 +356,7 @@ defineExpose({
   border: 1px solid var(--a-color-border-soft);
   border-radius: var(--a-radius-control, 4px);
   box-shadow: none !important;
-  z-index: 80;
+  z-index: var(--a-z-dropdown, 40);
   box-sizing: border-box;
 }
 

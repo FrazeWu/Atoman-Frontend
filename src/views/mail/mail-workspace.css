@@ -712,13 +712,7 @@
 
 @media (min-width: 951px) {
   .mail-workspace__sheet-panel {
-    position: fixed !important;
-    left: var(--mail-sidebar-width, 236px) !important;
-    right: 0 !important;
-    top: calc(var(--a-topbar-height) + 56px) !important;
     bottom: var(--a-content-bottom-offset, 0px) !important;
-    width: auto !important;
-    max-width: none !important;
     border: 0 !important;
     border-left: 1px solid var(--a-color-border-soft) !important;
     border-radius: 0 !important;

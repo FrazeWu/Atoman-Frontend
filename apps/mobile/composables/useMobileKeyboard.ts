@@ -25,6 +25,8 @@ export interface UseMobileKeyboardReturn {
  * Observes visual viewport changes and calculates mobile software keyboard status.
  * Injects `--mobile-keyboard-height` and `--mobile-viewport-height` CSS variables.
  */
+const activeTargetUsers = new WeakMap<HTMLElement, number>()
+
 export function useMobileKeyboard(options: UseMobileKeyboardOptions = {}): UseMobileKeyboardReturn {
   const threshold = options.threshold ?? 60
 
@@ -36,6 +38,13 @@ export function useMobileKeyboard(options: UseMobileKeyboardOptions = {}): UseMo
       return document.documentElement
     }
     return null
+  }
+
+  let acquiredTarget: HTMLElement | null = null
+  const acquireTarget = (target: HTMLElement | null) => {
+    if (!target || acquiredTarget === target) return
+    acquiredTarget = target
+    activeTargetUsers.set(target, (activeTargetUsers.get(target) ?? 0) + 1)
   }
 
   const keyboardHeight = ref(0)
@@ -66,20 +75,31 @@ export function useMobileKeyboard(options: UseMobileKeyboardOptions = {}): UseMo
 
     const root = getTarget()
     if (root) {
+      acquireTarget(root)
       root.style.setProperty('--mobile-keyboard-height', `${keyboardHeight.value}px`)
       root.style.setProperty('--mobile-viewport-height', `${visualViewportHeight.value}px`)
     }
   }
 
+  let cleanedUp = false
   const cleanup = () => {
+    if (cleanedUp) return
+    cleanedUp = true
     if (typeof window !== 'undefined' && window.visualViewport) {
       window.visualViewport.removeEventListener('resize', update)
       window.visualViewport.removeEventListener('scroll', update)
     }
-    const root = getTarget()
+    const root = acquiredTarget ?? getTarget()
     if (root) {
-      root.style.removeProperty('--mobile-keyboard-height')
-      root.style.removeProperty('--mobile-viewport-height')
+      const remaining = Math.max(0, (activeTargetUsers.get(root) ?? 1) - 1)
+      if (remaining === 0) {
+        activeTargetUsers.delete(root)
+        root.style.removeProperty('--mobile-keyboard-height')
+        root.style.removeProperty('--mobile-viewport-height')
+      } else {
+        activeTargetUsers.set(root, remaining)
+      }
+      acquiredTarget = null
     }
   }
 

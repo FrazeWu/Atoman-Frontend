@@ -47,11 +47,18 @@ onBeforeUnmount(() => {
 }
 
 :global(.studio-route-sheet .sheet-content),
-:global(.studio-route-sheet.is-right .sheet-content--has-bookmark-close),
 :global(.studio-route-sheet.p-sheet-panel .sheet-content) {
-  padding: 0 !important;
-  padding-left: 36px !important;
   height: 100% !important;
+}
+
+@media (min-width: 768px) {
+  :global(.studio-route-sheet .sheet-content),
+  :global(.studio-route-sheet.is-right .sheet-content--has-bookmark-close),
+  :global(.studio-route-sheet.p-sheet-panel .sheet-content) {
+    padding: 0 !important;
+    padding-left: calc(var(--sheet-close-bookmark-width, 36px) + 8px) !important;
+    height: 100% !important;
+  }
 }
 
 :global(.studio-route-sheet .sheet-content-inner) {

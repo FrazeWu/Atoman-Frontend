@@ -98,7 +98,7 @@
       partial-width="var(--a-comment-sheet-width)"
       close-type="header"
       title="无损合并重复词条"
-      @close="showMergeSheet = false"
+      @close="!merging && closeMergeSheet()"
     >
       <div class="tl-merge-form">
         <p class="tl-muted">合并后源词条将自动设置无损跳转至目标词条，关联别名与引用保持完整。</p>
@@ -112,7 +112,7 @@
         <PInput v-model="mergeForm.reason" label="合并原因 *" placeholder="如：同一人物不同称呼重复创建" />
         <p v-if="mergeError" class="tl-error" role="alert">{{ mergeError }}</p>
         <div class="tl-merge-actions">
-          <PButton variant="secondary" @click="showMergeSheet = false">取消</PButton>
+          <PButton variant="secondary" :disabled="merging" @click="closeMergeSheet">取消</PButton>
           <PButton :disabled="merging" @click="submitMerge">{{ merging ? '合并中…' : '确认合并' }}</PButton>
         </div>
       </div>
@@ -261,7 +261,15 @@ async function confirmRevert() {
   }
 }
 
+function closeMergeSheet() {
+  if (merging.value) return
+  showMergeSheet.value = false
+  mergeError.value = ''
+  mergeForm.value = { target_kind: 'person', source_id: '', target_id: '', reason: '' }
+}
+
 async function submitMerge() {
+  if (merging.value) return
   mergeError.value = ''
   if (!mergeForm.value.source_id.trim() || !mergeForm.value.target_id.trim() || !mergeForm.value.reason.trim()) {
     mergeError.value = '请完整填写源词条编号、目标词条编号与合并原因。'

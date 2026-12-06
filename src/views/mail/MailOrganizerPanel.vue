@@ -4,6 +4,7 @@
     title="提醒与标签"
     mode="full"
     close-type="header"
+    top="calc(var(--a-topbar-height) + 56px)"
     panel-class="mail-workspace__sheet-panel mail-organizer-sheet"
     :side="side || (isMobile ? 'bottom' : 'right')"
     :layer-index="layerIndex"

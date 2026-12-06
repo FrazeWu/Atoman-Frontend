@@ -16,6 +16,7 @@ const drawerState = ref({ artistId: "1", artistRefreshToken: 0 });
 const musicDrawerMocks = vi.hoisted(() => ({
 	openNestedAction: vi.fn(),
 	openArtist: vi.fn(),
+	replaceArtist: vi.fn(),
 	openAlbum: vi.fn(),
 	openSong: vi.fn(),
 	openMusicEditor: vi.fn(),
@@ -42,6 +43,7 @@ vi.mock("@/composables/useMusicDrawers", () => ({
 		isArtistShifted: ref(false),
 		openNestedAction: musicDrawerMocks.openNestedAction,
 		openArtist: musicDrawerMocks.openArtist,
+		replaceArtist: musicDrawerMocks.replaceArtist,
 		openAlbum: musicDrawerMocks.openAlbum,
 		openSong: musicDrawerMocks.openSong,
 		returnToLayer: vi.fn(),
@@ -495,7 +497,7 @@ describe("ArtistDrawer.vue", () => {
 		mount(ArtistDrawer);
 		await vi.dynamicImportSettled();
 
-		expect(musicDrawerMocks.openArtist).toHaveBeenCalledWith("artist-target");
+		expect(musicDrawerMocks.replaceArtist).toHaveBeenCalledWith("artist-target");
 	});
 
 	it("renders current and former members for group artists", async () => {

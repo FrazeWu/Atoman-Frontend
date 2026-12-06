@@ -174,7 +174,6 @@
     />
 
     <PostEditorConflictModal
-      v-if="conflictModalVisible"
       :show="conflictModalVisible"
       :local-title="form.title"
       :local-content="form.content"
@@ -184,12 +183,12 @@
       :loading-remote="loadingRemotePost"
       :saving="resolvingConflict"
       :above-player="true"
-      @close="conflictModalVisible = false"
+      @close="!resolvingConflict && (conflictModalVisible = false)"
       @overwrite="handleConflictOverwrite"
       @discard="handleConflictDiscard"
     />
 
-    <PModal v-if="draftManagerVisible" above-player title="草稿管理" size="md" @close="closeDraftManager">
+    <PModal :show="draftManagerVisible" above-player title="草稿管理" size="md" @close="closeDraftManager">
       <div class="draft-manager-body">
         <div class="draft-manager-grid">
           <div class="draft-manager-card a-card-sm">
@@ -248,7 +247,7 @@
       </template>
     </PModal>
 
-    <PModal v-if="leaveConfirmVisible" above-player title="草稿仍在同步" size="sm" @close="cancelLeave">
+    <PModal :show="leaveConfirmVisible" above-player title="草稿仍在同步" size="sm" @close="cancelLeave">
       <div class="leave-confirm-body">
         <p class="leave-confirm-text">{{ leaveConfirmText }}</p>
         <p class="a-muted">继续离开会中断当前这次保存或同步，最新改动可能无法写入草稿。</p>
@@ -277,7 +276,8 @@ import { apiRequestResult } from '@/api/client'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { hasAppHistory, studioContentLocation } from '@/router/studioEditor'
+import { closeOverlayWithHistoryFallback, STUDIO_EDITOR_OVERLAY_PATTERNS } from '@/router/overlayHistory'
+import { studioContentLocation } from '@/router/studioEditor'
 
 import { ListTree } from 'lucide-vue-next'
 import PEditor from '@/components/shared/PEditor.vue'
@@ -339,11 +339,10 @@ const togglePreview = () => {
 }
 
 const goBack = () => {
-  if (hasAppHistory()) {
-    router.back()
-    return
-  }
-  void router.replace(studioContentLocation('blog', route.query))
+  const fallback = route.path.startsWith('/studio/manage/')
+    ? '/studio/manage/calendar'
+    : studioContentLocation('blog', route.query)
+  closeOverlayWithHistoryFallback(router, fallback, STUDIO_EDITOR_OVERLAY_PATTERNS)
 }
 
 const saving = ref<SaveTarget | null>(null)

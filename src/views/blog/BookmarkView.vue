@@ -230,18 +230,26 @@
     </template>
 
     <!-- New folder modal -->
-    <PModal v-if="showNewFolder" size="sm" @close="showNewFolder = false">
-      <h3 class="a-subtitle" style="margin-bottom:1.25rem">新建收藏夹</h3>
+    <PModal
+      :show="showNewFolder"
+      size="sm"
+      title="新建收藏夹"
+      :closable="!creatingFolder"
+      :close-on-backdrop="!creatingFolder"
+      @close="closeNewFolderModal"
+    >
       <input
         v-model="newFolderName"
         placeholder="收藏夹名称"
         class="a-input"
         style="margin-bottom:1rem"
+        :disabled="creatingFolder"
         @keyup.enter="createFolder"
       />
+      <p v-if="createFolderError" role="alert" style="margin:0 0 0.75rem;color:var(--a-color-danger);font-size:0.85rem">{{ createFolderError }}</p>
       <div style="display:flex;gap:.5rem">
-        <PButton style="flex:1" @click="createFolder">创建</PButton>
-        <PButton variant="secondary" @click="showNewFolder = false">取消</PButton>
+        <PButton style="flex:1" :loading="creatingFolder" :disabled="creatingFolder || !newFolderName.trim()" @click="createFolder">创建</PButton>
+        <PButton variant="secondary" :disabled="creatingFolder" @click="closeNewFolderModal">取消</PButton>
       </div>
     </PModal>
 
@@ -253,6 +261,7 @@
       confirm-text="删除"
       cancel-text="取消"
       danger
+      :loading="deletingFolder"
       @confirm="confirmDeleteFolder"
       @cancel="cancelDeleteFolder"
     />
@@ -316,6 +325,9 @@ const loadingPosts = ref(true)
 const loadError = ref('')
 const showNewFolder = ref(false)
 const newFolderName = ref('')
+const createFolderError = ref('')
+const creatingFolder = ref(false)
+const deletingFolder = ref(false)
 const showDeleteConfirm = ref(false)
 const pendingDeleteFolderId = ref<string | null>(null)
 const readingListIds = computed(() => feedStore.readingListItemIds)
@@ -443,21 +455,35 @@ const fetchAll = async () => {
   return false
 }
 
+const closeNewFolderModal = () => {
+  if (creatingFolder.value) return
+  showNewFolder.value = false
+  newFolderName.value = ''
+  createFolderError.value = ''
+}
+
 const createFolder = async () => {
-  if (!newFolderName.value.trim()) return
+  if (creatingFolder.value || !newFolderName.value.trim()) return
+  creatingFolder.value = true
+  createFolderError.value = ''
   try {
     const res = await apiRequestResult(api.blog.bookmarkFolders, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeader.value },
-      body: JSON.stringify({ name: newFolderName.value }),
+      body: JSON.stringify({ name: newFolderName.value.trim() }),
     })
     if (res.ok) {
       showNewFolder.value = false
       newFolderName.value = ''
       await fetchAll()
+    } else {
+      createFolderError.value = '创建收藏夹失败，请重试'
     }
   } catch (e) {
     reportError(e)
+    createFolderError.value = '创建收藏夹失败，请重试'
+  } finally {
+    creatingFolder.value = false
   }
 }
 
@@ -486,9 +512,14 @@ const cancelDeleteFolder = () => {
 
 const confirmDeleteFolder = async () => {
   const id = pendingDeleteFolderId.value
-  if (id !== null) {
-    const deleted = await deleteFolder(id)
-    if (deleted) cancelDeleteFolder()
+  if (id !== null && !deletingFolder.value) {
+    deletingFolder.value = true
+    try {
+      const deleted = await deleteFolder(id)
+      if (deleted) cancelDeleteFolder()
+    } finally {
+      deletingFolder.value = false
+    }
   }
 }
 

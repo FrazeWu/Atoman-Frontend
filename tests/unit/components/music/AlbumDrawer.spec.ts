@@ -42,6 +42,7 @@ const {
 	openMusicEditor,
 	openMusicCreationFlow,
 	openAlbum,
+	replaceAlbum,
 	replaceSong,
 	openArtist,
 	refreshPlaylists,
@@ -68,6 +69,7 @@ const {
 	openMusicEditor: vi.fn(),
 	openMusicCreationFlow: vi.fn(),
 	openAlbum: vi.fn(),
+	replaceAlbum: vi.fn(),
 	replaceSong: vi.fn(),
 	openArtist: vi.fn(),
 	refreshPlaylists: vi.fn(),
@@ -103,6 +105,7 @@ vi.mock("@/composables/useMusicDrawers", () => ({
 		openMusicEditor,
 		openMusicCreationFlow,
 		openAlbum,
+		replaceAlbum,
 		replaceSong,
 		openArtist,
 		refreshPlaylists,
@@ -520,7 +523,7 @@ describe("AlbumDrawer.vue", () => {
 		mount(AlbumDrawer);
 		await flushPromises();
 
-		expect(openAlbum).toHaveBeenCalledWith("album-target");
+		expect(replaceAlbum).toHaveBeenCalledWith("album-target");
 	});
 
 	it("replaces a converted album layer with its standalone song", async () => {

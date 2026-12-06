@@ -51,7 +51,10 @@ let requestID = 0
 
 const shifted = computed(() => props.layer ? isLayerShifted(props.layer.key) : false)
 const topLayer = computed(() => props.layer ? isTopLayer(props.layer.key) : true)
-const closeCurrent = () => closeNestedAction(props.layer?.key)
+const closeCurrent = () => {
+	if (submitting.value) return
+	closeNestedAction(props.layer?.key)
+}
 const matchingAlbumIDs = computed(() => new Set(suggestions.value?.local_matches.map(({ album }) => album.id) ?? []))
 const browseResults = computed(() => results.value.filter((album) => !matchingAlbumIDs.value.has(album.id)))
 
@@ -150,6 +153,7 @@ async function submitLink() {
 		})
 		refreshArtist()
 		refreshAlbum()
+		submitting.value = false
 		if (completeCreationFlow.value) closeMusicCreationFlow()
 		else closeCurrent()
 	} catch {

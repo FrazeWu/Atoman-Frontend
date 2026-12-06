@@ -65,7 +65,7 @@
       </div>
     </div>
 
-    <PSheet v-if="emailModalOpen" :show="emailModalOpen" title="修改邮箱" side="right" mode="partial" partial-width="var(--a-comment-sheet-width)" close-type="header" @close="emailModalOpen = false">
+    <PSheet v-if="emailModalOpen" :show="emailModalOpen" title="修改邮箱" side="right" mode="partial" partial-width="var(--a-comment-sheet-width)" close-type="header" @close="closeEmailModal">
       <div class="security-modal-form">
         <div class="email-input-row">
           <PInput v-model="nextEmail" label="新邮箱" type="email" placeholder="输入新电子邮箱地址" class="email-input-flex" :error="emailError" autocomplete="email" />
@@ -330,6 +330,17 @@ async function confirmRevoke() {
 watch(() => props.email, (value) => {
   if (!nextEmail.value) email.value = value
 })
+
+function closeEmailModal() {
+  if (changingEmail.value) return
+  emailModalOpen.value = false
+  nextEmail.value = ''
+  code.value = ''
+  currentPassword.value = ''
+  emailError.value = ''
+  message.value = ''
+  messageError.value = false
+}
 
 onMounted(() => {
   void Promise.all([loadSessions(), loadActivities()])

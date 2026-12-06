@@ -560,14 +560,14 @@ onMounted(async () => {
 }
 
 .setting-access__detail-sheet :deep(.sheet-content--has-bookmark-close) {
-  padding-left: 2rem;
+  padding-left: max(2rem, calc(var(--sheet-close-bookmark-width, 36px) + 1rem));
   padding-right: 2rem;
 }
 
 .setting-access__detail-layout {
   display: grid;
   min-height: 0;
-  grid-template-columns: max(12rem, var(--a-sidebar-width)) minmax(0, 1fr);
+  grid-template-columns: 12rem minmax(0, 1fr);
   gap: 1.25rem;
 }
 
@@ -575,7 +575,7 @@ onMounted(async () => {
   position: sticky;
   top: 0;
   display: flex;
-  width: max(12rem, var(--a-sidebar-width));
+  width: 12rem;
   max-height: calc(100dvh - var(--a-topbar-height) - 5rem);
   flex-direction: column;
   overflow: hidden;

@@ -142,7 +142,7 @@ describe('ThemeCustomizerDrawer', () => {
     expect(wrapper.emitted('update:open')).toBeTruthy()
 
     // Trigger escape
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
     expect(wrapper.emitted('update:open')?.length).toBe(2)
   })
 

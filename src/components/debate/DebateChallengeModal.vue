@@ -3,8 +3,9 @@
     :show="show"
     size="md"
     title="发起社区引用质询"
+    :closable="!submitting"
     :close-on-backdrop="!submitting"
-    @close="$emit('close')"
+    @close="!submitting && $emit('close')"
   >
     <div class="challenge-modal" data-test="debate-challenge-modal">
       <div class="challenge-modal__target">

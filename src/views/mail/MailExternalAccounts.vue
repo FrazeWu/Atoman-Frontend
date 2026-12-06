@@ -4,6 +4,7 @@
     title="聚合邮箱"
     mode="full"
     close-type="header"
+    top="calc(var(--a-topbar-height) + 56px)"
     panel-class="mail-workspace__sheet-panel mail-external-sheet"
     :side="side || (isMobile ? 'bottom' : 'right')"
     :layer-index="layerIndex"
@@ -210,7 +211,7 @@
     </main>
   </PSheet>
 
-  <PModal :show="confirmHistoryStart" title="导入当前文件夹历史邮件" size="sm" @close="confirmHistoryStart=false">
+  <PModal :show="confirmHistoryStart" title="导入当前文件夹历史邮件" size="sm" :closable="!historyBusy" :close-on-backdrop="!historyBusy" @close="!historyBusy && (confirmHistoryStart=false)">
     <p>确认将 {{ folderName }} 的历史邮件复制到 Atoman 吗？已有邮件不会被移除，迁移进度会保留。最多处理 40 MiB 的单封邮件，超过限制的邮件会明确计为跳过。</p>
     <label class="mail-external__live-optin"><input v-model="continuousAfterImport" type="checkbox" data-testid="history-live-optin" /> <span>导入完成后，继续自动同步此文件夹的新增邮件（每隔约 5 分钟检查）</span></label>
     <p class="mail-external__hint">持续模式仅复制新增邮件，不会自动修改或删除原邮箱中的邮件；原有邮件的状态变更暂不自动双向覆盖。</p>
@@ -219,7 +220,7 @@
       <PButton variant="primary" :loading="historyBusy" @click="startHistory">确认创建任务</PButton>
     </template>
   </PModal>
-  <PModal :show="Boolean(confirmFlagSyncJob)" title="开启已读/星标双向状态同步" size="sm" @close="confirmFlagSyncJob=null;flagSyncAcknowledged=false">
+  <PModal :show="Boolean(confirmFlagSyncJob)" title="开启已读/星标双向状态同步" size="sm" :closable="!flagSyncBusy" :close-on-backdrop="!flagSyncBusy" @close="!flagSyncBusy && (confirmFlagSyncJob=null, flagSyncAcknowledged=false)">
     <p>确认自动同步 {{ confirmFlagSyncJob?.folder }} 中已导入邮件的已读、未读和星标吗？原邮箱的状态变化可写入 Atoman，Atoman 的状态变化也可能实际写回原服务商。每轮最多扫描 8 封，服务商必须支持安全的条件更新。</p>
     <label class="mail-external__live-optin"><input v-model="flagSyncAcknowledged" type="checkbox" data-testid="external-flag-sync-optin" /><span>我确认允许修改原邮箱和 Atoman 的已读、星标状态，且理解异常会暂停并要求人工核对。不会自动移动或删除邮件。</span></label>
     <p class="mail-external__hint">与仅复制新增邮件不同，此功能会写入状态。服务器开关未启用时请求会被拒绝；正在进行的一条修改可能在点击暂停后完成。</p>

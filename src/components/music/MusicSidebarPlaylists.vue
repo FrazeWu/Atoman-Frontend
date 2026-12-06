@@ -110,15 +110,42 @@
         </button>
       </div>
     </template>
+
+    <PModal
+      :show="createModalOpen"
+      title="新建歌单"
+      size="sm"
+      :closable="!creatingPlaylist"
+      :close-on-backdrop="!creatingPlaylist"
+      @close="closeCreatePlaylistModal"
+    >
+      <form class="music-sidebar-create-form" @submit.prevent="submitCreatePlaylistModal">
+        <PInput
+          v-model="createModalName"
+          label="歌单名称"
+          placeholder="请输入歌单名称"
+          :disabled="creatingPlaylist"
+          autofocus
+        />
+        <p v-if="createModalError" class="music-sidebar-create-error" role="alert">{{ createModalError }}</p>
+        <div class="music-sidebar-create-actions">
+          <PButton type="button" variant="secondary" size="sm" :disabled="creatingPlaylist" @click="closeCreatePlaylistModal">取消</PButton>
+          <PButton type="submit" size="sm" :loading="creatingPlaylist" :disabled="creatingPlaylist || !createModalName.trim()">创建</PButton>
+        </div>
+      </form>
+    </PModal>
   </section>
 </template>
 
 <script setup lang="ts">
 import { reportError } from '@/utils/logger'
-import { ref, watch, nextTick } from 'vue'
+import { ref, watch, nextTick, onBeforeUnmount } from 'vue'
 import { ApiErrorResponseError } from '@/api/client'
 import { useRouter } from 'vue-router'
 import { Bookmark, Heart, ListMusic, LogIn, Plus } from 'lucide-vue-next'
+import PModal from '@/components/ui/PModal.vue'
+import PInput from '@/components/ui/PInput.vue'
+import PButton from '@/components/ui/PButton.vue'
 import { listMusicPlaylists, listPlaylistBookmarks, createMusicPlaylist, type MusicPlaylistSummary } from '@/api/musicV1'
 import { useMusicDrawers } from '@/composables/useMusicDrawers'
 import { useLoginRedirect } from '@/composables/useLoginRedirect'
@@ -138,6 +165,11 @@ const playlistRequests = useRequestGeneration()
 const isCreating = ref(false)
 const newPlaylistName = ref('')
 const inputRef = ref<HTMLInputElement | null>(null)
+const createModalOpen = ref(false)
+const createModalName = ref('')
+const createModalError = ref('')
+const creatingPlaylist = ref(false)
+let blurTimer: ReturnType<typeof setTimeout> | null = null
 
 async function fetchPlaylists() {
   const { isCurrent } = playlistRequests.beginRequest()
@@ -192,9 +224,31 @@ function startCreatePlaylist() {
 
 function startCreatePlaylistFromCollapsed() {
   if (!requireLogin()) return
-  const name = prompt('请输入新建歌单名称：')
-  if (name && name.trim()) {
-    createPlaylistWithName(name.trim())
+  createModalName.value = ''
+  createModalError.value = ''
+  createModalOpen.value = true
+}
+
+function closeCreatePlaylistModal() {
+  if (creatingPlaylist.value) return
+  createModalOpen.value = false
+  createModalName.value = ''
+  createModalError.value = ''
+}
+
+async function submitCreatePlaylistModal() {
+  const name = createModalName.value.trim()
+  if (!name || creatingPlaylist.value) return
+  creatingPlaylist.value = true
+  createModalError.value = ''
+  try {
+    await createPlaylistWithName(name, true)
+    createModalOpen.value = false
+    createModalName.value = ''
+  } catch (error) {
+    createModalError.value = error instanceof ApiErrorResponseError ? error.message : '歌单创建失败，请重试'
+  } finally {
+    creatingPlaylist.value = false
   }
 }
 
@@ -204,8 +258,10 @@ function cancelCreatePlaylist() {
 }
 
 function handleInputBlur() {
+  if (blurTimer) clearTimeout(blurTimer)
   // Wait slightly to check if keydown actions are taking place
-  setTimeout(() => {
+  blurTimer = setTimeout(() => {
+    blurTimer = null
     if (isCreating.value) {
       if (newPlaylistName.value.trim()) {
         submitNewPlaylist()
@@ -216,7 +272,14 @@ function handleInputBlur() {
   }, 150)
 }
 
-async function createPlaylistWithName(name: string) {
+onBeforeUnmount(() => {
+  if (blurTimer) {
+    clearTimeout(blurTimer)
+    blurTimer = null
+  }
+})
+
+async function createPlaylistWithName(name: string, rethrow = false) {
   if (!requireLogin()) return
   try {
     const created = await createMusicPlaylist({ name, is_public: false })
@@ -224,6 +287,7 @@ async function createPlaylistWithName(name: string) {
     await router.push(`/music/playlist/${created.id}`)
   } catch (error) {
     reportError(error, 'Failed to create playlist:')
+    if (rethrow) throw error
   }
 }
 

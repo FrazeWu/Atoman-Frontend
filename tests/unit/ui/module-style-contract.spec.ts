@@ -27,7 +27,6 @@ const shellFiles = [
 	"src/components/system/AppTopbar.vue",
 	"src/components/system/AppTopbarAuthControls.vue",
 	"src/components/system/MobileBottomNav.vue",
-	"src/components/system/MobileMoreSheet.vue",
 	"src/components/system/TopbarSearchSection.vue",
 	"src/components/shared/InteractionBar.vue",
 	"src/components/shared/PEditorRuntime.vue",

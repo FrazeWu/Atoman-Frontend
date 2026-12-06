@@ -273,7 +273,7 @@ onMounted(async () => {
 .message-chat-mobile-view {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: calc(100dvh - var(--mobile-app-player-reserved-height, 0px));
   background-color: var(--a-color-bg, #ffffff);
   box-sizing: border-box;
 }

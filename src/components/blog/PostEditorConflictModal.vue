@@ -3,8 +3,10 @@
     :show="show"
     title="检测到版本冲突"
     :above-player="abovePlayer"
+    :closable="!saving"
+    :close-on-backdrop="!saving"
     size="lg"
-    @close="emit('close')"
+    @close="!saving && emit('close')"
   >
     <div class="conflict-modal-body">
       <div class="conflict-modal-banner a-card-sm" role="alert">

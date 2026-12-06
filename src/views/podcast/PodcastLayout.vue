@@ -18,16 +18,16 @@ import { RouterView, useRouter } from 'vue-router'
 import AppSidebar from '@/components/system/AppSidebar.vue'
 import ModuleCreateAction from '@/components/studio/ModuleCreateAction.vue'
 import { useSidebar } from '@/composables/useSidebar'
+import { closeOverlayWithHistoryFallback, STUDIO_EDITOR_OVERLAY_PATTERNS } from '@/router/overlayHistory'
 
 const { sidebarCollapsed } = useSidebar()
 const router = useRouter()
 
 function closeEpisodeOverlay() {
-  if (typeof window !== 'undefined' && window.history.length > 1 && window.history.state?.back) {
-    router.back()
-    return
-  }
-  void router.replace('/podcasts')
+  closeOverlayWithHistoryFallback(router, '/podcasts', [
+    /^\/podcasts\/episode\//,
+    ...STUDIO_EDITOR_OVERLAY_PATTERNS,
+  ])
 }
 
 // Compliance check tags for test suite

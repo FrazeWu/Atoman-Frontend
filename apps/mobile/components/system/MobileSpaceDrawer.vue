@@ -11,10 +11,13 @@
 
       <!-- Drawer Panel -->
       <aside
+        ref="drawerRef"
         class="mobile-space-drawer"
         role="dialog"
         aria-modal="true"
         aria-label="空间导航抽屉"
+        tabindex="-1"
+        @keydown="handleKeydown"
       >
         <!-- Header -->
         <div class="mobile-space-drawer__header">
@@ -57,9 +60,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { getActivePinia } from 'pinia'
 import MIcon from '@mobile/components/ui/MIcon.vue'
+import { useDialogFocus } from '@/composables/useDialogFocus'
 import { moduleRooms, type ModuleRoomKey } from '@/config/moduleRooms'
 import { useSiteAccessStore } from '@/stores/siteAccess'
 import { ATOMAN_SPACES, type SpaceDefinition } from './spaceConstants'
@@ -96,6 +100,15 @@ const handleClose = () => {
   emit('close')
 }
 
+const drawerRef = ref<HTMLElement | null>(null)
+const isDrawerOpen = computed(() => props.open)
+const { handleKeydown } = useDialogFocus(isDrawerOpen, drawerRef, handleClose, {
+  initialFocus: false,
+  trapFocus: false,
+  lockScroll: true,
+  preventScroll: true,
+})
+
 const handleSelect = (spaceKey: string) => {
   emit('select-space', spaceKey)
   emit('update:open', false)
@@ -116,6 +129,7 @@ const handleSelect = (spaceKey: string) => {
   inset: 0;
   background-color: rgba(0, 0, 0, 0.4);
   animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  overscroll-behavior: contain;
 }
 
 .mobile-space-drawer {
@@ -131,6 +145,7 @@ const handleSelect = (spaceKey: string) => {
   box-shadow: none;
   animation: slideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
   overflow-y: auto;
+  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -175,7 +190,7 @@ const handleSelect = (spaceKey: string) => {
 }
 
 .mobile-space-drawer__nav {
-  padding: 12px 8px;
+  padding: 12px 8px calc(12px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   gap: 4px;

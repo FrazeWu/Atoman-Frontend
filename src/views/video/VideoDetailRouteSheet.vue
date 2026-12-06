@@ -20,7 +20,7 @@ defineEmits<{ close: [] }>()
 
 <style scoped>
 :global(.video-detail-route-sheet.p-sheet-layer) {
-  min-height: calc(100dvh - var(--a-topbar-height, 3.5rem));
+  min-height: calc(100dvh - var(--a-topbar-height, 3.5rem) - var(--a-content-bottom-offset, 0px));
   border: 0;
   box-shadow: none;
 }
@@ -36,9 +36,8 @@ defineEmits<{ close: [] }>()
 }
 
 :global(.video-detail-route-sheet.p-sheet-mobile-page) {
-  top: var(--a-topbar-height, 56px);
-  bottom: var(--a-content-bottom-offset, 0px);
-  padding-top: 0.75rem;
+  top: 0;
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
   border-left: 0;
 }
 

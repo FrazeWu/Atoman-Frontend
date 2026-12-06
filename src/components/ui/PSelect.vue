@@ -1,7 +1,7 @@
 <template>
   <div class="p-field">
     <label v-if="label" class="p-field-label" :for="triggerId">{{ label }}</label>
-    <div ref="rootRef" class="p-select-root">
+    <div ref="rootRef" class="p-select-root" @focusout="handleFocusOut">
       <button
         ref="triggerRef"
         :id="triggerId"
@@ -25,7 +25,7 @@
         @keydown.up.prevent="openFromKeyboard('last')"
         @keydown.home.prevent="openFromKeyboard('first')"
         @keydown.end.prevent="openFromKeyboard('last')"
-        @keydown.esc.prevent="closeAndFocusTrigger"
+        @keydown.esc="handleTriggerEscape"
       >
         <span :class="selectedOption ? '' : 'p-select-value--placeholder'">
           {{ selectedOption ? selectedOption.label : placeholder }}
@@ -33,7 +33,15 @@
         <span class="p-select-chevron">▾</span>
       </button>
 
-      <div v-if="open" :id="listboxId" class="p-select-panel" role="listbox" :aria-label="label || placeholder">
+      <div
+        v-if="open"
+        ref="panelRef"
+        :id="listboxId"
+        class="p-select-panel"
+        :class="{ 'p-select-panel--up': openUpward }"
+        role="listbox"
+        :aria-label="label || placeholder"
+      >
         <button
           v-for="(option, index) in normalizedOptions"
           :key="String(option.value)"
@@ -98,12 +106,31 @@ const errorId = computed(() => (props.error ? `${instanceId}-error` : undefined)
 const hintId = computed(() => (props.hint && !props.error ? `${instanceId}-hint` : undefined))
 const describedBy = computed(() => errorId.value || hintId.value || undefined)
 const open = ref(false)
+const openUpward = ref(false)
 const rootRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLButtonElement | null>(null)
+const panelRef = ref<HTMLElement | null>(null)
 const optionRefs = new Map<number, HTMLButtonElement>()
 const focusedIndex = ref(-1)
 const normalizedOptions = computed(() => props.options ?? [])
 const selectedOption = computed(() => normalizedOptions.value.find(option => option.value === props.modelValue))
+
+const updatePanelPlacement = async () => {
+  await nextTick()
+  if (!open.value || !triggerRef.value || typeof window === 'undefined') {
+    openUpward.value = false
+    return
+  }
+  const triggerRect = triggerRef.value.getBoundingClientRect()
+  const scrollHost = rootRef.value?.closest<HTMLElement>('.p-modal-body, .sheet-content, .p-sheet-mobile-page__content')
+  const hostRect = scrollHost?.getBoundingClientRect()
+  const topEdge = hostRect ? Math.max(0, hostRect.top) : 0
+  const bottomEdge = hostRect ? Math.min(window.innerHeight, hostRect.bottom) : window.innerHeight
+  const spaceBelow = bottomEdge - triggerRect.bottom
+  const spaceAbove = triggerRect.top - topEdge
+  const panelHeight = panelRef.value?.offsetHeight || 220
+  openUpward.value = spaceBelow < panelHeight && spaceAbove > spaceBelow
+}
 
 const setOptionRef = (index: number, element: unknown) => {
   if (element instanceof HTMLButtonElement) optionRefs.set(index, element)
@@ -122,6 +149,7 @@ const focusOption = async (index: number) => {
 
 const close = () => {
   open.value = false
+  openUpward.value = false
   focusedIndex.value = -1
 }
 
@@ -131,11 +159,26 @@ const closeAndFocusTrigger = async () => {
   triggerRef.value?.focus()
 }
 
+const handleTriggerEscape = (event: KeyboardEvent) => {
+  if (!open.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  void closeAndFocusTrigger()
+}
+
+const handleFocusOut = (event: FocusEvent) => {
+  if (!open.value) return
+  const next = event.relatedTarget as Node | null
+  if (next && rootRef.value?.contains(next)) return
+  close()
+}
+
 const openFromKeyboard = async (position: 'first' | 'last') => {
   if (props.disabled) return
   const indexes = enabledIndexes()
   if (indexes.length === 0) return
   open.value = true
+  void updatePanelPlacement()
   await focusOption(position === 'first' ? indexes[0] : indexes[indexes.length - 1])
 }
 
@@ -145,7 +188,9 @@ const toggleOpen = () => {
   if (open.value) {
     const selectedIndex = normalizedOptions.value.findIndex(option => option.value === props.modelValue && !option.disabled)
     focusedIndex.value = selectedIndex >= 0 ? selectedIndex : enabledIndexes()[0] ?? -1
+    void updatePanelPlacement()
   } else {
+    openUpward.value = false
     focusedIndex.value = -1
   }
 }
@@ -181,6 +226,7 @@ const handleOptionKeydown = (event: KeyboardEvent, index: number, option: Select
     selectOption(option)
   } else if (event.key === 'Escape') {
     event.preventDefault()
+    event.stopPropagation()
     void closeAndFocusTrigger()
   }
 }
@@ -287,7 +333,7 @@ onBeforeUnmount(() => document.removeEventListener('click', handleClickOutside))
   left: 0;
   right: 0;
   top: calc(100% + 4px);
-  z-index: 50;
+  z-index: var(--a-z-dropdown);
   display: flex;
   flex-direction: column;
   padding: 0.25rem;
@@ -295,6 +341,11 @@ onBeforeUnmount(() => document.removeEventListener('click', handleClickOutside))
   background: var(--a-color-surface);
   border: 1px solid var(--a-color-border-soft);
   box-shadow: none !important;
+}
+
+.p-select-panel--up {
+  top: auto;
+  bottom: calc(100% + 4px);
 }
 
 .p-select-option {

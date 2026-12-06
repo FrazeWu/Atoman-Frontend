@@ -24,35 +24,50 @@
         :title="overlayTitle"
         @close="closeOverlay"
       >
-        <component :is="Component" />
+        <component :is="Component" @title-change="setOverlayName" />
       </StudioRouteSheet>
     </RouterView>
   </section>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
 import StudioChannelSelector from '@/components/studio/StudioChannelSelector.vue'
 import StudioRouteSheet from '@/components/studio/StudioRouteSheet.vue'
-import { hasAppHistory } from '@/router/studioEditor'
+import { closeOverlayWithHistoryFallback, STUDIO_EDITOR_OVERLAY_PATTERNS } from '@/router/overlayHistory'
 import { useStudioStore } from '@/stores/studio'
 
 const studio = useStudioStore()
 const route = useRoute()
 const router = useRouter()
-const overlayTitle = ref('编辑内容')
+
+const MANAGEMENT_MODULE_LABELS: Record<string, string> = {
+  blog: '文章',
+  podcast: '播客',
+  video: '视频',
+}
+
+const overlayName = ref('')
+const overlayTitle = computed(() => {
+  const mode = route.meta.studioOverlayMode === 'new' ? '新建' : '编辑'
+  const moduleKey = String(route.params.module || '')
+  const fallback = MANAGEMENT_MODULE_LABELS[moduleKey] || '内容'
+  return `${mode}-${overlayName.value.trim() || fallback}`
+})
+
+function setOverlayName(name: string) {
+  overlayName.value = name.trim()
+}
 
 function closeOverlay() {
-  if (hasAppHistory()) router.back()
-  else void router.replace('/studio/manage/calendar')
+  closeOverlayWithHistoryFallback(router, '/studio/manage/calendar', STUDIO_EDITOR_OVERLAY_PATTERNS)
 }
 
 watch(() => route.fullPath, () => {
-  const module = String(route.params.module || '')
-  if (module) overlayTitle.value = `${route.meta.studioOverlayMode === 'new' ? '新建' : '编辑'}${module === 'blog' ? '文章' : module === 'podcast' ? '播客' : '视频'}`
-}, { immediate: true })
+  overlayName.value = ''
+})
 </script>
 
 <style scoped>

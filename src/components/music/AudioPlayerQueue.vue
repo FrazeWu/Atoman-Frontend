@@ -244,7 +244,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, toRef } from 'vue'
 import PIcon from '@/components/ui/PIcon.vue'
-import { useDialogFocus } from '@/composables/useDialogFocus'
+import { hasActiveDialog, useDialogFocus } from '@/composables/useDialogFocus'
 import { useVirtualList } from '@/composables/useVirtualList'
 import { usePlayerStore } from '@/stores/player'
 import type { Song } from '@/types'
@@ -258,7 +258,7 @@ const { handleKeydown: handleDialogKeydown } = useDialogFocus(
   queueOpen,
   queuePanelRef,
   () => player.toggleQueue(),
-  { preventScroll: true },
+  { preventScroll: true, lockScroll: false },
 )
 const draggedQueueIndex = ref<number | null>(null)
 const dragOverQueueIndex = ref<number | null>(null)
@@ -429,7 +429,7 @@ function handleKeydown(event: KeyboardEvent) {
 }
 
 function handleWindowKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Escape' || event.defaultPrevented) return
+  if (event.key !== 'Escape' || event.defaultPrevented || hasActiveDialog()) return
   player.toggleQueue()
 }
 

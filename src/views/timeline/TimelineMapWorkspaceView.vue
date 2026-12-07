@@ -177,6 +177,39 @@
           </div>
 
           <div class="tl-map-dock__section">
+            <div class="tl-map-dock__title">地图注记语言</div>
+            <div class="tl-seg tl-seg--full" role="group" aria-label="地图注记语言切换">
+              <button
+                type="button"
+                class="tl-seg__btn"
+                :class="{ 'is-active': mapLanguage === 'zh' }"
+                data-testid="map-lang-zh"
+                @click="setMapLanguage('zh')"
+              >
+                中文
+              </button>
+              <button
+                type="button"
+                class="tl-seg__btn"
+                :class="{ 'is-active': mapLanguage === 'en' }"
+                data-testid="map-lang-en"
+                @click="setMapLanguage('en')"
+              >
+                English
+              </button>
+              <button
+                type="button"
+                class="tl-seg__btn"
+                :class="{ 'is-active': mapLanguage === 'local' }"
+                data-testid="map-lang-local"
+                @click="setMapLanguage('local')"
+              >
+                当地原名
+              </button>
+            </div>
+          </div>
+
+          <div class="tl-map-dock__section">
             <div class="tl-map-dock__title">古今地名显示</div>
             <div class="tl-seg tl-seg--full" role="group" aria-label="古今地名显示">
               <button
@@ -209,11 +242,183 @@
           <div class="tl-map-dock__section">
             <div class="tl-map-dock__title">地球与历史图层</div>
             <label class="tl-check"><input v-model="layerToggles.terrain3d" type="checkbox" /> 三维山脉地形起伏</label>
-            <label class="tl-check"><input v-model="layerToggles.referenceLabels" type="checkbox" /> 现代政区与城市参照</label>
+
+            <div class="tl-layer-item">
+              <label class="tl-check"><input v-model="layerToggles.referenceLabels" type="checkbox" /> 现代政区与城市参照</label>
+              <div v-if="layerToggles.referenceLabels" class="tl-opacity-row">
+                <span>透明度</span>
+                <input
+                  v-model.number="layerOpacities.referenceLabels"
+                  type="range"
+                  min="0.15"
+                  max="1"
+                  step="0.05"
+                  aria-label="现代政区与城市参照透明度"
+                  class="tl-opacity-slider"
+                />
+                <span class="tl-opacity-val">{{ Math.round(layerOpacities.referenceLabels * 100) }}%</span>
+              </div>
+            </div>
+
             <label class="tl-check"><input v-model="layerToggles.events" type="checkbox" /> 同期历史事件标点</label>
             <label class="tl-check"><input v-model="layerToggles.places" type="checkbox" /> 古今地名坐标标点</label>
-            <label class="tl-check"><input v-model="layerToggles.waterways" type="checkbox" /> 先秦古水系与禹河故道</label>
-            <label class="tl-check"><input v-model="layerToggles.territories" type="checkbox" /> 诸侯政权示意范围</label>
+
+            <div class="tl-layer-item">
+              <label class="tl-check"><input v-model="layerToggles.waterways" type="checkbox" /> 先秦古水系与禹河故道</label>
+              <div v-if="layerToggles.waterways" class="tl-opacity-row">
+                <span>透明度</span>
+                <input
+                  v-model.number="layerOpacities.waterways"
+                  type="range"
+                  min="0.15"
+                  max="1"
+                  step="0.05"
+                  aria-label="古水系透明度"
+                  class="tl-opacity-slider"
+                />
+                <span class="tl-opacity-val">{{ Math.round(layerOpacities.waterways * 100) }}%</span>
+              </div>
+            </div>
+
+            <div class="tl-layer-item">
+              <label class="tl-check"><input v-model="layerToggles.territories" type="checkbox" /> 诸侯政权示意范围</label>
+              <div v-if="layerToggles.territories" class="tl-opacity-row">
+                <span>透明度</span>
+                <input
+                  v-model.number="layerOpacities.territories"
+                  type="range"
+                  min="0.1"
+                  max="0.7"
+                  step="0.05"
+                  aria-label="政权范围透明度"
+                  class="tl-opacity-slider"
+                />
+                <span class="tl-opacity-val">{{ Math.round(layerOpacities.territories * 100) }}%</span>
+              </div>
+            </div>
+
+            <div class="tl-layer-item">
+              <label class="tl-check">
+                <input
+                  v-model="layerToggles.historicalRoutes"
+                  type="checkbox"
+                  data-testid="layer-toggle-historical-routes"
+                />
+                历史丝路与运河专题层
+              </label>
+              <div v-if="layerToggles.historicalRoutes" class="tl-opacity-row">
+                <span>透明度</span>
+                <input
+                  v-model.number="layerOpacities.historicalRoutes"
+                  type="range"
+                  min="0.2"
+                  max="1"
+                  step="0.05"
+                  aria-label="历史路线透明度"
+                  class="tl-opacity-slider"
+                />
+                <span class="tl-opacity-val">{{ Math.round(layerOpacities.historicalRoutes * 100) }}%</span>
+              </div>
+            </div>
+
+            <div class="tl-layer-item">
+              <label class="tl-check">
+                <input
+                  v-model="layerToggles.graticule"
+                  type="checkbox"
+                  data-testid="layer-toggle-graticule"
+                />
+                经纬网网格（15° 刻度）
+              </label>
+              <div v-if="layerToggles.graticule" class="tl-opacity-row">
+                <span>透明度</span>
+                <input
+                  v-model.number="layerOpacities.graticule"
+                  type="range"
+                  min="0.1"
+                  max="0.85"
+                  step="0.05"
+                  aria-label="经纬网透明度"
+                  class="tl-opacity-slider"
+                />
+                <span class="tl-opacity-val">{{ Math.round(layerOpacities.graticule * 100) }}%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="tl-map-dock__section" data-testid="custom-overlay-section">
+            <div class="tl-map-dock__title">自定义 GeoJSON / KML 叠加</div>
+            <div class="tl-analysis-btns">
+              <PButton
+                size="sm"
+                variant="secondary"
+                data-testid="custom-overlay-upload-btn"
+                @click="triggerCustomOverlayUpload"
+              >
+                导入文件
+              </PButton>
+              <PButton
+                size="sm"
+                variant="secondary"
+                data-testid="custom-overlay-paste-btn"
+                @click="openCustomOverlayModal"
+              >
+                粘贴数据
+              </PButton>
+            </div>
+            <input
+              ref="customOverlayFileInput"
+              type="file"
+              accept=".geojson,.json,.kml,application/geo+json,application/vnd.google-earth.kml+xml"
+              class="tl-sr-only"
+              @change="onCustomOverlayFileSelected"
+            />
+            <div v-if="customOverlays.length" class="tl-custom-list">
+              <div
+                v-for="item in customOverlays"
+                :key="item.id"
+                class="tl-custom-item"
+                data-testid="custom-overlay-item"
+              >
+                <div class="tl-custom-item__head">
+                  <label class="tl-check tl-custom-item__name">
+                    <input v-model="item.visible" type="checkbox" />
+                    <span class="tl-swatch" :style="{ background: item.color }" />
+                    <span>{{ item.name }}</span>
+                  </label>
+                  <div class="tl-custom-item__actions">
+                    <button
+                      v-if="item.bounds || item.center"
+                      type="button"
+                      class="tl-custom-btn"
+                      @click="focusCustomOverlay(item)"
+                    >
+                      定位
+                    </button>
+                    <button
+                      type="button"
+                      class="tl-custom-btn tl-custom-btn--danger"
+                      @click="removeCustomOverlay(item.id)"
+                    >
+                      移除
+                    </button>
+                  </div>
+                </div>
+                <div class="tl-opacity-row">
+                  <span>{{ item.featureCount }} 要素</span>
+                  <input
+                    v-model.number="item.opacity"
+                    type="range"
+                    min="0.15"
+                    max="1"
+                    step="0.05"
+                    :aria-label="`${item.name} 透明度`"
+                    class="tl-opacity-slider"
+                  />
+                  <span class="tl-opacity-val">{{ Math.round(item.opacity * 100) }}%</span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div class="tl-map-dock__section">
@@ -256,17 +461,23 @@
       </div>
 
       <TimelineMapCanvas
+        ref="mapCanvasRef"
         v-model:projection-mode="projectionMode"
         :base-layer="baseLayer"
+        :map-language="mapLanguage"
         :enable-terrain="layerToggles.terrain3d"
         :show-reference-labels="layerToggles.referenceLabels"
         :place-label-mode="placeLabelMode"
         :interaction-mode="interactionMode"
         :show-territories="layerToggles.territories"
         :show-waterways="layerToggles.waterways"
+        :show-historical-routes="layerToggles.historicalRoutes"
+        :show-graticule="layerToggles.graticule"
         :show-places="layerToggles.places"
         :show-events="layerToggles.events"
         :show-heatmap="showHeatmap"
+        :layer-opacities="layerOpacities"
+        :custom-overlays="customOverlays"
         :territories="snapshot?.territories || []"
         :waterways="snapshot?.waterways || []"
         :places="snapshot?.places || []"
@@ -649,6 +860,52 @@
       @reverted="loadSnapshot"
       @preview-geo-diff="onPreviewGeoDiff"
     />
+
+    <PModal
+      v-if="showCustomOverlayModal"
+      :show="showCustomOverlayModal"
+      title="粘贴 GeoJSON / KML 叠加层"
+      @close="showCustomOverlayModal = false"
+    >
+      <div class="tl-custom-modal">
+        <label class="tl-field">
+          <span class="tl-field__label">图层名称（可选）</span>
+          <PInput v-model="customOverlayDraft.name" placeholder="如：唐代驿道示意、个人考察路线" />
+        </label>
+        <div class="tl-field">
+          <span class="tl-field__label">图层配色</span>
+          <div class="tl-color-swatches">
+            <button
+              v-for="hex in CUSTOM_OVERLAY_COLORS"
+              :key="hex"
+              type="button"
+              class="tl-color-swatch"
+              :class="{ 'is-active': customOverlayDraft.color === hex }"
+              :style="{ background: hex }"
+              :aria-label="`选择颜色 ${hex}`"
+              @click="customOverlayDraft.color = hex"
+            />
+          </div>
+        </div>
+        <label class="tl-field">
+          <span class="tl-field__label">GeoJSON 或 KML 内容</span>
+          <textarea
+            v-model="customOverlayDraft.raw"
+            rows="7"
+            class="tl-custom-textarea"
+            data-testid="custom-overlay-textarea"
+            placeholder='支持标准 GeoJSON（FeatureCollection / Feature / Geometry）或 KML XML 文本…'
+          />
+        </label>
+        <p v-if="customOverlayError" class="tl-custom-err">{{ customOverlayError }}</p>
+        <div class="tl-custom-modal__actions">
+          <PButton size="sm" variant="secondary" @click="showCustomOverlayModal = false">取消</PButton>
+          <PButton size="sm" data-testid="custom-overlay-confirm-btn" @click="submitCustomOverlayDraft">
+            添加到地球
+          </PButton>
+        </div>
+      </div>
+    </PModal>
   </div>
 </template>
 
@@ -658,14 +915,18 @@ import { useRoute } from 'vue-router'
 import PButton from '@/components/ui/PButton.vue'
 import PEmpty from '@/components/ui/PEmpty.vue'
 import PInput from '@/components/ui/PInput.vue'
+import PModal from '@/components/ui/PModal.vue'
 import PSelect from '@/components/ui/PSelect.vue'
 import PSheet from '@/components/ui/PSheet.vue'
 import TimelineEntityHistorySheet from '@/components/timeline/TimelineEntityHistorySheet.vue'
 import TimelineGlobeAnnotatePane from '@/components/timeline/TimelineGlobeAnnotatePane.vue'
 import TimelineMapCanvas, {
+  type CustomOverlayLayer,
   type MapBaseLayerMode,
   type MapFocusTarget,
   type MapInteractionMode,
+  type MapLanguageMode,
+  type MapLayerOpacities,
   type MapProjectionMode,
   type PlaceLabelMode,
 } from '@/components/timeline/TimelineMapCanvas.vue'
@@ -692,6 +953,11 @@ import type {
 } from '@/types/timeline'
 import { formatHistoricalYear } from '@/utils/historicalDate'
 import { formatLatLngCN, parseFlexibleCoordinates } from '@/utils/mapCoordinates'
+import {
+  CUSTOM_OVERLAY_COLORS,
+  DEFAULT_MAP_LAYER_OPACITIES,
+  parseCustomGeoOverlay,
+} from '@/utils/mapOverlays'
 
 const route = useRoute()
 const authStore = useAuthStore()
@@ -724,8 +990,22 @@ function setWindowYears(val: number) {
   void loadSnapshot()
 }
 
+const MAP_LANGUAGE_STORAGE_KEY = 'atoman.timeline.mapLanguage'
+function loadInitialMapLanguage(): MapLanguageMode {
+  if (typeof window === 'undefined') return 'zh'
+  try {
+    const saved = window.localStorage.getItem(MAP_LANGUAGE_STORAGE_KEY)
+    if (saved === 'zh' || saved === 'en' || saved === 'local') return saved
+  } catch {
+    // ignore storage errors
+  }
+  return 'zh'
+}
+
+const mapCanvasRef = ref<InstanceType<typeof TimelineMapCanvas> | null>(null)
 const projectionMode = ref<MapProjectionMode>('globe')
 const baseLayer = ref<MapBaseLayerMode>('satellite')
+const mapLanguage = ref<MapLanguageMode>(loadInitialMapLanguage())
 const placeLabelMode = ref<PlaceLabelMode>('dual')
 const interactionMode = ref<MapInteractionMode>('browse')
 const showLayerPanel = ref(false)
@@ -733,14 +1013,110 @@ const showHeatmap = ref(false)
 const isPlaying = ref(false)
 let playTimer: number | null = null
 
+function setMapLanguage(lang: MapLanguageMode) {
+  mapLanguage.value = lang
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(MAP_LANGUAGE_STORAGE_KEY, lang)
+    } catch {
+      // ignore storage errors
+    }
+  }
+}
+
 const layerToggles = ref({
   terrain3d: true,
   referenceLabels: true,
   territories: false,
   waterways: false,
+  historicalRoutes: false,
+  graticule: false,
   places: true,
   events: true,
 })
+
+const layerOpacities = ref<MapLayerOpacities>({ ...DEFAULT_MAP_LAYER_OPACITIES })
+
+const customOverlays = ref<CustomOverlayLayer[]>([])
+const customOverlayFileInput = ref<HTMLInputElement | null>(null)
+const showCustomOverlayModal = ref(false)
+const customOverlayError = ref('')
+const customOverlayDraft = ref<{ name: string; color: string; raw: string }>({
+  name: '',
+  color: CUSTOM_OVERLAY_COLORS[0],
+  raw: '',
+})
+
+function nextOverlayColor(): string {
+  return CUSTOM_OVERLAY_COLORS[customOverlays.value.length % CUSTOM_OVERLAY_COLORS.length]
+}
+
+function triggerCustomOverlayUpload() {
+  customOverlayFileInput.value?.click()
+}
+
+function openCustomOverlayModal() {
+  customOverlayError.value = ''
+  customOverlayDraft.value = {
+    name: '',
+    color: nextOverlayColor(),
+    raw: '',
+  }
+  showCustomOverlayModal.value = true
+}
+
+function focusCustomOverlay(item: CustomOverlayLayer) {
+  if (item.bounds && mapCanvasRef.value?.fitOverlayBounds) {
+    mapCanvasRef.value.fitOverlayBounds(item.bounds)
+  } else if (item.center) {
+    triggerGlobeFly(item.center.lat, item.center.lng, 8.5, 24, false)
+  }
+}
+
+function addParsedCustomOverlay(raw: string, filename?: string, name?: string, color?: string) {
+  const overlay = parseCustomGeoOverlay(raw, {
+    filename,
+    name,
+    color: color || nextOverlayColor(),
+  })
+  customOverlays.value.push(overlay)
+  toast.success(`已叠加「${overlay.name}」（共 ${overlay.featureCount} 项要素）`)
+  focusCustomOverlay(overlay)
+}
+
+async function onCustomOverlayFileSelected(event: Event) {
+  const input = event.target as HTMLInputElement | null
+  const file = input?.files?.[0]
+  if (!file) return
+  try {
+    const text = await file.text()
+    addParsedCustomOverlay(text, file.name)
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '导入自定义图层失败')
+  } finally {
+    if (input) input.value = ''
+  }
+}
+
+function submitCustomOverlayDraft() {
+  customOverlayError.value = ''
+  try {
+    const overlay = parseCustomGeoOverlay(customOverlayDraft.value.raw, {
+      name: customOverlayDraft.value.name,
+      color: customOverlayDraft.value.color || nextOverlayColor(),
+    })
+    customOverlays.value.push(overlay)
+    showCustomOverlayModal.value = false
+    toast.success(`已叠加「${overlay.name}」（共 ${overlay.featureCount} 项要素）`)
+    focusCustomOverlay(overlay)
+  } catch (err) {
+    customOverlayError.value = err instanceof Error ? err.message : '解析失败，请检查内容格式'
+  }
+}
+
+function removeCustomOverlay(id: string) {
+  customOverlays.value = customOverlays.value.filter((item) => item.id !== id)
+}
 
 const snapshot = ref<TimelineMapSnapshot | null>(null)
 const personOptions = ref<TimelinePerson[]>([])
@@ -1471,6 +1847,84 @@ onBeforeUnmount(() => {
 .tl-seg__btn.is-active { background: var(--a-color-fg); color: var(--a-color-bg); }
 
 .tl-check { display: flex; align-items: center; gap: 0.45rem; font-size: 0.78rem; cursor: pointer; }
+.tl-layer-item { display: flex; flex-direction: column; gap: 0.25rem; }
+.tl-opacity-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding-left: 1.3rem;
+  font-size: 0.72rem;
+  color: var(--a-color-muted);
+}
+.tl-opacity-slider { flex: 1; min-width: 0; accent-color: var(--a-color-fg); }
+.tl-opacity-val { width: 2.3rem; text-align: right; font-variant-numeric: tabular-nums; }
+.tl-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+.tl-custom-list { display: flex; flex-direction: column; gap: 0.45rem; }
+.tl-custom-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
+  background: var(--a-color-surface);
+}
+.tl-custom-item__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.tl-custom-item__name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tl-custom-item__actions { display: inline-flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
+.tl-custom-btn {
+  border: none;
+  background: transparent;
+  color: var(--a-color-fg);
+  font-size: 0.72rem;
+  cursor: pointer;
+  padding: 0.1rem 0.25rem;
+}
+.tl-custom-btn--danger { color: var(--a-color-danger); }
+.tl-custom-modal { display: flex; flex-direction: column; gap: 0.85rem; }
+.tl-color-swatches { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+.tl-color-swatch {
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: var(--a-radius-control);
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+.tl-color-swatch.is-active { border-color: var(--a-color-fg); }
+.tl-custom-textarea {
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
+  background: var(--a-color-bg);
+  color: var(--a-color-fg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+.tl-custom-err { margin: 0; font-size: 0.78rem; color: var(--a-color-danger); }
+.tl-custom-modal__actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
 .tl-analysis-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
 .tl-dock-tip { font-size: 0.75rem; color: var(--a-color-muted); }
 .tl-text-btn { border: none; background: transparent; color: var(--a-color-danger); cursor: pointer; margin-left: 0.35rem; }

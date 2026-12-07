@@ -9,6 +9,7 @@
     data-testid="timeline-map-canvas"
     :data-projection="effectiveProjection"
     :data-base-layer="baseLayer"
+    :data-map-language="mapLanguage"
     :data-interaction="interactionMode"
   >
     <div ref="containerEl" class="tl-map-canvas__viewport" />
@@ -155,11 +156,21 @@ import type {
 import { useApiUrl } from '@/composables/useApiUrl'
 import { extractEventDisplayDate, resolveCategoryMeta } from '@/utils/historicalDate'
 import { formatLatLngCN } from '@/utils/mapCoordinates'
+import {
+  buildGraticuleGeoJSON,
+  buildHistoricalRoutesGeoJSON,
+  buildVectorLabelExpression,
+  DEFAULT_MAP_LAYER_OPACITIES,
+  type CustomOverlayLayer,
+  type MapLanguageMode,
+  type MapLayerOpacities,
+} from '@/utils/mapOverlays'
 
 export type MapProjectionMode = 'mercator' | 'globe'
 export type MapBaseLayerMode = 'satellite' | 'relief' | 'modern'
 export type PlaceLabelMode = 'ancient' | 'dual' | 'modern'
 export type MapInteractionMode = 'browse' | 'pick-point' | 'draw-region' | 'edit-boundary'
+export type { CustomOverlayLayer, MapLanguageMode, MapLayerOpacities }
 
 export interface MapFocusTarget {
   lat: number
@@ -174,6 +185,7 @@ const props = withDefaults(
   defineProps<{
     projectionMode?: MapProjectionMode
     baseLayer?: MapBaseLayerMode
+    mapLanguage?: MapLanguageMode
     enableTerrain?: boolean
     showReferenceLabels?: boolean
     placeLabelMode?: PlaceLabelMode
@@ -181,9 +193,13 @@ const props = withDefaults(
     showRelief?: boolean
     showTerritories?: boolean
     showWaterways?: boolean
+    showHistoricalRoutes?: boolean
+    showGraticule?: boolean
     showPlaces?: boolean
     showEvents?: boolean
     showHeatmap?: boolean
+    layerOpacities?: MapLayerOpacities
+    customOverlays?: CustomOverlayLayer[]
     territories?: TimelineMapGeoFeature[]
     waterways?: TimelineMapGeoFeature[]
     places?: TimelineMapPlaceItem[]
@@ -203,6 +219,7 @@ const props = withDefaults(
   {
     projectionMode: 'globe',
     baseLayer: 'satellite',
+    mapLanguage: 'zh',
     enableTerrain: true,
     showReferenceLabels: true,
     placeLabelMode: 'dual',
@@ -210,9 +227,13 @@ const props = withDefaults(
     showRelief: false,
     showTerritories: false,
     showWaterways: false,
+    showHistoricalRoutes: false,
+    showGraticule: false,
     showPlaces: true,
     showEvents: true,
     showHeatmap: false,
+    layerOpacities: () => ({ ...DEFAULT_MAP_LAYER_OPACITIES }),
+    customOverlays: () => [],
     territories: () => [],
     waterways: () => [],
     places: () => [],
@@ -259,6 +280,17 @@ const cursorCoord = ref<{ lat: number; lng: number }>({
 })
 const isTilted = ref(false)
 const hoverInfo = ref<{ x: number; y: number; title: string; sub?: string } | null>(null)
+const vectorLabelsAvailable = ref(true)
+const customOverlayIds = new Set<string>()
+const graticuleData = buildGraticuleGeoJSON(15)
+const historicalRoutesData = buildHistoricalRoutesGeoJSON()
+const VECTOR_LABEL_LAYER_IDS = [
+  'ref-water-label',
+  'ref-place-country',
+  'ref-place-state',
+  'ref-place-city',
+] as const
+const VECTOR_BOUNDARY_LAYER_IDS = ['ref-boundary-country', 'ref-boundary-admin'] as const
 
 let maplibreModule: typeof import('maplibre-gl') | null = null
 let mapInstance: MapLibreMap | null = null
@@ -327,8 +359,15 @@ function buildBaseStyle(): StyleSpecification {
   const apiBase = useApiUrl()
   const activeBase = resolveEffectiveBaseLayer()
   const isSatellite = activeBase === 'satellite'
+  const labelExpr = buildVectorLabelExpression(props.mapLanguage) as any
+  const textColor = isSatellite ? '#f8fafc' : '#1e293b'
+  const haloColor = isSatellite ? 'rgba(9, 15, 29, 0.88)' : 'rgba(255, 255, 255, 0.92)'
+  const boundaryColor = isSatellite ? 'rgba(226, 232, 240, 0.48)' : 'rgba(71, 85, 105, 0.45)'
+  const graticuleColor = isSatellite ? '#93c5fd' : '#64748b'
+  const opacities = { ...DEFAULT_MAP_LAYER_OPACITIES, ...(props.layerOpacities || {}) }
   return {
     version: 8,
+    glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     projection: { type: effectiveProjection.value },
     sky: {
       'sky-color': '#090f1d',
@@ -352,6 +391,10 @@ function buildBaseStyle(): StyleSpecification {
         tileSize: 256,
         maxzoom: 18,
       },
+      openfreemap: {
+        type: 'vector',
+        url: 'https://tiles.openfreemap.org/planet',
+      },
       relief: {
         type: 'raster',
         tiles: [`${apiBase}/timeline/tiles/relief/{z}/{x}/{y}.jpg`],
@@ -364,6 +407,8 @@ function buildBaseStyle(): StyleSpecification {
         tileSize: 256,
         maxzoom: 18,
       },
+      graticule: { type: 'geojson', data: graticuleData as any },
+      historicalRoutes: { type: 'geojson', data: historicalRoutesData as any },
       territories: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       waterways: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       places: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
@@ -408,11 +453,153 @@ function buildBaseStyle(): StyleSpecification {
         id: 'satellite-labels-raster',
         type: 'raster',
         source: 'satelliteLabels',
-        // Defer reference labels until first satellite frame lands so initial tile requests stay lean.
+        // Fallback raster labels used only if OpenFreeMap vector source fails to load.
         layout: {
           visibility: 'none',
         },
-        paint: { 'raster-opacity': 0.88 },
+        paint: { 'raster-opacity': opacities.referenceLabels },
+      },
+      {
+        id: 'graticule-line',
+        type: 'line',
+        source: 'graticule',
+        filter: ['==', '$type', 'LineString'],
+        layout: { visibility: props.showGraticule ? 'visible' : 'none' },
+        paint: {
+          'line-color': graticuleColor,
+          'line-width': ['case', ['boolean', ['get', 'major'], false], 1.25, 0.7],
+          'line-dasharray': [3, 3],
+          'line-opacity': opacities.graticule,
+        },
+      },
+      {
+        id: 'graticule-label',
+        type: 'symbol',
+        source: 'graticule',
+        filter: ['==', '$type', 'Point'],
+        layout: {
+          visibility: props.showGraticule ? 'visible' : 'none',
+          'text-field': ['get', 'label'],
+          'text-font': ['Noto Sans Regular'],
+          'text-size': 10,
+          'text-allow-overlap': false,
+        },
+        paint: {
+          'text-color': graticuleColor,
+          'text-halo-color': haloColor,
+          'text-halo-width': 1,
+          'text-opacity': Math.min(1, opacities.graticule + 0.25),
+        },
+      },
+      {
+        id: 'ref-boundary-country',
+        type: 'line',
+        source: 'openfreemap',
+        'source-layer': 'boundary',
+        filter: ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]],
+        layout: { visibility: 'none' },
+        paint: {
+          'line-color': boundaryColor,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.7, 6, 1.3],
+          'line-opacity': opacities.referenceLabels * 0.78,
+        },
+      },
+      {
+        id: 'ref-boundary-admin',
+        type: 'line',
+        source: 'openfreemap',
+        'source-layer': 'boundary',
+        minzoom: 3.5,
+        filter: ['all', ['==', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]],
+        layout: { visibility: 'none' },
+        paint: {
+          'line-color': boundaryColor,
+          'line-width': 0.75,
+          'line-dasharray': [2, 2],
+          'line-opacity': opacities.referenceLabels * 0.55,
+        },
+      },
+      {
+        id: 'ref-water-label',
+        type: 'symbol',
+        source: 'openfreemap',
+        'source-layer': 'water_name',
+        minzoom: 2,
+        layout: {
+          visibility: 'none',
+          'text-field': labelExpr,
+          'text-font': ['Noto Sans Italic'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 2, 10, 6, 12.5],
+          'text-max-width': 7,
+        },
+        paint: {
+          'text-color': isSatellite ? '#bae6fd' : '#0369a1',
+          'text-halo-color': haloColor,
+          'text-halo-width': 1.2,
+          'text-opacity': opacities.referenceLabels * 0.85,
+        },
+      },
+      {
+        id: 'ref-place-country',
+        type: 'symbol',
+        source: 'openfreemap',
+        'source-layer': 'place',
+        filter: ['==', ['get', 'class'], 'country'],
+        layout: {
+          visibility: 'none',
+          'text-field': labelExpr,
+          'text-font': ['Noto Sans Bold'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 1, 11, 4, 14, 7, 16],
+          'text-max-width': 8,
+        },
+        paint: {
+          'text-color': textColor,
+          'text-halo-color': haloColor,
+          'text-halo-width': 1.6,
+          'text-opacity': opacities.referenceLabels,
+        },
+      },
+      {
+        id: 'ref-place-state',
+        type: 'symbol',
+        source: 'openfreemap',
+        'source-layer': 'place',
+        minzoom: 3.5,
+        filter: ['==', ['get', 'class'], 'state'],
+        layout: {
+          visibility: 'none',
+          'text-field': labelExpr,
+          'text-font': ['Noto Sans Regular'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 3.5, 10.5, 7, 13],
+          'text-max-width': 8,
+        },
+        paint: {
+          'text-color': textColor,
+          'text-halo-color': haloColor,
+          'text-halo-width': 1.3,
+          'text-opacity': opacities.referenceLabels * 0.9,
+        },
+      },
+      {
+        id: 'ref-place-city',
+        type: 'symbol',
+        source: 'openfreemap',
+        'source-layer': 'place',
+        minzoom: 3,
+        filter: ['in', ['get', 'class'], ['literal', ['city', 'town']]],
+        layout: {
+          visibility: 'none',
+          'text-field': labelExpr,
+          'text-font': ['Noto Sans Regular'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 3, 10, 7, 12.5, 11, 14],
+          'text-max-width': 8,
+        },
+        paint: {
+          'text-color': textColor,
+          'text-halo-color': haloColor,
+          'text-halo-width': 1.3,
+          'text-opacity': opacities.referenceLabels,
+        },
       },
       {
         id: 'territories-fill',
@@ -420,7 +607,12 @@ function buildBaseStyle(): StyleSpecification {
         source: 'territories',
         paint: {
           'fill-color': ['coalesce', ['get', 'color'], '#7a3e65'],
-          'fill-opacity': ['case', ['boolean', ['get', 'selected'], false], 0.34, 0.18],
+          'fill-opacity': [
+            'case',
+            ['boolean', ['get', 'selected'], false],
+            Math.min(0.65, opacities.territories + 0.16),
+            opacities.territories,
+          ],
         },
       },
       {
@@ -431,6 +623,7 @@ function buildBaseStyle(): StyleSpecification {
           'line-color': ['coalesce', ['get', 'color'], '#f59e0b'],
           'line-width': ['case', ['boolean', ['get', 'selected'], false], 2.6, 1.5],
           'line-dasharray': [3, 2],
+          'line-opacity': Math.min(1, opacities.territories + 0.55),
         },
       },
       {
@@ -440,7 +633,38 @@ function buildBaseStyle(): StyleSpecification {
         paint: {
           'line-color': '#38bdf8',
           'line-width': 2.2,
-          'line-opacity': 0.85,
+          'line-opacity': opacities.waterways,
+        },
+      },
+      {
+        id: 'historical-routes-casing',
+        type: 'line',
+        source: 'historicalRoutes',
+        layout: {
+          visibility: props.showHistoricalRoutes ? 'visible' : 'none',
+          'line-cap': 'round',
+          'line-join': 'round',
+        },
+        paint: {
+          'line-color': isSatellite ? 'rgba(9, 15, 29, 0.72)' : 'rgba(255, 255, 255, 0.85)',
+          'line-width': 4.8,
+          'line-opacity': opacities.historicalRoutes * 0.75,
+        },
+      },
+      {
+        id: 'historical-routes-line',
+        type: 'line',
+        source: 'historicalRoutes',
+        layout: {
+          visibility: props.showHistoricalRoutes ? 'visible' : 'none',
+          'line-cap': 'round',
+          'line-join': 'round',
+        },
+        paint: {
+          'line-color': ['coalesce', ['get', 'color'], '#f59e0b'],
+          'line-width': 2.6,
+          'line-dasharray': ['case', ['==', ['get', 'route_type'], 'maritime'], ['literal', [3, 2]], ['literal', [1, 0]]],
+          'line-opacity': opacities.historicalRoutes,
         },
       },
       {
@@ -648,7 +872,10 @@ function syncSources() {
   setVis('satellite-raster', activeBase === 'satellite')
   setVis('relief-raster', activeBase === 'relief')
   setVis('modern-raster', activeBase === 'modern')
-  setVis('satellite-labels-raster', activeBase === 'satellite' && props.showReferenceLabels)
+  setVis('graticule-line', props.showGraticule)
+  setVis('graticule-label', props.showGraticule)
+  setVis('historical-routes-casing', props.showHistoricalRoutes)
+  setVis('historical-routes-line', props.showHistoricalRoutes)
   setVis('territories-fill', props.showTerritories)
   setVis('territories-outline', props.showTerritories)
   setVis('waterways-line', props.showWaterways)
@@ -657,6 +884,9 @@ function syncSources() {
   setVis('events-dot', props.showEvents)
   setVis('heatmap-layer', props.showHeatmap)
 
+  syncReferenceLayers()
+  syncLayerOpacities()
+  syncCustomOverlays()
   syncDynamicTerrain()
 
   setGeoJSONSource('territories', {
@@ -787,6 +1017,247 @@ function syncSources() {
   syncDraggablePin()
 }
 
+function syncReferenceLayers() {
+  if (!mapInstance || !mapReady.value) return
+  const activeBase = resolveEffectiveBaseLayer()
+  const isSatellite = activeBase === 'satellite'
+  const showVector = props.showReferenceLabels && vectorLabelsAvailable.value
+  const showRasterFallback = props.showReferenceLabels && !vectorLabelsAvailable.value && isSatellite
+  const labelExpr = buildVectorLabelExpression(props.mapLanguage) as any
+  const textColor = isSatellite ? '#f8fafc' : '#1e293b'
+  const haloColor = isSatellite ? 'rgba(9, 15, 29, 0.88)' : 'rgba(255, 255, 255, 0.92)'
+  const boundaryColor = isSatellite ? 'rgba(226, 232, 240, 0.48)' : 'rgba(71, 85, 105, 0.45)'
+
+  if (mapInstance.getLayer('satellite-labels-raster')) {
+    mapInstance.setLayoutProperty(
+      'satellite-labels-raster',
+      'visibility',
+      showRasterFallback && loadingPhase.value === 'ready' ? 'visible' : 'none',
+    )
+  }
+
+  for (const id of VECTOR_BOUNDARY_LAYER_IDS) {
+    if (!mapInstance.getLayer(id)) continue
+    mapInstance.setLayoutProperty(
+      id,
+      'visibility',
+      showVector && loadingPhase.value === 'ready' ? 'visible' : 'none',
+    )
+    mapInstance.setPaintProperty(id, 'line-color', boundaryColor)
+  }
+
+  for (const id of VECTOR_LABEL_LAYER_IDS) {
+    if (!mapInstance.getLayer(id)) continue
+    mapInstance.setLayoutProperty(
+      id,
+      'visibility',
+      showVector && loadingPhase.value === 'ready' ? 'visible' : 'none',
+    )
+    mapInstance.setLayoutProperty(id, 'text-field', labelExpr)
+    mapInstance.setPaintProperty(id, 'text-halo-color', haloColor)
+    mapInstance.setPaintProperty(
+      id,
+      'text-color',
+      id === 'ref-water-label' ? (isSatellite ? '#bae6fd' : '#0369a1') : textColor,
+    )
+  }
+}
+
+function syncLayerOpacities() {
+  if (!mapInstance || !mapReady.value) return
+  const opacities = { ...DEFAULT_MAP_LAYER_OPACITIES, ...(props.layerOpacities || {}) }
+  const activeBase = resolveEffectiveBaseLayer()
+  const isSatellite = activeBase === 'satellite'
+  const graticuleColor = isSatellite ? '#93c5fd' : '#64748b'
+  const haloColor = isSatellite ? 'rgba(9, 15, 29, 0.88)' : 'rgba(255, 255, 255, 0.92)'
+
+  if (mapInstance.getLayer('satellite-labels-raster')) {
+    mapInstance.setPaintProperty('satellite-labels-raster', 'raster-opacity', opacities.referenceLabels)
+  }
+  if (mapInstance.getLayer('ref-boundary-country')) {
+    mapInstance.setPaintProperty('ref-boundary-country', 'line-opacity', opacities.referenceLabels * 0.78)
+  }
+  if (mapInstance.getLayer('ref-boundary-admin')) {
+    mapInstance.setPaintProperty('ref-boundary-admin', 'line-opacity', opacities.referenceLabels * 0.55)
+  }
+  if (mapInstance.getLayer('ref-water-label')) {
+    mapInstance.setPaintProperty('ref-water-label', 'text-opacity', opacities.referenceLabels * 0.85)
+  }
+  if (mapInstance.getLayer('ref-place-country')) {
+    mapInstance.setPaintProperty('ref-place-country', 'text-opacity', opacities.referenceLabels)
+  }
+  if (mapInstance.getLayer('ref-place-state')) {
+    mapInstance.setPaintProperty('ref-place-state', 'text-opacity', opacities.referenceLabels * 0.9)
+  }
+  if (mapInstance.getLayer('ref-place-city')) {
+    mapInstance.setPaintProperty('ref-place-city', 'text-opacity', opacities.referenceLabels)
+  }
+
+  if (mapInstance.getLayer('territories-fill')) {
+    mapInstance.setPaintProperty('territories-fill', 'fill-opacity', [
+      'case',
+      ['boolean', ['get', 'selected'], false],
+      Math.min(0.65, opacities.territories + 0.16),
+      opacities.territories,
+    ])
+  }
+  if (mapInstance.getLayer('territories-outline')) {
+    mapInstance.setPaintProperty('territories-outline', 'line-opacity', Math.min(1, opacities.territories + 0.55))
+  }
+  if (mapInstance.getLayer('waterways-line')) {
+    mapInstance.setPaintProperty('waterways-line', 'line-opacity', opacities.waterways)
+  }
+  if (mapInstance.getLayer('historical-routes-casing')) {
+    mapInstance.setPaintProperty(
+      'historical-routes-casing',
+      'line-color',
+      isSatellite ? 'rgba(9, 15, 29, 0.72)' : 'rgba(255, 255, 255, 0.85)',
+    )
+    mapInstance.setPaintProperty('historical-routes-casing', 'line-opacity', opacities.historicalRoutes * 0.75)
+  }
+  if (mapInstance.getLayer('historical-routes-line')) {
+    mapInstance.setPaintProperty('historical-routes-line', 'line-opacity', opacities.historicalRoutes)
+  }
+  if (mapInstance.getLayer('graticule-line')) {
+    mapInstance.setPaintProperty('graticule-line', 'line-color', graticuleColor)
+    mapInstance.setPaintProperty('graticule-line', 'line-opacity', opacities.graticule)
+  }
+  if (mapInstance.getLayer('graticule-label')) {
+    mapInstance.setPaintProperty('graticule-label', 'text-color', graticuleColor)
+    mapInstance.setPaintProperty('graticule-label', 'text-halo-color', haloColor)
+    mapInstance.setPaintProperty('graticule-label', 'text-opacity', Math.min(1, opacities.graticule + 0.25))
+  }
+}
+
+function syncCustomOverlays() {
+  if (!mapInstance || !mapReady.value) return
+  const activeIds = new Set(props.customOverlays.map((o) => o.id))
+
+  // Remove stale overlay layers & sources
+  for (const oldId of Array.from(customOverlayIds)) {
+    if (activeIds.has(oldId)) continue
+    for (const suffix of ['point', 'line', 'fill']) {
+      const lid = `custom-overlay-${oldId}-${suffix}`
+      if (mapInstance.getLayer(lid)) {
+        mapInstance.removeLayer(lid)
+      }
+    }
+    const sid = `custom-overlay-${oldId}`
+    if (mapInstance.getSource(sid)) {
+      mapInstance.removeSource(sid)
+    }
+    customOverlayIds.delete(oldId)
+  }
+
+  const beforeLayerId = mapInstance.getLayer('events-halo') ? 'events-halo' : undefined
+
+  for (const overlay of props.customOverlays) {
+    const sid = `custom-overlay-${overlay.id}`
+    const fillId = `${sid}-fill`
+    const lineId = `${sid}-line`
+    const pointId = `${sid}-point`
+    const vis = overlay.visible ? 'visible' : 'none'
+    const enrichedData = {
+      type: 'FeatureCollection',
+      features: overlay.geojson.features.map((f) => ({
+        ...f,
+        properties: {
+          ...f.properties,
+          __overlayName: overlay.name,
+        },
+      })),
+    }
+
+    if (!mapInstance.getSource(sid)) {
+      mapInstance.addSource(sid, {
+        type: 'geojson',
+        data: enrichedData as any,
+      })
+      mapInstance.addLayer(
+        {
+          id: fillId,
+          type: 'fill',
+          source: sid,
+          filter: ['==', '$type', 'Polygon'],
+          layout: { visibility: vis },
+          paint: {
+            'fill-color': overlay.color,
+            'fill-opacity': Math.max(0.08, overlay.opacity * 0.32),
+          },
+        },
+        beforeLayerId,
+      )
+      mapInstance.addLayer(
+        {
+          id: lineId,
+          type: 'line',
+          source: sid,
+          filter: ['in', '$type', 'LineString', 'Polygon'],
+          layout: { visibility: vis, 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': overlay.color,
+            'line-width': 2.4,
+            'line-opacity': overlay.opacity,
+          },
+        },
+        beforeLayerId,
+      )
+      mapInstance.addLayer(
+        {
+          id: pointId,
+          type: 'circle',
+          source: sid,
+          filter: ['==', '$type', 'Point'],
+          layout: { visibility: vis },
+          paint: {
+            'circle-radius': 5.5,
+            'circle-color': overlay.color,
+            'circle-opacity': overlay.opacity,
+            'circle-stroke-width': 1.8,
+            'circle-stroke-color': '#ffffff',
+            'circle-pitch-alignment': 'viewport',
+          },
+        },
+        beforeLayerId,
+      )
+      customOverlayIds.add(overlay.id)
+    } else {
+      setGeoJSONSource(sid, enrichedData)
+      if (mapInstance.getLayer(fillId)) {
+        mapInstance.setLayoutProperty(fillId, 'visibility', vis)
+        mapInstance.setPaintProperty(fillId, 'fill-color', overlay.color)
+        mapInstance.setPaintProperty(fillId, 'fill-opacity', Math.max(0.08, overlay.opacity * 0.32))
+      }
+      if (mapInstance.getLayer(lineId)) {
+        mapInstance.setLayoutProperty(lineId, 'visibility', vis)
+        mapInstance.setPaintProperty(lineId, 'line-color', overlay.color)
+        mapInstance.setPaintProperty(lineId, 'line-opacity', overlay.opacity)
+      }
+      if (mapInstance.getLayer(pointId)) {
+        mapInstance.setLayoutProperty(pointId, 'visibility', vis)
+        mapInstance.setPaintProperty(pointId, 'circle-color', overlay.color)
+        mapInstance.setPaintProperty(pointId, 'circle-opacity', overlay.opacity)
+      }
+    }
+  }
+}
+
+function fitOverlayBounds(bounds: [number, number, number, number]) {
+  if (!mapInstance || !mapReady.value) return
+  const [minLng, minLat, maxLng, maxLat] = bounds
+  if (Math.abs(maxLng - minLng) < 0.01 && Math.abs(maxLat - minLat) < 0.01) {
+    flyToCoordinate(minLat, minLng, { zoom: 8.5, pitch: 20 })
+    return
+  }
+  mapInstance.fitBounds(
+    [
+      [minLng, minLat],
+      [maxLng, maxLat],
+    ],
+    { padding: 72, maxZoom: 11, duration: 1050 },
+  )
+}
+
 function syncDynamicTerrain() {
   if (!mapInstance || !mapReady.value || typeof mapInstance.setTerrain !== 'function') return
   try {
@@ -867,6 +1338,7 @@ function toggleCameraTilt() {
 
 defineExpose({
   flyToCoordinate,
+  fitOverlayBounds,
   resetGlobeOverview,
 })
 
@@ -1008,14 +1480,19 @@ watch(
 watch(
   () => [
     props.baseLayer,
+    props.mapLanguage,
     props.enableTerrain,
     props.showReferenceLabels,
     props.showRelief,
     props.showTerritories,
     props.showWaterways,
+    props.showHistoricalRoutes,
+    props.showGraticule,
     props.showPlaces,
     props.showEvents,
     props.showHeatmap,
+    props.layerOpacities,
+    props.customOverlays,
     props.territories,
     props.waterways,
     props.places,
@@ -1066,6 +1543,7 @@ onMounted(async () => {
       zoom: props.zoom,
       maxPitch: 78,
       attributionControl: false,
+      localIdeographFontFamily: "'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif",
     })
     map.addControl(new maplibre.NavigationControl({ showCompass: true, visualizePitch: true }), 'bottom-right')
     mapInstance = map
@@ -1076,15 +1554,16 @@ onMounted(async () => {
         clearTimeout(loadingFallbackTimer)
         loadingFallbackTimer = null
       }
-      if (
-        mapInstance &&
-        resolveEffectiveBaseLayer() === 'satellite' &&
-        props.showReferenceLabels &&
-        mapInstance.getLayer('satellite-labels-raster')
-      ) {
-        mapInstance.setLayoutProperty('satellite-labels-raster', 'visibility', 'visible')
-      }
+      syncReferenceLayers()
     }
+
+    map.on('error', (ev) => {
+      const sourceId = (ev as { sourceId?: string } | undefined)?.sourceId
+      if (sourceId === 'openfreemap' && vectorLabelsAvailable.value) {
+        vectorLabelsAvailable.value = false
+        syncReferenceLayers()
+      }
+    })
 
     const onStyleReady = () => {
       if (mapReady.value) return
@@ -1136,16 +1615,36 @@ onMounted(async () => {
         hoverInfo.value = null
         return
       }
-      const queryLayers = ['events-dot', 'places-dot', 'trajectories-stops'].filter((id) =>
-        Boolean(map.getLayer(id)),
-      )
+      const customHoverLayers = Array.from(customOverlayIds).flatMap((id) => [
+        `custom-overlay-${id}-point`,
+        `custom-overlay-${id}-line`,
+      ])
+      const queryLayers = [
+        'events-dot',
+        'places-dot',
+        'trajectories-stops',
+        'historical-routes-line',
+        ...customHoverLayers,
+      ].filter((id) => Boolean(map.getLayer(id)))
       if (!queryLayers.length) return
       const hits = map.queryRenderedFeatures(e.point, { layers: queryLayers })
       if (hits.length) {
         map.getCanvas().style.cursor = 'pointer'
         const top = hits[0]
-        const title = String(top.properties?.title || top.properties?.label || '')
-        const sub = String(top.properties?.sub || top.properties?.admin || '')
+        const title = String(
+          top.properties?.title ||
+            top.properties?.label ||
+            top.properties?.name ||
+            top.properties?.__overlayName ||
+            '',
+        )
+        const sub = String(
+          top.properties?.sub ||
+            top.properties?.era ||
+            top.properties?.admin ||
+            top.properties?.description ||
+            '',
+        )
         if (title) {
           hoverInfo.value = {
             x: Math.min(e.point.x + 14, (rootEl.value?.clientWidth || 600) - 220),

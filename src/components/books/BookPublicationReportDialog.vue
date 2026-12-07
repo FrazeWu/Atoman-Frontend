@@ -1,5 +1,13 @@
 <template>
-  <PModal :model-value="modelValue" title="举报公共电子书" size="md" :above-player="abovePlayer" @update:model-value="$emit('update:modelValue', $event)">
+  <PModal
+    :model-value="modelValue"
+    title="举报公共电子书"
+    size="md"
+    :above-player="abovePlayer"
+    :closable="!pending"
+    :close-on-backdrop="!pending"
+    @update:model-value="!pending && $emit('update:modelValue', $event)"
+  >
     <form class="book-report" @submit.prevent>
       <div class="book-report__field">
         <label for="book-report-reason" class="book-report__label">举报原因</label>
@@ -30,7 +38,7 @@
       <p v-if="error" class="book-report__error" role="alert">{{ error }}</p>
     </form>
     <template #footer>
-      <PButton type="button" size="sm" variant="secondary" @click="$emit('update:modelValue', false)">取消</PButton>
+      <PButton type="button" size="sm" variant="secondary" :disabled="pending" @click="$emit('update:modelValue', false)">取消</PButton>
       <PButton
         type="button"
         size="sm"

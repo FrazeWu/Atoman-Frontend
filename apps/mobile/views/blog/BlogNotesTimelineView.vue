@@ -131,13 +131,15 @@
     <ShortNoteComposerSheet
       v-model="showComposer"
       :initial-content="stagedInitialContent"
+      :submitting="publishingNote"
+      :error="publishError"
       @submit="handlePublishNote"
     />
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onDeactivated, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { getActivePinia } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
@@ -191,6 +193,7 @@ const stagedInitialContent = ref('')
 const loading = ref(props.initialNotes === undefined)
 const loadError = ref('')
 const publishError = ref('')
+const publishingNote = ref(false)
 
 const notes = ref<ShortNoteFeedItem[]>(props.initialNotes ? [...props.initialNotes] : [])
 
@@ -221,6 +224,7 @@ function openNoteDetail(id: string) {
 }
 
 async function handlePublishNote(payload: { content: string; image?: string }) {
+  if (publishingNote.value) return
   const user = authStore?.user
   const optimisticNote: ShortNoteFeedItem = {
     id: `local-note-${Date.now()}`,
@@ -237,6 +241,7 @@ async function handlePublishNote(payload: { content: string; image?: string }) {
   }
   notes.value.unshift(optimisticNote)
   publishError.value = ''
+  publishingNote.value = true
 
   try {
     const res = await apiRequestEnvelope<any>(api.blog.shortNotes, {
@@ -252,10 +257,22 @@ async function handlePublishNote(payload: { content: string; image?: string }) {
       if (saved.created_at) optimisticNote.created_at = saved.created_at
     }
     stagedInitialContent.value = ''
+    showComposer.value = false
   } catch {
     notes.value = notes.value.filter((note) => note !== optimisticNote)
     publishError.value = '短笺发布失败，请重试。'
+  } finally {
+    publishingNote.value = false
   }
+}
+
+onDeactivated(() => {
+  if (!publishingNote.value) showComposer.value = false
+})
+if (route) {
+  watch(() => route.fullPath, () => {
+    if (!publishingNote.value) showComposer.value = false
+  })
 }
 
 function formatTime(isoString?: string): string {

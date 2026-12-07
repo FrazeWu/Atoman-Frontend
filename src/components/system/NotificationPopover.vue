@@ -133,6 +133,8 @@ const handleNavigate = (path: string) => {
 const handleKeyDown = (e: KeyboardEvent) => {
   if (e.defaultPrevented) return
   if (e.key === 'Escape') {
+    e.preventDefault()
+    e.stopPropagation()
     emit('close')
   }
 }
@@ -155,7 +157,7 @@ let cleanupClickOutside: (() => void) | null = null
 let clickOutsideTimer: ReturnType<typeof setTimeout> | null = null
 
 onMounted(async () => {
-  window.addEventListener('keydown', handleKeyDown)
+  window.addEventListener('keydown', handleKeyDown, true)
   window.addEventListener('atoman:global-overlay-open', handleGlobalOverlayOpen)
 
   clickOutsideTimer = setTimeout(() => {
@@ -175,7 +177,7 @@ onBeforeUnmount(() => {
     clearTimeout(clickOutsideTimer)
     clickOutsideTimer = null
   }
-  window.removeEventListener('keydown', handleKeyDown)
+  window.removeEventListener('keydown', handleKeyDown, true)
   window.removeEventListener('atoman:global-overlay-open', handleGlobalOverlayOpen)
   if (cleanupClickOutside) {
     cleanupClickOutside()

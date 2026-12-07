@@ -185,6 +185,7 @@ function startSession() {
 }
 
 function closeSheet() {
+  if (reverting.value) return
   invalidateSession()
   emit('close')
 }

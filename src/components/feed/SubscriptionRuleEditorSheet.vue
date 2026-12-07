@@ -96,11 +96,12 @@
       </div>
 
       <div class="rule-editor-actions">
-        <PButton variant="secondary" label="取消" @click="requestClose" />
+        <PButton variant="secondary" label="取消" :disabled="submitting" @click="requestClose" />
         <div class="rule-editor-save-action">
           <PButton
             label="保存规则"
-            :disabled="!canSubmit"
+            :loading="submitting"
+            :disabled="!canSubmit || submitting"
             @click="submitRule"
           />
           <PActionFeedback :message="error" />
@@ -150,11 +151,13 @@ const props = withDefaults(defineProps<{
   groups: SubscriptionGroup[]
   subscriptions: Subscription[]
   rule?: FeedSubscriptionRule | null
+  submitting?: boolean
   error?: string
   layerIndex?: number
   stackSize?: number
 }>(), {
   subscriptions: () => [],
+  submitting: false,
   error: '',
   layerIndex: 1,
   stackSize: 2,
@@ -348,9 +351,10 @@ const draftSnapshot = () => JSON.stringify({
   keywordsInput: keywordsInput.value,
 })
 const isDirty = computed(() => initialDraft.value !== draftSnapshot())
+const isSubmittingRef = computed(() => props.submitting)
 const { discardPending, requestClose, cancelDiscard, confirmDiscard, reset: resetCloseGuard } = useSheetCloseGuard({
   isDirty,
-  isSubmitting: ref(false),
+  isSubmitting: isSubmittingRef,
   close: () => emit('close'),
 })
 

@@ -16,15 +16,15 @@
 import { RouterView, useRouter } from 'vue-router'
 import AppSidebar from '@/components/system/AppSidebar.vue'
 import { useSidebar } from '@/composables/useSidebar'
+import { closeOverlayWithHistoryFallback } from '@/router/overlayHistory'
 
 const { sidebarCollapsed } = useSidebar()
 const router = useRouter()
 
 function closeTopicOverlay() {
-  if (typeof window !== 'undefined' && window.history.length > 1 && window.history.state?.back) {
-    router.back()
-    return
-  }
-  void router.replace('/forum')
+  closeOverlayWithHistoryFallback(router, '/forum', [
+    /^\/forum\/topic\//,
+    /^\/forum\/new(?:$|\/)/,
+  ])
 }
 </script>

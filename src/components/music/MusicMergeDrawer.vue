@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import PSheet from '@/components/ui/PSheet.vue'
 import { useMusicDrawers } from '@/composables/useMusicDrawers'
 import type { MusicSheetLayer } from './musicSheetTypes'
@@ -96,6 +96,8 @@ async function prepareConfirmation() {
 	finally { loading.value = false }
 }
 
+let mergeCloseTimer: ReturnType<typeof setTimeout> | null = null
+
 async function merge() {
   if (!selected.value || !sourceId.value || loading.value) return
   errorMessage.value = ''
@@ -105,12 +107,28 @@ async function merge() {
 		if (entity.value === 'artist') await mergeMusicArtists(selected.value.id, sourceId.value)
 		else await mergeMusicAlbums(selected.value.id, sourceId.value, albumPreview.value?.matches ?? [])
     successMessage.value = '合并完成'
-    window.setTimeout(closeCurrentAction, 1200)
+    if (mergeCloseTimer) clearTimeout(mergeCloseTimer)
+    mergeCloseTimer = setTimeout(() => {
+      mergeCloseTimer = null
+      closeCurrentAction()
+    }, 1200)
   } catch {
     errorMessage.value = '提交失败，请重试'
   } finally {
     loading.value = false
   }
+}
+
+onBeforeUnmount(() => {
+  if (mergeCloseTimer) {
+    clearTimeout(mergeCloseTimer)
+    mergeCloseTimer = null
+  }
+})
+
+function handleClose() {
+  if (loading.value) return
+  closeCurrentAction()
 }
 </script>
 
@@ -125,7 +143,7 @@ async function merge() {
     :stack-size="stackSize"
     :is-shifted="shifted"
     :is-top-layer="topLayer"
-    @close="closeCurrentAction"
+    @close="handleClose"
     @activate="returnCurrentAction"
   >
     <div class="merge-drawer">

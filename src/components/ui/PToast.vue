@@ -20,10 +20,15 @@
   </Teleport>
 </template>
 
-<script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+<script lang="ts">
+import { ref } from 'vue'
 
 const activeToastTokens = ref<symbol[]>([])
+</script>
+
+<script setup lang="ts">
+import { computed, onUnmounted, watch } from 'vue'
+import { useToast } from '@/composables/useToast'
 
 const props = withDefaults(defineProps<{
   modelValue?: boolean
@@ -52,9 +57,11 @@ const timer = ref<number | null>(null)
 const toastToken = Symbol('p-toast')
 const hasExternalVisibilityControl = computed(() => props.modelValue !== undefined || props.show !== undefined)
 const controlledValue = computed(() => props.modelValue ?? props.show ?? true)
+const { toasts: hostToasts } = useToast()
 const toastIndex = computed(() => activeToastTokens.value.indexOf(toastToken))
+const stackIndex = computed(() => hostToasts.value.length + Math.max(0, toastIndex.value))
 const resolvedTop = computed(() => props.top === 32
-  ? `calc(var(--a-topbar-height) + max(1rem, env(safe-area-inset-top, 0px)) + ${Math.max(0, toastIndex.value) * 52}px)`
+  ? `calc(var(--a-topbar-height) + max(1rem, env(safe-area-inset-top, 0px)) + ${stackIndex.value * 52}px)`
   : `${props.top}px`)
 
 const registerToast = () => {

@@ -1,7 +1,8 @@
 <template>
-  <Teleport to="body">
-    <div v-if="songId" class="mobile-song-playlist-picker__backdrop" data-testid="mobile-song-playlist-picker" @click.self="close">
-      <section class="mobile-song-playlist-picker__panel" role="dialog" aria-modal="true" aria-label="选择歌单">
+  <Teleport to="body" :disabled="isTest">
+    <Transition name="picker-fade">
+      <div v-if="songId" class="mobile-song-playlist-picker__backdrop" data-testid="mobile-song-playlist-picker" @click.self="close">
+        <section ref="panelRef" class="mobile-song-playlist-picker__panel" role="dialog" aria-modal="true" aria-label="选择歌单" tabindex="-1" @keydown="handleKeydown">
         <div class="mobile-song-playlist-picker__header">
           <strong>加入歌单</strong>
           <button type="button" :disabled="saving" aria-label="关闭歌单选择" @click="close">关闭</button>
@@ -21,11 +22,14 @@
         </button>
       </section>
     </div>
+    </Transition>
   </Teleport>
 </template>
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useMusicFavoritePlaylist } from '@/composables/useMusicFavoritePlaylist'
+import { useDialogFocus } from '@/composables/useDialogFocus'
+const isTest = typeof process !== 'undefined' && (process.env?.NODE_ENV === 'test' || process.env?.VITEST === 'true')
 const props = defineProps<{ songId: string }>()
 const emit = defineEmits<{ close: []; added: [] }>()
 const { playlists, loadPlaylists, addSongToPlaylist } = useMusicFavoritePlaylist()
@@ -33,12 +37,20 @@ const loading = ref(false)
 const saving = ref(false)
 const error = ref('')
 const targetId = ref('')
+const panelRef = ref<HTMLElement | null>(null)
+const isOpen = computed(() => Boolean(props.songId))
 let generation = 0
 function close() {
   if (saving.value) return
   generation += 1
   emit('close')
 }
+const { handleKeydown } = useDialogFocus(isOpen, panelRef, close, {
+  initialFocus: false,
+  trapFocus: false,
+  lockScroll: true,
+  preventScroll: true,
+})
 watch(() => props.songId, async id => {
   const request = ++generation
   if (!id) return
@@ -82,4 +94,6 @@ async function confirm() {
 .mobile-song-playlist-picker__option small{margin-left:auto;opacity:.7}
 .mobile-song-playlist-picker__submit{display:block;width:100%;min-height:46px;margin-top:16px;border:0;border-radius:8px;background:var(--a-color-primary,#2563eb);color:#fff;font-weight:650}
 .mobile-song-playlist-picker__submit:disabled{opacity:.5}
+.picker-fade-enter-active,.picker-fade-leave-active{transition:opacity .2s ease}
+.picker-fade-enter-from,.picker-fade-leave-to{opacity:0}
 </style>

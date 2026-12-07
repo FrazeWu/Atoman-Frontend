@@ -4,7 +4,7 @@
     mode="full"
     close-type="header"
     :title="isEditing ? `编辑事件 · ${editingEvent?.title || ''}` : '新增历史事件'"
-    @close="emit('close')"
+    @close="!submitting && emit('close')"
   >
     <div class="tl-editor-sheet">
       <div v-if="isProtectedLocked" class="tl-editor-sheet__notice" role="status">

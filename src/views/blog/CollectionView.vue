@@ -167,12 +167,18 @@
       </section>
 
       <!-- Edit Collection Modal -->
-      <PModal v-model="editModalOpen" title="编辑合集">
+      <PModal
+        :model-value="editModalOpen"
+        title="编辑合集"
+        :closable="!saving"
+        :close-on-backdrop="!saving"
+        @update:model-value="!saving && (editModalOpen = $event)"
+      >
         <div class="collection-modal-body">
-          <PInput v-model="form.name" label="合集名称" placeholder="输入合集名称" />
-          <PTextarea v-model="form.description" label="合集描述" placeholder="简短介绍这个合集" :rows="3" />
+          <PInput v-model="form.name" label="合集名称" placeholder="输入合集名称" :disabled="saving" />
+          <PTextarea v-model="form.description" label="合集描述" placeholder="简短介绍这个合集" :rows="3" :disabled="saving" />
           <div class="modal-actions">
-            <PButton label="取消" variant="secondary" size="sm" @click="editModalOpen = false" />
+            <PButton label="取消" variant="secondary" size="sm" :disabled="saving" @click="editModalOpen = false" />
             <div class="modal-submit-wrap">
               <PButton
                 variant="primary"
@@ -191,11 +197,17 @@
       </PModal>
 
       <!-- Delete Confirmation Modal -->
-      <PModal v-model="deleteModalOpen" title="确认删除合集">
+      <PModal
+        :model-value="deleteModalOpen"
+        title="确认删除合集"
+        :closable="!saving"
+        :close-on-backdrop="!saving"
+        @update:model-value="!saving && (deleteModalOpen = $event)"
+      >
         <div class="collection-modal-body">
           <p class="delete-prompt">确定要删除合集<strong>《{{ collection.name }}》</strong>吗？只能删除没有文章的合集。</p>
           <div class="modal-actions">
-            <PButton label="取消" variant="secondary" size="sm" @click="deleteModalOpen = false" />
+            <PButton label="取消" variant="secondary" size="sm" :disabled="saving" @click="deleteModalOpen = false" />
             <div class="modal-submit-wrap">
               <PButton
                 variant="danger"
@@ -462,6 +474,7 @@ const loadMorePosts = () => {
 }
 
 const openEditModal = () => {
+  actionError.value = ''
   form.value = {
     name: collection.value?.name || '',
     description: collection.value?.description || ''

@@ -294,4 +294,19 @@ describe("AppTopbarAuthControls", () => {
 		expect(dmLink.attributes("href")).toBe("/messages");
 		expect(wrapper.find('[data-testid="dm-unread-badge"]').text()).toBe("3");
 	});
+
+	it("closes user dropdown on Escape with aria state and restores focus to trigger", async () => {
+		const wrapper = await mountTopbar("/posts");
+		const userBtn = wrapper.find(".user-btn");
+		expect(userBtn.attributes("aria-haspopup")).toBe("menu");
+		expect(userBtn.attributes("aria-expanded")).toBe("false");
+
+		await userBtn.trigger("click");
+		expect(userBtn.attributes("aria-expanded")).toBe("true");
+		expect(wrapper.find(".user-dropdown").attributes("role")).toBe("menu");
+
+		await wrapper.find(".dropdown-wrap").trigger("keydown", { key: "Escape" });
+		expect(wrapper.find(".dropdown-wrap").classes()).not.toContain("is-open");
+		expect(userBtn.attributes("aria-expanded")).toBe("false");
+	});
 });

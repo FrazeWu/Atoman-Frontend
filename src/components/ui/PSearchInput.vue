@@ -92,6 +92,7 @@ const localScope = computed({
 
 const isScopeOpen = ref(false)
 const scopeDropdownRef = ref<HTMLElement | null>(null)
+const scopeTriggerRef = ref<HTMLButtonElement | null>(null)
 
 const currentScopeLabel = computed(() => {
   const found = props.scopes?.find((s) => s.value === localScope.value)
@@ -206,8 +207,17 @@ const handleGlobalKeydown = (e: KeyboardEvent) => {
   }
 }
 
+const handleScopeEscape = (e: KeyboardEvent) => {
+  if (!isScopeOpen.value || e.key !== 'Escape') return
+  e.preventDefault()
+  e.stopPropagation()
+  isScopeOpen.value = false
+  scopeTriggerRef.value?.focus()
+}
+
 onMounted(() => {
   document.addEventListener('click', handleScopeClickOutside)
+  window.addEventListener('keydown', handleScopeEscape, true)
   if (props.enableGlobalShortcut) {
     window.addEventListener('keydown', handleGlobalKeydown)
   }
@@ -215,6 +225,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   document.removeEventListener('click', handleScopeClickOutside)
+  window.removeEventListener('keydown', handleScopeEscape, true)
   if (debounceTimer) clearTimeout(debounceTimer)
   if (props.enableGlobalShortcut) {
     window.removeEventListener('keydown', handleGlobalKeydown)
@@ -246,6 +257,7 @@ defineExpose({
     <div v-if="scopes && scopes.length > 0" ref="scopeDropdownRef" class="p-search-input__scope">
       <slot name="scopes">
         <button
+          ref="scopeTriggerRef"
           type="button"
           class="p-search-input__scope-trigger"
           :disabled="disabled"
@@ -498,7 +510,7 @@ defineExpose({
   border-radius: var(--a-radius-card, 4px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   padding: 4px;
-  z-index: 50;
+  z-index: var(--a-z-dropdown, 40);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -755,7 +767,7 @@ defineExpose({
   border: 1px solid var(--a-color-border-soft);
   border-radius: var(--a-radius-control, 4px);
   box-shadow: none !important;
-  z-index: 50;
+  z-index: var(--a-z-dropdown, 40);
   max-height: 420px;
   overflow-y: auto;
   box-sizing: border-box;

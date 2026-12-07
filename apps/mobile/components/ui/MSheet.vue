@@ -1,8 +1,17 @@
 <template>
   <Teleport to="body" :disabled="!teleport || isTest">
     <Transition name="m-sheet">
-      <div v-if="modelValue" class="m-sheet" role="dialog" aria-modal="true" v-bind="$attrs">
-        <div class="m-sheet__backdrop" @click="handleClose" />
+      <div
+        v-if="modelValue"
+        ref="sheetRootRef"
+        class="m-sheet"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="title || '弹出面板'"
+        v-bind="$attrs"
+        @keydown="handleKeydown"
+      >
+        <div class="m-sheet__backdrop" @click="handleBackdropClick" />
         <div
           class="m-sheet__panel"
           :class="{ 'm-sheet__panel--keyboard-open': isKeyboardOpen }"
@@ -42,6 +51,7 @@ export default {
 <script setup lang="ts">
 import { computed, effectScope, onUnmounted, ref, watch } from 'vue'
 import { useMobileKeyboard } from '@mobile/composables/useMobileKeyboard'
+import { useDialogFocus } from '@/composables/useDialogFocus'
 import MIcon from './MIcon.vue'
 
 const props = withDefaults(
@@ -49,10 +59,12 @@ const props = withDefaults(
     modelValue: boolean
     title?: string
     teleport?: boolean
+    closeOnBackdrop?: boolean
   }>(),
   {
     title: '',
     teleport: true,
+    closeOnBackdrop: true,
   }
 )
 
@@ -65,10 +77,19 @@ const isTest =
   (typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test') ||
   (typeof process !== 'undefined' && (process.env?.NODE_ENV === 'test' || process.env?.VITEST === 'true'))
 
+const sheetRootRef = ref<HTMLElement | null>(null)
 const isKeyboardOpen = ref(false)
 const keyboardHeight = ref(0)
 const visualViewportHeight = ref(0)
 let activeScope: ReturnType<typeof effectScope> | null = null
+
+const isOpen = computed(() => props.modelValue)
+const { handleKeydown } = useDialogFocus(isOpen, sheetRootRef, handleClose, {
+  initialFocus: false,
+  trapFocus: false,
+  lockScroll: true,
+  preventScroll: true,
+})
 
 watch(
   () => props.modelValue,
@@ -114,10 +135,17 @@ const panelStyle = computed(() => {
     styles.paddingBottom = `calc(var(--mobile-keyboard-height, ${keyboardHeight.value}px) + env(safe-area-inset-bottom, 16px))`
   }
   if (visualViewportHeight.value > 0) {
-    styles.maxHeight = `calc(var(--mobile-viewport-height, ${visualViewportHeight.value}px) * 0.88)`
+    styles.maxHeight = keyboardHeight.value > 0
+      ? `calc(var(--mobile-keyboard-height, ${keyboardHeight.value}px) + var(--mobile-viewport-height, ${visualViewportHeight.value}px) * 0.88)`
+      : `calc(var(--mobile-viewport-height, ${visualViewportHeight.value}px) * 0.88)`
   }
   return styles
 })
+
+function handleBackdropClick() {
+  if (!props.closeOnBackdrop) return
+  handleClose()
+}
 
 function handleClose() {
   emit('update:modelValue', false)
@@ -133,6 +161,7 @@ function handleClose() {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+  overscroll-behavior: contain;
 }
 
 .m-sheet__backdrop {
@@ -140,6 +169,7 @@ function handleClose() {
   inset: 0;
   background-color: rgba(15, 23, 42, 0.4);
   -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: contain;
 }
 
 .m-sheet__panel {

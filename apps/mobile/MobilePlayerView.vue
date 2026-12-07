@@ -1101,7 +1101,7 @@ onUnmounted(() => {
 .mobile-player-view {
   position: fixed;
   inset: 0 0 calc(56px + env(safe-area-inset-bottom, 0px));
-  z-index: var(--a-z-modal, 800);
+  z-index: var(--a-z-player, 720);
   width: 100%;
   height: calc(100dvh - 56px - env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;

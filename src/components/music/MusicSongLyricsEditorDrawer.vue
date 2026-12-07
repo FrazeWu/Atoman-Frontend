@@ -43,6 +43,7 @@ watch(() => props.show, (show) => {
 })
 
 function requestClose() {
+  if (saving.value) return
   if (editorDirty.value) {
     pendingClose.value = true
     return

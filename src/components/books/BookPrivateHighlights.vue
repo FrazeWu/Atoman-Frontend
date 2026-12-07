@@ -161,7 +161,7 @@
       @save="save"
       @delete="prepareDelete"
     />
-    <PSheet :show="!!deleteTarget" title="删除划线与公开分享" mode="partial" @close="deleteTarget=null">
+    <PSheet player-presentation="topbar" :show="!!deleteTarget" title="删除划线与公开分享" mode="partial" @close="!busy && (deleteTarget=null)">
       <div v-if="deleteTarget" class="book-private-highlights__share-dialog">
         <p>删除私人划线将默认撤销相关合集分享，保留私人草稿和历史版本。</p>
         <template v-if="deleteImpact?.total">
@@ -170,7 +170,7 @@
           <label><input v-model="keepShared" type="checkbox" aria-label="保留已发布划线快照" /> 我明确选择保留已公开快照，即使原私人划线被删除。</label>
         </template>
         <div class="book-private-highlights__share-actions">
-          <PButton variant="secondary" @click="deleteTarget=null">取消</PButton>
+          <PButton variant="secondary" :disabled="busy" @click="deleteTarget=null">取消</PButton>
           <PButton variant="danger" :disabled="busy" @click="remove">{{ keepShared?'删除并保留分享':'删除并撤销相关分享' }}</PButton>
         </div>
       </div>

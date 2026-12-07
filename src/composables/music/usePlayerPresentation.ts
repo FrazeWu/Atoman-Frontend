@@ -3,6 +3,7 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router'
 
 export type PlayerPresentation = 'full' | 'cover' | 'topbar' | 'background'
 export type ProtectedPresentation = 'topbar' | 'background'
+export const ABOVE_PLAYER_INHERIT_KEY: InjectionKey<Readonly<Ref<boolean>>> = Symbol('above-player-inherit')
 const priority: Record<PlayerPresentation, number> = {full:0,cover:0,topbar:1,background:2}
 
 export function resolvePlayerRoutePresentation(route: Pick<RouteLocationNormalizedLoaded,'path'|'meta'|'query'>): PlayerPresentation {

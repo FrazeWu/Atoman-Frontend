@@ -12,6 +12,7 @@
     :stack-size="stackSize"
     :index="index"
     :above-player="abovePlayer"
+    :player-presentation="playerPresentation"
     :allow-background-interaction="allowBackgroundInteraction"
     @close="$emit('close')"
     @activate="$emit('activate')"
@@ -36,6 +37,7 @@
 
 <script setup lang="ts">
 import type { CommentTargetRef } from '@/api/comments'
+import type { ProtectedPresentation } from '@/composables/music/usePlayerPresentation'
 import PSheet from '@/components/ui/PSheet.vue'
 import CommentSection from './CommentSection.vue'
 
@@ -61,6 +63,7 @@ withDefaults(defineProps<{
   stackSize?: number
   index?: number
   abovePlayer?: boolean
+  playerPresentation?: ProtectedPresentation
   allowBackgroundInteraction?: boolean
 }>(), {
   title: '评论',
@@ -80,6 +83,7 @@ withDefaults(defineProps<{
   stackSize: 1,
   index: undefined,
   abovePlayer: false,
+  playerPresentation: undefined,
   allowBackgroundInteraction: false,
 })
 

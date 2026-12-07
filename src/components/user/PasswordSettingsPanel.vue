@@ -8,7 +8,7 @@
       <PButton type="button" variant="secondary" size="sm" @click="modalOpen = true">{{ hasPassword ? '修改密码' : '设置密码' }}</PButton>
     </div>
   </section>
-  <PSheet v-if="modalOpen" :show="modalOpen" :title="hasPassword ? '修改密码' : '设置密码'" side="right" mode="partial" partial-width="var(--a-comment-sheet-width)" close-type="header" @close="modalOpen = false">
+  <PSheet v-if="modalOpen" :show="modalOpen" :title="hasPassword ? '修改密码' : '设置密码'" side="right" mode="partial" partial-width="var(--a-comment-sheet-width)" close-type="header" @close="closeModal">
     <form class="password-settings__form" @submit.prevent="submit">
       <PInput
         v-if="hasPassword"
@@ -50,7 +50,21 @@ const success = ref(false)
 const fieldErrors = reactive({ current: '', password: '', confirm: '' })
 const modalOpen = ref(false)
 
+function closeModal() {
+  if (submitting.value) return
+  modalOpen.value = false
+  currentPassword.value = ''
+  newPassword.value = ''
+  passwordConfirm.value = ''
+  fieldErrors.current = ''
+  fieldErrors.password = ''
+  fieldErrors.confirm = ''
+  error.value = ''
+  success.value = false
+}
+
 async function submit() {
+  if (submitting.value) return
   fieldErrors.current = hasPassword.value && !currentPassword.value ? '请输入当前密码' : ''
   const passwordBytes = new TextEncoder().encode(newPassword.value).length
   fieldErrors.password = passwordBytes < 6

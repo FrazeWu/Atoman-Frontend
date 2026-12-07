@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import PHelpTooltip from '@/components/ui/PHelpTooltip.vue'
 
@@ -80,5 +80,39 @@ describe('PHelpTooltip.vue', () => {
 
     await wrapper.trigger('mouseenter')
     expect(wrapper.find('.p-help-tooltip__popover').exists()).toBe(true)
+  })
+
+  it('does not open on focusin when trigger is click and isolates Escape when open', async () => {
+    const parentEscaped = vi.fn()
+    const host = document.createElement('div')
+    host.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') parentEscaped()
+    })
+    document.body.appendChild(host)
+
+    const wrapper = mount(PHelpTooltip, {
+      attachTo: host,
+      props: {
+        text: '说明内容',
+        trigger: 'click',
+      },
+    })
+
+    await wrapper.trigger('focusin')
+    expect(wrapper.find('.p-help-tooltip__popover').exists()).toBe(false)
+
+    // Closed: Escape bubbles
+    await wrapper.trigger('keydown', { key: 'Escape' })
+    expect(parentEscaped).toHaveBeenCalledTimes(1)
+
+    // Open: Escape closes tooltip without bubbling
+    await wrapper.get('.p-help-tooltip__trigger').trigger('click')
+    expect(wrapper.find('.p-help-tooltip__popover').exists()).toBe(true)
+    await wrapper.trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('.p-help-tooltip__popover').exists()).toBe(false)
+    expect(parentEscaped).toHaveBeenCalledTimes(1)
+
+    wrapper.unmount()
+    host.remove()
   })
 })

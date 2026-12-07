@@ -5,6 +5,7 @@
     mode="full"
     content-max-width="96rem"
     close-type="header"
+    top="calc(var(--a-topbar-height) + 56px)"
     panel-class="mail-workspace__sheet-panel mail-composer-sheet"
     :side="side || (isMobile ? 'bottom' : 'right')"
     :layer-index="layerIndex"
@@ -273,7 +274,7 @@
       </footer>
     </form>
   </PSheet>
-  <PModal v-if="confirmDiscard" :show="confirmDiscard" title="删除草稿" size="sm" @close="confirmDiscard = false">
+  <PModal :show="confirmDiscard" title="删除草稿" size="sm" @close="confirmDiscard = false">
     <p>删除这封尚未发送的邮件？</p>
     <template #footer>
       <PButton variant="secondary" @click="confirmDiscard = false">保留草稿</PButton>

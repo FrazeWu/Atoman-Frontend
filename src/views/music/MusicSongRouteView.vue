@@ -9,7 +9,7 @@ import { isStandaloneMobileApp } from '@/utils/appRuntime'
 const isMobileApp = isStandaloneMobileApp()
 
 const route = useRoute()
-const { openSong } = useMusicDrawers()
+const { openSong, replaceSong, layers, popToLayer } = useMusicDrawers()
 const { syncEntityRoute } = useMusicSheetRouteSync(useRouter())
 
 watch(
@@ -21,6 +21,15 @@ watch(
         : undefined
       const startRebind = rebindQuery === '1'
       if (focusAnnotationId || startRebind) {
+        const matchingKeyLayer = layers.value.find(layer => layer.key === `song:${songId}`)
+        const matchingPathLayer = layers.value.find(
+          layer => layer.route?.split(/[?#]/, 1)[0] === route.path,
+        )
+        if (!matchingKeyLayer && matchingPathLayer) {
+          popToLayer(matchingPathLayer.key)
+          replaceSong(songId, { focusAnnotationId, startRebind })
+          return
+        }
         openSong(songId, { focusAnnotationId, startRebind })
         return
       }

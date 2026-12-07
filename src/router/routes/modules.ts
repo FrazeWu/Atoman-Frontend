@@ -11,6 +11,8 @@ const forumHomeView = () => import("@/views/forum/ForumHomeView.vue");
 const forumTopicRouteSheet = () => import("@/views/forum/ForumTopicRouteSheet.vue");
 const podcastHomeView = () => import("@/views/podcast/PodcastHomeView.vue");
 const podcastEpisodeRouteSheet = () => import("@/views/podcast/PodcastEpisodeRouteSheet.vue");
+const moviesHomeView = () => import("@/views/movies/MoviesHomeView.vue");
+const moviesDetailSheet = () => import("@/views/movies/MoviesDetailSheet.vue");
 
 function musicBookmarksPath(path: string) {
 	return path.startsWith("/music/") ? "/music/bookmarks" : "/bookmarks";
@@ -46,10 +48,10 @@ export const moduleFeatureRoutes: Record<ModuleRoomKey, RouteRecordRaw[]> = {
         component: () => import("@/views/movies/MoviesLayout.vue"),
         meta: { hasSidebar: true },
         children: [
-            { path: "", component: () => import("@/views/movies/MoviesHomeView.vue") },
-            ...["film","tv","people","rankings","lists"].map(path => ({path,component: () => import("@/views/movies/MoviesHomeView.vue")})),
-            ...["work","person","list"].map(kind => ({path: kind+"/:id", components:{default: () => import("@/views/movies/MoviesHomeView.vue"),overlay: () => import("@/views/movies/MoviesDetailSheet.vue")},meta:{restoreSession:true,routeOverlay:true}})),
-            {path:"me",component:()=>import("@/views/movies/MoviesHomeView.vue"),meta:{requiresAuth:true}},
+            { path: "", component: moviesHomeView },
+            ...["film","tv","people","rankings","lists"].map(path => ({path,component: moviesHomeView})),
+            ...["work","person","list"].map(kind => ({path: kind+"/:id", components:{default: moviesHomeView, overlay: moviesDetailSheet},meta:{restoreSession:true,routeOverlay:true}})),
+            {path:"me",component:moviesHomeView,meta:{requiresAuth:true}},
             {path:"manage",redirect:"/movies"},
         ],
     }],
@@ -351,7 +353,7 @@ export const moduleFeatureRoutes: Record<ModuleRoomKey, RouteRecordRaw[]> = {
 			children: [
 				{
 					path: "",
-					component: () => import("@/views/forum/ForumHomeView.vue"),
+					component: forumHomeView,
 				},
 				{
 					path: "categories",
@@ -495,7 +497,7 @@ export const moduleFeatureRoutes: Record<ModuleRoomKey, RouteRecordRaw[]> = {
 			children: [
 				{
 					path: "",
-					component: () => import("../../views/podcast/PodcastHomeView.vue"),
+					component: podcastHomeView,
 				},
 				{
 					path: "subscriptions",

@@ -262,11 +262,13 @@ function close() {
 }
 
 function cancel() {
+  if (saving.value || resetting.value) return
   clearLivePreview()
   close()
 }
 
 async function handleReset() {
+  if (saving.value || resetting.value) return
   resetting.value = true
   saveError.value = null
   try {

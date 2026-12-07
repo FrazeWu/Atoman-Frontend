@@ -31,13 +31,13 @@
       <PButton variant="ghost" size="sm" :aria-label="'删除 '+item.email" @click="deleteTarget = item"><Trash2 :size="16" /></PButton>
     </div>
   </section>
-  <PModal :show="editing" :title="form.id ? '编辑联系人' : '新建联系人'" size="md" @close="editing = false">
+  <PModal :show="editing" :title="form.id ? '编辑联系人' : '新建联系人'" size="md" :closable="!saving" :close-on-backdrop="!saving" @close="!saving && (editing = false)">
     <form class="mail-contacts__form" @submit.prevent="save">
-      <PInput v-model="form.name" label="姓名" placeholder="备注姓名（可留空）" maxlength="120" />
-      <PInput v-model="form.email" label="邮箱地址" type="email" placeholder="name@example.com" required maxlength="254" />
-      <PTextarea v-model="form.notes" label="备注" :rows="2" maxlength="2048" placeholder="可选的私人备注" />
+      <PInput v-model="form.name" label="姓名" placeholder="备注姓名（可留空）" maxlength="120" :disabled="saving" />
+      <PInput v-model="form.email" label="邮箱地址" type="email" placeholder="name@example.com" required maxlength="254" :disabled="saving" />
+      <PTextarea v-model="form.notes" label="备注" :rows="2" maxlength="2048" placeholder="可选的私人备注" :disabled="saving" />
       <p v-if="formError" role="alert" class="mail-contacts__error">{{ formError }}</p>
-      <div class="mail-contacts__actions"><PButton type="button" variant="secondary" @click="editing = false">取消</PButton><PButton type="submit" :loading="saving">保存联系人</PButton></div>
+      <div class="mail-contacts__actions"><PButton type="button" variant="secondary" :disabled="saving" @click="editing = false">取消</PButton><PButton type="submit" :loading="saving">保存联系人</PButton></div>
     </form>
   </PModal>
   <PModal :show="Boolean(importPreview)" title="预览导入联系人" size="md" :closable="!importing" @close="!importing && (importPreview = null)">

@@ -1,7 +1,7 @@
 <template>
   <div
     class="book-selection-toolbar"
-    :class="{ 'has-note-open': isNoteOpen }"
+    :class="{ 'has-note-open': isNoteOpen, 'is-below': isFlippedBelow }"
     :style="positionStyle"
     role="toolbar"
     aria-label="划线批注工具栏"
@@ -189,11 +189,19 @@ watch(
   { immediate: true },
 )
 
+const isFlippedBelow = computed(() => {
+  if (!props.position) return false
+  return props.position.y < (isNoteOpen.value ? 220 : 120)
+})
+
 const positionStyle = computed(() => {
   if (!props.position) return {}
+  const maxX = typeof window !== 'undefined' ? Math.max(132, window.innerWidth - 132) : props.position.x
+  const clampedX = Math.max(132, Math.min(maxX, props.position.x))
+  const clampedY = Math.max(12, props.position.y)
   return {
-    left: `${props.position.x}px`,
-    top: `${props.position.y}px`,
+    left: `${clampedX}px`,
+    top: `${clampedY}px`,
   }
 })
 
@@ -266,12 +274,16 @@ onUnmounted(() => {
   border: 1px solid var(--a-color-border-soft, #e2e8f0);
   border-radius: var(--a-radius-card, 4px);
   box-shadow: none !important;
-  z-index: 120;
+  z-index: var(--a-z-popover, 45);
   display: flex;
   flex-direction: column;
   user-select: none;
   min-width: 14.5rem;
   transition: border-radius 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.book-selection-toolbar.is-below {
+  transform: translate(-50%, 14px);
 }
 
 :global(.dark) .book-selection-toolbar,

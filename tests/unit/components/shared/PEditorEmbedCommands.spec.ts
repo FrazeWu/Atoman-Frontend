@@ -203,17 +203,25 @@ describe('PEditorEmbedCommands', () => {
     expect(promptMock).not.toHaveBeenCalled()
   })
 
-  it('still uses window.prompt for postEmbed', async () => {
-    promptMock.mockReturnValue('article-123')
+  it('opens an accessible modal for postEmbed instead of window.prompt', async () => {
     const wrapper = await mountEditor({ modelValue: '' })
     ;(wrapper.vm as any).executeCommand('postEmbed')
     await nextTick()
 
-    expect(promptMock).toHaveBeenCalledWith('输入文章 ID')
+    expect(promptMock).not.toHaveBeenCalled()
+    const input = document.querySelector<HTMLInputElement>('input[placeholder="输入文章 ID"]')
+    expect(input).not.toBeNull()
+    input!.value = 'article-123'
+    input!.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+    document.querySelector('.p-editor-embed-form')!.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }))
+    await nextTick()
+
     const view = EditorView.findFromDOM(
       wrapper.get('.cm-content').element as HTMLElement
     )!
     expect(view.state.doc.toString()).toBe('\n:::post{id="article-123"}:::\n')
+    expect(document.querySelector('input[placeholder="输入文章 ID"]')).toBeNull()
 
     const modal = wrapper.findComponent(MediaPickerModal)
     expect(modal.props('open')).toBe(false)

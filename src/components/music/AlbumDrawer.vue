@@ -620,7 +620,7 @@ async function loadAlbum(albumId: string | null) {
     }
     if (resolved.redirected) {
       redirectMessage.value = '已转到合并后的条目'
-      openAlbum(albumResponse.id)
+      replaceAlbum(albumResponse.id)
       return
     }
     album.value = albumResponse

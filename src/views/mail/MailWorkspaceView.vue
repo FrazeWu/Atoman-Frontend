@@ -88,11 +88,12 @@
           mode="full"
           content-max-width="96rem"
           :side="isMobile ? 'bottom' : 'right'"
+          top="calc(var(--a-topbar-height) + 56px)"
           panel-class="mail-workspace__sheet-panel mail-workspace__reader-sheet"
-          :is-shifted="hasActiveDrawer"
-          :is-top-layer="!hasActiveDrawer"
+          :is-shifted="openAuxDrawers.length > 0"
+          :is-top-layer="openAuxDrawers.length === 0 && !hasActiveModal"
           :layer-index="0"
-          :stack-size="hasActiveDrawer ? 2 : 1"
+          :stack-size="totalSheetStackSize"
           :navigation="navigation"
           :navigation-key="selectedGroupId || ''"
           :navigation-direction="navigationDirection"
@@ -212,9 +213,9 @@
         :now="organizerNow"
         :busy="organizerBusy"
         :error="organizerError"
-        :layer-index="isReaderOpen ? 1 : 0"
-        :stack-size="isReaderOpen ? 2 : 1"
-        :is-top-layer="true"
+        :layer-index="auxLayerIndex('organizer')"
+        :stack-size="totalSheetStackSize"
+        :is-top-layer="isAuxTopLayer('organizer')"
         :side="isMobile ? 'bottom' : 'right'"
         @close="organizerOpen=false"
         @action="onOrganizerAction"
@@ -224,9 +225,9 @@
       />
       <MailExternalAccounts
         v-if="externalOpen"
-        :layer-index="isReaderOpen ? 1 : 0"
-        :stack-size="isReaderOpen ? 2 : 1"
-        :is-top-layer="true"
+        :layer-index="auxLayerIndex('external')"
+        :stack-size="totalSheetStackSize"
+        :is-top-layer="isAuxTopLayer('external')"
         :side="isMobile ? 'bottom' : 'right'"
         @close="externalOpen=false"
         @open-native="openNativeFromAggregate"
@@ -235,9 +236,9 @@
         v-if="scheduledOpen"
         :items="pendingSends"
         :busy-id="cancelBusy"
-        :layer-index="isReaderOpen ? 1 : 0"
-        :stack-size="isReaderOpen ? 2 : 1"
-        :is-top-layer="true"
+        :layer-index="auxLayerIndex('scheduled')"
+        :stack-size="totalSheetStackSize"
+        :is-top-layer="isAuxTopLayer('scheduled')"
         :side="isMobile ? 'bottom' : 'right'"
         @close="scheduledOpen=false"
         @refresh="refreshQueue"
@@ -256,9 +257,9 @@
         :address="mailAccount?.address || ''"
         :draft="composeDraft"
         :warning="composeWarning"
-        :layer-index="isReaderOpen ? 1 : 0"
-        :stack-size="isReaderOpen ? 2 : 1"
-        :is-top-layer="true"
+        :layer-index="auxLayerIndex('compose')"
+        :stack-size="totalSheetStackSize"
+        :is-top-layer="isAuxTopLayer('compose')"
         :side="isMobile ? 'bottom' : 'right'"
         @close="composeDraft = null"
         @saved="onDraftSaved"
@@ -275,14 +276,14 @@
         v-if="settingsOpen"
         :address="mailAccount?.address || ''"
         :folders="folders"
-        :layer-index="isReaderOpen ? 1 : 0"
-        :stack-size="isReaderOpen ? 2 : 1"
-        :is-top-layer="true"
+        :layer-index="auxLayerIndex('settings')"
+        :stack-size="totalSheetStackSize"
+        :is-top-layer="isAuxTopLayer('settings')"
         :side="isMobile ? 'bottom' : 'right'"
         @close="settingsOpen = false"
       />
-      <PModal :show="folderDialog" title="新建文件夹" size="sm" @close="folderDialog = false"><form class="mail-workspace__folder-form" @submit.prevent="addFolder"><PInput id="new-mail-folder" v-model="newFolderName" label="文件夹名称" maxlength="100" required autofocus /><p v-if="folderError" class="mail-error" role="alert">{{ folderError }}</p><PButton type="submit" :disabled="folderWorking || !newFolderName.trim()">{{ folderWorking ? '创建中…' : '创建' }}</PButton></form></PModal>
-      <PModal :show="deleteFolderDialog" title="删除文件夹" size="sm" @close="deleteFolderDialog = false"><p>删除「{{ currentFolder?.name }}」？只有空文件夹可以删除。</p><p v-if="folderError" class="mail-error" role="alert">{{ folderError }}</p><template #footer><PButton variant="secondary" @click="deleteFolderDialog = false">取消</PButton><PButton variant="danger" :disabled="folderWorking" @click="removeFolder">删除文件夹</PButton></template></PModal>
+      <PModal :show="folderDialog" title="新建文件夹" size="sm" :closable="!folderWorking" :close-on-backdrop="!folderWorking" @close="!folderWorking && (folderDialog = false)"><form class="mail-workspace__folder-form" @submit.prevent="addFolder"><PInput id="new-mail-folder" v-model="newFolderName" label="文件夹名称" maxlength="100" required autofocus :disabled="folderWorking" /><p v-if="folderError" class="mail-error" role="alert">{{ folderError }}</p><PButton type="submit" :disabled="folderWorking || !newFolderName.trim()">{{ folderWorking ? '创建中…' : '创建' }}</PButton></form></PModal>
+      <PModal :show="deleteFolderDialog" title="删除文件夹" size="sm" :closable="!folderWorking" :close-on-backdrop="!folderWorking" @close="!folderWorking && (deleteFolderDialog = false)"><p>删除「{{ currentFolder?.name }}」？只有空文件夹可以删除。</p><p v-if="folderError" class="mail-error" role="alert">{{ folderError }}</p><template #footer><PButton variant="secondary" :disabled="folderWorking" @click="deleteFolderDialog = false">取消</PButton><PButton variant="danger" :disabled="folderWorking" @click="removeFolder">删除文件夹</PButton></template></PModal>
     </template>
   </section>
 </template>
@@ -351,10 +352,30 @@ const visibleConversations=computed(()=>{
 const listCursorId = ref('')
 watch(selectedGroupId, id => { if (id) listCursorId.value = id })
 
+type MailAuxDrawer = 'organizer' | 'external' | 'scheduled' | 'settings' | 'compose'
 const isReaderOpen = computed(() => Boolean(selectedGroupId.value && readerMessages.value.length))
-const hasActiveDrawer = computed(() =>
-  Boolean(composeDraft.value || settingsOpen.value || externalOpen.value || organizerOpen.value || scheduledOpen.value)
+const hasActiveModal = computed(() =>
+  Boolean(attachmentPreview.value || advancedOpen.value || folderDialog.value || deleteFolderDialog.value || shortcutHelp.value)
 )
+const openAuxDrawers = computed<MailAuxDrawer[]>(() => {
+  const stack: MailAuxDrawer[] = []
+  if (organizerOpen.value) stack.push('organizer')
+  if (externalOpen.value) stack.push('external')
+  if (scheduledOpen.value) stack.push('scheduled')
+  if (settingsOpen.value) stack.push('settings')
+  if (composeDraft.value) stack.push('compose')
+  return stack
+})
+const drawerBaseIndex = computed(() => (isReaderOpen.value ? 1 : 0))
+const totalSheetStackSize = computed(() => drawerBaseIndex.value + openAuxDrawers.value.length)
+function auxLayerIndex(kind: MailAuxDrawer): number {
+  const idx = openAuxDrawers.value.indexOf(kind)
+  return idx === -1 ? drawerBaseIndex.value : drawerBaseIndex.value + idx
+}
+function isAuxTopLayer(kind: MailAuxDrawer): boolean {
+  return !hasActiveModal.value && openAuxDrawers.value.at(-1) === kind
+}
+const hasActiveDrawer = computed(() => openAuxDrawers.value.length > 0)
 
 const loadMailNavigationItems = async () => {
   return visibleConversations.value.map(group => ({

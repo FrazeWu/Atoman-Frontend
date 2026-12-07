@@ -62,10 +62,12 @@
 </template>
 
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted } from 'vue'
 import { ListTree, X } from 'lucide-vue-next'
+import { hasActiveDialog } from '@/composables/useDialogFocus'
 import type { PostOutlineHeading } from '@/composables/blog/usePostEditorOutline'
 
-defineProps<{
+const props = defineProps<{
   show: boolean
   headings: PostOutlineHeading[]
   activeLine: number | null
@@ -75,6 +77,23 @@ const emit = defineEmits<{
   (e: 'close'): void
   (e: 'select-heading', lineNumber: number): void
 }>()
+
+const handleWindowKeydown = (event: KeyboardEvent) => {
+  if (!props.show || event.key !== 'Escape' || event.defaultPrevented || hasActiveDialog()) return
+  if (typeof window !== 'undefined' && window.innerWidth <= 640) {
+    event.preventDefault()
+    event.stopPropagation()
+    emit('close')
+  }
+}
+
+onMounted(() => {
+  if (typeof window !== 'undefined') window.addEventListener('keydown', handleWindowKeydown)
+})
+
+onBeforeUnmount(() => {
+  if (typeof window !== 'undefined') window.removeEventListener('keydown', handleWindowKeydown)
+})
 
 const handleSelect = (lineNumber: number) => {
   emit('select-heading', lineNumber)
@@ -311,7 +330,8 @@ const handleSelect = (lineNumber: number) => {
 @media (max-width: 640px) {
   .outline-wrapper {
     position: fixed;
-    z-index: 90;
+    inset: 0;
+    z-index: var(--a-z-sheet, 310);
   }
 
   .outline-backdrop {

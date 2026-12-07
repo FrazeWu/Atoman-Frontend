@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -205,5 +207,23 @@ describe('AppTopbarGlobalSearch a11y & keynav', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()
     expect(wrapper.find('[data-testid="topbar-search-dropdown"]').exists()).toBe(false)
+  })
+
+  it('does not open via keyboard shortcuts while another modal/dialog is active and uses visible backdrop', async () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/components/system/AppTopbarGlobalSearch.vue'), 'utf8')
+    expect(source).not.toContain('var(--a-color-overlay-soft')
+
+    const { wrapper } = await mountSearch()
+    const modal = document.createElement('div')
+    modal.className = 'p-modal'
+    modal.setAttribute('aria-modal', 'true')
+    document.body.appendChild(modal)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, cancelable: true }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '/', cancelable: true }))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="topbar-search-dropdown"]').exists()).toBe(false)
+
+    modal.remove()
   })
 })

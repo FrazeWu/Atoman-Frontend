@@ -11,14 +11,6 @@
   padding: 20px 16px 7rem;
 }
 
-.mobile-app-shell :is(.p-sheet-mobile-backdrop, .p-sheet-mobile-page) {
-  z-index: calc(var(--a-z-navigation) - 1) !important;
-}
-
-.mobile-app-shell .p-sheet-mobile-backdrop {
-  z-index: calc(var(--a-z-navigation) - 2) !important;
-}
-
 .mobile-app-shell .mobile-app-main :is(.books-page, .ph-page, .forum-page) .p-page-header {
   align-items: stretch;
   gap: 16px;

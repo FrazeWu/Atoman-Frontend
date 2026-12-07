@@ -143,7 +143,7 @@ const props = withDefaults(defineProps<{
 }>(), {
   sourceSubtitle: '',
   hasExistingBlogDraft: undefined,
-  abovePlayer: true,
+  abovePlayer: false,
 })
 
 const emit = defineEmits<{

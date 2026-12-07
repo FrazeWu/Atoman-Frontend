@@ -4,7 +4,7 @@
     mode="full"
     close-type="header"
     :title="isEditing ? `编辑人物 · ${editingPerson?.name || ''}` : '新增历史人物'"
-    @close="emit('close')"
+    @close="!submitting && emit('close')"
   >
     <div class="tl-person-editor">
       <div class="tl-person-editor__grid">

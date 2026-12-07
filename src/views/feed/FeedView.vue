@@ -785,15 +785,6 @@ watch(hasExternalRSSSubscription, (hasExternalRSS) => {
   }
 })
 
-const handleKeyDownGlobal = (e: KeyboardEvent) => {
-  if (e.defaultPrevented) return
-  if (e.key === 'Escape') {
-    showArticleSheet.value = false
-    showAddModal.value = false
-    showManageSheet.value = false
-  }
-}
-
 onMounted(async () => {
   if (authStore.isAuthenticated) {
     void feedStore.fetchBookmarkedPostIds()
@@ -806,13 +797,11 @@ onMounted(async () => {
     }
   }
   onboardingReady.value = true
-  window.addEventListener('keydown', handleKeyDownGlobal)
   document.addEventListener('visibilitychange', handleTimelineVisibilityChange)
   startTimelineUpdatesPolling()
 })
 
 onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeyDownGlobal)
   document.removeEventListener('visibilitychange', handleTimelineVisibilityChange)
   stopTimelineUpdatesPolling()
 })

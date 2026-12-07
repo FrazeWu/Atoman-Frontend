@@ -325,6 +325,7 @@ watch(noteId, () => void loadNote(), { immediate: true })
     :show="commentsOpen"
     :title="commentSheetTitle"
     :index="layerIndex + 1"
+    player-presentation="topbar"
     :target="{ kind: 'short_note', resourceId: note.id }"
     @close="closeComments"
     @activate="closeComments"

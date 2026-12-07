@@ -4,6 +4,7 @@ import { getActivePinia } from 'pinia'
 import { Keyboard } from 'lucide-vue-next'
 import { useUIStore } from '@/stores/ui'
 import { useShortcutHints, type ShortcutHint } from '@/composables/useShortcutHints'
+import { hasActiveDialog } from '@/composables/useDialogFocus'
 import PModal from '@/components/ui/PModal.vue'
 
 export type { ShortcutHint } from '@/composables/useShortcutHints'
@@ -81,15 +82,11 @@ function isKeyboardEditableTarget(target: EventTarget | null): boolean {
 }
 
 function handleDocumentKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && open.value) {
-    event.preventDefault()
-    close()
-    return
-  }
+  if (event.defaultPrevented || event.isComposing) return
 
   // Shift + ? global trigger
   if ((event.key === '?' || (event.key === '/' && event.shiftKey)) && event.shiftKey) {
-    if (!isKeyboardEditableTarget(event.target)) {
+    if (!isKeyboardEditableTarget(event.target) && !hasActiveDialog()) {
       event.preventDefault()
       open.value = !open.value
     }
@@ -131,18 +128,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleDocumentKeyd
       data-testid="shortcut-hints-panel"
       @close="close"
     >
-      <template #title>
-        <div class="shortcut-hints__title-group">
-          <span class="shortcut-hints__header-icon" aria-hidden="true">
-            <Keyboard :size="18" />
-          </span>
-          <h2 class="shortcut-hints__title">{{ title }}</h2>
-          <span class="shortcut-hints__badge">Shift + ?</span>
-        </div>
-      </template>
-
       <!-- 快捷键列表内容 -->
       <div class="shortcut-hints__body">
+        <div class="shortcut-hints__title-group">
+          <span class="shortcut-hints__header-icon" aria-hidden="true">
+            <Keyboard :size="16" />
+          </span>
+          <span class="shortcut-hints__badge">Shift + ?</span>
+        </div>
         <!-- 当显式传入 hints 属性时直接展示（如测试用例或定制场景） -->
         <template v-if="props.hints">
           <ul class="shortcut-hints__list">

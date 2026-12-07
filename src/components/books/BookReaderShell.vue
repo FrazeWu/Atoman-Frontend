@@ -777,7 +777,7 @@ function togglePanel(panel: 'tools' | 'settings') {
     max-width: 100%;
     max-height: min(50vh, 28rem);
     padding: 0.85rem;
-    z-index: 50;
+    z-index: var(--a-z-sheet, 310);
     border-top: 1px solid var(--a-color-border-soft, rgba(0, 0, 0, 0.12));
     border-left: 0;
     box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.15);

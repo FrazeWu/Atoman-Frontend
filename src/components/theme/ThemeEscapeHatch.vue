@@ -29,7 +29,7 @@ const { activeTheme, isEscapeHatchActive, toggleEscapeHatch } = useCreatorTheme(
   position: fixed;
   bottom: 1.5rem;
   left: 1.5rem;
-  z-index: var(--a-layer-normal-sheet-panel, 310);
+  z-index: var(--a-z-popover, 45);
   display: flex;
   align-items: center;
   gap: 0.375rem;

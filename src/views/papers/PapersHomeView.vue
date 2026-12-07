@@ -128,6 +128,7 @@ import PSelect from '@/components/ui/PSelect.vue'
 import { useRouter } from 'vue-router'
 import PPageHeader from '@/components/ui/PPageHeader.vue'
 import PConfirm from '@/components/ui/PConfirm.vue'
+import { useDetailsMenuAutoClose } from '@/composables/useDetailsMenuAutoClose'
 import {usePaperConfirmation} from '@/components/papers/usePaperConfirmation'
 import {useAuthStore} from '@/stores/auth'
 import PButton from '@/components/ui/PButton.vue'
@@ -260,6 +261,7 @@ async function apply(){
   catch {error.value='提交申请失败，请刷新状态后重试。'}
   finally {applying.value=false}
 }
+useDetailsMenuAutoClose('.papers-home__project-menu[open]')
 
 async function load() {
   loading.value = true

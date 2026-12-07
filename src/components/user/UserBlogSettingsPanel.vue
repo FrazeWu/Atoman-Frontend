@@ -106,7 +106,7 @@
 
     </template>
   </div>
-  <PSheet v-if="avatarModalOpen" :show="avatarModalOpen" title="更换头像" side="right" mode="partial" partial-width="var(--a-comment-sheet-width)" close-type="header" @close="avatarModalOpen = false">
+  <PSheet v-if="avatarModalOpen" :show="avatarModalOpen" title="更换头像" side="right" mode="partial" partial-width="var(--a-comment-sheet-width)" close-type="header" @close="!(uploadingAvatar || restoringAvatar) && (avatarModalOpen = false)">
     <div class="avatar-modal">
       <label class="avatar-field__picker" :class="{ 'is-disabled': uploadingAvatar }">
         <Camera :size="16" aria-hidden="true" />

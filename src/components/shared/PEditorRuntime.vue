@@ -147,6 +147,27 @@
       @close="pickerState.open = false"
       @select="handleMediaPickerSelect"
     />
+
+    <PModal
+      :show="postEmbedModalOpen"
+      title="插入文章卡片"
+      size="sm"
+      above-player
+      @close="closePostEmbedModal"
+    >
+      <form class="p-editor-embed-form" @submit.prevent="submitPostEmbed">
+        <PInput
+          v-model="postEmbedId"
+          label="文章 ID"
+          placeholder="输入文章 ID"
+          autofocus
+        />
+        <div class="p-editor-embed-actions">
+          <PButton type="button" variant="secondary" size="sm" @click="closePostEmbedModal">取消</PButton>
+          <PButton type="submit" size="sm" :disabled="!postEmbedId.trim()">插入</PButton>
+        </div>
+      </form>
+    </PModal>
   </div>
 </template>
 
@@ -167,6 +188,9 @@ import { useEditorCollaboration } from '@/composables/editor/useEditorCollaborat
 import { useEditorImageUpload } from '@/composables/editor/useEditorImageUpload'
 import PReferenceMenu from '@/components/shared/PReferenceMenu.vue'
 import MediaPickerModal from '@/components/shared/MediaPickerModal.vue'
+import PModal from '@/components/ui/PModal.vue'
+import PInput from '@/components/ui/PInput.vue'
+import PButton from '@/components/ui/PButton.vue'
 import type { MediaPickerItem, MediaPickerType } from '@/types/mediaPicker'
 import {
   fitReferenceMenuPosition,
@@ -777,13 +801,26 @@ const pickerState = ref<{ open: boolean; type: MediaPickerType }>({
   type: 'song',
 })
 
+const postEmbedModalOpen = ref(false)
+const postEmbedId = ref('')
+
+function closePostEmbedModal() {
+  postEmbedModalOpen.value = false
+  postEmbedId.value = ''
+}
+
+function submitPostEmbed() {
+  const id = postEmbedId.value.trim()
+  if (!id) return
+  const { from } = getCmSelection()
+  cmInsert(from, from, `\n:::post{id="${id}"}:::\n`)
+  closePostEmbedModal()
+}
+
 function insertEmbed(kind: 'post' | 'music' | 'video') {
   if (kind === 'post') {
-    const id = window.prompt('输入文章 ID')?.trim()
-    if (id) {
-      const { from } = getCmSelection()
-      cmInsert(from, from, `\n:::post{id="${id}"}:::\n`)
-    }
+    postEmbedId.value = ''
+    postEmbedModalOpen.value = true
     return
   }
   pickerState.value = {

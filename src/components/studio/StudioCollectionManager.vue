@@ -50,7 +50,7 @@
       <p v-if="error" class="studio-collections__error" role="alert">{{ error }}</p>
       <template #footer>
         <div class="studio-collections__form-actions">
-          <PButton data-testid="cancel-collection" type="button" variant="ghost" size="sm" @click="cancelEdit">取消</PButton>
+          <PButton data-testid="cancel-collection" type="button" variant="ghost" size="sm" :disabled="saving" @click="cancelEdit">取消</PButton>
           <PButton data-testid="save-collection" type="button" form="studio-collection-form" size="sm" :loading="saving" @click="saveCollection">保存</PButton>
         </div>
       </template>
@@ -100,10 +100,17 @@
     <PEmpty v-else kicker="" title="暂无合集" />
   </div>
 
-  <PModal v-model="deleteModalOpen" title="删除合集" size="sm">
+  <PModal
+    :model-value="deleteModalOpen"
+    title="删除合集"
+    size="sm"
+    :closable="!deleting"
+    :close-on-backdrop="!deleting"
+    @update:model-value="!deleting && (deleteModalOpen = $event)"
+  >
     <p class="studio-collections__confirm">确定删除“{{ pendingDelete?.name }}”吗？内容不会被删除。</p>
     <template #footer>
-      <PButton variant="secondary" @click="pendingDelete = null">取消</PButton>
+      <PButton variant="secondary" :disabled="deleting" @click="pendingDelete = null">取消</PButton>
       <PButton
         data-testid="confirm-delete-collection"
         variant="danger"
@@ -197,6 +204,7 @@ function startEdit(collection: StudioCollection) {
 }
 
 function cancelEdit() {
+  if (saving.value) return
   resetDraft()
 }
 

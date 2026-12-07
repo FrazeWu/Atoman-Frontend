@@ -1,5 +1,12 @@
 <template>
-  <PModal title="版本历史" size="md" :above-player="abovePlayer" @close="$emit('close')">
+  <PModal
+    title="版本历史"
+    size="md"
+    :above-player="abovePlayer"
+    :closable="restoringVersion === null"
+    :close-on-backdrop="restoringVersion === null"
+    @close="restoringVersion === null && $emit('close')"
+  >
     <p v-if="loading" class="version-history__state">正在加载</p>
     <div v-else-if="error" class="version-history__error" role="alert">
       <p class="version-history__state">{{ error }}</p>

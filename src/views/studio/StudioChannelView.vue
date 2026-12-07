@@ -43,7 +43,7 @@
       <p v-if="error" class="studio-channels__error" role="alert">{{ error }}</p>
       <template #footer>
         <div class="studio-channels__form-actions">
-          <PButton type="button" variant="ghost" @click="cancelEdit">取消</PButton>
+          <PButton type="button" variant="ghost" :disabled="saving" @click="cancelEdit">取消</PButton>
           <PButton data-testid="save-channel" type="button" form="studio-channel-form" :loading="saving" @click="saveChannel">保存</PButton>
         </div>
       </template>
@@ -94,10 +94,17 @@
     </ul>
   </section>
 
-  <PModal v-model="deleteModalOpen" title="删除频道" size="sm">
+  <PModal
+    :model-value="deleteModalOpen"
+    title="删除频道"
+    size="sm"
+    :closable="!deleting"
+    :close-on-backdrop="!deleting"
+    @update:model-value="!deleting && (deleteModalOpen = $event)"
+  >
     <p class="studio-channels__confirm">只能删除没有内容的频道。确定删除“{{ pendingDelete?.name }}”吗？</p>
     <template #footer>
-      <PButton variant="secondary" @click="pendingDelete = null">取消</PButton>
+      <PButton variant="secondary" :disabled="deleting" @click="pendingDelete = null">取消</PButton>
       <PButton data-testid="confirm-delete-channel" variant="danger" :loading="deleting" @click="deleteChannel">删除</PButton>
     </template>
   </PModal>
@@ -194,6 +201,7 @@ function startEdit(channel: StudioChannel) {
 }
 
 function cancelEdit() {
+  if (saving.value) return
   resetDraft()
 }
 

@@ -72,7 +72,7 @@ describe("PSheet.vue", () => {
 		 expect(source).toMatch(
 			/<Transition :name="transitionName" appear>\s*<section\s+v-if="isMobile && show"/,
 		);
-		expect(source).toMatch(/:class="\[panelClass, `is-\$\{side\}`, `is-\$\{mode\}`, \{\x27p-sheet-mobile-page--above-player\x27:abovePlayer\}\]"/);
+		expect(source).toMatch(/:class="\[panelClass, `is-\$\{side\}`, `is-\$\{mode\}`, \{\x27p-sheet-mobile-page--above-player\x27:effectiveAbovePlayer\}\]"/);
 		expect(source).toMatch(
 			/\.p-sheet-mobile-page\s*\{[\s\S]*?position:\s*fixed[\s\S]*?right:\s*0[\s\S]*?width:\s*min\(28rem, 100vw\)/,
 		);
@@ -90,7 +90,7 @@ describe("PSheet.vue", () => {
 
 	it("gives mobile partial sheets the shared width and backdrop", () => {
 		expect(readFileSync(resolve(process.cwd(), "src/components/ui/PSheet.vue"), "utf8")).toMatch(
-			/:class="\[panelClass, `is-\$\{side\}`, `is-\$\{mode\}`, \{\x27p-sheet-mobile-page--above-player\x27:abovePlayer\}\]"/,
+			/:class="\[panelClass, `is-\$\{side\}`, `is-\$\{mode\}`, \{\x27p-sheet-mobile-page--above-player\x27:effectiveAbovePlayer\}\]"/,
 		);
 		expect(readFileSync(resolve(process.cwd(), "src/components/ui/PSheet.vue"), "utf8")).toMatch(
 			/\.p-sheet-mobile-page\.is-partial\s*\{[\s\S]*?width:\s*min\(var\(--a-comment-sheet-width\), calc\(100vw - 1rem\)\)/,
@@ -716,5 +716,80 @@ describe("PSheet.vue", () => {
 
 		wrapper.unmount();
 		trigger.remove();
+	});
+
+	it("does not let a lower full sheet steal focus or Escape from a partial sheet or nested modal", async () => {
+		const originalWidth = window.innerWidth;
+		Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200 });
+
+		const fullWrapper = mount(PSheet, {
+			attachTo: document.body,
+			props: { show: true, title: "编辑文章", mode: "full" },
+			slots: { default: '<input id="full-input" />' },
+		});
+		await nextTick();
+		await nextTick();
+
+		const partialWrapper = mount(PSheet, {
+			attachTo: document.body,
+			props: { show: true, title: "发布设置", mode: "partial", partialWidth: "42rem", layerIndex: 1 },
+			slots: { default: '<input id="partial-input" />' },
+		});
+		await nextTick();
+		await nextTick();
+
+		const partialInput = document.getElementById("partial-input") as HTMLInputElement;
+		partialInput.focus();
+		expect(document.activeElement).toBe(partialInput);
+
+		// Simulate focusin inside partial sheet: lower full sheet must not steal focus back.
+		const focusinEvent = new FocusEvent("focusin", { bubbles: true, cancelable: true });
+		Object.defineProperty(focusinEvent, "target", { value: partialInput });
+		document.dispatchEvent(focusinEvent);
+		expect(document.activeElement).toBe(partialInput);
+
+		// Pressing Escape closes only the top partial sheet, not the lower full sheet.
+		partialInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+		await nextTick();
+		expect(partialWrapper.emitted("close")).toHaveLength(1);
+		expect(fullWrapper.emitted("close")).toBeUndefined();
+
+		partialWrapper.unmount();
+		fullWrapper.unmount();
+		Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
+	});
+
+	it("does not close a partial sheet when Escape is handled by a nested modal", async () => {
+		const originalWidth = window.innerWidth;
+		Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200 });
+
+		const PModal = (await import("../../../src/components/ui/PModal.vue")).default;
+		const partialWrapper = mount(PSheet, {
+			attachTo: document.body,
+			props: { show: true, title: "评论", mode: "partial", partialWidth: "42rem" },
+			slots: { default: '<button id="open-report">举报</button>' },
+		});
+		await nextTick();
+		await nextTick();
+
+		const modalWrapper = mount(PModal, {
+			attachTo: document.body,
+			props: { show: true, title: "举报评论" },
+			slots: { default: '<textarea id="report-reason" />' },
+		});
+		await nextTick();
+		await nextTick();
+
+		const reasonInput = document.getElementById("report-reason") as HTMLTextAreaElement;
+		reasonInput.focus();
+		reasonInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+		await nextTick();
+
+		expect(modalWrapper.emitted("close")).toHaveLength(1);
+		expect(partialWrapper.emitted("close")).toBeUndefined();
+
+		modalWrapper.unmount();
+		partialWrapper.unmount();
+		Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
 	});
 });

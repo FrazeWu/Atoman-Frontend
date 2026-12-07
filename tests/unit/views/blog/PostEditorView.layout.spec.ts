@@ -83,8 +83,8 @@ describe("PostEditorView layout", () => {
 			"utf8",
 		);
 
-		expect(source).toContain('<PModal v-if="draftManagerVisible" above-player');
-		expect(source).toContain('<PModal v-if="leaveConfirmVisible" above-player');
+		expect(source).toContain('<PModal :show="draftManagerVisible" above-player');
+		expect(source).toContain('<PModal :show="leaveConfirmVisible" above-player');
 		expect(source).toContain("<PostPublicationSheet");
 		expect(source).toContain(":show=\"publicationReviewVisible\"");
 		expect(source).toContain('@update:intent="publicationIntent = $event"');

@@ -73,6 +73,7 @@
     :groups="groups"
     :subscriptions="subscriptions"
     :rule="editingRule"
+    :submitting="props.busy"
     :error="saveError"
     :layer-index="layerIndex + 1"
     :stack-size="stackSize + 1"

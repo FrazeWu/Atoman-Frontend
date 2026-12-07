@@ -95,6 +95,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted } from 'vue'
 import { X, User, ExternalLink, Ban, Flag } from 'lucide-vue-next'
+import { hasActiveDialog } from '@/composables/useDialogFocus'
 import type { DMParty, DMConversation } from '@/api/dm'
 
 const props = defineProps<{
@@ -141,7 +142,7 @@ const onToggleBlock = () => {
 }
 
 const handleKeyDown = (event: KeyboardEvent) => {
-  if (event.defaultPrevented) return
+  if (event.defaultPrevented || hasActiveDialog()) return
   if (event.key === 'Escape') {
     emit('close')
   }

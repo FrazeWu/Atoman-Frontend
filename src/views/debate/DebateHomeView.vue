@@ -132,7 +132,7 @@
       title="新建辩题"
       mode="full"
       close-type="header"
-      @close="showCreateModal = false"
+      @close="closeCreateModal"
     >
       <div class="debate-create-form-wrap">
         <form @submit.prevent="handleCreate" class="space-y-4">
@@ -142,7 +142,7 @@
           <p v-if="createError" class="a-field-error" role="alert">{{ createError }}</p>
 
           <div class="debate-modal-actions">
-            <PButton variant="secondary" type="button" @click="showCreateModal = false">取消</PButton>
+            <PButton variant="secondary" type="button" :disabled="creating" @click="closeCreateModal">取消</PButton>
             <PButton type="submit" :disabled="creating">
               {{ creating ? '创建中...' : '创建' }}
             </PButton>
@@ -211,6 +211,18 @@ const createForm = ref({
   content: '',
 })
 const tagsInput = ref('')
+
+function closeCreateModal() {
+  if (creating.value) return
+  showCreateModal.value = false
+  createError.value = ''
+  createForm.value = { title: '', content: '' }
+  tagsInput.value = ''
+}
+
+watch(showCreateModal, (open) => {
+  if (open) createError.value = ''
+})
 
 const statusLabels: Record<string, string> = {
   active: '开放',

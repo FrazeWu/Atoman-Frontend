@@ -2,9 +2,11 @@
   <MSheet
     :model-value="modelValue"
     title="写短笺"
-    @update:model-value="$emit('update:modelValue', $event)"
+    :close-on-backdrop="!effectiveSubmitting"
+    @update:model-value="handleSheetVisibilityChange"
   >
     <div class="short-note-composer" data-testid="short-note-composer-sheet">
+      <p v-if="error" class="short-note-composer__error" role="alert">{{ error }}</p>
       <textarea
         v-model="content"
         class="short-note-composer__textarea"
@@ -45,18 +47,19 @@
         <MButton
           variant="secondary"
           size="sm"
-          @click="$emit('update:modelValue', false)"
+          :disabled="effectiveSubmitting"
+          @click="handleCancel"
         >
           取消
         </MButton>
         <MButton
           variant="primary"
           size="sm"
-          :disabled="!content.trim() || submitting"
+          :disabled="!content.trim() || effectiveSubmitting"
           data-testid="composer-submit-btn"
           @click="handleSubmit"
         >
-          {{ submitting ? '发布中...' : '发布短笺' }}
+          {{ effectiveSubmitting ? '发布中...' : '发布短笺' }}
         </MButton>
       </div>
     </div>
@@ -64,15 +67,21 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import MSheet from '@mobile/components/ui/MSheet.vue'
 import MButton from '@mobile/components/ui/MButton.vue'
 import MIcon from '@mobile/components/ui/MIcon.vue'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   modelValue: boolean
   initialContent?: string
-}>()
+  submitting?: boolean
+  error?: string
+}>(), {
+  initialContent: undefined,
+  submitting: undefined,
+  error: '',
+})
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
@@ -81,17 +90,31 @@ const emit = defineEmits<{
 
 const content = ref('')
 const previewImage = ref('')
-const submitting = ref(false)
+const localSubmitting = ref(false)
+const effectiveSubmitting = computed(() => Boolean(props.submitting ?? localSubmitting.value))
 
 watch(
   () => [props.modelValue, props.initialContent] as const,
-  ([open, initial]) => {
+  ([open, initial], prev) => {
     if (open && initial && !content.value) {
       content.value = initial
+    } else if (!open && prev?.[0]) {
+      content.value = ''
+      previewImage.value = ''
     }
   },
   { immediate: true },
 )
+
+function handleSheetVisibilityChange(val: boolean) {
+  if (!val && effectiveSubmitting.value) return
+  emit('update:modelValue', val)
+}
+
+function handleCancel() {
+  if (effectiveSubmitting.value) return
+  emit('update:modelValue', false)
+}
 
 function handleImageSelected(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0]
@@ -105,18 +128,20 @@ function handleImageSelected(e: Event) {
 }
 
 function handleSubmit() {
-  if (!content.value.trim() || submitting.value) return
-  submitting.value = true
+  if (!content.value.trim() || effectiveSubmitting.value) return
+  localSubmitting.value = true
   try {
     emit('submit', {
       content: content.value.trim(),
       image: previewImage.value || undefined,
     })
-    content.value = ''
-    previewImage.value = ''
-    emit('update:modelValue', false)
+    if (props.submitting === undefined) {
+      content.value = ''
+      previewImage.value = ''
+      emit('update:modelValue', false)
+    }
   } finally {
-    submitting.value = false
+    localSubmitting.value = false
   }
 }
 </script>
@@ -127,6 +152,12 @@ function handleSubmit() {
   flex-direction: column;
   gap: 12px;
   padding: 4px 0 16px;
+}
+
+.short-note-composer__error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--a-color-danger, #dc2626);
 }
 
 .short-note-composer__textarea {

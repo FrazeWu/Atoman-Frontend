@@ -319,4 +319,28 @@ describe('useMusicSheetRouteSync', () => {
     expect(drawers.layers.value).toHaveLength(0)
     secondMount.unmount()
   })
+
+  it('preserves query parameters on a routed music layer instead of replacing them away', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/music', component: { template: '<div />' } },
+        { path: '/music/album/:albumId', component: { template: '<div />' } },
+      ],
+    })
+    useMusicSheetRouteSync(router)
+    const drawers = useMusicDrawers()
+
+    await router.push('/music/album/album%201?song_id=song-9')
+    drawers.openAlbum('album 1')
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/music/album/album%201?song_id=song-9')
+    expect(drawers.layers.value[0]?.route).toBe('/music/album/album%201')
+
+    drawers.closeAlbum()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/music')
+    expect(drawers.layers.value).toHaveLength(0)
+  })
 })

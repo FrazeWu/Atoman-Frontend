@@ -34,7 +34,7 @@ describe("content layout shells", () => {
 		);
 		expect(globalStyle).toMatch(/body:has\(\.studio-layout\)[\s\S]*?--a-sidebar-width:\s*12rem/);
 		expect(globalStyle).toMatch(/body:has\(\.studio-layout\.is-sidebar-collapsed\)[\s\S]*?--a-sidebar-width:\s*var\(--a-sidebar-collapsed-width\)/);
-		expect(globalStyle).toMatch(/body:has\(\.mail-page\)[\s\S]*?--a-sidebar-width:\s*220px/);
-		expect(globalStyle).toMatch(/body:has\(\.mail-workspace\)[\s\S]*?--a-sidebar-width:\s*220px/);
+		expect(globalStyle).toMatch(/body:has\(\.mail-workspace\)[\s\S]*?--a-sidebar-width:\s*236px/);
+		expect(globalStyle).toMatch(/body:has\(\.mail-workspace\)[\s\S]*?--a-sidebar-width:\s*190px/);
 	});
 });

@@ -300,6 +300,9 @@
       <div
         v-if="activeMenuSong"
         class="mobile-action-sheet"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="activeMenuSong.title"
         data-testid="song-action-sheet"
       >
         <div class="mobile-action-sheet__handle" />
@@ -401,8 +404,9 @@
     </Teleport>
 
     <Teleport to="body">
+    <Transition name="fade">
     <div v-if="deletePending && canEditPlaylist" class="mobile-playlist-delete-confirm" data-testid="playlist-delete-confirm">
-      <div class="mobile-playlist-delete-confirm__backdrop" @click="deletePending = false" />
+      <div class="mobile-playlist-delete-confirm__backdrop" @click="!deletingPlaylist && (deletePending = false)" />
       <section role="alertdialog" aria-modal="true" aria-labelledby="playlist-delete-heading" aria-describedby="playlist-delete-description" class="mobile-playlist-delete-confirm__panel">
         <h2 id="playlist-delete-heading">删除歌单</h2>
         <p id="playlist-delete-description">删除后无法恢复，确定删除这张歌单吗？</p>
@@ -412,6 +416,7 @@
         </div>
       </section>
     </div>
+    </Transition>
     </Teleport>
     <p v-if="deleteError" class="mobile-playlist-detail__delete-error" role="alert" data-testid="playlist-delete-error">{{ deleteError }}</p>
 
@@ -959,16 +964,33 @@ watch(() => route.params.playlistId, (id, previous) => {
   if (id && id !== previous) void loadPlaylistData()
 })
 onDeactivated(() => {
-  // A hidden KeepAlive view must ignore stale playlist pages and queue requests.
+  // A hidden KeepAlive view must ignore stale playlist pages and close teleported overlays.
   queueGeneration += 1
   queueLoading.value = false
   listGeneration += 1
   listLoading.value = false
+  activeMenuSong.value = null
+  pickerSongId.value = ''
+  if (!deletingPlaylist.value) deletePending.value = false
+  if (toastTimer) {
+    clearTimeout(toastTimer)
+    toastTimer = null
+  }
+  toastMessage.value = ''
+})
+watch(() => route.fullPath, () => {
+  activeMenuSong.value = null
+  pickerSongId.value = ''
+  if (!deletingPlaylist.value) deletePending.value = false
 })
 onBeforeUnmount(() => {
   unmounted = true
   queueGeneration += 1
   listGeneration += 1
+  if (toastTimer) {
+    clearTimeout(toastTimer)
+    toastTimer = null
+  }
 })
 </script>
 
@@ -1532,7 +1554,7 @@ onBeforeUnmount(() => {
   padding: 8px 18px;
   border-radius: 20px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-  z-index: 200;
+  z-index: var(--a-z-toast, 900);
   white-space: nowrap;
   pointer-events: none;
 }

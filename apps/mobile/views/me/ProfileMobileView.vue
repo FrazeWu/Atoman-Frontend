@@ -197,6 +197,7 @@
     <MSheet
       v-model="editSheetOpen"
       title="编辑个人资料"
+      :close-on-backdrop="!savingProfile"
       data-testid="edit-profile-sheet"
     >
       <div class="profile-edit-form">
@@ -226,16 +227,18 @@
           <MButton
             variant="secondary"
             class="profile-edit-cancel-btn"
+            :disabled="savingProfile"
             @click="editSheetOpen = false"
           >
             取消
           </MButton>
           <MButton
             variant="primary"
+            :disabled="savingProfile"
             data-testid="edit-save-btn"
             @click="handleSaveProfile"
           >
-            保存
+            {{ savingProfile ? '保存中...' : '保存' }}
           </MButton>
         </div>
       </div>
@@ -245,8 +248,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { useRouter, RouterLink } from 'vue-router'
+import { computed, onDeactivated, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { getActivePinia } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
 import { useApi } from '@/composables/useApi'
@@ -281,12 +284,19 @@ const props = withDefaults(
 )
 
 const router = useRouter()
+let route: ReturnType<typeof useRoute> | null = null
+try {
+  route = useRoute()
+} catch {
+  // Optional outside router context
+}
 const api = useApi()
 const authStore = getActivePinia() ? useAuthStore() : null
 
 const isDarkMode = ref(false)
 const cacheSizeText = ref('已占用 12.4 MB')
 const editSheetOpen = ref(false)
+const savingProfile = ref(false)
 
 const localOverrides = ref<{ name?: string; bio?: string }>({})
 
@@ -384,11 +394,26 @@ function openEditSheet() {
 }
 
 function handleSaveProfile() {
-  localOverrides.value = {
-    name: formName.value.trim() || profile.value.name,
-    bio: formBio.value.trim(),
+  if (savingProfile.value) return
+  savingProfile.value = true
+  try {
+    localOverrides.value = {
+      name: formName.value.trim() || profile.value.name,
+      bio: formBio.value.trim(),
+    }
+    editSheetOpen.value = false
+  } finally {
+    savingProfile.value = false
   }
-  editSheetOpen.value = false
+}
+
+onDeactivated(() => {
+  if (!savingProfile.value) editSheetOpen.value = false
+})
+if (route) {
+  watch(() => route.fullPath, () => {
+    if (!savingProfile.value) editSheetOpen.value = false
+  })
 }
 
 function toggleTheme() {

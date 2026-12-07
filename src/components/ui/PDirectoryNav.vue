@@ -259,7 +259,7 @@ function selectItem(id: string, mobile: boolean) {
   right: 0;
   bottom: 0;
   left: auto;
-  width: min(var(--a-recommendation-width), 100vw);
+  width: min(var(--a-comment-sheet-width), 100vw);
   max-height: none;
   border-top: 0;
   border-right: 0;

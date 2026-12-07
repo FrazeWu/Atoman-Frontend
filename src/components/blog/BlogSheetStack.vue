@@ -20,6 +20,8 @@ if (!isBlogRoute(route.path)) closeAll()
 watch(() => route.fullPath, (_, previousFullPath) => {
   const path = route.path
   const previousPath = previousFullPath?.split(/[?#]/, 1)[0] || ''
+  if (path === previousPath) return
+
   const directPostHandoff = isBlogHomePath(path)
     && isBlogPostPath(previousPath)
     && renderLayers.value.some(layer => layer.key === `post:${previousPath.split('/').at(-1)}`)

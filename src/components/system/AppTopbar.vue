@@ -321,6 +321,7 @@ html.dark .topbar {
   background: var(--a-color-bg);
 }
 .topbar:has(.topbar-search-wrap.is-open),
+.topbar:has(.notif-dropdown-wrap.is-open),
 .topbar:has(.dropdown-wrap .dropdown) {
   z-index: var(--a-z-global-menu);
 }

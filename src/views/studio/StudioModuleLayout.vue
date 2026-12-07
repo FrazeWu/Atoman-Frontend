@@ -28,7 +28,8 @@ import { computed, inject, ref, watch } from 'vue'
 import { matchedRouteKey, RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
 import StudioRouteSheet from '@/components/studio/StudioRouteSheet.vue'
-import { hasAppHistory, studioContentLocation } from '@/router/studioEditor'
+import { closeOverlayWithHistoryFallback, STUDIO_EDITOR_OVERLAY_PATTERNS } from '@/router/overlayHistory'
+import { studioContentLocation } from '@/router/studioEditor'
 
 import { studioModules } from '@/config/studioModules'
 import type { StudioModule } from '@/types'
@@ -52,11 +53,11 @@ function setOverlayName(name: string) {
 }
 
 function closeOverlay() {
-  if (hasAppHistory()) {
-    router.back()
-    return
-  }
-  void router.replace(studioContentLocation(String(module.value), route.query))
+  closeOverlayWithHistoryFallback(
+    router,
+    studioContentLocation(String(module.value), route.query),
+    STUDIO_EDITOR_OVERLAY_PATTERNS,
+  )
 }
 </script>
 

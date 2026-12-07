@@ -6,7 +6,7 @@
     close-type="header"
     :above-player="abovePlayer"
     :title="sheetTitle"
-    @close="emit('close')"
+    @close="!revertingId && emit('close')"
   >
     <div class="tl-history-sheet">
       <div v-if="loading" class="tl-history-sheet__state">正在加载修订记录…</div>
@@ -76,7 +76,9 @@
     size="sm"
     title="回退历史版本"
     :above-player="abovePlayer"
-    @close="closeRevertModal"
+    :closable="!revertingId"
+    :close-on-backdrop="!revertingId"
+    @close="!revertingId && closeRevertModal()"
   >
     <div class="tl-revert-modal">
       <p class="tl-revert-modal__desc">

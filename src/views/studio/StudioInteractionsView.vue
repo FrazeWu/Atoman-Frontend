@@ -120,7 +120,14 @@
     />
   </section>
 
-  <PModal v-model="templateModalOpen" title="回复模板" size="md">
+  <PModal
+    :model-value="templateModalOpen"
+    title="回复模板"
+    size="md"
+    :closable="!templateSaving"
+    :close-on-backdrop="!templateSaving"
+    @update:model-value="handleTemplateModalUpdate"
+  >
     <form class="studio-interactions__template-form" @submit.prevent="createTemplate">
       <PInput v-model="templateName" label="模板名称" placeholder="输入名称" />
       <PTextarea v-model="templateContent" label="回复内容" placeholder="输入回复内容" :rows="4" />
@@ -137,10 +144,17 @@
     </ul>
   </PModal>
 
-  <PModal v-model="deleteModalOpen" title="删除评论" size="sm">
+  <PModal
+    :model-value="deleteModalOpen"
+    title="删除评论"
+    size="sm"
+    :closable="!mutating"
+    :close-on-backdrop="!mutating"
+    @update:model-value="!mutating && (deleteModalOpen = $event)"
+  >
     <p class="studio-interactions__confirm">确定删除这条评论吗？</p>
     <template #footer>
-      <PButton variant="secondary" @click="pendingDelete = null">取消</PButton>
+      <PButton variant="secondary" :disabled="mutating" @click="pendingDelete = null">取消</PButton>
       <PButton data-testid="confirm-delete-comment" variant="danger" :loading="mutating" @click="deleteComment">删除</PButton>
     </template>
   </PModal>
@@ -179,6 +193,16 @@ const templateName = ref('')
 const templateContent = ref('')
 const templateSaving = ref(false)
 const templateError = ref('')
+
+function handleTemplateModalUpdate(open: boolean) {
+  if (templateSaving.value) return
+  templateModalOpen.value = open
+  if (!open) {
+    templateName.value = ''
+    templateContent.value = ''
+    templateError.value = ''
+  }
+}
 const initializedChannelID = ref('')
 const filters = reactive<StudioInteractionFilters>({
   q: '',

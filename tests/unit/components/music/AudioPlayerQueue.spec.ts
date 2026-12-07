@@ -85,7 +85,7 @@ describe("AudioPlayerQueue.vue", () => {
 			"utf8",
 		);
 
-		expect(source).toContain("{ preventScroll: true }");
+		expect(source).toContain("preventScroll: true");
 	});
 
 	it("shows the current playback mode and drag hint in the queue footer", async () => {

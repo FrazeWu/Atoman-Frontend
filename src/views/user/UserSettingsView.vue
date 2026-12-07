@@ -187,7 +187,7 @@
       loading-text="注销中..."
       :error="deleteAccountError"
       @confirm="confirmDeleteAccount"
-      @cancel="deleteAccountOpen = false"
+      @cancel="!deletingAccount && (deleteAccountOpen = false)"
     />
   </main>
 </template>

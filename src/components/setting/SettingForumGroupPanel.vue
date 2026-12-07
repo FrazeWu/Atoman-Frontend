@@ -106,10 +106,17 @@
       @cancel="cancelDiscard"
     />
 
-	<PModal v-model="deleteModalOpen" title="删除用户组" size="sm">
+	<PModal
+	  :model-value="deleteModalOpen"
+	  title="删除用户组"
+	  size="sm"
+	  :closable="!deletingGroup"
+	  :close-on-backdrop="!deletingGroup"
+	  @update:model-value="!deletingGroup && (deleteModalOpen = $event)"
+	>
 	  <p>确认删除“{{ selectedGroup?.name }}”？</p>
 	  <template #footer>
-		<PButton variant="secondary" @click="deleteModalOpen = false">取消</PButton>
+		<PButton variant="secondary" :disabled="deletingGroup" @click="deleteModalOpen = false">取消</PButton>
 		<PButton variant="danger" :loading="deletingGroup" @click="deleteGroup">删除</PButton>
 	  </template>
 	</PModal>

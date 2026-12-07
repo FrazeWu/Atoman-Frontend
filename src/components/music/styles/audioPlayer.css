@@ -68,7 +68,7 @@
     transform 0.18s ease,
     visibility 0.18s ease;
   transition-delay: 0s;
-  z-index: 999;
+  z-index: calc(var(--a-z-player, 720) + 5);
 }
 
 [data-hint]:hover::before {

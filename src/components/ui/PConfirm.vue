@@ -7,6 +7,7 @@
     :aria-label="title"
     role="alertdialog"
     :above-player="abovePlayer"
+    :closable="!loading"
     :close-on-backdrop="false"
     :aria-describedby="confirmMessageId"
     :initial-focus="resolveInitialFocus"
@@ -32,6 +33,8 @@
     v-else
     :show="show"
     :title="title"
+    role="alertdialog"
+    :aria-describedby="confirmMessageId"
     side="right"
     mode="partial"
     partial-width="var(--a-comment-sheet-width)"
@@ -57,7 +60,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, useId } from 'vue'
+import { nextTick, ref, useId, watch } from 'vue'
 import PButton from './PButton.vue'
 import PActionFeedback from './PActionFeedback.vue'
 import PModal from './PModal.vue'
@@ -103,6 +106,17 @@ const resolveInitialFocus = () => {
   const confirmEl = (confirmBtnRef.value?.$el ?? confirmBtnRef.value) as HTMLElement | undefined
   return props.danger ? (cancelEl || null) : (confirmEl || null)
 }
+
+watch(
+  () => [props.show, props.side, props.danger] as const,
+  ([visible, side]) => {
+    if (!visible || side !== 'right') return
+    void nextTick(() => {
+      resolveInitialFocus()?.focus()
+    })
+  },
+  { immediate: true, flush: 'post' },
+)
 
 const confirm = () => {
   if (!props.loading) emit('confirm')

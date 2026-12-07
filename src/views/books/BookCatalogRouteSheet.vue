@@ -15,6 +15,7 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import CatalogRouteSheet from '@/components/shared/CatalogRouteSheet.vue'
+import { canBackOutOfOverlay } from '@/router/overlayHistory'
 
 const props = defineProps<{ view: 'create' | 'work' | 'edition' | 'author' | 'reader' | 'private-reader' | 'public-reader' }>()
 
@@ -53,14 +54,33 @@ onBeforeUnmount(() => {
   document.body.classList.remove('is-book-reader-open')
 })
 
+const BOOK_TOP_LEVEL_BLOCKED_BACK = [
+  /^\/books\/(?:work|edition|author|read|public-read|import)\//,
+  /^\/books\/new(?:$|\/)/,
+]
+
+const BOOK_READER_BLOCKED_BACK = [
+  /^\/books\/(?:read|public-read|import)\//,
+  /^\/books\/new(?:$|\/)/,
+]
+
+function safeBookReturn(raw: unknown): string | undefined {
+  const candidate = Array.isArray(raw) ? raw[0] : raw
+  if (typeof candidate !== 'string') return undefined
+  const trimmed = candidate.trim()
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return undefined
+  return /^\/books(?:$|[/?#])/.test(trimmed) ? trimmed : undefined
+}
+
 function close() {
-  if (route.query.from) {
-    void router.replace(String(route.query.from))
+  const fromPath = safeBookReturn(route.query.from)
+  if (fromPath) {
+    void router.replace(fromPath)
     return
   }
-  // 作品主页、添加图书、独立作者页关闭时直接返回图书发现主页或历史上一页
+  // 作品主页、添加图书、独立作者页关闭时直接返回图书发现主页或非叠加历史上一页
   if (props.view === 'work' || props.view === 'create' || props.view === 'author') {
-    if (window.history.state?.back) {
+    if (canBackOutOfOverlay(BOOK_TOP_LEVEL_BLOCKED_BACK)) {
       router.back()
       return
     }
@@ -68,7 +88,7 @@ function close() {
     void router.replace({ path: '/books', query: restQuery })
     return
   }
-  if (window.history.state?.back) {
+  if (canBackOutOfOverlay(BOOK_READER_BLOCKED_BACK)) {
     router.back()
     return
   }

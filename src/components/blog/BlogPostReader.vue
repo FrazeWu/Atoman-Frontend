@@ -1208,7 +1208,7 @@ defineExpose({
       <PDiscussionFAB v-if="post && isActiveSheet && !commentsOpen" :count="activeCommentCount" @click="openComments" />
     </div>
   </div>
-  <CommentSideSheet v-if="post" :show="commentsOpen" :title="commentSheetTitle" :index="isSheet ? layerIndex + 1 : undefined" :partial-anchor="isSheet ? undefined : postContentAnchor" :target="{ kind: 'blog_post', resourceId: post.id }" :can-delete="canDeleteAllComments" @close="closeComments" @activate="closeComments" @mode-change="commentSheetMode = $event" @count-change="commentCount = $event; interactions.commentCount.value = $event" />
+  <CommentSideSheet v-if="post" :show="commentsOpen" :title="commentSheetTitle" :index="isSheet ? layerIndex + 1 : undefined" :layer-index="isSheet ? layerIndex + 1 : undefined" :stack-size="isSheet ? stackSize : undefined" :partial-anchor="isSheet ? undefined : postContentAnchor" :target="{ kind: 'blog_post', resourceId: post.id }" :can-delete="canDeleteAllComments" @close="closeComments" @activate="closeComments" @mode-change="commentSheetMode = $event" @count-change="commentCount = $event; interactions.commentCount.value = $event" />
 </template>
 
 <style scoped>

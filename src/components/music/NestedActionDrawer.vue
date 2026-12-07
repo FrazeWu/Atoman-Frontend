@@ -499,14 +499,14 @@ async function submitEdit() {
     :show="isOpen"
     :title="displayTitle"
     mode="full"
-    @close="closeCurrentAction"
-    @activate="returnCurrentAction"
     :index="sheetIndex"
     :layer-index="layerIndex"
     :stack-size="stackSize"
     :is-shifted="shifted"
     :is-top-layer="topLayer"
     :content-max-width="contentMaxWidth"
+    @close="!submitting && closeCurrentAction()"
+    @activate="!submitting && returnCurrentAction()"
   >
     <div class="drawer-body">
       <form v-if="isArtistForm" data-test="music-edit-submit" class="wiki-form wiki-form--player-safe" @submit.prevent="submitEdit">

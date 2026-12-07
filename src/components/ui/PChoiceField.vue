@@ -151,7 +151,7 @@ onBeforeUnmount(() => document.removeEventListener('click', handleClickOutside))
   left: 0;
   right: 0;
   top: calc(100% + 4px);
-  z-index: 50;
+  z-index: var(--a-z-dropdown, 40);
   display: flex;
   flex-direction: column;
   padding: 0.25rem;

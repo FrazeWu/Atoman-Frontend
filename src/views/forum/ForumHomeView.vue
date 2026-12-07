@@ -134,17 +134,24 @@
   </div>
 
   <!-- Category Request Modal -->
-  <PModal v-if="catReqModalOpen" title="申请分类" size="md" @close="catReqModalOpen = false">
+  <PModal
+    :show="catReqModalOpen"
+    title="申请分类"
+    size="md"
+    :closable="!catReqSubmitting"
+    :close-on-backdrop="!catReqSubmitting"
+    @close="closeCatReqModal"
+  >
     <div class="forum-modal-fields">
-      <PInput v-model="catReqForm.name" label="分类名称" placeholder="输入分类名称" />
-      <PTextarea v-model="catReqForm.description" label="分类描述" :rows="3" placeholder="输入分类用途说明" />
-      <PTextarea v-model="catReqForm.reason" label="申请原因" :rows="4" placeholder="输入申请原因" />
+      <PInput v-model="catReqForm.name" label="分类名称" placeholder="输入分类名称" :disabled="catReqSubmitting" />
+      <PTextarea v-model="catReqForm.description" label="分类描述" :rows="3" placeholder="输入分类用途说明" :disabled="catReqSubmitting" />
+      <PTextarea v-model="catReqForm.reason" label="申请原因" :rows="4" placeholder="输入申请原因" :disabled="catReqSubmitting" />
       <p v-if="catReqError" class="forum-modal-error">{{ catReqError }}</p>
       <p v-if="catReqSuccess" class="forum-modal-success">{{ catReqSuccess }}</p>
     </div>
     <template #footer>
-      <PButton variant="secondary" @click="catReqModalOpen = false">取消</PButton>
-      <PButton @click="submitCategoryRequest">提交申请</PButton>
+      <PButton variant="secondary" :disabled="catReqSubmitting" @click="closeCatReqModal">取消</PButton>
+      <PButton :loading="catReqSubmitting" :disabled="catReqSubmitting" @click="submitCategoryRequest">提交申请</PButton>
     </template>
   </PModal>
 </template>
@@ -486,6 +493,10 @@ onBeforeUnmount(() => {
   forumStore.topicsLoading = false
   forumStore.loading = false
   if (searchTimer) clearTimeout(searchTimer)
+  if (catReqCloseTimer) {
+    clearTimeout(catReqCloseTimer)
+    catReqCloseTimer = null
+  }
 })
 
 // Category Request
@@ -494,32 +505,53 @@ const catReqModalOpen = ref(false)
 const catReqForm = ref({ name: '', description: '', reason: '' })
 const catReqError = ref('')
 const catReqSuccess = ref('')
+const catReqSubmitting = ref(false)
+let catReqCloseTimer: ReturnType<typeof setTimeout> | null = null
+
+const closeCatReqModal = () => {
+  if (catReqSubmitting.value) return
+  if (catReqCloseTimer) {
+    clearTimeout(catReqCloseTimer)
+    catReqCloseTimer = null
+  }
+  catReqModalOpen.value = false
+  catReqError.value = ''
+  catReqSuccess.value = ''
+}
 
 const submitCategoryRequest = async () => {
+  if (catReqSubmitting.value) return
   catReqError.value = ''
   catReqSuccess.value = ''
   if (!catReqForm.value.name.trim() || !catReqForm.value.reason.trim()) {
     catReqError.value = '请填写分类名称和申请说明'
     return
   }
-  const res = await apiRequestResult(`${API_URL}/forum/category-requests`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${authStore.token}`,
-    },
-    body: JSON.stringify(catReqForm.value),
-  })
-  if (res.ok) {
-    catReqForm.value = { name: '', description: '', reason: '' }
-    catReqSuccess.value = '申请已提交'
-    setTimeout(() => {
-      catReqModalOpen.value = false
-      catReqSuccess.value = ''
-    }, 1500)
-  } else {
-    const d = await Promise.resolve(res.data)
-    catReqError.value = `提交失败: ${d?.error || '请稍后重试'}`
+  catReqSubmitting.value = true
+  try {
+    const res = await apiRequestResult(`${API_URL}/forum/category-requests`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authStore.token}`,
+      },
+      body: JSON.stringify(catReqForm.value),
+    })
+    if (res.ok) {
+      catReqForm.value = { name: '', description: '', reason: '' }
+      catReqSuccess.value = '申请已提交'
+      if (catReqCloseTimer) clearTimeout(catReqCloseTimer)
+      catReqCloseTimer = setTimeout(() => {
+        catReqCloseTimer = null
+        catReqModalOpen.value = false
+        catReqSuccess.value = ''
+      }, 1500)
+    } else {
+      const d = await Promise.resolve(res.data)
+      catReqError.value = `提交失败: ${d?.error || '请稍后重试'}`
+    }
+  } finally {
+    catReqSubmitting.value = false
   }
 }
 </script>

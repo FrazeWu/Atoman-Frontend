@@ -16,6 +16,7 @@ import {
   useDialogFocus,
   isElementVisible,
   getFocusableElements,
+  hasActiveDialog,
   activeScrollLockCount,
   resetScrollLockForTesting,
 } from "@/composables/useDialogFocus";
@@ -397,6 +398,63 @@ describe("useDialogFocus", () => {
       });
       document.dispatchEvent(escapeEvent);
 
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+
+    it("ignores Escape in handleKeydown when event.defaultPrevented is true", async () => {
+      const open = ref(true);
+      const root = ref<HTMLElement | null>(container);
+      const close = vi.fn();
+
+      const { handleKeydown } = useDialogFocus(open, root, close);
+      await flush();
+
+      const escapeEvent = new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      });
+      escapeEvent.preventDefault();
+      handleKeydown(escapeEvent);
+
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it("detects active PSheet panels in hasActiveDialog", () => {
+      expect(hasActiveDialog()).toBe(false);
+      const sheet = document.createElement("div");
+      sheet.className = "p-sheet-panel";
+      document.body.appendChild(sheet);
+      expect(hasActiveDialog()).toBe(true);
+      sheet.remove();
+      expect(hasActiveDialog()).toBe(false);
+    });
+
+    it("allows disabling Tab/focusin trap via trapFocus while still handling Escape", async () => {
+      container.innerHTML = `<button id="inside">Inside</button>`;
+      const outside = document.createElement("button");
+      document.body.appendChild(outside);
+
+      const open = ref(true);
+      const root = ref<HTMLElement | null>(container);
+      const close = vi.fn();
+      const { handleKeydown } = useDialogFocus(open, root, close, {
+        initialFocus: false,
+        trapFocus: false,
+        lockScroll: false,
+      });
+      await flush();
+
+      const focusinEvent = new FocusEvent("focusin", { bubbles: true, cancelable: true });
+      Object.defineProperty(focusinEvent, "target", { value: outside });
+      document.dispatchEvent(focusinEvent);
+      expect(document.activeElement).not.toBe(container.querySelector("#inside"));
+
+      const tabEvent = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+      handleKeydown(tabEvent);
+      expect(tabEvent.defaultPrevented).toBe(false);
+
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
       expect(close).toHaveBeenCalledTimes(1);
     });
 

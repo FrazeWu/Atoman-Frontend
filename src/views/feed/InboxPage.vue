@@ -131,7 +131,6 @@
 
     <!-- Mobile Conversation Bottom Sheet -->
     <PSheet
-      v-if="mobileConversationOpen"
       :show="mobileConversationOpen"
       side="bottom"
       :title="mobileConversationTitle"

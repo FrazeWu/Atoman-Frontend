@@ -130,6 +130,9 @@
       <div
         v-if="activeMenuSong"
         class="mobile-action-sheet"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="activeMenuSong.title"
         data-testid="song-action-sheet"
       >
         <div class="mobile-action-sheet__handle" />
@@ -232,8 +235,8 @@
 
 <script setup lang="ts">
 import MobileSongPlaylistPicker from '@mobile/components/music/MobileSongPlaylistPicker.vue'
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { listMusicSongs } from '@/api/musicV1'
 import { useAudioPlayerStore } from '@/stores/player'
 import { useMusicFavoritePlaylist } from '@/composables/useMusicFavoritePlaylist'
@@ -242,6 +245,7 @@ import { musicAudioFromApi, musicPlaybackDetailsFromApi, canPlayMusicSong } from
 import MIcon from '@mobile/components/ui/MIcon.vue'
 import MInput from '@mobile/components/ui/MInput.vue'
 
+const route = useRoute()
 const router = useRouter()
 const player = useAudioPlayerStore()
 const { favoriteSongIds, loadFavoriteSongs, toggleFavoriteSong } = useMusicFavoritePlaylist()
@@ -386,6 +390,25 @@ function playTrack(track: Song) {
 
 onMounted(() => {
   void loadTracks()
+})
+onDeactivated(() => {
+  activeMenuSong.value = null
+  pickerSongId.value = ''
+  if (toastTimer) {
+    clearTimeout(toastTimer)
+    toastTimer = null
+  }
+  toastMessage.value = ''
+})
+watch(() => route.fullPath, () => {
+  activeMenuSong.value = null
+  pickerSongId.value = ''
+})
+onBeforeUnmount(() => {
+  if (toastTimer) {
+    clearTimeout(toastTimer)
+    toastTimer = null
+  }
 })
 </script>
 
@@ -735,7 +758,7 @@ onMounted(() => {
   border-radius: 20px;
   font-size: 13px;
   font-weight: 500;
-  z-index: 200;
+  z-index: var(--a-z-toast, 900);
   pointer-events: none;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   white-space: nowrap;

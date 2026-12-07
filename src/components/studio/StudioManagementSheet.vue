@@ -25,11 +25,15 @@ defineEmits<{ close: [] }>()
 
 <style scoped>
 :global(.studio-management-sheet.p-sheet-layer) {
-  min-height: calc(100dvh - var(--a-topbar-height, 3.5rem));
+  min-height: calc(100dvh - var(--a-topbar-height, 3.5rem) - var(--a-content-bottom-offset, 0px));
 }
 
 :global(.studio-management-sheet .sheet-content) {
   padding: 2rem clamp(1rem, 3vw, 2rem);
+}
+
+:global(.studio-management-sheet.is-right .sheet-content) {
+  padding-left: calc(32px + clamp(1rem, 3vw, 2rem));
 }
 
 :global(.studio-management-sheet .sheet-content-inner) {

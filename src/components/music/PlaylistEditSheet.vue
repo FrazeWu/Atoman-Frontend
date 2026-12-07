@@ -9,6 +9,8 @@ import PTextarea from '@/components/ui/PTextarea.vue'
 defineProps<{
   show: boolean
   index: number
+  stackSize?: number
+  isTopLayer?: boolean
   name: string
   description: string
   isPublic: boolean
@@ -16,6 +18,7 @@ defineProps<{
   coverUploading: boolean
   saving: boolean
   deleting: boolean
+  error?: string
 }>()
 
 const emit = defineEmits<{
@@ -39,10 +42,10 @@ const coverInput = ref<HTMLInputElement | null>(null)
     content-max-width="42rem"
     :index="index"
     :layer-index="index"
-    :stack-size="index + 1"
+    :stack-size="stackSize ?? index + 1"
+    :is-top-layer="isTopLayer ?? true"
     close-type="header"
-    :show-backdrop="false"
-    @close="emit('close')"
+    @close="!(saving || deleting || coverUploading) && emit('close')"
   >
     <div class="playlist-edit-panel">
       <PInput
@@ -91,11 +94,13 @@ const coverInput = ref<HTMLInputElement | null>(null)
         @update:model-value="emit('update:description', $event)"
       />
 
+      <p v-if="error" class="playlist-edit-error" role="alert">{{ error }}</p>
+
       <div class="playlist-edit-actions">
         <PButton data-testid="playlist-delete-button" variant="danger" :loading="deleting" :disabled="saving" @click="emit('delete')">
           删除
         </PButton>
-        <PButton variant="secondary" :disabled="saving || deleting" @click="emit('close')">
+        <PButton variant="secondary" :disabled="saving || deleting || coverUploading" @click="emit('close')">
           取消
         </PButton>
         <PButton data-testid="playlist-save-button" :loading="saving" :disabled="deleting" @click="emit('save')">
@@ -178,6 +183,12 @@ const coverInput = ref<HTMLInputElement | null>(null)
   background: rgba(0, 0, 0, 0.68);
   color: #fff;
   font-size: 0.7rem;
+}
+
+.playlist-edit-error {
+  margin: 0;
+  color: var(--a-color-danger);
+  font-size: 0.875rem;
 }
 
 .playlist-edit-actions {

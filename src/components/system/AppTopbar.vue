@@ -46,7 +46,7 @@
       <nav v-if="!isAuthRoute" class="nav" aria-label="主导航">
         <div class="nav-scroll">
           <RouterLink
-            v-for="room in orderedNavRooms.filter(room => room.key !== 'papers')"
+            v-for="room in orderedNavRooms.filter(room => !['papers','oracle'].includes(room.key))"
             :key="room.key"
             :to="moduleUrl(room.key)"
             class="nav-link"
@@ -60,7 +60,7 @@
              occupy extra space. Only the preceding modules scroll if needed. -->
         <div class="nav-tail">
           <RouterLink
-            v-for="room in orderedNavRooms.filter(room => room.key === 'papers')"
+            v-for="room in orderedNavRooms.filter(room => ['papers','oracle'].includes(room.key))"
             :key="room.key"
             :to="moduleUrl(room.key)"
             class="nav-link"
@@ -157,7 +157,7 @@ const navRooms = computed(() => topbarNavOrder.filter((key) => siteAccessStore.i
 const secondaryNavRooms = computed(() => moduleNavOrder.filter((key) => !topbarNavOrder.includes(key) && siteAccessStore.isModuleVisible(key)).map((key) => moduleRooms[key]))
 const orderedNavRooms = computed(() => {
   const rooms = [...navRooms.value, ...secondaryNavRooms.value]
-  return [...rooms.filter((room) => room.key !== 'papers'), ...rooms.filter((room) => room.key === 'papers')]
+  return [...rooms.filter((room) => !['papers','oracle'].includes(room.key)), ...rooms.filter((room) => ['papers','oracle'].includes(room.key))]
 })
 const siteContext = computed(() => {
   const queryStart = route.fullPath.indexOf('?')

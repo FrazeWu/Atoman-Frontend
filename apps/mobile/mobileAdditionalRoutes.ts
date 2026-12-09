@@ -3,7 +3,7 @@ import { moduleFeatureRoutes } from '@/router/routes/modules'
 import { moduleRooms } from '@/config/moduleRooms'
 import { withUnifiedSearch } from '@/router/unifiedSearchRoutes'
 
-const additionalModules = ['books', 'movies', 'podcast', 'video', 'forum', 'debate', 'timeline'] as const
+const additionalModules = ['books', 'movies', 'podcast', 'video', 'forum', 'debate', 'timeline', 'oracle'] as const
 const mobileModuleLayout = () => import('./MobileModuleLayout.vue')
 
 export const mobileAdditionalRoutes: RouteRecordRaw[] = additionalModules.flatMap((module) => {

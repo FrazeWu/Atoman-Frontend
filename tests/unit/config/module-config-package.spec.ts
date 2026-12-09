@@ -23,6 +23,7 @@ describe("@atoman/module-config", () => {
 			"podcast",
 			"video",
 			"papers",
+            "oracle",
 		]);
 		expect(topbarNavOrder).toEqual([
 			"feed",
@@ -33,6 +34,7 @@ describe("@atoman/module-config", () => {
 			"books",
 			"movies",
 			"papers",
+            "oracle",
 		]);
 	});
 });

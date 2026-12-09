@@ -9,7 +9,8 @@ export type ModuleRoomKey =
 	| "timeline"
 	| "podcast"
 	| "video"
-	| "papers";
+	| "papers"
+	| "oracle";
 
 export type ModuleRoom = {
 	key: ModuleRoomKey;
@@ -101,6 +102,7 @@ export const moduleRooms: Record<ModuleRoomKey, ModuleRoom> = {
 		helper: "内容视图",
 		homepageSub: "",
 	},
+	oracle: { key: "oracle", homePath: "/", publicPathSegment: "oracle", name: "甲骨文", helper: "古文字学习与研究", homepageSub: "学习甲骨文字形、检索拓片、核查待释字证据。" },
 	papers: {
 		key: "papers",
 		homePath: "/",
@@ -123,6 +125,7 @@ export const moduleNavOrder: ModuleRoomKey[] = [
 	"podcast",
 	"video",
 	"papers",
+	"oracle",
 ];
 
 export const topbarNavOrder: ModuleRoomKey[] = [
@@ -134,6 +137,7 @@ export const topbarNavOrder: ModuleRoomKey[] = [
 	"books",
 	"movies",
 	"papers",
+	"oracle",
 ];
 
 export const notificationRoom = {

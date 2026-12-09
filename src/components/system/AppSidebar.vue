@@ -49,6 +49,9 @@
       </PSidebarItem>
     </template>
 
+    <template v-else-if="currentModule === 'oracle'">
+      <PSidebarItem v-for="(item,index) in oracleNavItems" :key="item.to" :to="item.to" :index="index+1" :icon="item.icon" :exact="item.exact" router-active :is-focused="isSidebarFocused(index)">{{item.label}}</PSidebarItem>
+    </template>
     <template v-else-if="currentModule === 'movies'">
       <PSidebarItem v-for="(item,index) in moviesNavItems" :key="item.to" :to="item.to" :index="index+1" :icon="item.icon" :exact="item.exact" :active="route?.path===item.to" :is-focused="isSidebarFocused(index)">
         {{ item.label }}
@@ -331,6 +334,7 @@ const currentModule = computed(() => {
   if (!route || !route.path) return 'feed'
   const path = route.path
   if (path.startsWith('/posts')) return 'blog'
+  if (path.startsWith('/oracle')) return 'oracle'
   if (path.startsWith('/books')) return 'books'
   if (path.startsWith('/music')) return 'music'
   if (path.startsWith('/forum')) return 'forum'
@@ -506,6 +510,7 @@ type SidebarNavItem = {
   onEnter?: () => void
 }
 
+const oracleNavItems = [{to:"/oracle",label:"分阶学习",icon:BookOpen,exact:true},{to:"/oracle/catalog",label:"全库检索",icon:Search},{to:"/oracle/practice",label:"识字练习",icon:Compass},{to:"/oracle/research",label:"待核查字",icon:FileText},{to:"/oracle/profile",label:"我的学习",icon:Bookmark}];
 const moviesNavItems = computed(() => [
  {to:'/movies',label:'发现',icon:Compass,exact:true},
  {to:'/movies/film',label:'电影',icon:Film},
@@ -523,6 +528,8 @@ const sidebarNavItems = computed<SidebarNavItem[]>(() => {
       return blogNavItems
     case 'books':
       return booksNavItems
+    case 'oracle':
+      return oracleNavItems
     case 'movies':
       return moviesNavItems.value
     case 'music':

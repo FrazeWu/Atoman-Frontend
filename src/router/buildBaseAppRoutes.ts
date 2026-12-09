@@ -44,6 +44,7 @@ export function buildBaseAppRoutes(extraRoutes: RouteRecordRaw[] = []): RouteRec
     ...scopedModuleRoutes('books'),
     ...scopedModuleRoutes('movies'),
     ...scopedModuleRoutes('papers'),
+    ...scopedModuleRoutes('oracle'),
     ...scopedModuleRoutes('podcast'),
     ...scopedModuleRoutes('video'),
     ...extraRoutes,

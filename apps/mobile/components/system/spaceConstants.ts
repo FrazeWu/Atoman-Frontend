@@ -19,6 +19,7 @@ export const ATOMAN_SPACES: SpaceDefinition[] = [
   { key: 'blog', name: '博客', icon: 'blog', path: '/posts' },
   { key: 'debate', name: '辩论', icon: 'debate', path: '/debate' },
   { key: 'papers', name: '论文', icon: 'file-text', path: '/papers' },
+  { key: 'oracle', name: '甲骨文', icon: 'books', path: '/oracle' },
   { key: 'messages', name: '消息', icon: 'messages', path: '/inbox' },
   { key: 'studio', name: 'Studio', icon: 'studio', path: '/studio' },
 ]
@@ -36,6 +37,7 @@ export const SPACE_LABELS: Record<string, string> = {
   blog: '博客',
   debate: '辩论',
   papers: '论文',
+  oracle: '甲骨文',
   messages: '消息',
   studio: 'Studio',
   me: '个人中心',
@@ -54,6 +56,7 @@ export const SPACE_PATHS: Record<string, string> = {
   blog: '/posts',
   debate: '/debate',
   papers: '/papers',
+  oracle: '/oracle',
   messages: '/inbox',
   studio: '/studio',
 }

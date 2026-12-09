@@ -65,9 +65,8 @@ describe("SiteFooter", () => {
 			"稀土掘金",
 			"码农周刊",
 			"COOLSHELL",
-			"甲骨文",
 		]);
-		expect(wrapper.get('[data-footer-related-link="甲骨文"]').attributes("href")).toBe("https://oracle.atoman.org/");
+		expect(wrapper.find('[data-footer-related-link="甲骨文"]').exists()).toBe(false);
 		expect(wrapper.get(".site-footer-center").text()).toContain(
 			"Docker 镜像加速",
 		);

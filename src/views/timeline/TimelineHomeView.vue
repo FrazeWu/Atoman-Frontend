@@ -9,10 +9,10 @@
           <PButton variant="secondary" size="sm" @click="openToolsSheet({ tab: 'era' })">
             读史工具
           </PButton>
-          <PButton v-if="authStore.isAuthenticated" variant="secondary" size="sm" @click="showPersonForm = true">
+          <PButton v-if="canEditTimeline" variant="secondary" size="sm" @click="showPersonForm = true">
             新建人物
           </PButton>
-          <PButton v-if="authStore.isAuthenticated" size="sm" @click="openWikiCreate">
+          <PButton v-if="canEditTimeline" size="sm" @click="openWikiCreate">
             新建事件
           </PButton>
         </div>
@@ -180,7 +180,7 @@
       <TimelineCausalGraph
         v-else-if="readingMode === 'causal'"
         :events="displayedEvents"
-        :relations="[]"
+        :relations="causalRelations"
         @select-event="openDetail"
       />
 
@@ -354,8 +354,9 @@ import { storeToRefs } from 'pinia'
 import { useRoute } from 'vue-router'
 import { useTimelineStore } from '@/stores/timeline'
 import { useAuthStore } from '@/stores/auth'
+import { useSiteAccessStore } from '@/stores/siteAccess'
 import { isAdminRole } from '@/utils/roles'
-import type { TimelineEvent } from '@/types'
+import type { TimelineEvent, TimelineEventRelation } from '@/types'
 import PButton from '@/components/ui/PButton.vue'
 import PModal from '@/components/ui/PModal.vue'
 import PEmpty from '@/components/ui/PEmpty.vue'
@@ -385,6 +386,10 @@ const TimelineEventEditorSheet = defineAsyncComponent(() => import('@/components
 
 const store = useTimelineStore()
 const authStore = useAuthStore()
+const siteAccessStore = useSiteAccessStore()
+const canEditTimeline = computed(() =>
+  authStore.isAuthenticated && siteAccessStore.isFeatureEnabled('timeline', 'timeline.edit'),
+)
 const route = useRoute()
 const { openToolsSheet } = useTimelineToolsSheet()
 
@@ -433,6 +438,20 @@ const displayedEvents = computed(() =>
   scopeMode.value === 'compare' ? compareEvents.value : sortedEvents.value,
 )
 
+const causalRelations = computed<TimelineEventRelation[]>(() => {
+  const seen = new Set<string>()
+  const collected: TimelineEventRelation[] = []
+  for (const event of displayedEvents.value) {
+    for (const rel of [...(event.outgoing_links ?? []), ...(event.incoming_links ?? [])]) {
+      const key = rel.id || `${rel.source_event_id}:${rel.target_event_id}:${rel.relation_type}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      collected.push(rel)
+    }
+  }
+  return collected
+})
+
 const {
   detailEvent,
   showForm,
@@ -475,7 +494,7 @@ const {
 } = useTimelinePersonCreation()
 
 const canEdit = (event: TimelineEvent) =>
-  authStore.isAuthenticated &&
+  canEditTimeline.value &&
   (event.user_id === authStore.user?.uuid || isAdminRole(authStore.user?.role))
 
 onBeforeUnmount(() => store.cancelEventRequests())
@@ -488,6 +507,7 @@ const applyFilter = () => {
     yearStart: Number.isFinite(ys) ? ys : undefined,
     yearEnd: Number.isFinite(ye) ? ye : undefined,
     limit: 200,
+    includeRelations: true,
   })
 }
 
@@ -495,7 +515,7 @@ const resetFilter = () => {
   yearStartInput.value = ''
   yearEndInput.value = ''
   filterCategory.value = ''
-  store.fetchEvents({ limit: 200 })
+  store.fetchEvents({ limit: 200, includeRelations: true })
 }
 
 const wikiEditorOpen = ref(false)
@@ -540,7 +560,7 @@ const applyRouteQuery = async () => {
     detailEvent.value = null
   }
 
-  if (route.query.create === 'event' && authStore.isAuthenticated) {
+  if (route.query.create === 'event' && canEditTimeline.value) {
     wikiEditingEvent.value = null
     wikiPrefill.value = {
       title: typeof route.query.title === 'string' ? route.query.title : undefined,
@@ -552,7 +572,7 @@ const applyRouteQuery = async () => {
 }
 
 onMounted(() => {
-  void store.fetchEvents({ limit: 200 })
+  void store.fetchEvents({ limit: 200, includeRelations: true })
 })
 
 watch(

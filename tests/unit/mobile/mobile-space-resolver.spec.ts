@@ -33,6 +33,8 @@ describe('mobile module navigation ownership', () => {
     ['/forum/topic/uuid', 'forum'],
     ['/timeline', 'timeline'],
     ['/timeline/person/uuid', 'timeline'],
+    ['/oracle', 'oracle'],
+    ['/oracle/catalog', 'oracle'],
   ])('resolves %s to %s without inheriting music', (path, expected) => {
     expect(resolveMobileSpace(path)).toBe(expected)
     expect(SPACE_TABS[expected]?.length).toBe(4)

@@ -154,6 +154,16 @@ describe('ProfileMobileView.vue (Option A - 全站聚合资产与数字生活中
   })
 
   it('clears cache and shows clean state upon clicking cache item', async () => {
+    const map = new Map<string, string>([['feed_preview_cache', 'x'.repeat(2048)], ['theme', 'dark']])
+    vi.stubGlobal('localStorage', {
+      get length() { return map.size },
+      key: (index: number) => Array.from(map.keys())[index] ?? null,
+      getItem: (key: string) => map.get(key) ?? null,
+      setItem: (key: string, value: string) => { map.set(key, value) },
+      removeItem: (key: string) => { map.delete(key) },
+      clear: () => { map.clear() },
+    })
+
     const wrapper = mount(ProfileMobileView, {
       props: {
         user: mockUser,
@@ -164,10 +174,12 @@ describe('ProfileMobileView.vue (Option A - 全站聚合资产与数字生活中
     })
 
     const cacheItem = wrapper.find('[data-testid="settings-cache-item"]')
-    expect(cacheItem.text()).toContain('12.4 MB')
+    expect(cacheItem.text()).toContain('4 KB')
 
     await cacheItem.trigger('click')
     expect(cacheItem.text()).toContain('0 KB')
+    expect(map.has('feed_preview_cache')).toBe(false)
+    expect(map.get('theme')).toBe('dark')
   })
 
   it('renders logout button and handles logout action', async () => {

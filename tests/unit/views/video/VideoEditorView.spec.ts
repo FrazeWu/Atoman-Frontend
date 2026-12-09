@@ -426,4 +426,32 @@ describe('VideoEditorView', () => {
     )
     expect(router.currentRoute.value.fullPath).toBe('/studio/video/video-copy-1/edit')
   })
+
+  it('allows saving chapters on external videos when duration_sec is zero', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/videos') && init?.method === 'POST') return makeJsonResponse({ id: 'video-ext-chapters' })
+      return makeJsonResponse({ data: [] })
+    }))
+    const { wrapper } = await setup('/studio/video/new')
+    const form = wrapper.vm.$.setupState.form as {
+      storage_type: string
+      title: string
+      video_url: string
+      duration_sec: number
+      chapters: Array<{ title: string; start_sec: number }>
+    }
+    form.storage_type = 'external'
+    form.title = '外链带章节视频'
+    form.video_url = 'https://example.com/external.mp4'
+    form.duration_sec = 0
+    form.chapters = [{ title: '第一章', start_sec: 120 }]
+    wrapper.vm.$.setupState.currentStep = 3
+
+    await wrapper.vm.$.setupState.saveDraft()
+    await flushPromises()
+
+    expect(wrapper.vm.$.setupState.errorMsg).toBe('')
+    expect(vi.mocked(fetch).mock.calls.some(([input, init]) => String(input).endsWith('/videos') && init?.method === 'POST')).toBe(true)
+  })
 })

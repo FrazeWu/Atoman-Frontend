@@ -42,8 +42,10 @@
             <span class="feed-stat-item__label">已读文章</span>
           </div>
           <div class="feed-stat-item">
-            <span class="feed-stat-item__value">{{ profile.stats.readingHours }}h</span>
-            <span class="feed-stat-item__label">阅读时长</span>
+            <span class="feed-stat-item__value">
+              {{ props.initialProfile ? `${profile.stats.readingHours}h` : activeSourcesCount }}
+            </span>
+            <span class="feed-stat-item__label">{{ props.initialProfile ? '阅读时长' : '活跃源' }}</span>
           </div>
         </div>
       </section>
@@ -99,9 +101,10 @@
             <span class="feed-action-row__value">备份所有源</span>
           </div>
           <div class="feed-action-row" @click="clearCache">
-            <span class="feed-action-row__label">清理文章已读缓存</span>
-            <span class="feed-action-row__value">{{ cacheCleared ? '已清理' : '释放空间' }}</span>
+            <span class="feed-action-row__label">刷新订阅统计与源列表</span>
+            <span class="feed-action-row__value">{{ cacheCleared ? '已刷新' : '立即同步' }}</span>
           </div>
+          <p v-if="exportError" class="feed-me-error" role="alert">{{ exportError }}</p>
         </div>
       </section>
     </template>
@@ -116,7 +119,7 @@ import MGuestCard from '@mobile/components/ui/MGuestCard.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useFeedStore } from '@/stores/feed'
 import { useApi } from '@/composables/useApi'
-import { apiRequestResult } from '@/api/client'
+import { apiRequest, apiRequestResult } from '@/api/client'
 
 export interface FeedProfile {
   name: string
@@ -146,6 +149,9 @@ const api = useApi()
 
 const cacheCleared = ref(false)
 const starredCount = ref(0)
+const readCount = ref(0)
+const activeSourcesCount = ref(0)
+const exportError = ref('')
 
 const defaultProfile: FeedProfile = {
   name: '探索客',
@@ -172,7 +178,7 @@ const profile = computed<FeedProfile>(() => {
       stats: {
         sourcesCount: subCount,
         starredCount: starredCount.value,
-        readCount: 0,
+        readCount: readCount.value,
         readingHours: 0,
       },
     }
@@ -180,38 +186,63 @@ const profile = computed<FeedProfile>(() => {
   return defaultProfile
 })
 
-function handleOpmlExport() {
-  if (typeof window !== 'undefined' && authStore?.token) {
-    const url = `${api.url}/feed/opml/export`
-    window.open(url, '_blank')
+async function handleOpmlExport() {
+  if (typeof window === 'undefined' || !authStore?.token) return
+  exportError.value = ''
+  try {
+    const res = await apiRequest(`${api.url}/feed/opml/export`, {
+      headers: { Authorization: `Bearer ${authStore.token}` },
+    })
+    if (!res.ok) throw new Error('export failed')
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'atoman-feeds.opml'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  } catch {
+    exportError.value = '导出 OPML 失败，请重试'
   }
 }
 
-function clearCache() {
+async function clearCache() {
+  cacheCleared.value = false
+  await loadFeedProfileData()
   cacheCleared.value = true
-  setTimeout(() => {
-    cacheCleared.value = false
-  }, 2000)
 }
 
-onMounted(async () => {
-  if (authStore?.isAuthenticated) {
-    if (feedStore) {
-      void feedStore.fetchSubscriptions?.().catch(() => {})
-    }
-    try {
+async function loadFeedProfileData() {
+  if (props.initialProfile || !authStore?.isAuthenticated) return
+  await Promise.allSettled([
+    feedStore?.fetchSubscriptions?.(),
+    (async () => {
       const res = await apiRequestResult(`${api.url}/feed/stars?limit=1`, {
         headers: authStore.token ? { Authorization: `Bearer ${authStore.token}` } : undefined,
       })
       if (res.ok && res.data) {
         const data = res.data as any
-        const total = Number(data?.total ?? data?.data?.total ?? data?.meta?.total ?? 0)
-        starredCount.value = total
+        starredCount.value = Number(data?.total ?? data?.data?.total ?? data?.meta?.total ?? 0)
       }
-    } catch {
-      // Graceful fallback
-    }
-  }
+    })(),
+    (async () => {
+      const res = await apiRequestResult(`${api.url}/feed/stats?period=month`, {
+        headers: authStore.token ? { Authorization: `Bearer ${authStore.token}` } : undefined,
+      })
+      if (res.ok && res.data) {
+        const raw = res.data as any
+        const statsData = raw?.data ?? raw
+        readCount.value = Number(statsData?.total_read ?? 0)
+        activeSourcesCount.value = Array.isArray(statsData?.source_breakdown) ? statsData.source_breakdown.length : 0
+      }
+    })(),
+  ])
+}
+
+onMounted(async () => {
+  await loadFeedProfileData()
 })
 </script>
 

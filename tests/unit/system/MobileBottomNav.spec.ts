@@ -58,6 +58,7 @@ describe("useResponsiveShell", () => {
 			"feed",
 			"blog",
 			"books",
+			"movies",
 			"music",
 			"forum",
 			"debate",

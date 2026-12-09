@@ -241,6 +241,7 @@
             {{ savingProfile ? '保存中...' : '保存' }}
           </MButton>
         </div>
+        <p v-if="profileError" class="profile-edit-error" role="alert">{{ profileError }}</p>
       </div>
     </MSheet>
     </template>
@@ -293,10 +294,11 @@ try {
 const api = useApi()
 const authStore = getActivePinia() ? useAuthStore() : null
 
-const isDarkMode = ref(false)
-const cacheSizeText = ref('已占用 12.4 MB')
+const isDarkMode = ref(readStoredThemeIsDark())
+const cacheSizeText = ref(formatLocalCacheSize())
 const editSheetOpen = ref(false)
 const savingProfile = ref(false)
+const profileError = ref('')
 
 const localOverrides = ref<{ name?: string; bio?: string }>({})
 
@@ -387,21 +389,94 @@ onMounted(async () => {
   }
 })
 
+function readStoredThemeIsDark(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    const stored = window.localStorage.getItem('theme')
+    if (stored === 'dark') return true
+    if (stored === 'light') return false
+  } catch {
+    // Ignore storage access errors
+  }
+  return typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+}
+
+function getSafeCacheKeys(): string[] {
+  if (typeof window === 'undefined') return []
+  const keys: string[] = []
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i)
+      if (!key) continue
+      if (/^(token|auth|user|theme|refresh_token)$/i.test(key) || key.startsWith('atoman:auth') || key.startsWith('atoman:messages:')) {
+        continue
+      }
+      keys.push(key)
+    }
+  } catch {
+    return []
+  }
+  return keys
+}
+
+function formatLocalCacheSize(): string {
+  if (typeof window === 'undefined') return '已占用 0 KB'
+  try {
+    let bytes = 0
+    for (const key of getSafeCacheKeys()) {
+      const val = window.localStorage.getItem(key) || ''
+      bytes += (key.length + val.length) * 2
+    }
+    if (bytes === 0) return '已占用 0 KB'
+    if (bytes < 1024 * 1024) return `已占用 ${Math.max(1, Math.round(bytes / 1024))} KB`
+    return `已占用 ${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  } catch {
+    return '已占用 0 KB'
+  }
+}
+
 function openEditSheet() {
   formName.value = profile.value.name
   formBio.value = profile.value.bio || ''
+  profileError.value = ''
   editSheetOpen.value = true
 }
 
-function handleSaveProfile() {
+async function handleSaveProfile() {
   if (savingProfile.value) return
   savingProfile.value = true
+  profileError.value = ''
+  const nextName = formName.value.trim() || profile.value.name
+  const nextBio = formBio.value.trim()
   try {
+    if (!props.user && authStore?.isAuthenticated && authStore.token) {
+      const res = await apiRequestResult(api.users.settings, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authStore.token}`,
+        },
+        body: JSON.stringify({ display_name: nextName, bio: nextBio }),
+      })
+      if (!res.ok) {
+        profileError.value = '资料保存失败，请重试'
+        return
+      }
+      const payload = (await Promise.resolve(res.data)) as any
+      const updated = payload?.data || payload
+      if (updated && typeof updated === 'object') {
+        authStore.updateUser(updated)
+      } else {
+        authStore.updateUser({ display_name: nextName, bio: nextBio })
+      }
+    }
     localOverrides.value = {
-      name: formName.value.trim() || profile.value.name,
-      bio: formBio.value.trim(),
+      name: nextName,
+      bio: nextBio,
     }
     editSheetOpen.value = false
+  } catch {
+    profileError.value = '资料保存失败，请重试'
   } finally {
     savingProfile.value = false
   }
@@ -418,6 +493,16 @@ if (route) {
 
 function toggleTheme() {
   isDarkMode.value = !isDarkMode.value
+  if (typeof document !== 'undefined') {
+    document.documentElement.classList.toggle('dark', isDarkMode.value)
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem('theme', isDarkMode.value ? 'dark' : 'light')
+    } catch {
+      // Ignore storage access errors
+    }
+  }
 }
 
 function handleSecurity() {
@@ -427,7 +512,16 @@ function handleSecurity() {
 }
 
 function handleClearCache() {
-  cacheSizeText.value = '已占用 0 KB'
+  if (typeof window !== 'undefined') {
+    try {
+      for (const key of getSafeCacheKeys()) {
+        window.localStorage.removeItem(key)
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+  cacheSizeText.value = formatLocalCacheSize()
 }
 
 async function handleLogout() {

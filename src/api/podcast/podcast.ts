@@ -74,6 +74,24 @@ export async function addPodcastShowBookmark(channelId: string, token?: string) 
   return response.ok
 }
 
+export async function createPodcastShowBookmark(channelId: string, token?: string) {
+  return apiRequestJson<{ id?: string; data?: { id?: string } }>(podcastUrl('/show-bookmarks'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+    body: JSON.stringify({ channel_id: channelId }),
+  })
+}
+
+export async function removePodcastShowBookmark(bookmarkId: string, token?: string) {
+  const response = await apiRequest(podcastUrl(`/show-bookmarks/${pathSegment(bookmarkId)}`), {
+    method: 'DELETE',
+    headers: authHeaders(token),
+  })
+  if (!response.ok) {
+    throw new ApiErrorResponseError(response.status, 'podcast.unbookmark_failed', 'Podcast show unbookmark failed.')
+  }
+}
+
 export function uploadPodcastCover(file: File, token?: string) {
   const body = new FormData()
   body.append('cover', file)
@@ -106,5 +124,20 @@ export async function addPodcastEpisodeBookmark(
   })
   if (!response.ok) {
     throw new ApiErrorResponseError(response.status, 'podcast.bookmark_failed', 'Podcast bookmark failed.')
+  }
+  try {
+    return (await response.json()) as { id?: string; data?: { id?: string } }
+  } catch {
+    return null
+  }
+}
+
+export async function removePodcastEpisodeBookmark(bookmarkId: string, token?: string) {
+  const response = await apiRequest(podcastUrl(`/bookmarks/${pathSegment(bookmarkId)}`), {
+    method: 'DELETE',
+    headers: authHeaders(token),
+  })
+  if (!response.ok) {
+    throw new ApiErrorResponseError(response.status, 'podcast.unbookmark_failed', 'Podcast unbookmark failed.')
   }
 }

@@ -116,7 +116,7 @@
               我的笔记
             </PButton>
             <PButton
-              v-if="auth.isAuthenticated"
+              v-if="auth.isAuthenticated && canSubmitBook"
               variant="secondary"
               :to="{ path: '/books/new', query: { ...route.query, work: work.id } }"
             >
@@ -192,6 +192,7 @@
               <span v-if="originalEditions.length" class="book-catalog__badge">{{ originalEditions.length }} 个版本</span>
             </div>
             <PButton
+              v-if="canSubmitBook"
               size="sm"
               variant="secondary"
               :to="auth.isAuthenticated ? { path: '/books/new', query: { ...route.query, work: work.id } } : { path: '/login', query: { redirect: route.fullPath } }"
@@ -273,6 +274,7 @@
               <span v-if="translationEditions.length" class="book-catalog__badge">{{ translationEditions.length }} 个译本</span>
             </div>
             <PButton
+              v-if="canSubmitBook"
               size="sm"
               variant="secondary"
               :to="auth.isAuthenticated ? { path: '/books/new', query: { ...route.query, work: work.id } } : { path: '/login', query: { redirect: route.fullPath } }"
@@ -419,6 +421,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useSiteAccessStore } from '@/stores/siteAccess'
 import PButton from '@/components/ui/PButton.vue'
 import PEmpty from '@/components/ui/PEmpty.vue'
 import PSegmentedControl from '@/components/ui/PSegmentedControl.vue'
@@ -437,6 +440,8 @@ import './bookPrivate.css'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const siteAccessStore = useSiteAccessStore()
+const canSubmitBook = computed(() => siteAccessStore.isFeatureEnabled('books', 'books.submit'))
 
 const work = ref<CatalogWork>()
 const workRating = ref<WorkRating | null>(null)

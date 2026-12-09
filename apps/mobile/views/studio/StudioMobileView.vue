@@ -281,6 +281,10 @@ const drafts = ref<DraftItem[]>(
 )
 
 const publishedCount = computed(() => {
+  const sections = studioStore?.dashboard?.sections
+  if (sections && sections.length > 0) {
+    return sections.reduce((acc, s) => acc + (s.metrics?.published ?? 0), 0)
+  }
   const blogList = studioStore?.contents?.blog || []
   return blogList.filter((item) => item.status === 'published').length
 })
@@ -306,8 +310,11 @@ async function loadDrafts() {
   if (props.initialDrafts !== undefined || !studioStore || isGuest.value) return
   loading.value = true
   try {
-    await studioStore.loadState()
-    await studioStore.loadContents('blog', { q: '', status: 'draft', visibility: '', collection_id: '', page: 1 })
+    await Promise.all([
+      studioStore.loadState(),
+      studioStore.loadDashboard?.(),
+      studioStore.loadContents('blog', { q: '', status: 'draft', visibility: '', collection_id: '', page: 1 }),
+    ])
     const items = studioStore.contents.blog || []
     drafts.value = items.map((item) => ({
       id: String(item.id),

@@ -49,7 +49,7 @@
     </section>
 
     <!-- Annual Goal Card -->
-    <section class="books-goal-card">
+    <section v-if="profile.annualGoal.target > 0" class="books-goal-card">
       <div class="books-goal-card__header">
         <div class="books-goal-card__title-row">
           <MIcon name="bookmark" size="xs" />
@@ -108,7 +108,9 @@
             </div>
             <div class="books-shelf-compact-item__info">
               <h3 class="books-shelf-compact-item__title">{{ b.title }}</h3>
-              <p class="books-shelf-compact-item__meta">{{ b.author }} · 读至 {{ b.progress }}%</p>
+              <p class="books-shelf-compact-item__meta">
+                {{ [b.author, typeof b.progress === 'number' && b.progress > 0 ? `读至 ${b.progress}%` : '在读'].filter(Boolean).join(' · ') }}
+              </p>
             </div>
             <MIcon name="chevron-down" size="xs" class="books-shelf-compact-item__arrow" />
           </article>
@@ -135,7 +137,7 @@
             </div>
             <div class="books-shelf-compact-item__info">
               <h3 class="books-shelf-compact-item__title">{{ b.title }}</h3>
-              <p class="books-shelf-compact-item__meta">{{ b.author }} · 已读完</p>
+              <p class="books-shelf-compact-item__meta">{{ [b.author, '已读完'].filter(Boolean).join(' · ') }}</p>
             </div>
             <span class="books-shelf-compact-item__tag">已读</span>
           </article>
@@ -211,7 +213,7 @@ const profile = computed<ReaderProfile>(() => {
       readingHours: liveStats.value.readingHours,
     },
     annualGoal: {
-      target: 20,
+      target: 0,
       finished: liveStats.value.finishedCount,
     },
   }
@@ -244,7 +246,6 @@ onMounted(async () => {
         id: i.work_id,
         title: i.work_title || '未命名书目',
         author: '',
-        progress: 0,
       }))
       finishedList.value = finishedItems.map((i) => ({
         id: i.work_id,
@@ -266,7 +267,7 @@ onMounted(async () => {
 })
 
 function openBook(id: string) {
-  router.push(`/books/read/${id}`)
+  void router.push(`/books/work/${encodeURIComponent(id)}`)
 }
 </script>
 

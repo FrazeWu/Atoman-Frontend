@@ -247,7 +247,7 @@ export const moduleFeatureRoutes: Record<ModuleRoomKey, RouteRecordRaw[]> = {
 			children: [
 				{ path: "", component: booksHomeView, meta: { bookCatalog: true } },
 				{ path: "search", component: booksHomeView, meta: { bookCatalog: true } },
-				{ path: "new", components: { default: booksHomeView, overlay: bookCatalogSheet }, props: { overlay: { view: 'create' } }, meta: { playerPresentation: "topbar", bookCatalog: true, requiresAuth: true } },
+				{ path: "new", components: { default: booksHomeView, overlay: bookCatalogSheet }, props: { overlay: { view: 'create' } }, meta: { playerPresentation: "topbar", bookCatalog: true, requiresAuth: true, featureGate: { module: "books", feature: "books.submit" } } },
 				{ path: "work/:workId", components: { default: booksHomeView, overlay: bookCatalogSheet }, props: { overlay: { view: 'work' } }, meta: { bookCatalog: true, restoreSession: true } },
 				{ path: "work/:workId/notes", component: () => import("@/views/books/BookWorkNotesView.vue"), meta: { playerPresentation: "topbar", requiresAuth: true } },
 				{ path: "work/:workId/collections", component: () => import("@/views/books/BookNoteCollectionsView.vue"), meta: { requiresAuth: true } },

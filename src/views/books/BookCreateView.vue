@@ -217,14 +217,14 @@
       </p>
 
       <div class="book-catalog__actions book-create__actions">
-        <PButton type="submit" :disabled="!canContinue || busy">
+        <PButton v-if="canPublishAsset" type="submit" :disabled="!canContinue || busy">
           下一步：录入版本与文件
           <PIcon name="arrow-right" size="xs" />
         </PButton>
         <PButton
           v-if="workChoice === 'new'"
           type="button"
-          variant="secondary"
+          :variant="canPublishAsset ? 'secondary' : 'primary'"
           :disabled="!canContinue || busy"
           @click="save(false)"
         >
@@ -901,9 +901,12 @@ import PInput from '@/components/ui/PInput.vue'
 import PTextarea from '@/components/ui/PTextarea.vue'
 import PCreationSteps from '@/components/ui/PCreationSteps.vue'
 import PIcon from '@/components/ui/PIcon.vue'
+import { useSiteAccessStore } from '@/stores/siteAccess'
 import './bookCatalog.css'
 
 const router = useRouter(), route = useRoute()
+const siteAccessStore = useSiteAccessStore()
+const canPublishAsset = computed(() => siteAccessStore.isFeatureEnabled('books', 'books.publish_asset'))
 const step = ref(1), workChoice = ref(''), editionChoice = ref('')
 const editionQuery = ref('')
 const query = ref(''), matches = ref<BookPublicWork[]>([]), searched = ref(false), searching = ref(false), searchError = ref('')
@@ -1419,6 +1422,10 @@ async function onResourceReady() {
   } finally { if (alive) coverSaving.value = false }
 }
 async function next() {
+  if (!canPublishAsset.value) {
+    error.value = '电子书上传尚未开放，暂仅支持创建作品词条。'
+    return
+  }
   if (busy.value || !canContinue.value) return
   busy.value = true; error.value = ''
   try {
@@ -1434,6 +1441,10 @@ async function next() {
   finally { if (alive) busy.value = false }
 }
 async function save(withEdition: boolean) {
+  if (withEdition && !canPublishAsset.value) {
+    error.value = '电子书上传尚未开放，无法提交文件。'
+    return
+  }
   if (busy.value || !canContinue.value || (withEdition && !editionChoice.value)) return
   if (withEdition && (!file.value || !selectedCover.value)) {
     error.value = '创建出版版本必须上传电子书文件并选择实际出版封面。'

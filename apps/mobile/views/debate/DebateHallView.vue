@@ -122,7 +122,9 @@
         <p class="debate-hall-empty__title">暂无相关辩题</p>
       </div>
 
-      <div v-else class="debate-topics-list">
+      <template v-else>
+        <p v-if="voteError" class="debate-vote-error" role="alert">{{ voteError }}</p>
+        <div class="debate-topics-list">
         <article
           v-for="topic in displayTopics"
           :key="topic.id"
@@ -184,6 +186,7 @@
           </div>
         </article>
       </div>
+      </template>
         </main>
       </Transition>
     </div>
@@ -332,9 +335,14 @@ function openTopic(id: string) {
   }
 }
 
+const voteError = ref('')
+
 async function handleVote(topic: DebateTopic, stance: 'affirmative' | 'negative') {
   const previousVote = topic.userVote
+  const previousAff = topic.affirmativeCount
+  const previousNeg = topic.negativeCount
   const newVote = previousVote === stance ? null : stance
+  voteError.value = ''
 
   if (topic.userVote === stance) {
     if (stance === 'affirmative') topic.affirmativeCount--
@@ -355,7 +363,10 @@ async function handleVote(topic: DebateTopic, stance: 'affirmative' | 'negative'
       await debateStore.removeVote(topic.id)
     }
   } catch {
-    // ignore
+    topic.userVote = previousVote
+    topic.affirmativeCount = previousAff
+    topic.negativeCount = previousNeg
+    voteError.value = '投票保存失败，请重试'
   }
 }
 

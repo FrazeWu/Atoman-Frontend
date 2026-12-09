@@ -64,6 +64,7 @@
           @search="search"
         />
         <PButton
+          v-if="canSubmitBook"
           size="sm"
           class="book-discover__add-btn"
           :to="auth.isAuthenticated ? { path: '/books/new', query: route.query } : { path: '/login', query: { redirect: '/books/new' } }"
@@ -280,7 +281,7 @@
           :description="route.query.q ? '没有找到图书，试试其他关键词，或添加这本书。' : '还没有图书，添加第一本书即可公开展示。'"
         >
           <template #icon><BookOpen :size="26" :stroke-width="1.5" aria-hidden="true" /></template>
-          <template v-if="!route.query.q" #action>
+          <template v-if="!route.query.q && canSubmitBook" #action>
             <PButton
               size="sm"
               :to="auth.isAuthenticated ? { path: '/books/new', query: route.query } : { path: '/login', query: { redirect: '/books/new' } }"
@@ -308,6 +309,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { BookOpen, RotateCcw, SlidersHorizontal, ChevronRight } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
+import { useSiteAccessStore } from '@/stores/siteAccess'
 import {
   catalogRevision,
   getCatalogWorkFacets,
@@ -333,6 +335,8 @@ import './bookCatalog.css'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const siteAccessStore = useSiteAccessStore()
+const canSubmitBook = computed(() => siteAccessStore.isFeatureEnabled('books', 'books.submit'))
 const query = ref(String(route.query.q || ''))
 const searchType = ref(route.query.type === 'people' ? 'people' : route.query.type === 'lists' ? 'lists' : 'works')
 const selectedTypes = computed(() => {

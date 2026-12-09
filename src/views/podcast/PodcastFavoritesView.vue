@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { getPodcastBookmarks, getPodcastShowBookmarks } from '@/api/podcast'
+import {
+  getPodcastBookmarks,
+  getPodcastShowBookmarks,
+  removePodcastEpisodeBookmark,
+  removePodcastShowBookmark,
+} from '@/api/podcast'
 import { computed, onMounted, ref, watch } from 'vue'
 import type { Channel, PodcastEpisode } from '@/types'
 import { useAuthStore } from '@/stores/auth'
@@ -11,7 +16,7 @@ import PButton from '@/components/ui/PButton.vue'
 
 import { getActivePinia } from 'pinia'
 
-type TabKey = 'episodes' | 'shows' | 'collections' | 'listenLater'
+type TabKey = 'episodes' | 'shows' | 'listenLater'
 type EpisodeBookmark = { id: string; episode?: PodcastEpisode }
 type ShowBookmark = { id: string; channel?: Channel }
 
@@ -25,14 +30,47 @@ const episodeBookmarks = ref<EpisodeBookmark[]>([])
 const showBookmarks = ref<ShowBookmark[]>([])
 const listenLaterRows = ref<EpisodeBookmark[]>([])
 const loading = ref(false)
+const actionError = ref('')
+const removingId = ref<string | null>(null)
 let latestLoadRequest = 0
 
 const tabOptions = [
   { label: '单集', value: 'episodes' },
   { label: '节目', value: 'shows' },
-  { label: '合集', value: 'collections' },
   { label: '稍后听', value: 'listenLater' },
 ]
+
+async function removeEpisodeBookmarkRow(bookmarkId: string, kind: 'episodes' | 'listenLater') {
+  if (removingId.value) return
+  removingId.value = bookmarkId
+  actionError.value = ''
+  try {
+    await removePodcastEpisodeBookmark(bookmarkId, authStore?.token ?? undefined)
+    if (kind === 'episodes') {
+      episodeBookmarks.value = episodeBookmarks.value.filter(row => row.id !== bookmarkId)
+    } else {
+      listenLaterRows.value = listenLaterRows.value.filter(row => row.id !== bookmarkId)
+    }
+  } catch {
+    actionError.value = kind === 'episodes' ? '取消收藏失败，请重试' : '取消稍后听失败，请重试'
+  } finally {
+    removingId.value = null
+  }
+}
+
+async function removeShowBookmarkRow(bookmarkId: string) {
+  if (removingId.value) return
+  removingId.value = bookmarkId
+  actionError.value = ''
+  try {
+    await removePodcastShowBookmark(bookmarkId, authStore?.token ?? undefined)
+    showBookmarks.value = showBookmarks.value.filter(row => row.id !== bookmarkId)
+  } catch {
+    actionError.value = '取消订阅失败，请重试'
+  } finally {
+    removingId.value = null
+  }
+}
 
 const listenLaterEpisodes = computed(() =>
   listenLaterRows.value.map(row => row.episode).filter((ep): ep is PodcastEpisode => Boolean(ep))
@@ -105,6 +143,7 @@ watch([activeTab, accountIdentity], ([, identity], previous) => {
       <div class="pf-bar" style="margin-bottom: 1.5rem">
         <PSegmentedControl v-model="activeTab" :options="tabOptions" />
       </div>
+      <p v-if="actionError" class="pf-error" role="alert">{{ actionError }}</p>
       <div v-if="loading" class="pf-state">加载中...</div>
 
       <div v-else-if="activeTab === 'episodes'" class="pf-list">
@@ -113,23 +152,25 @@ watch([activeTab, accountIdentity], ([, identity], previous) => {
           <RouterLink v-if="bookmark.episode" :to="`/podcasts/episode/${bookmark.episode.id}`" class="pf-title">
             {{ bookmark.episode.post?.title || '未命名单集' }}
           </RouterLink>
-          <PButton v-if="bookmark.episode" size="sm" @click="playEpisode(bookmark.episode, episodeBookmarks.map(item => item.episode).filter(Boolean) as PodcastEpisode[])">播放</PButton>
+          <div class="pf-row-actions">
+            <PButton v-if="bookmark.episode" size="sm" @click="playEpisode(bookmark.episode, episodeBookmarks.map(item => item.episode).filter(Boolean) as PodcastEpisode[])">播放</PButton>
+            <PButton size="sm" variant="secondary" :disabled="removingId === bookmark.id" @click="removeEpisodeBookmarkRow(bookmark.id, 'episodes')">取消收藏</PButton>
+          </div>
         </article>
       </div>
 
       <div v-else-if="activeTab === 'shows'" class="pf-list">
         <PEmpty v-if="showBookmarks.length === 0" title="暂无收藏节目" description="发现页面收藏你喜爱的播客节目。" />
-        <RouterLink
-          v-for="bookmark in showBookmarks"
-          :key="bookmark.id"
-          :to="`/podcasts/show/${bookmark.channel?.slug}`"
-          class="pf-row pf-title"
-        >
-          {{ bookmark.channel?.name || '节目' }}
-        </RouterLink>
+        <article v-for="bookmark in showBookmarks" :key="bookmark.id" class="pf-row">
+          <RouterLink
+            :to="`/podcasts/show/${bookmark.channel?.slug}`"
+            class="pf-title"
+          >
+            {{ bookmark.channel?.name || '节目' }}
+          </RouterLink>
+          <PButton size="sm" variant="secondary" :disabled="removingId === bookmark.id" @click="removeShowBookmarkRow(bookmark.id)">取消订阅</PButton>
+        </article>
       </div>
-
-      <PEmpty v-else-if="activeTab === 'collections'" title="暂无收藏合集" description="作者整理合集后将呈现在这里。" />
 
       <div v-else class="pf-list">
         <PEmpty v-if="listenLaterRows.length === 0" title="暂无稍后听" description="添加单集至稍后听列表，随时复听。" />
@@ -137,7 +178,10 @@ watch([activeTab, accountIdentity], ([, identity], previous) => {
           <RouterLink v-if="row.episode" :to="`/podcasts/episode/${row.episode.id}`" class="pf-title">
             {{ row.episode.post?.title || '未命名单集' }}
           </RouterLink>
-          <PButton v-if="row.episode" size="sm" @click="playEpisode(row.episode, listenLaterEpisodes)">播放</PButton>
+          <div class="pf-row-actions">
+            <PButton v-if="row.episode" size="sm" @click="playEpisode(row.episode, listenLaterEpisodes)">播放</PButton>
+            <PButton size="sm" variant="secondary" :disabled="removingId === row.id" @click="removeEpisodeBookmarkRow(row.id, 'listenLater')">取消稍后听</PButton>
+          </div>
         </article>
       </div>
     </template>
@@ -151,6 +195,8 @@ watch([activeTab, accountIdentity], ([, identity], previous) => {
 .pf-list { display: grid; gap: 0.6rem; }
 .pf-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-card); background: var(--a-color-bg); padding: 0.85rem 1rem; transition: color 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
 .pf-row:hover { border-color: var(--a-color-border); background: var(--a-color-surface-muted); box-shadow: none; }
+.pf-error { color: var(--a-color-danger); font-size: 0.85rem; margin: 0 0 0.75rem; }
+.pf-row-actions { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
 .pf-title { min-width: 0; color: var(--a-color-fg); font-weight: 500; text-decoration: none; font-size: 0.925rem; }
 .pf-title:hover { text-decoration: underline; }
 </style>

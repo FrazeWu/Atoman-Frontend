@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { addPodcastShowBookmark, getPodcastShowEpisodes } from '@/api/podcast'
+import { createPodcastShowBookmark, getPodcastShowBookmarks, getPodcastShowEpisodes, removePodcastShowBookmark } from '@/api/podcast'
 import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Headphones } from 'lucide-vue-next'
@@ -18,6 +18,8 @@ const episodes = ref<PodcastEpisode[]>([])
 const loading = ref(true)
 const error = ref('')
 const actionMessage = ref('')
+const isSubscribed = ref(false)
+const showBookmarkId = ref<string | null>(null)
 const coverFailed = ref(false)
 const failedCovers = ref(new Set<string>())
 let latestRequest = 0
@@ -31,6 +33,8 @@ async function loadShow(slug: string) {
   channel.value = null
   episodes.value = []
   actionMessage.value = ''
+  isSubscribed.value = false
+  showBookmarkId.value = null
   error.value = ''
   loading.value = true
 
@@ -39,6 +43,16 @@ async function loadShow(slug: string) {
     if (request !== latestRequest) return
     channel.value = data.channel
     episodes.value = data.episodes
+    if (authStore.token && data.channel?.id) {
+      void getPodcastShowBookmarks<{ data?: Array<{ id?: string; channel_id?: string; channel?: { id?: string } }> }>(authStore.token)
+        .then((res) => {
+          if (request !== latestRequest) return
+          const hit = Array.isArray(res?.data) ? res.data.find((b) => (b.channel_id || b.channel?.id) === data.channel.id) : undefined
+          showBookmarkId.value = hit?.id ?? null
+          isSubscribed.value = Boolean(hit)
+        })
+        .catch(() => {})
+    }
   } catch {
     if (request !== latestRequest) return
     error.value = '节目加载失败，请重试'
@@ -63,10 +77,26 @@ async function subscribeShow() {
     return
   }
   try {
-    const ok = await addPodcastShowBookmark(channel.value.id, authStore.token ?? undefined)
-    actionMessage.value = ok ? '已订阅' : '订阅失败'
+    if (isSubscribed.value) {
+      let id = showBookmarkId.value
+      if (!id) {
+        const list = await getPodcastShowBookmarks<{ data?: Array<{ id?: string; channel_id?: string; channel?: { id?: string } }> }>(authStore.token).catch(() => null)
+        id = list?.data?.find((b) => (b.channel_id || b.channel?.id) === channel.value?.id)?.id ?? null
+      }
+      if (id) {
+        await removePodcastShowBookmark(id, authStore.token)
+      }
+      showBookmarkId.value = null
+      isSubscribed.value = false
+      actionMessage.value = '已取消订阅'
+    } else {
+      const res = await createPodcastShowBookmark(channel.value.id, authStore.token ?? undefined)
+      showBookmarkId.value = res?.data?.id ?? res?.id ?? null
+      isSubscribed.value = true
+      actionMessage.value = '已订阅'
+    }
   } catch {
-    actionMessage.value = '订阅失败，请重试'
+    actionMessage.value = isSubscribed.value ? '取消订阅失败，请重试' : '订阅失败，请重试'
   }
 }
 </script>
@@ -114,7 +144,7 @@ async function subscribeShow() {
         <h1 class="ps-name">{{ channel.name }}</h1>
         <p v-if="channel.description" class="ps-desc">{{ channel.description }}</p>
         <div class="ps-actions">
-          <PButton size="sm" @click="subscribeShow">订阅节目</PButton>
+          <PButton size="sm" :variant="isSubscribed ? 'secondary' : 'primary'" @click="subscribeShow">{{ isSubscribed ? '已订阅' : '订阅节目' }}</PButton>
         </div>
         <p v-if="actionMessage" class="ps-message">{{ actionMessage }}</p>
       </div>

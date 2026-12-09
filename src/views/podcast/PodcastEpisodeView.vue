@@ -1,5 +1,15 @@
 <script setup lang="ts">
-import { addPodcastEpisodeBookmark, addPodcastShowBookmark, getPodcastEpisode, setPodcastRating, deletePodcastRating } from '@/api/podcast'
+import {
+  addPodcastEpisodeBookmark,
+  createPodcastShowBookmark,
+  getPodcastBookmarks,
+  getPodcastEpisode,
+  getPodcastShowBookmarks,
+  removePodcastEpisodeBookmark,
+  removePodcastShowBookmark,
+  setPodcastRating,
+  deletePodcastRating,
+} from '@/api/podcast'
 import { Bookmark, Check, Headphones } from 'lucide-vue-next'
 import RatingControl from '@/components/shared/RatingControl.vue'
 import { ref, watch } from 'vue'
@@ -31,6 +41,11 @@ const ratingError = ref('')
 const commentsOpen = ref(false)
 const commentCount = ref<number | undefined>(undefined)
 const isFavorited = ref(false)
+const isListenLater = ref(false)
+const isSubscribed = ref(false)
+const favoriteBookmarkId = ref<string | null>(null)
+const listenLaterBookmarkId = ref<string | null>(null)
+const showBookmarkId = ref<string | null>(null)
 const coverFailed = ref(false)
 const episodeContentAnchor = ref<HTMLElement | null>(null)
 let latestRequest = 0
@@ -43,6 +58,11 @@ async function loadEpisode(id: string) {
   const request = ++latestRequest
   ep.value = null
   isFavorited.value = false
+  isListenLater.value = false
+  isSubscribed.value = false
+  favoriteBookmarkId.value = null
+  listenLaterBookmarkId.value = null
+  showBookmarkId.value = null
   coverFailed.value = false
   error.value = ''
   actionMessage.value = ''
@@ -74,6 +94,7 @@ async function loadEpisode(id: string) {
             last_played_at: serverProgress.updated_at || new Date().toISOString(),
           })
         }
+        void hydrateBookmarkStates(episode.id, episode.channel_id, request)
       }
       const startAt = typeof route.query.t === 'string' ? Number(route.query.t) : NaN
       if (Number.isFinite(startAt) && startAt >= 0) {
@@ -127,6 +148,35 @@ function playEpisode() {
   player.playQueuedSong(player.createPodcastEpisodeSong(ep.value))
 }
 
+async function hydrateBookmarkStates(episodeId: string, channelId: string | undefined, request: number) {
+  if (!authStore.token) return
+  try {
+    const [favRes, llRes, showRes] = await Promise.allSettled([
+      getPodcastBookmarks<{ data?: Array<{ id?: string; episode_id?: string; episode?: { id?: string } }> }>('favorite', authStore.token),
+      getPodcastBookmarks<{ data?: Array<{ id?: string; episode_id?: string; episode?: { id?: string } }> }>('listen_later', authStore.token),
+      getPodcastShowBookmarks<{ data?: Array<{ id?: string; channel_id?: string; channel?: { id?: string } }> }>(authStore.token),
+    ])
+    if (request !== latestRequest) return
+    if (favRes.status === 'fulfilled' && Array.isArray(favRes.value?.data)) {
+      const hit = favRes.value.data.find((b) => (b.episode_id || b.episode?.id) === episodeId)
+      favoriteBookmarkId.value = hit?.id ?? null
+      isFavorited.value = Boolean(hit)
+    }
+    if (llRes.status === 'fulfilled' && Array.isArray(llRes.value?.data)) {
+      const hit = llRes.value.data.find((b) => (b.episode_id || b.episode?.id) === episodeId)
+      listenLaterBookmarkId.value = hit?.id ?? null
+      isListenLater.value = Boolean(hit)
+    }
+    if (channelId && showRes.status === 'fulfilled' && Array.isArray(showRes.value?.data)) {
+      const hit = showRes.value.data.find((b) => (b.channel_id || b.channel?.id) === channelId)
+      showBookmarkId.value = hit?.id ?? null
+      isSubscribed.value = Boolean(hit)
+    }
+  } catch {
+    // Graceful fallback if bookmark endpoints return unexpected shape
+  }
+}
+
 async function subscribeShow() {
   if (!ep.value?.channel_id) return
   if (!authStore.token) {
@@ -134,10 +184,27 @@ async function subscribeShow() {
     return
   }
   try {
-    const ok = await addPodcastShowBookmark(ep.value.channel_id, authStore.token ?? undefined)
-    actionMessage.value = ok ? '已订阅' : '订阅失败'
+    if (isSubscribed.value) {
+      let id = showBookmarkId.value
+      if (!id) {
+        const list = await getPodcastShowBookmarks<{ data?: Array<{ id?: string; channel_id?: string; channel?: { id?: string } }> }>(authStore.token).catch(() => null)
+        id = list?.data?.find((b) => (b.channel_id || b.channel?.id) === ep.value?.channel_id)?.id ?? null
+      }
+      if (id) {
+        await removePodcastShowBookmark(id, authStore.token)
+      }
+      showBookmarkId.value = null
+      isSubscribed.value = false
+      actionMessage.value = '已取消订阅'
+    } else {
+      const res = await createPodcastShowBookmark(ep.value.channel_id, authStore.token)
+      const createdId = res?.data?.id ?? res?.id ?? null
+      showBookmarkId.value = createdId
+      isSubscribed.value = true
+      actionMessage.value = '已订阅'
+    }
   } catch {
-    actionMessage.value = '订阅失败，请重试'
+    actionMessage.value = isSubscribed.value ? '取消订阅失败，请重试' : '订阅失败，请重试'
   }
 }
 
@@ -148,11 +215,26 @@ async function favoriteEpisode() {
     return
   }
   try {
-    await addPodcastEpisodeBookmark(ep.value.id, 'favorite', authStore.token)
-    isFavorited.value = true
-    actionMessage.value = '已收藏'
+    if (isFavorited.value) {
+      let id = favoriteBookmarkId.value
+      if (!id) {
+        const list = await getPodcastBookmarks<{ data?: Array<{ id?: string; episode_id?: string; episode?: { id?: string } }> }>('favorite', authStore.token).catch(() => null)
+        id = list?.data?.find((b) => (b.episode_id || b.episode?.id) === ep.value?.id)?.id ?? null
+      }
+      if (id) {
+        await removePodcastEpisodeBookmark(id, authStore.token)
+      }
+      favoriteBookmarkId.value = null
+      isFavorited.value = false
+      actionMessage.value = '已取消收藏'
+    } else {
+      const res = await addPodcastEpisodeBookmark(ep.value.id, 'favorite', authStore.token)
+      favoriteBookmarkId.value = res?.data?.id ?? res?.id ?? null
+      isFavorited.value = true
+      actionMessage.value = '已收藏'
+    }
   } catch {
-    actionMessage.value = '收藏失败'
+    actionMessage.value = isFavorited.value ? '取消收藏失败' : '收藏失败'
   }
 }
 
@@ -163,8 +245,24 @@ async function listenLater() {
     return
   }
   try {
-    await addPodcastEpisodeBookmark(ep.value.id, 'listen_later', authStore.token)
-    actionMessage.value = '已加入稍后听'
+    if (isListenLater.value) {
+      let id = listenLaterBookmarkId.value
+      if (!id) {
+        const list = await getPodcastBookmarks<{ data?: Array<{ id?: string; episode_id?: string; episode?: { id?: string } }> }>('listen_later', authStore.token).catch(() => null)
+        id = list?.data?.find((b) => (b.episode_id || b.episode?.id) === ep.value?.id)?.id ?? null
+      }
+      if (id) {
+        await removePodcastEpisodeBookmark(id, authStore.token)
+      }
+      listenLaterBookmarkId.value = null
+      isListenLater.value = false
+      actionMessage.value = '已取消稍后听'
+    } else {
+      const res = await addPodcastEpisodeBookmark(ep.value.id, 'listen_later', authStore.token)
+      listenLaterBookmarkId.value = res?.data?.id ?? res?.id ?? null
+      isListenLater.value = true
+      actionMessage.value = '已加入稍后听'
+    }
   } catch {
     actionMessage.value = '操作失败'
   }
@@ -218,13 +316,13 @@ function currentCommentTime() {
         </div>
         <div class="pev-actions">
           <PButton size="sm" label="播放" @click="playEpisode" />
-          <PButton size="sm" label="订阅" variant="secondary" @click="subscribeShow" />
+          <PButton size="sm" :label="isSubscribed ? '已订阅' : '订阅'" variant="secondary" @click="subscribeShow" />
           <PButton size="sm" variant="secondary" :title="isFavorited ? '取消收藏' : '收藏'" @click="favoriteEpisode">
             <Check v-if="isFavorited" :size="15" aria-hidden="true" />
             <Bookmark v-else :size="15" aria-hidden="true" />
             {{ isFavorited ? '已收藏' : '收藏' }}
           </PButton>
-          <PButton size="sm" label="稍后听" variant="secondary" @click="listenLater" />
+          <PButton size="sm" :label="isListenLater ? '已加入稍后听' : '稍后听'" variant="secondary" @click="listenLater" />
           <PButton
             v-if="ep.post?.visibility !== 'private'"
             size="sm"

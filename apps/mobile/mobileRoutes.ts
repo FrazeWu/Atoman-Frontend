@@ -105,6 +105,11 @@ export const mobileRoutes: RouteRecordRaw[] = [
         meta: requiresAuth,
     },
     {
+        path: "/papers/invite",
+        name: "mobile-papers-invite",
+        component: () => import("@/views/papers/PaperInviteView.vue"),
+    },
+    {
         path: "/papers/:projectId",
         component: () => import("@/views/papers/PaperWorkspaceView.vue"),
         meta: { requiresAuth: true, papersWorkspace: true },

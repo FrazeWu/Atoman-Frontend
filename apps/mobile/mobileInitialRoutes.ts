@@ -2,7 +2,7 @@
 import type { RouteRecordRaw } from "vue-router";
 import PortalView from "@/views/portal/PortalView.vue";
 
-export const MOBILE_MODULES = ["feed", "blog", "music", "books", "movies", "podcast", "video", "forum", "debate", "timeline", "papers"] as const;
+export const MOBILE_MODULES = ["feed", "blog", "music", "books", "movies", "podcast", "video", "forum", "debate", "timeline", "papers", "oracle"] as const;
 
 export const mobileInitialRoutes: RouteRecordRaw[] = [
 	{

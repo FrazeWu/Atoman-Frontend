@@ -6,6 +6,7 @@ import {
 	Compass,
 	Ellipsis,
 	FileText,
+	Film,
 	Folder,
 	Heart,
 	ListMusic,
@@ -120,6 +121,7 @@ const MORE_ITEMS: MobileMoreItem[] = [
 	{ module: "feed", label: "订阅", href: moduleUrl("feed"), icon: Rss },
 	{ module: "blog", label: "博客", href: moduleUrl("blog"), icon: FileText },
 	{ module: "books", label: "书籍", href: moduleUrl("books"), icon: BookOpen },
+	{ module: "movies", label: "影视", href: moduleUrl("movies"), icon: Film },
 	{ module: "music", label: "音乐", href: moduleUrl("music"), icon: Music },
 	{
 		module: "forum",

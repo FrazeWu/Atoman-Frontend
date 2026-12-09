@@ -38,6 +38,7 @@ export const useTimelineStore = defineStore('timeline', () => {
     yearStart?: number
     yearEnd?: number
     limit?: number
+    includeRelations?: boolean
   } = {}) => {
     const requestSequence = ++eventsRequestSequence
     const pageSize = params.limit || 200
@@ -56,6 +57,7 @@ export const useTimelineStore = defineStore('timeline', () => {
         if (params.category) query.set('category', params.category)
         if (params.yearStart) query.set('year_start', String(params.yearStart))
         if (params.yearEnd) query.set('year_end', String(params.yearEnd))
+        if (params.includeRelations) query.set('include_relations', '1')
 
         const res = await apiRequestResult(`${api.url}/timeline/events?${query}`)
         if (requestSequence !== eventsRequestSequence) return

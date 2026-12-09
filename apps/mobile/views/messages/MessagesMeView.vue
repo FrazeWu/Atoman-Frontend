@@ -48,22 +48,7 @@
               class="messages-switch"
               :class="{ 'is-on': dndEnabled }"
               data-testid="dnd-toggle-btn"
-              @click="dndEnabled = !dndEnabled"
-            >
-              <span class="messages-switch__handle" />
-            </button>
-          </div>
-
-          <div class="messages-setting-row">
-            <div class="messages-setting-row__info">
-              <span class="messages-setting-row__label">系统公告推送</span>
-              <span class="messages-setting-row__desc">接收平台功能迭代与版本升级通知</span>
-            </div>
-            <button
-              type="button"
-              class="messages-switch"
-              :class="{ 'is-on': systemAnnounceEnabled }"
-              @click="systemAnnounceEnabled = !systemAnnounceEnabled"
+              @click="toggleDnd"
             >
               <span class="messages-switch__handle" />
             </button>
@@ -83,33 +68,47 @@
             <button
               type="button"
               class="messages-setting-action-btn"
+              data-testid="dm-permission-toggle-btn"
+              :disabled="savingPermission"
               @click="togglePermission"
             >
-              切换权限
+              {{ savingPermission ? '保存中...' : '切换权限' }}
             </button>
           </div>
 
-          <div class="messages-setting-row">
+          <button
+            v-if="authStore?.user?.username"
+            type="button"
+            class="messages-setting-row"
+            @click="openBlacklistSettings"
+          >
             <div class="messages-setting-row__info">
               <span class="messages-setting-row__label">黑名单用户</span>
               <span class="messages-setting-row__desc">已屏蔽 {{ stats.blacklistCount }} 位用户</span>
             </div>
-            <span class="messages-setting-row__extra">管理</span>
+            <span class="messages-setting-row__extra">前往设置</span>
+          </button>
+          <div v-else class="messages-setting-row">
+            <div class="messages-setting-row__info">
+              <span class="messages-setting-row__label">黑名单用户</span>
+              <span class="messages-setting-row__desc">已屏蔽 {{ stats.blacklistCount }} 位用户</span>
+            </div>
           </div>
         </div>
+        <p v-if="settingsError" class="messages-setting-row__desc" role="alert">{{ settingsError }}</p>
       </section>
 
-      <!-- Cleanup Actions -->
+      <!-- Sync Action -->
       <section class="messages-settings-section">
-        <h2 class="messages-settings-section__title">数据与维护</h2>
+        <h2 class="messages-settings-section__title">数据同步</h2>
         <div class="messages-settings-card">
-          <div class="messages-setting-row" @click="clearReadCache">
+          <button type="button" class="messages-setting-row" @click="syncMessages">
             <div class="messages-setting-row__info">
-              <span class="messages-setting-row__label">清理已读消息缓存</span>
-              <span class="messages-setting-row__desc">释放本地储存，不影响云端历史</span>
+              <span class="messages-setting-row__label">刷新会话与未读数</span>
+              <span class="messages-setting-row__desc">与服务器同步最新未读计数与消息列表</span>
             </div>
-            <span class="messages-setting-row__extra">{{ clearedCache ? '已清理' : '立即清理' }}</span>
-          </div>
+            <span class="messages-setting-row__extra">{{ syncing ? '同步中...' : '立即同步' }}</span>
+          </button>
         </div>
       </section>
     </template>
@@ -118,12 +117,14 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { getActivePinia } from 'pinia'
 import MGuestCard from '@mobile/components/ui/MGuestCard.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useDMStore } from '@/stores/dm'
 import { useNotificationStore } from '@/stores/notification'
 import { useUserBlocksStore } from '@/stores/userBlocks'
+import { getDMSettings, updateDMSettings, type DMPermission } from '@/api/dm/dm'
 
 export interface MessagesStats {
   unreadDMs: number
@@ -142,6 +143,12 @@ const props = withDefaults(
 
 const hasPinia = computed(() => Boolean(getActivePinia()))
 const authStore = getActivePinia() ? useAuthStore() : null
+let router: ReturnType<typeof useRouter> | null = null
+try {
+  router = useRouter()
+} catch {
+  // Optional outside router context
+}
 const dmStore = getActivePinia() ? useDMStore() : null
 const notifStore = getActivePinia() ? useNotificationStore() : null
 let blocksStore: ReturnType<typeof useUserBlocksStore> | null = null
@@ -154,8 +161,8 @@ try {
 }
 
 const defaultStats: MessagesStats = {
-  unreadDMs: 2,
-  unreadNotifications: 5,
+  unreadDMs: 0,
+  unreadNotifications: 0,
   blacklistCount: 0,
 }
 
@@ -193,30 +200,87 @@ watch(
   { immediate: true }
 )
 
-const dndEnabled = ref(false)
-const systemAnnounceEnabled = ref(true)
-const dmPermission = ref<'all' | 'following'>('all')
-const clearedCache = ref(false)
+const DND_STORAGE_KEY = 'atoman:messages:dnd'
+const dndEnabled = ref(typeof window !== 'undefined' && window.localStorage?.getItem(DND_STORAGE_KEY) === '1')
+const dmPermission = ref<DMPermission>('anyone')
+const savingPermission = ref(false)
+const settingsError = ref('')
+const syncing = ref(false)
 
-const dmPermissionLabel = computed(() =>
-  dmPermission.value === 'all' ? '所有人' : '仅我关注的人'
-)
-
-function togglePermission() {
-  dmPermission.value = dmPermission.value === 'all' ? 'following' : 'all'
+const permissionOrder: DMPermission[] = ['anyone', 'following_only', 'one_before_reply', 'closed']
+const permissionLabels: Record<DMPermission, string> = {
+  anyone: '所有人',
+  following_only: '仅我关注的人',
+  one_before_reply: '回复前限发送一条',
+  closed: '暂不接收私信',
 }
 
-function clearReadCache() {
-  clearedCache.value = true
-  setTimeout(() => {
-    clearedCache.value = false
-  }, 2000)
+const dmPermissionLabel = computed(() => permissionLabels[dmPermission.value] || '所有人')
+
+function toggleDnd() {
+  dndEnabled.value = !dndEnabled.value
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(DND_STORAGE_KEY, dndEnabled.value ? '1' : '0')
+    } catch {
+      // Ignore storage access errors
+    }
+  }
 }
 
-onMounted(() => {
+async function togglePermission() {
+  if (savingPermission.value) return
+  const prev = dmPermission.value
+  const next = permissionOrder[(permissionOrder.indexOf(prev) + 1) % permissionOrder.length]
+  dmPermission.value = next
+  settingsError.value = ''
+  if (!authStore?.isAuthenticated || props.initialStats) return
+  savingPermission.value = true
+  try {
+    const saved = await updateDMSettings({ permission: next })
+    if (saved?.permission) dmPermission.value = saved.permission
+  } catch {
+    dmPermission.value = prev
+    settingsError.value = '私信权限保存失败，请重试'
+  } finally {
+    savingPermission.value = false
+  }
+}
+
+function openBlacklistSettings() {
+  if (router && authStore?.user?.username) {
+    void router.push(`/users/${encodeURIComponent(authStore.user.username)}/settings`)
+  }
+}
+
+async function syncMessages() {
+  if (syncing.value) return
+  syncing.value = true
+  settingsError.value = ''
+  try {
+    await Promise.all([
+      dmStore?.reconcileFromServer?.(),
+      notifStore?.fetchNotifications?.(),
+    ])
+  } catch {
+    settingsError.value = '同步失败，请重试'
+  } finally {
+    syncing.value = false
+  }
+}
+
+onMounted(async () => {
   if (authStore?.isAuthenticated && !props.initialStats) {
     void dmStore?.reconcileFromServer?.().catch(() => {})
     void notifStore?.fetchNotifications?.().catch(() => {})
+    try {
+      const settings = await getDMSettings()
+      if (settings?.permission && settings.permission in permissionLabels) {
+        dmPermission.value = settings.permission
+      }
+    } catch {
+      // Keep default if settings endpoint unavailable in test environment
+    }
   }
 })
 </script>

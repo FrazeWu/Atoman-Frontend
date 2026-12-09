@@ -41,7 +41,7 @@ describe("mobile app route boundary", () => {
 		expect(homeRoute).toMatchObject({ path: "/" });
 		expect(homeRoute).not.toHaveProperty("redirect");
 		expect(homeRoute?.component).toBe(PortalView);
-		expect(MOBILE_MODULES).toEqual(["feed", "blog", "music", "books", "movies", "podcast", "video", "forum", "debate", "timeline", "papers"]);
+		expect(MOBILE_MODULES).toEqual(["feed", "blog", "music", "books", "movies", "podcast", "video", "forum", "debate", "timeline", "papers", "oracle"]);
 	});
 
 	it("keeps the pilot module routes available for deep links", () => {
@@ -110,10 +110,14 @@ describe("mobile app route boundary", () => {
 		expect(mobileRoutes.some((route) => route.path === "/messages")).toBe(true);
 	});
 
-	it("registers authenticated mobile paper list and workspace without caching drafts",()=>{
+	it("registers authenticated mobile paper list, invite, and workspace without caching drafts",()=>{
         const list=mobileRoutes.find(route=>route.path==="/papers");
-        const workspace=mobileRoutes.find(route=>route.path==="/papers/:projectId");
+        const inviteIndex=mobileRoutes.findIndex(route=>route.path==="/papers/invite");
+        const workspaceIndex=mobileRoutes.findIndex(route=>route.path==="/papers/:projectId");
+        const workspace=mobileRoutes[workspaceIndex];
         expect(list?.meta?.requiresAuth).toBe(true);
+        expect(inviteIndex).toBeGreaterThan(-1);
+        expect(inviteIndex).toBeLessThan(workspaceIndex);
         expect(workspace?.meta).toMatchObject({requiresAuth:true,papersWorkspace:true});
         expect(String(workspace?.component)).toContain("PaperWorkspaceView.vue");
         expect(mobileAppSource).toContain("'PaperWorkspaceView', 'PapersHomeView'");

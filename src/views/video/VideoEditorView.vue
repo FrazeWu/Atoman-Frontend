@@ -293,8 +293,8 @@ function validateInformation(): boolean {
     errorMsg.value = '请先创建频道'
     return false
   }
-  if (form.value.chapters.some(chapter => !chapter.title.trim() || chapter.start_sec < 0 || chapter.start_sec >= form.value.duration_sec)) {
-    errorMsg.value = '章节需包含标题，且时间必须在视频时长内'
+  if (form.value.chapters.some(chapter => !chapter.title.trim() || !Number.isFinite(chapter.start_sec) || chapter.start_sec < 0 || (form.value.duration_sec > 0 && chapter.start_sec >= form.value.duration_sec))) {
+    errorMsg.value = form.value.duration_sec > 0 ? '章节需包含标题，且时间必须在视频时长内' : '章节需包含标题，且时间不能为负数'
     return false
   }
   return true

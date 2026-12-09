@@ -16,6 +16,7 @@ const spaceRoutes: Array<[RegExp, MobileSpace]> = [
   [/^\/videos(?:\/|$)/, 'video'],
   [/^\/forum(?:\/|$)/, 'forum'],
   [/^\/timeline(?:\/|$)/, 'timeline'],
+  [/^\/oracle(?:\/|$)/, 'oracle'],
 ]
 
 /** Unknown routes must never silently inherit the music navigation. */

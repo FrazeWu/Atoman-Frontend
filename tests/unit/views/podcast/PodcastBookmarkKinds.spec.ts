@@ -323,4 +323,66 @@ describe("podcast bookmark kinds", () => {
 		expect(wrapper.text()).not.toContain("加载中...");
 		listenLater.resolve(response({ data: [] }));
 	});
+
+	it("supports toggling off episode bookmarks and removing items in favorites view", async () => {
+		const fetchMock = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+				const url = String(input);
+				if (url.endsWith("/podcast/episodes/episode-1")) {
+					return response({
+						id: "episode-1",
+						channel_id: "ch-1",
+						audio_url: "https://cdn.example.com/episode.mp3",
+						post: { title: "测试单集", content: "" },
+					});
+				}
+				if (url.includes("/podcast/bookmarks?kind=favorite")) {
+					return response({ data: [{ id: "bm-fav-1", episode_id: "episode-1", episode: { id: "episode-1", post: { title: "测试单集" } } }] });
+				}
+				if (url.includes("/podcast/bookmarks?kind=listen_later")) {
+					return response({ data: [] });
+				}
+				if (url.endsWith("/podcast/show-bookmarks")) {
+					return response({ data: [] });
+				}
+				if (url.endsWith("/podcast/bookmarks/bm-fav-1") && init?.method === "DELETE") {
+					return response({ message: "ok" });
+				}
+				return response({});
+			});
+
+		const router = createRouter({
+			history: createMemoryHistory(),
+			routes: [{ path: "/podcasts/episode/:id", component: PodcastEpisodeView }],
+		});
+		await router.push("/podcasts/episode/episode-1");
+		await router.isReady();
+		const epWrapper = mount(PodcastEpisodeView, {
+			global: {
+				plugins: [router],
+				stubs: {
+					PodcastShownotes: true,
+					CommentSideSheet: CommentSideSheetStub,
+				},
+			},
+		});
+		await flushPromises();
+
+		const unfavBtn = epWrapper.findAll("button").find((b) => b.text().includes("已收藏"));
+		expect(unfavBtn).toBeDefined();
+		await unfavBtn!.trigger("click");
+		await flushPromises();
+
+		expect(fetchMock.mock.calls.some(([input, init]) => String(input).endsWith("/podcast/bookmarks/bm-fav-1") && init?.method === "DELETE")).toBe(true);
+		expect(epWrapper.text()).toContain("已取消收藏");
+
+		const favWrapper = mountFavoritesView();
+		await flushPromises();
+		const removeBtn = favWrapper.findAll("button").find((b) => b.text() === "取消收藏");
+		expect(removeBtn).toBeDefined();
+		await removeBtn!.trigger("click");
+		await flushPromises();
+		expect(favWrapper.text()).not.toContain("测试单集");
+	});
 });

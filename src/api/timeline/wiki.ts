@@ -130,6 +130,7 @@ export const timelineWikiApi = {
     place_id?: string
     tag?: string
     sort?: 'asc' | 'desc'
+    include_relations?: boolean
   } = {}) => {
     const q = new URLSearchParams()
     if (params.page) q.set('page', String(params.page))
@@ -146,6 +147,7 @@ export const timelineWikiApi = {
     if (params.place_id) q.set('place_id', params.place_id)
     if (params.tag) q.set('tag', params.tag)
     if (params.sort) q.set('sort', params.sort)
+    if (params.include_relations) q.set('include_relations', '1')
     return apiGetRaw<PagedListResult<TimelineEvent>>(`${base}/timeline/events?${q}`)
   },
 

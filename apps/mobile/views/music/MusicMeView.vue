@@ -195,8 +195,9 @@
               placeholder="输入新歌单名称..."
               clearable
             />
+            <p v-if="playlistError" class="mobile-music-me__error" role="alert">{{ playlistError }}</p>
             <div class="mobile-music-me__create-actions">
-              <MButton size="sm" variant="ghost" @click="showCreatePlaylist = false">取消</MButton>
+              <MButton size="sm" variant="ghost" @click="showCreatePlaylist = false; playlistError = ''">取消</MButton>
               <MButton
                 size="sm"
                 variant="primary"
@@ -321,6 +322,7 @@ const userPlaylists = ref<MusicPlaylistSummary[]>(props.initialPlaylists ? [...p
 
 const showCreatePlaylist = ref(false)
 const newPlaylistName = ref('')
+const playlistError = ref('')
 
 function toPlayerSong(item: any): Song {
   return {
@@ -452,6 +454,7 @@ function playSong(song: Song) {
 async function handleCreatePlaylist() {
   const name = newPlaylistName.value.trim()
   if (!name) return
+  playlistError.value = ''
   try {
     const res = await createMusicPlaylist({ name })
     const created: any = (res as any)?.data || res
@@ -461,17 +464,10 @@ async function handleCreatePlaylist() {
       showCreatePlaylist.value = false
       return
     }
+    playlistError.value = '创建歌单失败，请重试'
   } catch {
-    // Fallback client-side addition
+    playlistError.value = '创建歌单失败，请重试'
   }
-  userPlaylists.value.unshift({
-    id: `local-${Date.now()}`,
-    name,
-    song_count: 0,
-    is_public: false,
-  })
-  newPlaylistName.value = ''
-  showCreatePlaylist.value = false
 }
 
 onMounted(async () => {

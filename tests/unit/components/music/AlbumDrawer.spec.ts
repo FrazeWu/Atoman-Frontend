@@ -1221,4 +1221,15 @@ describe("AlbumDrawer.vue", () => {
 		expect(Number(mid.attributes("data-heat-level"))).toBeLessThan(5);
 		expect(zero.attributes("data-heat-level")).toBe("0");
 	});
+
+	it("keeps desktop .track subgrid free of content-visibility containment", () => {
+		const css = readFileSync(
+			resolve(process.cwd(), "src/components/music/albumDrawer.css"),
+			"utf8",
+		);
+		const trackRuleMatch = css.match(/\.track\s*\{([^}]*)\}/);
+		expect(trackRuleMatch).not.toBeNull();
+		expect(trackRuleMatch?.[1]).toContain("grid-template-columns: subgrid");
+		expect(trackRuleMatch?.[1]).not.toContain("content-visibility: auto");
+	});
 });

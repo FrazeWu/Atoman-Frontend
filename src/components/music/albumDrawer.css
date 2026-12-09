@@ -405,16 +405,16 @@
 .track-list {
   display: grid;
   grid-template-columns: 2rem minmax(0, 1fr) 1.5rem auto;
+  column-gap: 0.65rem;
 }
 .track {
-  content-visibility: auto;
-  contain-intrinsic-size: 0 44px;
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: subgrid;
   grid-template-rows: auto;
   align-items: center;
-  gap: 0.65rem;
+  column-gap: 0.65rem;
+  row-gap: 0.35rem;
   padding: 0.4rem 0.5rem;
   border-bottom: 1px solid color-mix(in srgb, var(--a-color-text) 8%, transparent);
   font-size: 0.9rem;
@@ -494,6 +494,7 @@
 .track-meta {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.75rem;
   flex-shrink: 0;
 }

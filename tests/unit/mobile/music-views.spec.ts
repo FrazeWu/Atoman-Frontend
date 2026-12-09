@@ -832,6 +832,31 @@ describe('Mobile Independent Music Views & Player', () => {
       expect(musicApi.deleteAlbumBookmark).toHaveBeenCalledWith('alb-2049')
       expect(favBtn.classes()).toContain('is-active')
     })
+
+    it('renders aligned lyrics slot and track popularity bars across mobile album tracks', async () => {
+      const wrapper = mount(MusicAlbumDetailView, {
+        props: {
+          initialAlbum: mockAlbum,
+          initialSongs: [
+            { id: 's-1', title: 'Track 1', artist: 'Ye', duration: 200, audio_url: '/a.mp3', lyrics: 'line 1', play_count: 400 },
+            { id: 's-2', title: 'Track 2', artist: 'Ye', duration: 200, audio_url: '/b.mp3', play_count: 0 },
+          ],
+        },
+        global: {
+          plugins: [pinia, router],
+        },
+      })
+
+      expect(wrapper.findAll('.mobile-album-detail__lyrics-col')).toHaveLength(2)
+      expect(wrapper.get('[data-testid="mobile-track-has-lyrics-s-1"]').text()).toBe('词')
+      expect(wrapper.find('[data-testid="mobile-track-has-lyrics-s-2"]').exists()).toBe(false)
+
+      const hot = wrapper.get('[data-testid="mobile-track-popularity-s-1"]')
+      const cold = wrapper.get('[data-testid="mobile-track-popularity-s-2"]')
+      expect(hot.attributes('data-heat-level')).toBe('5')
+      expect(hot.attributes('aria-label')).toBe('播放 400 次')
+      expect(cold.attributes('data-heat-level')).toBe('0')
+    })
   })
 
   describe('MusicArtistDetailView.vue', () => {

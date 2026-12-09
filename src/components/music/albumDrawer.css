@@ -402,11 +402,16 @@
   height: 0.75rem;
   background: var(--a-color-border-soft);
 }
+.track-list {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) 1.5rem auto;
+}
 .track {
   content-visibility: auto;
   contain-intrinsic-size: 0 44px;
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  grid-template-columns: subgrid;
   grid-template-rows: auto;
   align-items: center;
   gap: 0.65rem;
@@ -414,6 +419,11 @@
   border-bottom: 1px solid color-mix(in srgb, var(--a-color-text) 8%, transparent);
   font-size: 0.9rem;
   transition: background-color 0.18s ease;
+}
+@supports not (grid-template-columns: subgrid) {
+  .track {
+    grid-template-columns: 2rem minmax(0, 1fr) 1.5rem auto;
+  }
 }
 .track:last-child { border-bottom: none; }
 .track:hover,
@@ -461,6 +471,7 @@
 }
 .track-title {
   display: inline-block;
+  margin-right: auto;
   color: var(--a-color-text);
   font-size: 1rem;
   line-height: 1.35;
@@ -472,6 +483,14 @@
   word-break: break-word;
 }
 .track-title:hover { text-decoration: underline; }
+.track-popularity-col {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  min-height: 2rem;
+  flex-shrink: 0;
+}
 .track-meta {
   display: flex;
   align-items: center;
@@ -624,8 +643,11 @@
 }
 
 @media (max-width: 767px) {
+  .track-list {
+    display: block;
+  }
   .track {
-    grid-template-columns: 2rem minmax(0, 1fr);
+    grid-template-columns: 2rem minmax(0, 1fr) 1.5rem;
     grid-template-rows: auto auto;
     gap: 0.1rem 0.5rem;
     padding: 0.35rem 0;

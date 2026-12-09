@@ -1194,4 +1194,31 @@ describe("AlbumDrawer.vue", () => {
 		expect(wrapper.text()).toContain("曲目库为空");
 		expect(wrapper.text()).toContain("尚未添加音频曲目");
 	});
+
+	it("renders aligned track popularity column after lyrics slot based on play_count", async () => {
+		getMusicAlbum.mockResolvedValueOnce({
+			id: "album-heat",
+			title: "Heat Album",
+			songs: [
+				{ id: "t-peak", title: "Peak Track", track_number: 1, lyrics: "歌词内容", play_count: 500 },
+				{ id: "t-mid", title: "Mid Track", track_number: 2, play_count: 120 },
+				{ id: "t-zero", title: "Unplayed Track", track_number: 3, lyrics: "有词", play_count: 0 },
+			],
+		});
+		const wrapper = mount(AlbumDrawer);
+		await flushPromises();
+
+		const trackList = wrapper.get('[data-testid="album-track-list"]');
+		expect(trackList.findAll(".track-popularity-col")).toHaveLength(3);
+
+		const peak = wrapper.get('[data-testid="track-popularity-t-peak"]');
+		const mid = wrapper.get('[data-testid="track-popularity-t-mid"]');
+		const zero = wrapper.get('[data-testid="track-popularity-t-zero"]');
+
+		expect(peak.attributes("data-heat-level")).toBe("5");
+		expect(peak.attributes("aria-label")).toBe("播放 500 次");
+		expect(Number(mid.attributes("data-heat-level"))).toBeGreaterThan(0);
+		expect(Number(mid.attributes("data-heat-level"))).toBeLessThan(5);
+		expect(zero.attributes("data-heat-level")).toBe("0");
+	});
 });

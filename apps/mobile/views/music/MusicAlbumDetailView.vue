@@ -192,7 +192,30 @@
                 </div>
               </div>
 
-              <span v-if="!canPlayMusicSong(song)" class="mobile-music-no-audio">暂无音源</span>
+              <div class="mobile-album-detail__song-indicators">
+                <span v-if="!canPlayMusicSong(song)" class="mobile-music-no-audio">暂无音源</span>
+                <span
+                  v-if="hasAnyTrackLyrics"
+                  class="mobile-album-detail__lyrics-col"
+                >
+                  <span
+                    v-if="song.lyrics?.trim()"
+                    class="track-lyrics-marker mobile-album-detail__lyrics-marker"
+                    title="有歌词"
+                    role="img"
+                    aria-label="有歌词"
+                    :data-testid="`mobile-track-has-lyrics-${song.id}`"
+                  >词</span>
+                </span>
+                <span class="mobile-album-detail__popularity-col">
+                  <TrackPopularityBars
+                    size="sm"
+                    :play-count="song.play_count"
+                    :max-play-count="maxSongPlayCount"
+                    :data-testid="`mobile-track-popularity-${song.id}`"
+                  />
+                </span>
+              </div>
             </button>
 
             <!-- Right: Independent Favorite & Spotify-style More (...) Actions -->
@@ -359,7 +382,7 @@
 
 <script setup lang="ts">
 import MobileSongPlaylistPicker from '@mobile/components/music/MobileSongPlaylistPicker.vue'
-import { onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   createAlbumBookmark,
@@ -378,7 +401,9 @@ import {
   startMobileMusicQueue,
 } from '@mobile/mobileMusicPlayback'
 import { compareAlbumTracks, formatAlbumTypeLabel } from '@/utils/musicMedia'
+import { getMaxAlbumPlayCount } from '@/utils/musicPopularity'
 import { useMusicFavoritePlaylist } from '@/composables/useMusicFavoritePlaylist'
+import TrackPopularityBars from '@/components/music/TrackPopularityBars.vue'
 import MButton from '@mobile/components/ui/MButton.vue'
 import MIcon from '@mobile/components/ui/MIcon.vue'
 
@@ -417,6 +442,8 @@ const loading = ref(false)
 const loadError = ref('')
 const album = ref<AlbumDetailData | null>(props.initialAlbum || null)
 const songs = ref<Song[]>([...(props.initialSongs || [])].sort(compareAlbumTracks))
+const hasAnyTrackLyrics = computed(() => songs.value.some((song) => Boolean(song.lyrics?.trim())))
+const maxSongPlayCount = computed(() => getMaxAlbumPlayCount(songs.value))
 const isScrolled = ref(false)
 const albumFavorited = ref(false)
 const albumBookmarkBusy = ref(false)
@@ -490,6 +517,8 @@ function toPlayerSong(item: any, albumContext?: { cover_url?: string; artist?: s
     track_number: item.track_number,
     album_id: item.album_id || album.value?.id || undefined,
     release_type: item.release_type,
+    lyrics: typeof item.lyrics === 'string' ? item.lyrics : undefined,
+    play_count: typeof item.play_count === 'number' ? item.play_count : undefined,
     ...musicAudioFromApi(item),
     ...musicPlaybackDetailsFromApi(item),
     cover_url: extractCover(item, fallbackCover),
@@ -1160,6 +1189,39 @@ onUnmounted(() => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.mobile-album-detail__song-indicators {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.mobile-album-detail__lyrics-col {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  flex-shrink: 0;
+}
+
+.mobile-album-detail__lyrics-marker {
+  padding: 1px 4px;
+  border: 1px solid var(--a-color-border-soft, #e2e8f0);
+  border-radius: 4px;
+  color: var(--a-color-text-secondary, #64748b);
+  font-size: 11px;
+  line-height: 1.1;
+}
+
+.mobile-album-detail__popularity-col {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  flex-shrink: 0;
 }
 
 /* Song Row Actions: Independent Favorite & Dots (...) */

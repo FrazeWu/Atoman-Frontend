@@ -21,6 +21,7 @@ import MusicSongLyricsEditorDrawer from '@/components/music/MusicSongLyricsEdito
 import MusicDescriptionPreview from '@/components/music/MusicDescriptionPreview.vue'
 import MusicTagList from '@/components/music/MusicTagList.vue'
 import SongRatingControl from '@/components/music/SongRatingControl.vue'
+import TrackPopularityBars from '@/components/music/TrackPopularityBars.vue'
 import { Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, Heart, History, Merge, MoreHorizontal, Pause, Pencil, Play, Plus, UserRound } from 'lucide-vue-next'
 import { useMusicDrawers } from '@/composables/useMusicDrawers'
 import { useLoginRedirect } from '@/composables/useLoginRedirect'
@@ -45,6 +46,7 @@ import {
 } from '@/api/musicV1'
 import { usePlayerStore } from '@/stores/player'
 import { buildPlayableSongsFromAlbum, compareAlbumTracks, formatAlbumTypeLabel, resolveAlbumCoverUrl } from '@/utils/musicMedia'
+import { getMaxAlbumPlayCount } from '@/utils/musicPopularity'
 import { resolveMediaImageURL } from '@/utils/mediaUrl'
 import { resolveMusicRedirect } from '@/utils/musicRedirect'
 import { getMusicRecommendationAlbumContext } from '@/utils/musicRecommendationAttribution'
@@ -199,6 +201,7 @@ const releaseYear = computed(() => {
   return year
 })
 const tracks = computed(() => [...(album.value?.songs || [])].sort(compareAlbumTracks))
+const maxTrackPlayCount = computed(() => getMaxAlbumPlayCount(tracks.value))
 const coverUrl = computed(() => album.value ? resolveAlbumCoverUrl(album.value) : '')
 const optimizedCoverUrl = computed(() => coverUrl.value ? resolveMediaImageURL(coverUrl.value, { width: 360 }) : '')
 const playableSongs = computed(() => {
@@ -984,6 +987,7 @@ watch(
           </span>
         </h3>
         <PEmpty v-if="!tracks.length" compact title="曲目库为空" description="尚未添加音频曲目" />
+        <div v-else class="track-list" data-testid="album-track-list">
         <div v-for="track in tracks" :key="track.id" class="track">
           <button
             class="track-play-btn"
@@ -1007,6 +1011,13 @@ watch(
               aria-label="有歌词"
               :data-testid="`track-has-lyrics-${track.id}`"
             >词</span>
+          </div>
+          <div class="track-popularity-col">
+            <TrackPopularityBars
+              :play-count="track.play_count"
+              :max-play-count="maxTrackPlayCount"
+              :data-testid="`track-popularity-${track.id}`"
+            />
           </div>
           <div class="track-meta">
             <span v-if="trackMatchBadge(track)" class="track-match-status">{{ trackMatchBadge(track) }}</span>
@@ -1122,6 +1133,7 @@ watch(
               </PButton>
             </div>
           </div>
+        </div>
         </div>
           </div>
 

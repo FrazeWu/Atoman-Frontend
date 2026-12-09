@@ -59,6 +59,7 @@ export interface Song {
   cover_source?: 'local' | 's3'
   track_number?: number
   disc_number?: number
+  play_count?: number
   status?: 'open' | 'closed' | 'pending' | 'approved' | 'rejected'
   uploaded_by?: number
   artists?: Artist[]

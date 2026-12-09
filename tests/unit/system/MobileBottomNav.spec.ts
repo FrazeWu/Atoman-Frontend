@@ -65,6 +65,7 @@ describe("useResponsiveShell", () => {
 			"podcast",
 			"video",
             "papers",
+			"oracle",
 		]);
 	});
 

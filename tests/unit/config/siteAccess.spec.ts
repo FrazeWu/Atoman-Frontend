@@ -13,7 +13,7 @@ describe('site access config', () => {
   it('defaults every public module to enabled', () => {
     const access = mergeSiteAccess(null)
 
-    expect(getVisibleModuleKeys(access)).toEqual(['feed', 'blog', 'books', 'music', 'forum', 'debate', 'timeline', 'podcast', 'video', 'papers'])
+    expect(getVisibleModuleKeys(access)).toEqual(['feed', 'blog', 'books', 'music', 'forum', 'debate', 'timeline', 'podcast', 'video', 'papers', 'oracle'])
     expect(access.modules.blog.enabled).toBe(true)
     expect(access.modules.books.enabled).toBe(true)
     expect(access.modules.papers.enabled).toBe(true)

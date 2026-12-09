@@ -72,6 +72,7 @@ export const SPACE_TABS: Record<string, NavTabItem[]> = {
     { key: 'subscriptions', label: '关注', icon: 'antenna', path: '/debate?tab=subscriptions' },
     { key: 'me', label: '我的', icon: 'person', path: '/debate?tab=mine' },
   ],
+  oracle: [{key:"learn",label:"学习",icon:"books",path:"/oracle"},{key:"catalog",label:"检索",icon:"search",path:"/oracle/catalog"},{key:"research",label:"研究",icon:"notes",path:"/oracle/research"},{key:"profile",label:"我的",icon:"person",path:"/oracle/profile"}],
   papers: [
     { key: 'projects', label: '论文', icon: 'file-text', path: '/papers' },
     { key: 'modules', label: '模块', icon: 'library', path: '/modules' },

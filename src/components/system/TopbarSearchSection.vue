@@ -59,6 +59,7 @@ const sectionIcons: Record<GlobalSearchSectionType, LucideIcon> = {
   music: Music,
   books: BookOpen,
   movies: Video,
+  oracle: BookOpen,
   podcast: Mic,
   video: Video,
   timeline: Calendar,

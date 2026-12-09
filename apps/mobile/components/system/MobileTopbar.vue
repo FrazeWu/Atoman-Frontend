@@ -53,10 +53,8 @@
       <a
         class="mobile-topbar__action mobile-topbar__oraclegraph"
         data-testid="oraclegraph-topbar-link"
-        href="https://oracle.atoman.org/"
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="甲骨文学习平台（在新标签页打开）"
+        href="/oracle"
+        aria-label="甲骨文学习与研究"
         title="甲骨文学习 · OracleGraph"
       >
         <MIcon name="books" size="md" :stroke-width="1.8" />

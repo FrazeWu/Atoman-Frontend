@@ -70,6 +70,7 @@ const MOBILE_PRIMARY_TABS: Record<ModuleRoomKey, MobilePrimaryTab[]> = {
 		["lists", "书单", "/lists", ListMusic],
 		["notes", "笔记", "/notes", Bookmark],
 	]),
+    oracle: tabs("oracle", [["learn","学习","/",BookOpen],["catalog","检索","/catalog",Search],["research","研究","/research",FileText],["profile","我的","/profile",UserRound]]),
     movies: tabs("movies", [
         ["discover", "发现", "/", Compass],
         ["film", "电影", "/film", Video],
@@ -146,6 +147,7 @@ const MORE_ITEMS: MobileMoreItem[] = [
 	},
 	{ module: "video", label: "视频", href: moduleUrl("video"), icon: Video },
 	{ module: "papers", label: "论文", href: moduleUrl("papers"), icon: FileText },
+	{ module: "oracle", label: "甲骨文", href: moduleUrl("oracle"), icon: BookOpen },
 ];
 
 export const getMobilePrimaryTabs = (

@@ -14,6 +14,7 @@ const makeRouter = async () => {
 			{ path: "/", component: { template: "<div />" } },
 			{ path: "/feed", component: { template: "<div />" } },
 			{ path: "/papers", component: { template: "<div />" } },
+            { path: "/oracle", component: { template: "<div />" } },
 			{ path: "/music", component: { template: "<div />" } },
 			{ path: "/music/song/:id", component: { template: "<div />" } },
 			{ path: "/studio/video/content", component: { template: "<div />" } },
@@ -38,14 +39,14 @@ describe("AppTopbar route reactivity", () => {
 		vi.unstubAllGlobals();
 	});
 
-	it("keeps Papers at the end of the main navigation and OracleGraph out of the topbar", async () => {
+	it("keeps OracleGraph as the last native module after Papers", async () => {
 		const router = await makeRouter();
 		const wrapper = mount(AppTopbar, { global: { plugins: [router] } });
 		const tabs = wrapper.findAll(".nav .nav-link");
 		const last = tabs[tabs.length - 1]!;
-		expect(last.text()).toBe("论文");
-		expect(last.attributes("href")).toBe("/papers");
-		expect(wrapper.get(".nav-tail").findAll(".nav-link")).toHaveLength(1);
+		expect(last.text()).toBe("甲骨文");
+		expect(last.attributes("href")).toBe("/oracle");
+		expect(wrapper.get(".nav-tail").findAll(".nav-link")).toHaveLength(2);
 		expect(wrapper.get(".nav-tail .nav-link").text()).toBe("论文");
 		expect(wrapper.find('a[href="https://oracle.atoman.org/"]').exists()).toBe(false);
 		await router.push("/papers");

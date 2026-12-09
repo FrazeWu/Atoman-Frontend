@@ -42,7 +42,16 @@ export function commonModuleRoutes(): RouteRecordRaw[] {
 	];
 }
 
+const oracleHomeView = () => import("@/views/oracle/OracleHomeView.vue");
+
 export const moduleFeatureRoutes: Record<ModuleRoomKey, RouteRecordRaw[]> = {
+    oracle: [{
+        path: "/", component: () => import("@/views/oracle/OracleLayout.vue"), meta: { hasSidebar: true },
+        children: [
+            { path: "", component: oracleHomeView, meta: { restoreSession: true } },
+            ...["catalog","practice","research","profile","entry"].map(path => ({path,component:oracleHomeView,meta:{restoreSession:true}})),
+        ],
+    }],
     movies: [{
         path: "/",
         component: () => import("@/views/movies/MoviesLayout.vue"),

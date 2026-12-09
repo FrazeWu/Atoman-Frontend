@@ -38,9 +38,4 @@ export const relatedLinks: readonly RelatedLink[] = [
 		label: "COOLSHELL",
 		href: "https://coolshell.cn/",
 	},
-	{
-		label: "甲骨文",
-		href: "https://oracle.atoman.org/",
-		action: "oraclegraph",
-	},
 ] as const;

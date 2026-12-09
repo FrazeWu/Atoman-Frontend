@@ -20,7 +20,7 @@ describe('Papers private module routing', () => {
   })
 
   it('advertises Papers as the last Topbar module', () => {
-    expect(moduleNavOrder.at(-1)).toBe('papers')
-    expect(topbarNavOrder.at(-1)).toBe('papers')
+    expect(moduleNavOrder.at(-2)).toBe('papers')
+    expect(topbarNavOrder.at(-2)).toBe('papers')
   })
 })

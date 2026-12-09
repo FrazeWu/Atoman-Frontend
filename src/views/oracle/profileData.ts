@@ -1,4 +1,6 @@
 import type { OracleProfile, OracleReview, OracleDossier, OracleQuestion } from '@/api/oracle'
+// Immutable mapping from the audited 13-character legacy atlas.
+const legacyAtlas:Record<string,string>={ren:"o:p6uj3n0aze",nv:"o:sbjf4foazl",zi:"o:r79attbhro",mu:"o:47ioadp9wd",kou:"o:4ytix1aozf",ri:"o:p8w7ujqanz",yue:"o:0wfbo7ml5k",shan:"o:o63zqxohsa",shui:"o:08fa78pdp8",mu_tree:"o:j29igjvgwl",niu:"o:66iowpdbuc",cong:"o:fd2xhqwsjk",bi:"o:d15m8dd17h"}
 const idPattern=/^[ohu]:[A-Za-z0-9_:.+/-]{1,138}$/
 const record=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{}
 const text=(v:unknown,max:number)=>typeof v==='string'&&v.length<=max?v:null
@@ -7,6 +9,8 @@ export const emptyProfile=():OracleProfile=>({format:'oraclegraph-study-v2',lear
 export function parseProfile(value:unknown):OracleProfile{
  const v=record(value);if(!['oraclegraph-study-v1','oraclegraph-study-v2'].includes(String(v.format)))throw Error('不支持的学习档案格式')
  const p=emptyProfile();p.learned=list(v.learned);p.favorites=list(v.favorites)
+ if(typeof v.legacy==='string'&&v.legacy.length<=100000){try{const old=record(JSON.parse(v.legacy));for(const key of ['learned','favorites'] as const){if(Array.isArray(old[key]))for(const slug of old[key] as unknown[]){if(typeof slug==='string'&&Object.hasOwn(legacyAtlas,slug)){const id=legacyAtlas[slug];if(!p[key].includes(id))p[key].push(id)}}}}catch{/* malformed optional legacy metadata cannot overwrite the primary records */}}
+
  for(const [id,n] of Object.entries(record(v.notes))){if(!idPattern.test(id)||text(n,1000)===null)throw Error('笔记格式无效');p.notes[id]=n as string}
  for(const [id,value] of Object.entries(record(v.reviews))){
   const r=record(value),q=record(r.question);const times=['attempts','errors','streak','last','due'];if(!idPattern.test(id)||q.id!==id||!text(q.reference,64)||!Array.isArray(q.options)||q.options.length<2||q.options.length>8||!q.options.every(x=>text(x,64)!==null)||!q.options.includes(q.reference)||new Set(q.options).size!==q.options.length||!times.every(k=>Number.isSafeInteger(r[k])&&Number(r[k])>=0)||Number(r.errors)>Number(r.attempts)||Number(r.streak)>Number(r.attempts)||Number(r.attempts)<1||Number(r.attempts)>1000000||Number(r.last)>Date.now()+86400000||Number(r.due)>Number(r.last)+61*86400000)throw Error('复习记录格式无效')

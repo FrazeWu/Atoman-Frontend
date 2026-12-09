@@ -8,6 +8,19 @@ const shell =
 	'<!doctype html><html><head><title>Atoman</title><meta data-default-meta name="description" content="old"><link data-default-meta rel="canonical" href="https://www.atoman.org/"></head><body></body></html>';
 
 describe("static page SEO", () => {
+    it("serves the native OracleGraph routes while excluding private or query-only screens from indexing", () => {
+        for (const path of ["/oracle", "/oracle/catalog", "/oracle/research"]) {
+            expect(isKnownPagePath(path)).toBe(true);
+            const html = buildStaticPageHtml(shell, path, "www.atoman.org");
+            expect(html).toContain('rel="canonical" href="https://www.atoman.org' + path + '"');
+            expect(html).not.toContain('name="robots" content="noindex');
+        }
+        for (const path of ["/oracle/practice", "/oracle/profile", "/oracle/entry"]) {
+            expect(isKnownPagePath(path)).toBe(true);
+            expect(buildStaticPageHtml(shell, path, "www.atoman.org")).toContain('name="robots" content="noindex, nofollow"');
+        }
+        expect(isKnownPagePath("/oracle/nonexistent")).toBe(false);
+    });
     it("describes public collection pages rather than repeating the home WebSite schema", () => {
         const input = shell.replace("</head>", '<script data-default-meta type="application/ld+json">{"@type":"WebSite"}</script></head>');
         const html = buildStaticPageHtml(input, "/music/songs", "www.atoman.org", new URLSearchParams("page=2"));

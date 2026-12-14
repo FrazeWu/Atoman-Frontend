@@ -2299,4 +2299,16 @@ describe("FeedRecommendedView", () => {
 		expect(String(batchCall?.[1]?.body)).toContain("rss-1");
 		expect(String(batchCall?.[1]?.body)).not.toContain("rss-2");
 	});
+
+	it("keeps language selector unclipped and discovery entries aligned with standard content-stream rows", () => {
+		const cssSource = readFileSync(
+			resolve(__dirname, "../../../../src/views/feed/feedRecommended.css"),
+			"utf8",
+		);
+		expect(cssSource).not.toContain("width: 5rem;");
+		expect(cssSource).toContain("min-width: 6.25rem;");
+		expect(cssSource).not.toContain(".feed-timeline-box :deep(.content-stream-entry)");
+		expect(cssSource).not.toContain("::before {\n  display: none !important;");
+		expect(cssSource).not.toContain(".channels-stack :deep(.feed-source-card) {\n  border: none !important;");
+	});
 });

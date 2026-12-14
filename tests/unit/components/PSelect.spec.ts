@@ -117,4 +117,52 @@ describe('PSelect', () => {
     wrapper.unmount()
     host.remove()
   })
+
+  it('prevents option wrapping and right-aligns the panel when overflowing the viewport right edge', async () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/components/ui/PSelect.vue'), 'utf8')
+    const panelRule = source.match(/\.p-select-panel \{[\s\S]*?\n\}/)?.[0] ?? ''
+    const optionRule = source.match(/\.p-select-option \{[\s\S]*?\n\}/)?.[0] ?? ''
+    expect(panelRule).toContain('width: max-content;')
+    expect(panelRule).toContain('min-width: 100%;')
+    expect(panelRule).not.toContain('right: 0;')
+    expect(optionRule).toContain('white-space: nowrap;')
+
+    const originalInnerWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 400 })
+
+    const wrapper = mount(PSelect, {
+      attachTo: document.body,
+      props: {
+        modelValue: 'all',
+        options: [
+          { label: '全部语言', value: 'all' },
+          { label: 'English', value: 'en' },
+        ],
+      },
+    })
+
+    const triggerEl = wrapper.get('.p-select-trigger').element as HTMLElement
+    vi.spyOn(triggerEl, 'getBoundingClientRect').mockReturnValue({
+      left: 310,
+      right: 390,
+      top: 40,
+      bottom: 76,
+      width: 80,
+      height: 36,
+      x: 310,
+      y: 40,
+      toJSON: () => ({}),
+    })
+
+    await wrapper.get('.p-select-trigger').trigger('click')
+    const panel = wrapper.get('.p-select-panel')
+    vi.spyOn(panel.element as HTMLElement, 'offsetWidth', 'get').mockReturnValue(140)
+    await wrapper.get('.p-select-trigger').trigger('click')
+    await wrapper.get('.p-select-trigger').trigger('click')
+
+    expect(wrapper.get('.p-select-panel').classes()).toContain('p-select-panel--right')
+
+    wrapper.unmount()
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalInnerWidth })
+  })
 })

@@ -27,7 +27,7 @@
         @keydown.end.prevent="openFromKeyboard('last')"
         @keydown.esc="handleTriggerEscape"
       >
-        <span :class="selectedOption ? '' : 'p-select-value--placeholder'">
+        <span :class="['p-select-value', selectedOption ? '' : 'p-select-value--placeholder']">
           {{ selectedOption ? selectedOption.label : placeholder }}
         </span>
         <span class="p-select-chevron">▾</span>
@@ -38,7 +38,7 @@
         ref="panelRef"
         :id="listboxId"
         class="p-select-panel"
-        :class="{ 'p-select-panel--up': openUpward }"
+        :class="{ 'p-select-panel--up': openUpward, 'p-select-panel--right': alignRight }"
         role="listbox"
         :aria-label="label || placeholder"
       >
@@ -107,6 +107,7 @@ const hintId = computed(() => (props.hint && !props.error ? `${instanceId}-hint`
 const describedBy = computed(() => errorId.value || hintId.value || undefined)
 const open = ref(false)
 const openUpward = ref(false)
+const alignRight = ref(false)
 const rootRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLButtonElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
@@ -119,6 +120,7 @@ const updatePanelPlacement = async () => {
   await nextTick()
   if (!open.value || !triggerRef.value || typeof window === 'undefined') {
     openUpward.value = false
+    alignRight.value = false
     return
   }
   const triggerRect = triggerRef.value.getBoundingClientRect()
@@ -129,7 +131,9 @@ const updatePanelPlacement = async () => {
   const spaceBelow = bottomEdge - triggerRect.bottom
   const spaceAbove = triggerRect.top - topEdge
   const panelHeight = panelRef.value?.offsetHeight || 220
+  const panelWidth = panelRef.value?.offsetWidth || triggerRect.width
   openUpward.value = spaceBelow < panelHeight && spaceAbove > spaceBelow
+  alignRight.value = triggerRect.left + panelWidth > window.innerWidth - 12 && triggerRect.right - panelWidth >= 12
 }
 
 const setOptionRef = (index: number, element: unknown) => {
@@ -150,6 +154,7 @@ const focusOption = async (index: number) => {
 const close = () => {
   open.value = false
   openUpward.value = false
+  alignRight.value = false
   focusedIndex.value = -1
 }
 
@@ -191,6 +196,7 @@ const toggleOpen = () => {
     void updatePanelPlacement()
   } else {
     openUpward.value = false
+    alignRight.value = false
     focusedIndex.value = -1
   }
 }
@@ -323,6 +329,13 @@ onBeforeUnmount(() => document.removeEventListener('click', handleClickOutside))
   border-color: var(--a-color-danger) !important;
 }
 
+.p-select-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .p-select-value--placeholder,
 .p-select-chevron {
   color: var(--a-color-muted);
@@ -331,14 +344,19 @@ onBeforeUnmount(() => document.removeEventListener('click', handleClickOutside))
 .p-select-panel {
   position: absolute;
   left: 0;
-  right: 0;
+  right: auto;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 1.5rem));
+  max-height: 16rem;
+  overflow-y: auto;
   top: calc(100% + 4px);
   z-index: var(--a-z-dropdown);
   display: flex;
   flex-direction: column;
   padding: 0.25rem;
   border-radius: var(--a-radius-control);
-  background: var(--a-color-surface);
+  background: var(--a-color-bg);
   border: 1px solid var(--a-color-border-soft);
   box-shadow: none !important;
 }
@@ -348,23 +366,31 @@ onBeforeUnmount(() => document.removeEventListener('click', handleClickOutside))
   bottom: calc(100% + 4px);
 }
 
+.p-select-panel--right {
+  left: auto;
+  right: 0;
+}
+
 .p-select-option {
   position: relative;
+  width: 100%;
   display: flex;
   align-items: center;
-  padding: 0.55rem 1.25rem;
+  padding: 0.5rem 0.9rem 0.5rem 1.15rem;
   border: 0;
   background: transparent;
   color: var(--a-color-text);
   text-align: left;
   cursor: pointer;
   font: inherit;
+  font-size: 0.85rem;
+  white-space: nowrap;
   border-radius: var(--a-radius-base);
   transition: background-color 0.15s ease;
 }
 
 .p-select-option:hover {
-  background-color: var(--a-color-surface);
+  background-color: var(--a-color-surface-muted);
 }
 
 .p-select-option--selected::before {

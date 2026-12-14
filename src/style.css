@@ -769,7 +769,10 @@ body:has(.studio-layout) {
 	position: absolute;
 	top: calc(100% + 4px);
 	left: 0;
-	right: 0;
+	right: auto;
+	min-width: 100%;
+	width: max-content;
+	max-width: min(20rem, calc(100vw - 1.5rem));
 	z-index: var(--a-z-dropdown);
 	background: var(--a-color-bg);
 	border: var(--a-border);
@@ -792,6 +795,7 @@ body:has(.studio-layout) {
 	cursor: pointer;
 	text-align: left;
 	font: inherit;
+	white-space: nowrap;
 }
 .a-select-option:last-child,
 .p-select-option:last-child {

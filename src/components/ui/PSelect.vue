@@ -128,12 +128,14 @@ const updatePanelPlacement = async () => {
   const hostRect = scrollHost?.getBoundingClientRect()
   const topEdge = hostRect ? Math.max(0, hostRect.top) : 0
   const bottomEdge = hostRect ? Math.min(window.innerHeight, hostRect.bottom) : window.innerHeight
+  const leftEdge = hostRect ? Math.max(0, hostRect.left) : 0
+  const rightEdge = hostRect ? Math.min(window.innerWidth, hostRect.right) : window.innerWidth
   const spaceBelow = bottomEdge - triggerRect.bottom
   const spaceAbove = triggerRect.top - topEdge
   const panelHeight = panelRef.value?.offsetHeight || 220
   const panelWidth = panelRef.value?.offsetWidth || triggerRect.width
   openUpward.value = spaceBelow < panelHeight && spaceAbove > spaceBelow
-  alignRight.value = triggerRect.left + panelWidth > window.innerWidth - 12 && triggerRect.right - panelWidth >= 12
+  alignRight.value = triggerRect.left + panelWidth > rightEdge - 12 && triggerRect.right - panelWidth >= leftEdge + 12
 }
 
 const setOptionRef = (index: number, element: unknown) => {
@@ -347,8 +349,9 @@ onBeforeUnmount(() => document.removeEventListener('click', handleClickOutside))
   right: auto;
   min-width: 100%;
   width: max-content;
-  max-width: min(20rem, calc(100vw - 1.5rem));
+  max-width: max(100%, min(20rem, calc(100vw - 1.5rem)));
   max-height: 16rem;
+  overflow-x: hidden;
   overflow-y: auto;
   top: calc(100% + 4px);
   z-index: var(--a-z-dropdown);
@@ -387,6 +390,12 @@ onBeforeUnmount(() => document.removeEventListener('click', handleClickOutside))
   white-space: nowrap;
   border-radius: var(--a-radius-base);
   transition: background-color 0.15s ease;
+}
+
+.p-select-option > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .p-select-option:hover {

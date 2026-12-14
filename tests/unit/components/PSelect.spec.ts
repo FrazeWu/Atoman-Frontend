@@ -165,4 +165,79 @@ describe('PSelect', () => {
     wrapper.unmount()
     Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalInnerWidth })
   })
+
+  it('constrains panel width inside modal/sheet host bounds and ellipsizes long option labels', async () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/components/ui/PSelect.vue'), 'utf8')
+    const panelRule = source.match(/\.p-select-panel \{[\s\S]*?\n\}/)?.[0] ?? ''
+    const optionSpanRule = source.match(/\.p-select-option > span \{[\s\S]*?\n\}/)?.[0] ?? ''
+    expect(panelRule).toContain('overflow-x: hidden;')
+    expect(panelRule).toContain('max-width: max(100%, min(20rem, calc(100vw - 1.5rem)));')
+    expect(optionSpanRule).toContain('text-overflow: ellipsis;')
+
+    const originalInnerWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1280 })
+
+    const modalBody = document.createElement('div')
+    modalBody.className = 'p-modal-body'
+    document.body.appendChild(modalBody)
+    vi.spyOn(modalBody, 'getBoundingClientRect').mockReturnValue({
+      left: 200,
+      right: 600,
+      top: 100,
+      bottom: 700,
+      width: 400,
+      height: 600,
+      x: 200,
+      y: 100,
+      toJSON: () => ({}),
+    })
+
+    const originalOffsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get() {
+        return this.classList?.contains('p-select-panel') ? 220 : 100
+      },
+    })
+
+    const wrapper = mount(PSelect, {
+      attachTo: modalBody,
+      props: {
+        modelValue: 'a',
+        options: [
+          { label: '短选项', value: 'a' },
+          { label: '非常非常长的模态框选项名称测试', value: 'b' },
+        ],
+      },
+    })
+
+    try {
+      const triggerEl = wrapper.get('.p-select-trigger').element as HTMLElement
+      vi.spyOn(triggerEl, 'getBoundingClientRect').mockReturnValue({
+        left: 480,
+        right: 580,
+        top: 200,
+        bottom: 236,
+        width: 100,
+        height: 36,
+        x: 480,
+        y: 200,
+        toJSON: () => ({}),
+      })
+
+      await wrapper.get('.p-select-trigger').trigger('click')
+      await wrapper.vm.$nextTick()
+
+      expect(wrapper.get('.p-select-panel').classes()).toContain('p-select-panel--right')
+    } finally {
+      wrapper.unmount()
+      modalBody.remove()
+      if (originalOffsetWidth) {
+        Object.defineProperty(HTMLElement.prototype, 'offsetWidth', originalOffsetWidth)
+      } else {
+        delete (HTMLElement.prototype as { offsetWidth?: number }).offsetWidth
+      }
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalInnerWidth })
+    }
+  })
 })

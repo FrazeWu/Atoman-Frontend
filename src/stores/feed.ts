@@ -21,6 +21,7 @@ interface FeedTimelineFetchOptions {
 	q?: string | null;
 	sourceType?: string;
 	sourceId?: string | number | null;
+	groupId?: string | null;
 	unreadOnly?: boolean;
 }
 
@@ -344,6 +345,7 @@ export const useFeedStore = defineStore("feed", () => {
 			const params = buildFeedTimelineQuery({
 				sourceType: options.sourceType,
 				sourceId: options.sourceId,
+				groupId: options.groupId,
 				unreadOnly: options.unreadOnly,
 				q: options.q,
 			});

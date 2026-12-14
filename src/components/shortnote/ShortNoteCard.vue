@@ -76,6 +76,15 @@
             class="sticky-ref-unavailable"
             data-test="short-note-inline-ref-unavailable"
           >{{ seg.text }}</span>
+          <button
+            v-else-if="seg.type === 'hashtag'"
+            type="button"
+            class="sticky-hashtag-link"
+            data-test="short-note-hashtag"
+            @click.stop="handleHashtagClick(seg.tag)"
+            @keydown.enter.stop="handleHashtagClick(seg.tag)"
+            @keydown.space.stop.prevent="handleHashtagClick(seg.tag)"
+          >{{ seg.text }}</button>
           <template v-else>{{ seg.text }}</template>
         </template>
       </p>
@@ -158,7 +167,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch, watchEffect } from 'vue'
+import { computed, getCurrentInstance, onMounted, ref, watch, watchEffect } from 'vue'
 import { Heart, MessageSquare, Pencil, Trash2 } from 'lucide-vue-next'
 import { RouterLink, useRouter } from 'vue-router'
 import { apiRequestEnvelope } from '@/api/client'
@@ -179,8 +188,9 @@ import { resolveMediaURL } from '@/utils/mediaUrl'
 import type { ShortNote } from '@/types'
 
 const props = defineProps<{ note: ShortNote; isRead?: boolean }>()
-const emit = defineEmits<{ delete: [note: ShortNote]; 'mark-read': [] }>()
+const emit = defineEmits<{ delete: [note: ShortNote]; 'mark-read': []; 'select-tag': [tag: string] }>()
 
+const instance = getCurrentInstance()
 const api = useApi()
 let router: ReturnType<typeof useRouter> | undefined
 try {
@@ -189,7 +199,56 @@ try {
   router = undefined
 }
 const authStore = useAuthStore()
-const contentSegments = computed(() => segmentReferencedText(props.note.content, props.note.references))
+
+type NoteContentSegment =
+  | { type: 'text'; text: string }
+  | { type: 'link'; text: string; href: string }
+  | { type: 'unavailable'; text: string }
+  | { type: 'hashtag'; text: string; tag: string }
+
+const contentSegments = computed<NoteContentSegment[]>(() => {
+  const baseSegments = segmentReferencedText(props.note.content, props.note.references)
+  const out: NoteContentSegment[] = []
+  const hashtagPattern = /(^|\s)(#([\p{L}\p{N}_-]{1,48}))/gu
+
+  for (const seg of baseSegments) {
+    if (seg.type !== 'text') {
+      out.push(seg)
+      continue
+    }
+    let lastIndex = 0
+    hashtagPattern.lastIndex = 0
+    for (const match of seg.text.matchAll(hashtagPattern)) {
+      const fullIndex = match.index ?? 0
+      const leading = match[1] || ''
+      const hashText = match[2] || ''
+      const rawTag = match[3] || ''
+      const hashStart = fullIndex + leading.length
+      if (hashStart > lastIndex) {
+        out.push({ type: 'text', text: seg.text.slice(lastIndex, hashStart) })
+      }
+      out.push({
+        type: 'hashtag',
+        text: hashText,
+        tag: rawTag.toLowerCase(),
+      })
+      lastIndex = hashStart + hashText.length
+    }
+    if (lastIndex < seg.text.length) {
+      out.push({ type: 'text', text: seg.text.slice(lastIndex) })
+    }
+  }
+  return out
+})
+
+function handleHashtagClick(tag: string) {
+  const vnodeProps = instance?.vnode.props as Record<string, unknown> | null | undefined
+  const hasSelectTagListener = Boolean(vnodeProps && ('onSelectTag' in vnodeProps || 'onSelect-tag' in vnodeProps))
+  emit('select-tag', tag)
+  if (!hasSelectTagListener && router && typeof router.push === 'function') {
+    void router.push({ path: '/posts/notes', query: { tag } })
+  }
+}
 
 function handleReferenceLinkClick(event: MouseEvent, href: string) {
   event.stopPropagation()
@@ -633,6 +692,23 @@ function formatDate(value: string) {
 .sticky-ref-unavailable {
   color: var(--a-color-muted);
   text-decoration: line-through;
+}
+
+.sticky-hashtag-link {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--a-color-primary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.sticky-hashtag-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 </style>

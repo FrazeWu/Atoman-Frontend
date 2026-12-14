@@ -18,6 +18,47 @@
       </MButton>
     </header>
 
+    <!-- Topics & Sort Bar -->
+    <div v-if="!props.initialNotes" class="blog-notes-toolbar">
+      <div v-if="trendingTopics.length" class="blog-notes-topics" data-testid="mobile-shortnote-topics">
+        <button
+          v-for="topic in trendingTopics"
+          :key="topic.name"
+          type="button"
+          class="blog-notes-topic-pill"
+          :class="{ 'is-active': selectedTag === topic.name }"
+          @click="toggleTagFilter(topic.name)"
+        >
+          #{{ topic.name }}
+        </button>
+      </div>
+      <div class="blog-notes-sort-bar">
+        <button
+          type="button"
+          class="blog-notes-sort-btn"
+          :class="{ 'is-active': sortMode === 'recent' }"
+          data-testid="mobile-shortnote-sort-recent"
+          @click="setSortMode('recent')"
+        >
+          最新
+        </button>
+        <button
+          type="button"
+          class="blog-notes-sort-btn"
+          :class="{ 'is-active': sortMode === 'hot' }"
+          data-testid="mobile-shortnote-sort-hot"
+          @click="setSortMode('hot')"
+        >
+          热门
+        </button>
+      </div>
+    </div>
+
+    <div v-if="selectedTag" class="blog-notes-filter-banner" data-testid="mobile-shortnote-filter-banner">
+      <span>话题筛选：#{{ selectedTag }}</span>
+      <button type="button" class="blog-notes-filter-clear" @click="clearTagFilter">清除</button>
+    </div>
+
     <!-- Content Stream -->
     <p v-if="publishError" class="blog-notes-publish-error" role="alert">{{ publishError }}</p>
     <main class="blog-notes-content">
@@ -72,7 +113,18 @@
             :to="'/posts/notes/' + note.id"
             :aria-label="'阅读短笺：' + note.content.slice(0, 60)"
           >
-            <p class="short-note-card__text">{{ note.content }}</p>
+            <p class="short-note-card__text">
+              <template v-for="(seg, idx) in segmentHashtags(note.content)" :key="idx">
+                <button
+                  v-if="seg.type === 'hashtag'"
+                  type="button"
+                  class="short-note-card__hashtag"
+                  data-testid="mobile-note-hashtag"
+                  @click.stop.prevent="toggleTagFilter(seg.tag)"
+                >{{ seg.text }}</button>
+                <template v-else>{{ seg.text }}</template>
+              </template>
+            </p>
 
             <!-- Image preview if attached -->
             <div
@@ -111,16 +163,6 @@
             >
               <MIcon name="notes" size="sm" />
               <span>{{ note.comments_count }}</span>
-            </button>
-
-            <button
-              type="button"
-              class="note-action-btn"
-              :class="{ 'is-saved': note.bookmarked }"
-              aria-label="收藏"
-              @click.stop="toggleBookmark(note)"
-            >
-              <MIcon name="bookmark" size="sm" />
             </button>
           </div>
         </article>
@@ -195,6 +237,69 @@ const loadError = ref('')
 const publishError = ref('')
 const publishingNote = ref(false)
 
+function normalizeMobileTag(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const normalized = value.trim().replace(/^#+/, '').toLowerCase()
+  return normalized || null
+}
+
+const selectedTag = ref<string | null>(normalizeMobileTag(route?.query?.tag))
+const sortMode = ref<'recent' | 'hot'>(route?.query?.sort === 'hot' ? 'hot' : 'recent')
+const trendingTopics = ref<Array<{ name: string; count?: number }>>([])
+
+function segmentHashtags(content: string): Array<{ type: 'text'; text: string } | { type: 'hashtag'; text: string; tag: string }> {
+  if (!content) return []
+  const out: Array<{ type: 'text'; text: string } | { type: 'hashtag'; text: string; tag: string }> = []
+  const re = /(^|\s)(#([\p{L}\p{N}_-]{1,48}))/gu
+  let lastIndex = 0
+  for (const match of content.matchAll(re)) {
+    const idx = match.index ?? 0
+    const leading = match[1] || ''
+    const hashText = match[2] || ''
+    const rawTag = match[3] || ''
+    const hashStart = idx + leading.length
+    if (hashStart > lastIndex) {
+      out.push({ type: 'text', text: content.slice(lastIndex, hashStart) })
+    }
+    out.push({ type: 'hashtag', text: hashText, tag: rawTag.toLowerCase() })
+    lastIndex = hashStart + hashText.length
+  }
+  if (lastIndex < content.length) {
+    out.push({ type: 'text', text: content.slice(lastIndex) })
+  }
+  return out
+}
+
+function toggleTagFilter(tag: string) {
+  const normalized = normalizeMobileTag(tag)
+  if (!normalized) return
+  selectedTag.value = selectedTag.value === normalized ? null : normalized
+  void loadData()
+}
+
+function clearTagFilter() {
+  selectedTag.value = null
+  void loadData()
+}
+
+function setSortMode(mode: 'recent' | 'hot') {
+  if (sortMode.value === mode) return
+  sortMode.value = mode
+  void loadData()
+}
+
+async function loadTrendingTopics() {
+  if (props.initialNotes) return
+  try {
+    const res = await apiRequestEnvelope<Array<{ name: string; count?: number }>>(api.blog.shortNoteTrendingTopics)
+    if (Array.isArray(res?.data)) {
+      trendingTopics.value = res.data
+    }
+  } catch {
+    // Graceful fallback when trending endpoint fails
+  }
+}
+
 const notes = ref<ShortNoteFeedItem[]>(props.initialNotes ? [...props.initialNotes] : [])
 
 async function toggleLike(note: ShortNoteFeedItem) {
@@ -211,10 +316,6 @@ async function toggleLike(note: ShortNoteFeedItem) {
     note.liked = prevLiked
     note.likes_count = prevCount
   }
-}
-
-function toggleBookmark(note: ShortNoteFeedItem) {
-  note.bookmarked = !note.bookmarked
 }
 
 function openNoteDetail(id: string) {
@@ -258,6 +359,7 @@ async function handlePublishNote(payload: { content: string; image?: string }) {
     }
     stagedInitialContent.value = ''
     showComposer.value = false
+    void loadTrendingTopics()
   } catch {
     notes.value = notes.value.filter((note) => note !== optimisticNote)
     publishError.value = '短笺发布失败，请重试。'
@@ -294,7 +396,15 @@ async function loadData() {
   loading.value = true
   loadError.value = ''
   try {
-    const res = await apiRequestEnvelope<any[], { has_more?: boolean }>(`${api.blog.shortNotes}?page=1&page_size=20`)
+    const params = new URLSearchParams({
+      page: '1',
+      page_size: '20',
+      sort: sortMode.value,
+    })
+    if (selectedTag.value) {
+      params.set('tag', selectedTag.value)
+    }
+    const res = await apiRequestEnvelope<any[], { has_more?: boolean }>(`${api.blog.shortNotes}?${params}`)
     if (Array.isArray(res?.data)) {
       notes.value = res.data.map((item: any) => ({
         id: String(item.id),
@@ -329,6 +439,7 @@ onMounted(() => {
   }
   if (!props.initialNotes) {
     void loadData()
+    void loadTrendingTopics()
   }
 })
 </script>
@@ -380,6 +491,89 @@ onMounted(() => {
 .blog-notes-header__sub {
   font-size: 11px;
   color: var(--a-color-text-secondary, #71717a);
+}
+
+.blog-notes-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 16px 0;
+}
+
+.blog-notes-topics {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.blog-notes-topic-pill {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--a-color-border-soft, #e4e4e7);
+  border-radius: var(--a-radius-control, 4px);
+  background: var(--a-color-surface-muted, #f4f4f5);
+  color: var(--a-color-text, #18181b);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.blog-notes-topic-pill.is-active {
+  background: var(--a-color-fg, #18181b);
+  border-color: var(--a-color-fg, #18181b);
+  color: var(--a-color-bg, #ffffff);
+}
+
+.blog-notes-sort-bar {
+  display: flex;
+  gap: 6px;
+}
+
+.blog-notes-sort-btn {
+  padding: 4px 10px;
+  border: 1px solid var(--a-color-border-soft, #e4e4e7);
+  border-radius: var(--a-radius-control, 4px);
+  background: transparent;
+  color: var(--a-color-text-secondary, #71717a);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.blog-notes-sort-btn.is-active {
+  background: var(--a-color-fg, #18181b);
+  border-color: var(--a-color-fg, #18181b);
+  color: var(--a-color-bg, #ffffff);
+}
+
+.blog-notes-filter-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10px 16px 0;
+  padding: 8px 12px;
+  background: var(--a-color-surface-muted, #f4f4f5);
+  border-radius: var(--a-radius-control, 4px);
+  font-size: 12px;
+}
+
+.blog-notes-filter-clear {
+  border: 0;
+  background: transparent;
+  color: var(--a-color-primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.short-note-card__hashtag {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--a-color-primary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
 }
 
 .blog-notes-content {

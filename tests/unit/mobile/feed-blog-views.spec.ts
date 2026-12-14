@@ -1,7 +1,10 @@
-import { mount } from '@vue/test-utils'
+import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { apiRequestResult } from '@/api/client'
+import { useAuthStore } from '@/stores/auth'
+import { useFeedStore } from '@/stores/feed'
 
 import FeedStreamView from '@mobile/views/feed/FeedStreamView.vue'
 import FeedSourcesView from '@mobile/views/feed/FeedSourcesView.vue'
@@ -239,6 +242,69 @@ describe('Mobile Independent Feed & Blog Views', () => {
 
       expect(wrapper.emitted('unsubscribe') || onUnsubscribe.mock.calls.length > 0).toBeTruthy()
     })
+
+    it('supports group filtering, creation, assignment, deletion, and unsubscribe failure alert', async () => {
+      const feedStore = useFeedStore()
+      feedStore.groups = [
+        { id: 'grp-default', name: '默认分组', is_default: true } as any,
+        { id: 'grp-tech', name: '技术专栏', is_default: false } as any,
+      ]
+      feedStore.subscriptions = [
+        {
+          id: 'sub-1',
+          title: 'Overreacted',
+          subscription_group_id: 'grp-tech',
+          feed_source: { title: 'Overreacted', rss_url: 'https://overreacted.io/rss.xml', status: 'healthy' },
+        } as any,
+        {
+          id: 'sub-2',
+          title: 'Design Weekly',
+          subscription_group_id: 'grp-default',
+          feed_source: { title: 'Design Weekly', rss_url: 'https://design.example/rss', status: 'healthy' },
+        } as any,
+      ]
+      vi.spyOn(feedStore, 'fetchSubscriptions').mockResolvedValue(undefined)
+      vi.spyOn(feedStore, 'fetchGroups').mockResolvedValue(undefined)
+      const createGroupSpy = vi.spyOn(feedStore, 'createGroup').mockResolvedValue(true)
+      const setGroupSpy = vi.spyOn(feedStore, 'setSubscriptionGroup').mockResolvedValue(true)
+      const deleteGroupSpy = vi.spyOn(feedStore, 'deleteGroup').mockResolvedValue(true)
+      vi.spyOn(feedStore, 'unsubscribe').mockResolvedValue(false)
+
+      const wrapper = mount(FeedSourcesView, {
+        global: { plugins: [pinia, router] },
+      })
+      await flushPromises()
+
+      expect(wrapper.findAll('[data-testid="feed-source-item"]')).toHaveLength(2)
+
+      // Create group
+      await wrapper.get('[data-testid="new-group-input"]').setValue('工程实践')
+      await wrapper.get('[data-testid="create-group-btn"]').trigger('click')
+      await flushPromises()
+      expect(createGroupSpy).toHaveBeenCalledWith('工程实践')
+
+      // Assign group
+      const selects = wrapper.findAll('[data-testid="source-group-select"]')
+      await selects[1].setValue('grp-tech')
+      await flushPromises()
+      expect(setGroupSpy).toHaveBeenCalledWith('sub-2', 'grp-tech')
+
+      // Filter by non-default group & delete it
+      const chips = wrapper.findAll('[data-testid="source-group-chip"]')
+      await chips[1].trigger('click')
+      await flushPromises()
+      expect(wrapper.findAll('[data-testid="feed-source-item"]')).toHaveLength(1)
+
+      await wrapper.get('[data-testid="delete-group-btn"]').trigger('click')
+      await flushPromises()
+      expect(deleteGroupSpy).toHaveBeenCalledWith('grp-tech')
+
+      // Failed unsubscribe keeps item and renders error
+      await wrapper.get('[data-testid="unsubscribe-btn"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.findAll('[data-testid="feed-source-item"]')).toHaveLength(2)
+      expect(wrapper.get('[role="alert"]').text()).toContain('退订失败')
+    })
   })
 
   describe('FeedArticleReaderView.vue', () => {
@@ -292,6 +358,65 @@ describe('Mobile Independent Feed & Blog Views', () => {
 
       await bookmarkBtn.trigger('click')
       expect(wrapper.emitted('toggle-bookmark') || wrapper.find('[data-testid="reader-bookmark-btn"]').classes()).toBeTruthy()
+    })
+
+    it('reports read state & event on article fetch and rolls back failed bookmark toggle', async () => {
+      const authStore = useAuthStore()
+      authStore.token = 'reader-token'
+      authStore.isAuthenticated = true
+      const feedStore = useFeedStore()
+      const markReadSpy = vi.spyOn(feedStore, 'markItemsRead').mockResolvedValue(undefined)
+      const toggleSpy = vi.spyOn(feedStore, 'toggleReadingListItem').mockResolvedValue(null)
+
+      vi.mocked(apiRequestResult).mockImplementation(async (url: string) => {
+        if (url.includes('/feed/items/art-42')) {
+          return {
+            ok: true,
+            status: 200,
+            data: {
+              data: {
+                item: {
+                  id: 'art-42',
+                  title: '阅读状态同步测试',
+                  content: '<p>正文内容</p>',
+                  feed_source_id: 'src-42',
+                  feed_source: { id: 'src-42', title: 'Test Feed', source_type: 'external_rss' },
+                  bookmarked: false,
+                },
+              },
+            },
+          } as any
+        }
+        return { ok: true, status: 200, data: { ok: true } } as any
+      })
+
+      await router.push('/feed/article/art-42')
+      await router.isReady()
+
+      const wrapper = mount(FeedArticleReaderView, {
+        global: { plugins: [pinia, router] },
+      })
+      await flushPromises()
+
+      expect(markReadSpy).toHaveBeenCalledWith(['art-42'])
+      expect(vi.mocked(apiRequestResult)).toHaveBeenCalledWith(
+        expect.stringContaining('/feed/events/read'),
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({
+            source_type: 'external_rss',
+            source_id: 'src-42',
+            event_type: 'detail_open',
+          }),
+        }),
+      )
+
+      await wrapper.get('[data-testid="reader-bookmark-btn"]').trigger('click')
+      await flushPromises()
+
+      expect(toggleSpy).toHaveBeenCalledWith('art-42')
+      expect(wrapper.get('[data-testid="reader-bookmark-btn"]').classes()).not.toContain('is-bookmarked')
+      expect(wrapper.get('[role="alert"]').text()).toContain('收藏操作失败')
     })
   })
 

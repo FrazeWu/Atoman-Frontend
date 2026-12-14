@@ -7,11 +7,31 @@
 
         <div class="short-note-timeline__stream-bar">
           <span class="short-note-timeline__stream-label">最新动态</span>
+          <div class="short-note-timeline__sort-tabs" role="tablist" aria-label="排序方式">
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="sortMode === 'recent'"
+              class="short-note-timeline__sort-btn"
+              :class="{ 'is-active': sortMode === 'recent' }"
+              data-testid="shortnote-sort-recent"
+              @click="setSortMode('recent')"
+            >最新</button>
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="sortMode === 'hot'"
+              class="short-note-timeline__sort-btn"
+              :class="{ 'is-active': sortMode === 'hot' }"
+              data-testid="shortnote-sort-hot"
+              @click="setSortMode('hot')"
+            >热门</button>
+          </div>
         </div>
 
-        <div v-if="selectedTag" class="short-note-timeline__filter-banner">
+        <div v-if="selectedTag" class="short-note-timeline__filter-banner" data-testid="shortnote-filter-banner">
           <span class="short-note-timeline__filter-tag">正在筛选：#{{ selectedTag }}</span>
-          <button type="button" class="short-note-timeline__filter-clear" @click="selectedTag = null">
+          <button type="button" class="short-note-timeline__filter-clear" data-testid="shortnote-filter-clear" @click="clearTagFilter">
             <X :size="12" aria-hidden="true" />
             <span>清除筛选</span>
           </button>
@@ -20,10 +40,9 @@
         <div v-if="loading && !notes.length" class="short-note-timeline__loading">
           <div v-for="index in 3" :key="index" class="a-skeleton short-note-timeline__skeleton" />
         </div>
-        <PEmpty v-else-if="!notes.length" title="还没有短笺" description="写下第一条短笺。" />
-        <PEmpty v-else-if="!filteredNotes.length" title="没有匹配的短笺" description="换个话题看看吧。" />
+        <PEmpty v-else-if="!notes.length" :title="selectedTag ? '暂无匹配短笺' : '还没有短笺'" :description="selectedTag ? `话题 #${selectedTag} 下暂无短笺。` : '写下第一条短笺。'" />
         <TransitionGroup v-else name="note-push" tag="div" class="short-note-timeline__feed">
-          <ShortNoteCard v-for="note in filteredNotes" :key="note.id" :note="note" @delete="remove" />
+          <ShortNoteCard v-for="note in filteredNotes" :key="note.id" :note="note" @delete="remove" @select-tag="toggleTagFilter" />
         </TransitionGroup>
         <p v-if="error" class="short-note-timeline__error" role="alert">{{ error }}</p>
         <div v-if="hasMore" ref="loadMoreSentinel" class="short-note-timeline__more">
@@ -33,7 +52,7 @@
 
       <aside class="short-note-timeline__rail" aria-label="短笺推荐">
         <!-- 1. 热门速记话题 -->
-        <section class="short-note-timeline__rail-section">
+        <section v-if="trendingTags.length" class="short-note-timeline__rail-section" data-testid="shortnote-trending-topics">
           <div class="short-note-timeline__rail-header">
             <h2>热门速记话题</h2>
             <span class="short-note-timeline__rail-tag">趋势</span>
@@ -251,8 +270,25 @@ const recommendedAuthors = computed<RecommendedAuthor[]>(() => {
   return list.slice(0, 4)
 })
 
-const selectedTag = ref<string | null>(null)
+function normalizeTopicTag(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const normalized = value.trim().replace(/^#+/, '').toLowerCase()
+  return normalized || null
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function noteContainsTag(content: string, tag: string): boolean {
+  const re = new RegExp(`(?:^|\\s)#${escapeRegExp(tag)}(?![\\p{L}\\p{N}_-])`, 'iu')
+  return re.test(content)
+}
+
+const selectedTag = ref<string | null>(normalizeTopicTag(route.query.tag))
+const sortMode = ref<'recent' | 'hot'>(route.query.sort === 'hot' ? 'hot' : 'recent')
 const backendTrendingTopics = ref<TrendingTopic[]>([])
+const backendHotNotes = ref<ShortNote[]>([])
 
 async function loadTrendingTopics() {
   try {
@@ -261,50 +297,88 @@ async function loadTrendingTopics() {
       backendTrendingTopics.value = res.data
     }
   } catch {
-    // 忽略异常，降级到本地短笺分析
+    // 忽略异常，降级为基于已加载短笺提取的话题
   }
+}
+
+async function loadHotNotes() {
+  try {
+    const res = await apiRequestEnvelope<ShortNote[]>(`${api.blog.shortNotes}?sort=hot&page=1&page_size=4`)
+    if (res?.data && Array.isArray(res.data)) {
+      backendHotNotes.value = res.data
+    }
+  } catch {
+    // 忽略异常，降级为本地排序
+  }
+}
+
+function syncRouteQuery() {
+  const nextQuery: Record<string, string> = {}
+  for (const [k, v] of Object.entries(route.query)) {
+    if (k === 'tag' || k === 'sort') continue
+    if (typeof v === 'string') nextQuery[k] = v
+  }
+  if (selectedTag.value) nextQuery.tag = selectedTag.value
+  if (sortMode.value === 'hot') nextQuery.sort = 'hot'
+  const currentTag = normalizeTopicTag(route.query.tag)
+  const currentSort = route.query.sort === 'hot' ? 'hot' : 'recent'
+  if (currentTag === selectedTag.value && currentSort === sortMode.value) return
+  void router.replace({ query: nextQuery })
 }
 
 function toggleTagFilter(tag: string) {
-  selectedTag.value = selectedTag.value === tag ? null : tag
+  const normalized = normalizeTopicTag(tag)
+  if (!normalized) return
+  selectedTag.value = selectedTag.value === normalized ? null : normalized
+  syncRouteQuery()
+}
+
+function clearTagFilter() {
+  selectedTag.value = null
+  syncRouteQuery()
+}
+
+function setSortMode(mode: 'recent' | 'hot') {
+  if (sortMode.value === mode) return
+  sortMode.value = mode
+  syncRouteQuery()
 }
 
 const trendingTags = computed<TrendingTopic[]>(() => {
-  const list: TrendingTopic[] = [...backendTrendingTopics.value]
-  const seen = new Set(list.map(t => t.name.toLowerCase()))
+  const list: TrendingTopic[] = []
+  const seen = new Set<string>()
+  for (const topic of backendTrendingTopics.value) {
+    const name = normalizeTopicTag(topic.name)
+    if (!name || seen.has(name)) continue
+    seen.add(name)
+    list.push({ name, count: topic.count })
+    if (list.length >= 8) return list
+  }
 
-  const tagRegex = /#([\p{L}\p{N}_-]+)/gu
+  const tagRegex = /(?:^|\s)#([\p{L}\p{N}_-]{1,48})/gu
   for (const note of notes.value) {
     for (const m of note.content.matchAll(tagRegex)) {
-      const raw = m[1].toLowerCase()
-      if (!seen.has(raw)) {
-        seen.add(raw)
-        list.push({ name: m[1] })
-        if (list.length >= 6) break
+      const normalized = m[1].toLowerCase()
+      if (!seen.has(normalized)) {
+        seen.add(normalized)
+        list.push({ name: normalized })
+        if (list.length >= 8) return list
       }
     }
-    if (list.length >= 6) break
   }
-
-  const fallbackTags = ['设计规范', '音乐随笔', 'Cupertino', '灵感碎片', '日常记录']
-  for (const ft of fallbackTags) {
-    if (list.length >= 5) break
-    if (!seen.has(ft.toLowerCase())) {
-      seen.add(ft.toLowerCase())
-      list.push({ name: ft })
-    }
-  }
-  return list.slice(0, 5)
+  return list
 })
 
-const filteredNotes = computed(() => {
-  if (!selectedTag.value) return notes.value
-  return notes.value.filter(n => n.content.includes(`#${selectedTag.value}`))
-})
+const filteredNotes = computed(() => notes.value)
 
-const hotNotes = computed(() => [...notes.value]
-  .sort((left, right) => (right.likes_count + right.comments_count) - (left.likes_count + left.comments_count))
-  .slice(0, 4))
+const hotNotes = computed(() => {
+  if (backendHotNotes.value.length > 0) {
+    return backendHotNotes.value.slice(0, 4)
+  }
+  return [...notes.value]
+    .sort((left, right) => (right.likes_count + right.comments_count) - (left.likes_count + left.comments_count))
+    .slice(0, 4)
+})
 const latestNotes = computed(() => notes.value.slice(0, 4))
 
 function noteTitle(note: ShortNote) {
@@ -321,8 +395,10 @@ function openNoteSheet(note: ShortNote) {
   blogSheets.openShortNote(note.id, noteTitle(note))
 }
 
+let activeLoadSeq = 0
+
 async function load(reset = false, requestedPage?: number) {
-  if (loading.value) return false
+  const requestSeq = ++activeLoadSeq
   const targetPage = requestedPage ?? (reset ? 1 : page.value)
   loading.value = true
   error.value = ''
@@ -330,21 +406,26 @@ async function load(reset = false, requestedPage?: number) {
     const params: Record<string, string> = {
       page: String(targetPage),
       page_size: '20',
+      sort: sortMode.value,
     }
     if (selectedTag.value) {
       params.tag = selectedTag.value
     }
     const suffix = new URLSearchParams(params)
     const response = await apiRequestEnvelope<ShortNote[], ListMeta>(`${api.blog.shortNotes}?${suffix}`)
+    if (requestSeq !== activeLoadSeq) return false
     notes.value = reset ? response.data : [...notes.value, ...response.data]
     page.value = targetPage
     hasMore.value = Boolean(response.meta?.has_more)
     return true
   } catch {
+    if (requestSeq !== activeLoadSeq) return false
     error.value = '短笺加载失败，请重试'
     return false
   } finally {
-    loading.value = false
+    if (requestSeq === activeLoadSeq) {
+      loading.value = false
+    }
   }
 }
 function loadMore() {
@@ -352,7 +433,17 @@ function loadMore() {
   void load(false, page.value + 1)
 }
 
-watch(selectedTag, () => {
+watch(
+  () => [route.query.tag, route.query.sort] as const,
+  ([rawTag, rawSort]) => {
+    const nextTag = normalizeTopicTag(rawTag)
+    const nextSort = rawSort === 'hot' ? 'hot' : 'recent'
+    if (selectedTag.value !== nextTag) selectedTag.value = nextTag
+    if (sortMode.value !== nextSort) sortMode.value = nextSort
+  },
+)
+
+watch([selectedTag, sortMode], () => {
   void load(true, 1)
 })
 
@@ -378,10 +469,13 @@ async function publish(payload: { content: string; media_urls: string[] }) {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authStore.token}` },
       body: JSON.stringify(payload),
     })
-    notes.value.unshift(response.data)
+    if (!selectedTag.value || noteContainsTag(response.data.content, selectedTag.value)) {
+      notes.value.unshift(response.data)
+    }
     stagedInitialContent.value = ''
     composerKey.value += 1
     void loadTrendingTopics()
+    void loadHotNotes()
   } catch {
     error.value = '发布失败，请重试'
   } finally {
@@ -414,6 +508,7 @@ onMounted(() => {
   }
   void load()
   void loadTrendingTopics()
+  void loadHotNotes()
   void loadFollowingState()
 })
 watch(() => authStore.isAuthenticated, () => {
@@ -708,7 +803,29 @@ onBeforeUnmount(() => loadMoreObserver?.disconnect())
 .short-note-timeline__stream-bar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   padding: 0.65rem 0.25rem 0.25rem;
+}
+
+.short-note-timeline__sort-tabs {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.short-note-timeline__sort-btn {
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
+  background: transparent;
+  color: var(--a-color-muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.short-note-timeline__sort-btn.is-active {
+  background: var(--a-color-fg);
+  border-color: var(--a-color-fg);
+  color: var(--a-color-bg);
 }
 
 .short-note-timeline__stream-label {

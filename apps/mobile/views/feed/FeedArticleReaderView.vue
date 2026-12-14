@@ -62,6 +62,8 @@
         <span v-if="currentArticle.published_at" class="feed-reader-meta__date">{{ formatDate(currentArticle.published_at) }}</span>
       </div>
 
+      <p v-if="actionError" class="feed-reader-action-error" role="alert">{{ actionError }}</p>
+
       <div
         class="feed-reader-content article-typography"
         data-testid="reader-content"
@@ -81,10 +83,12 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { getActivePinia } from 'pinia'
 import DOMPurify from 'dompurify'
 import MIcon from '@mobile/components/ui/MIcon.vue'
 import { apiRequestResult } from '@/api/client'
 import { useApi } from '@/composables/useApi'
+import { useAuthStore } from '@/stores/auth'
 import { useFeedStore } from '@/stores/feed'
 
 export interface ArticleDetailData {
@@ -113,11 +117,13 @@ const emit = defineEmits<{
 const route = useRoute()
 const router = useRouter()
 const api = useApi()
+const authStore = getActivePinia() ? useAuthStore() : null
 const feedStore = useFeedStore()
 
 const loadedArticle = ref<ArticleDetailData | null>(null)
 const loading = ref(!props.article)
 const loadError = ref('')
+const actionError = ref('')
 let loadGeneration = 0
 const localBookmarked = ref(Boolean(props.article?.bookmarked))
 
@@ -158,19 +164,59 @@ function handleBack() {
 }
 
 async function handleToggleBookmark() {
-  localBookmarked.value = !localBookmarked.value
+  const prevBookmarked = localBookmarked.value
+  const nextBookmarked = !prevBookmarked
+  actionError.value = ''
+  localBookmarked.value = nextBookmarked
   if (loadedArticle.value) {
-    loadedArticle.value.bookmarked = localBookmarked.value
+    loadedArticle.value.bookmarked = nextBookmarked
   }
-  emit('toggle-bookmark', localBookmarked.value)
+  emit('toggle-bookmark', nextBookmarked)
   const id = currentArticle.value?.id
-  if (id && feedStore && typeof feedStore.toggleReadingListItem === 'function') {
+  if (id && authStore?.isAuthenticated && feedStore && typeof feedStore.toggleReadingListItem === 'function') {
     try {
-      await feedStore.toggleReadingListItem(id)
+      const result = await feedStore.toggleReadingListItem(id)
+      if (result === null) {
+        localBookmarked.value = prevBookmarked
+        if (loadedArticle.value) {
+          loadedArticle.value.bookmarked = prevBookmarked
+        }
+        actionError.value = '收藏操作失败，请重试'
+      } else if (typeof result === 'boolean') {
+        localBookmarked.value = result
+        if (loadedArticle.value) {
+          loadedArticle.value.bookmarked = result
+        }
+      }
     } catch {
-      // fallback
+      localBookmarked.value = prevBookmarked
+      if (loadedArticle.value) {
+        loadedArticle.value.bookmarked = prevBookmarked
+      }
+      actionError.value = '收藏操作失败，请重试'
     }
   }
+}
+
+function reportArticleRead(item: any, id: string) {
+  if (!authStore?.isAuthenticated) return
+  if (typeof feedStore.markItemsRead === 'function') {
+    void feedStore.markItemsRead([id]).catch(() => {})
+  }
+  const sourceId = item.feed_source_id || item.feed_source?.id
+  if (!sourceId) return
+  void apiRequestResult(`${api.url}/feed/events/read`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(authStore.token ? { Authorization: `Bearer ${authStore.token}` } : {}),
+    },
+    body: JSON.stringify({
+      source_type: item.feed_source?.source_type || 'external_rss',
+      source_id: String(sourceId),
+      event_type: 'detail_open',
+    }),
+  }).catch(() => {})
 }
 
 function handleShare() {
@@ -222,6 +268,7 @@ async function fetchArticleById(id: string) {
       bookmarked: Boolean(item.bookmarked),
     }
     localBookmarked.value = Boolean(item.bookmarked)
+    reportArticleRead(item, id)
   } catch {
     if (generation === loadGeneration) loadError.value = '文章加载失败，请检查网络后重试。'
   } finally {
@@ -394,5 +441,11 @@ onMounted(() => {
   background-color: var(--a-color-surface-muted, #f1f5f9);
   border-radius: 4px;
   margin-bottom: 12px;
+}
+
+.feed-reader-action-error {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #dc2626;
 }
 </style>

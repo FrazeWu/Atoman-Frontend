@@ -26,10 +26,44 @@
           <span>{{ authStore?.isAuthenticated ? '管理我的订阅 (' + sourcesList.length + ')' : '登录管理订阅' }}</span>
         </router-link>
       </div>
+
+      <!-- Group & Unread Filters -->
+      <div v-if="!props.initialArticles" class="feed-following-filters" data-testid="following-filters">
+        <button
+          type="button"
+          class="feed-following-filter-chip"
+          :class="{ 'is-active': selectedGroupId === '' }"
+          data-testid="following-group-all"
+          @click="selectGroup('')"
+        >
+          全部
+        </button>
+        <button
+          v-for="group in groups"
+          :key="group.id"
+          type="button"
+          class="feed-following-filter-chip"
+          :class="{ 'is-active': selectedGroupId === String(group.id) }"
+          data-testid="following-group-chip"
+          @click="selectGroup(String(group.id))"
+        >
+          {{ group.name }}
+        </button>
+        <button
+          type="button"
+          class="feed-following-filter-chip"
+          :class="{ 'is-active': unreadOnly }"
+          data-testid="unread-only-toggle"
+          @click="toggleUnreadOnly"
+        >
+          仅看未读
+        </button>
+      </div>
     </header>
 
     <!-- Articles Stream -->
     <main class="feed-following-content">
+      <p v-if="actionError" class="feed-following-action-error" role="alert">{{ actionError }}</p>
       <div v-if="loading" class="feed-following-loading" role="status">
         <div v-for="n in 4" :key="n" class="feed-following-loading__row" aria-hidden="true" />
         <span class="feed-following-loading__label">正在加载动态…</span>
@@ -83,7 +117,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getActivePinia } from 'pinia'
 import MIcon from '@mobile/components/ui/MIcon.vue'
@@ -136,6 +170,10 @@ const articles = ref<FollowingArticleItem[]>(
 
 const loading = ref(props.initialArticles === undefined && !feedStore?.timeline.length)
 const loadError = ref('')
+const actionError = ref('')
+const selectedGroupId = ref('')
+const unreadOnly = ref(false)
+const groups = computed(() => (Array.isArray(feedStore?.groups) ? feedStore.groups : []))
 
 const sourcesList = ref<{ id: string; name: string }[]>(
   feedStore?.subscriptions && feedStore.subscriptions.length > 0
@@ -185,14 +223,34 @@ function openArticle(id: string) {
 }
 
 async function markAllAsRead() {
+  const previousUnread = new Map(articles.value.map((a) => [a.id, a.unread]))
   articles.value = articles.value.map((a) => ({ ...a, unread: false }))
+  actionError.value = ''
   if (feedStore?.markAllFeedRead) {
     try {
-      await feedStore.markAllFeedRead()
+      const ok = await feedStore.markAllFeedRead()
+      if (ok === false) {
+        articles.value = articles.value.map((a) => ({ ...a, unread: previousUnread.get(a.id) ?? a.unread }))
+        actionError.value = '全部已读失败，请重试'
+        return
+      }
+      await feedStore.fetchUnreadFeedItemCount?.()
     } catch {
-      // Graceful fallback
+      articles.value = articles.value.map((a) => ({ ...a, unread: previousUnread.get(a.id) ?? a.unread }))
+      actionError.value = '全部已读失败，请重试'
     }
   }
+}
+
+function selectGroup(groupId: string) {
+  if (selectedGroupId.value === groupId) return
+  selectedGroupId.value = groupId
+  void loadTimeline()
+}
+
+function toggleUnreadOnly() {
+  unreadOnly.value = !unreadOnly.value
+  void loadTimeline()
 }
 
 function formatTime(isoString?: string): string {
@@ -214,10 +272,13 @@ async function loadTimeline() {
   loading.value = true
   loadError.value = ''
   try {
-    const results = await Promise.allSettled([
-      feedStore.fetchTimeline?.(),
-      feedStore.fetchSubscriptions?.(),
-    ])
+    const timelinePromise = feedStore.fetchTimeline?.({
+      groupId: selectedGroupId.value || undefined,
+      unreadOnly: unreadOnly.value,
+    })
+    const subsPromise = feedStore.fetchSubscriptions?.()
+    const groupsPromise = authStore?.isAuthenticated ? feedStore.fetchGroups?.() : Promise.resolve()
+    const results = await Promise.allSettled([timelinePromise, subsPromise, groupsPromise])
     if (results[0]?.status === 'rejected') {
       loadError.value = '动态加载失败，请检查网络后重试。'
       return
@@ -449,5 +510,34 @@ onMounted(() => { void loadTimeline() })
   font-size: 13px;
   font-weight: 500;
   border-radius: var(--a-radius-control, 4px);
+}
+
+.feed-following-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.feed-following-filter-chip {
+  padding: 4px 10px;
+  font-size: 12px;
+  border-radius: 4px;
+  border: 1px solid var(--a-color-border-soft, #e2e8f0);
+  background: #ffffff;
+  color: var(--a-color-text-secondary, #475569);
+  cursor: pointer;
+}
+
+.feed-following-filter-chip.is-active {
+  background: var(--a-color-primary, #0f172a);
+  color: var(--a-color-primary-contrast, #ffffff);
+  border-color: var(--a-color-primary, #0f172a);
+}
+
+.feed-following-action-error {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: #dc2626;
 }
 </style>

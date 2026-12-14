@@ -331,4 +331,40 @@ describe('Blog Mobile Real Data Wiring', () => {
     )
     expect(mockPush).toHaveBeenCalledWith('/posts/notes')
   })
+
+  it('loads trending topics and filters notes by tag and hot sort in BlogNotesTimelineView', async () => {
+    mockApiEnvelope.mockImplementation(async (url: string) => {
+      if (url.includes('/topics/trending')) {
+        return { data: [{ name: 'cupertino', count: 4 }] }
+      }
+      return {
+        data: [
+          {
+            id: 'note-tag-1',
+            content: '讨论 #Cupertino 设计原则',
+            created_at: new Date().toISOString(),
+            likes_count: 8,
+            comments_count: 1,
+            liked: false,
+          },
+        ],
+      }
+    })
+
+    const wrapper = mount(BlogNotesTimelineView, {
+      global: { plugins: [pinia] },
+    })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="mobile-shortnote-topics"]').text()).toContain('#cupertino')
+
+    await wrapper.get('[data-testid="mobile-shortnote-sort-hot"]').trigger('click')
+    await flushPromises()
+    expect(mockApiEnvelope).toHaveBeenCalledWith(expect.stringContaining('sort=hot'), undefined)
+
+    await wrapper.get('[data-testid="mobile-note-hashtag"]').trigger('click')
+    await flushPromises()
+    expect(mockApiEnvelope).toHaveBeenCalledWith(expect.stringContaining('tag=cupertino'), undefined)
+    expect(wrapper.get('[data-testid="mobile-shortnote-filter-banner"]').text()).toContain('#cupertino')
+  })
 })

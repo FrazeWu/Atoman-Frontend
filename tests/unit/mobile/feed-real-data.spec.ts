@@ -167,6 +167,75 @@ describe('Feed & Subscription Real Data Wiring', () => {
 
       expect(markSpy).toHaveBeenCalled()
     })
+
+    it('filters timeline by group chip and unread-only toggle', async () => {
+      const authStore = useAuthStore()
+      authStore.token = 'test-token'
+      authStore.isAuthenticated = true
+      const feedStore = useFeedStore()
+      feedStore.groups = [
+        { id: 'grp-1', name: '技术周刊' } as any,
+        { id: 'grp-2', name: '产品设计' } as any,
+      ]
+      const fetchGroupsSpy = vi.spyOn(feedStore, 'fetchGroups').mockResolvedValue(undefined)
+      const fetchSubsSpy = vi.spyOn(feedStore, 'fetchSubscriptions').mockResolvedValue(undefined)
+      const fetchTimelineSpy = vi.spyOn(feedStore, 'fetchTimeline').mockResolvedValue(undefined)
+
+      const wrapper = mount(FeedFollowingView, {
+        global: { plugins: [pinia] },
+      })
+      await flushPromises()
+
+      expect(fetchGroupsSpy).toHaveBeenCalled()
+      expect(fetchSubsSpy).toHaveBeenCalled()
+      expect(fetchTimelineSpy).toHaveBeenLastCalledWith({
+        groupId: undefined,
+        unreadOnly: false,
+      })
+
+      const groupChips = wrapper.findAll('[data-testid="following-group-chip"]')
+      expect(groupChips).toHaveLength(2)
+      await groupChips[0].trigger('click')
+      await flushPromises()
+      expect(fetchTimelineSpy).toHaveBeenLastCalledWith({
+        groupId: 'grp-1',
+        unreadOnly: false,
+      })
+
+      await wrapper.get('[data-testid="unread-only-toggle"]').trigger('click')
+      await flushPromises()
+      expect(fetchTimelineSpy).toHaveBeenLastCalledWith({
+        groupId: 'grp-1',
+        unreadOnly: true,
+      })
+    })
+
+    it('rolls back unread state and displays error when markAllFeedRead fails', async () => {
+      const feedStore = useFeedStore()
+      vi.spyOn(feedStore, 'markAllFeedRead').mockResolvedValue(false)
+
+      const wrapper = mount(FeedFollowingView, {
+        global: { plugins: [pinia] },
+        props: {
+          initialArticles: [
+            {
+              id: 'art-rollback-1',
+              title: '保持未读的文章',
+              summary: '摘要',
+              sourceName: '源',
+              unread: true,
+            },
+          ],
+        },
+      })
+      await flushPromises()
+
+      await wrapper.get('[data-testid="mark-all-read-btn"]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.get('[data-testid="following-article-item"]').classes()).toContain('is-unread')
+      expect(wrapper.get('[role="alert"]').text()).toContain('全部已读失败')
+    })
   })
 
   describe('FeedStarredView.vue persistence', () => {

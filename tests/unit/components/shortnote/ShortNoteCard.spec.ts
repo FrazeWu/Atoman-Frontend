@@ -319,4 +319,29 @@ describe('ShortNoteCard', () => {
     expect(commentSheet.props('show')).toBe(false)
     expect(wrapper.find('[data-test="short-note-comment-sheet"]').exists()).toBe(false)
   })
+
+  it('将正文 #话题 渲染为可点击话题按钮，触发规范化 select-tag 且不展开讨论', async () => {
+    const pinia = createPinia()
+    const noteWithTags: ShortNote = {
+      ...mockNote,
+      id: 'note-with-tags',
+      content: '探讨 #Cupertino 与 #设计规范 的设计原则',
+    }
+    const wrapper = mount(ShortNoteCard, {
+      props: { note: noteWithTags },
+      global: {
+        plugins: [pinia],
+        stubs: { RouterLink: true, CommentSideSheet: CommentSideSheetStub, PImageLightbox: true },
+      },
+    })
+
+    const hashtags = wrapper.findAll('[data-test="short-note-hashtag"]')
+    expect(hashtags.map((btn) => btn.text())).toEqual(['#Cupertino', '#设计规范'])
+
+    await hashtags[0].trigger('click')
+    await flushPromises()
+
+    expect(wrapper.emitted('select-tag')).toEqual([['cupertino']])
+    expect(wrapper.find('[data-test="short-note-comment-sheet"]').exists()).toBe(false)
+  })
 })

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { computed, nextTick, ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -2545,5 +2547,21 @@ describe("MusicCreationFlowDrawer", () => {
 		expect(
 			wrapper.get('[data-testid="music-creation-error"]').text(),
 		).toContain("commit failed");
+	});
+
+	it("owns horizontal scoped progress nav styles inside MusicCreationProgressNav", () => {
+		const navSource = readFileSync(
+			resolve(__dirname, "../../../../src/components/music/MusicCreationProgressNav.vue"),
+			"utf8",
+		);
+		const drawerCssSource = readFileSync(
+			resolve(__dirname, "../../../../src/components/music/musicCreationFlowDrawer.css"),
+			"utf8",
+		);
+		expect(navSource).toContain("<style scoped>");
+		expect(navSource).toContain("list-style: none;");
+		expect(navSource).toContain("display: flex;");
+		expect(navSource).toContain(".creation-progress__index");
+		expect(drawerCssSource).not.toContain(".creation-progress");
 	});
 });

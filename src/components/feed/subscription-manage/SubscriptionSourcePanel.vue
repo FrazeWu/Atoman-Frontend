@@ -773,3 +773,7 @@ const syncResultLabel = (result: SubscriptionSyncResult) => {
   return result.new_items > 0 ? `新增 ${result.new_items} 篇` : '已是最新'
 }
 </script>
+
+<style scoped>
+@import "./subscriptionManage.css";
+</style>

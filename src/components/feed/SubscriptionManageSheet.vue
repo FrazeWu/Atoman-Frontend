@@ -558,22 +558,4 @@ watch(() => props.filterRules, (nextRules) => {
 
 <style scoped>
 @import "./subscription-manage/subscriptionManage.css";
-
-.batch-tools--combined {
-  align-items: stretch;
-}
-
-.batch-toolbar {
-  min-width: 0;
-}
-
-.batch-operation-toolbar {
-  min-width: 0;
-}
-
-@media (max-width: 760px) {
-  .batch-tools--combined {
-    grid-template-columns: 1fr;
-  }
-}
 </style>

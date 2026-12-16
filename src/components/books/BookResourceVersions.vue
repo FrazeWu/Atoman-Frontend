@@ -20,9 +20,22 @@ import { privateBookRequest, selectReading } from '@/api/bookPrivate'
 import { listResourceRevisions, resourceReaderPath, type ResourceRevision } from '@/api/bookResources'
 import PButton from '@/components/ui/PButton.vue'
 import BookResourceUpload from './BookResourceUpload.vue'
+import '@/views/books/bookPrivate.css'
+import '@/views/books/bookCatalog.css'
 const props = defineProps<{ asset: CatalogResource; authenticated: boolean }>()
 const router = useRouter(), revisions = ref<ResourceRevision[]>([]), busy = ref(false), message = ref('')
 async function load() { busy.value = true; try { revisions.value = (await listResourceRevisions(props.asset.id)).items } catch { message.value = '版本加载失败，请重试。' } finally { busy.value = false } }
 async function read(revisionId: string) { busy.value = true; try { if (props.authenticated) await selectReading(props.asset.work_id, props.asset.id, revisionId); await router.push(resourceReaderPath(props.asset.work_id, props.asset.id, revisionId)) } catch { message.value = '选择文件版本失败，请重试。' } finally { busy.value = false } }
 async function setDefault() { busy.value = true; try { await privateBookRequest(`/works/${encodeURIComponent(props.asset.work_id)}/default-assets/${encodeURIComponent(props.asset.language)}`, 'PUT', { asset_id: props.asset.id }); message.value = '社区默认文件已设置，不会改变读者已有的文件选择。' } catch { message.value = '设置失败，请检查文件是否可读后重试。' } finally { busy.value = false } }
 </script>
+
+<style scoped>
+.private-books__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-top: 0.5rem;
+}
+</style>

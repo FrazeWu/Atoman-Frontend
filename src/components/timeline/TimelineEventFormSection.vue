@@ -121,6 +121,19 @@ function togglePublic(event: Event) {
   gap: 1rem;
 }
 
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.form-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--a-color-muted);
+}
+
 .form-row {
   display: flex;
   gap: 1rem;

@@ -59,3 +59,7 @@ const submitKeyword = () => {
   newKeyword.value = ''
 }
 </script>
+
+<style scoped>
+@import "./subscriptionManage.css";
+</style>

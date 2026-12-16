@@ -90,3 +90,7 @@ const submitGroup = () => {
   newGroupName.value = ''
 }
 </script>
+
+<style scoped>
+@import "./subscriptionManage.css";
+</style>

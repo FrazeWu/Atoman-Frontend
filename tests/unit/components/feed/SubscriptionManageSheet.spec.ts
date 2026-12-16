@@ -328,7 +328,7 @@ describe("SubscriptionManageSheet", () => {
 	});
 
 	it("keeps the batch and execute toolbars aligned and shrinkable", () => {
-		const source = readFileSync(resolve(process.cwd(), "src/components/feed/SubscriptionManageSheet.vue"), "utf8");
+		const source = readFileSync(resolve(process.cwd(), "src/components/feed/subscription-manage/subscriptionManage.css"), "utf8");
 
 		expect(source).toMatch(/\.batch-tools--combined\s*\{[\s\S]*?align-items:\s*stretch/);
 		expect(source).toMatch(/\.batch-toolbar\s*\{[\s\S]*?min-width:\s*0/);
@@ -779,14 +779,19 @@ describe("SubscriptionManageSheet", () => {
 	});
 
 	it("keeps the combined batch controls aligned at narrow sheet widths", () => {
-		const source = readFileSync(
+		const sheetSource = readFileSync(
 			resolve(process.cwd(), "src/components/feed/SubscriptionManageSheet.vue"),
 			"utf8",
 		);
+		const cssSource = readFileSync(
+			resolve(process.cwd(), "src/components/feed/subscription-manage/subscriptionManage.css"),
+			"utf8",
+		);
 
-		expect(source).toMatch(
+		expect(cssSource).toMatch(
 			/@media \(max-width: 760px\)[\s\S]*?\.batch-tools--combined\s*\{[\s\S]*?grid-template-columns:\s*1fr/,
 		);
-		expect(source).not.toContain(".group-heading");
+		expect(sheetSource).not.toContain(".group-heading");
+		expect(cssSource).not.toContain(".group-heading");
 	});
 });

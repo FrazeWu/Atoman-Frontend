@@ -167,7 +167,8 @@ function trackMatchSource(track: (typeof tracks.value)[number]) {
 .album-preview-step__hint { margin: 0; padding: 0.5rem 0.75rem; background: var(--a-color-surface-muted); border-radius: 4px; color: var(--a-color-muted); font-size: 0.82rem; }
 .album-preview-step__source { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; margin: 0; color: var(--a-color-muted); font-size: 0.82rem; }
 .album-preview-step__source a { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--a-color-text); font-weight: 500; text-decoration: underline; text-underline-offset: 0.18em; }
-.album-preview-step__tracks, .album-preview-step__failures, .album-preview-step__contributors { display: grid; gap: 0.35rem; margin: 0; padding-left: 1.25rem; }
+.album-preview-step__tracks { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.album-preview-step__failures, .album-preview-step__contributors { display: grid; gap: 0.35rem; margin: 0; padding-left: 1.25rem; }
 .album-preview-step__track { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; }
 .album-preview-step__track-number { color: var(--a-color-muted); font-variant-numeric: tabular-nums; }
 .album-preview-step__track-statuses { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }

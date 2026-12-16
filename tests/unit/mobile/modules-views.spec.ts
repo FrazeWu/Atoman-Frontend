@@ -12,7 +12,8 @@ import MessageChatMobileView from '@mobile/views/messages/MessageChatMobileView.
 import StudioMobileView from '@mobile/views/studio/StudioMobileView.vue'
 import ProfileMobileView from '@mobile/views/me/ProfileMobileView.vue'
 import { mobileRoutes } from '@mobile/mobileRoutes'
-vi.mock('@/api/bookPrivate', () => ({
+vi.mock('@/api/bookPrivate', async importOriginal => ({
+  ...await importOriginal<typeof import('@/api/bookPrivate')>(),
   readingRecommendation: vi.fn(async (workId: string) => ({ available: true, work_id: workId, asset: { id: 'asset-1' }, revision_id: 'rev-1' })),
 }))
 

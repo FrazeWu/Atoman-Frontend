@@ -53,6 +53,7 @@ const directoryItems = [
   { id: 'community', label: '社区管理' },
   { id: 'announcements', label: '公告管理' },
   { id: 'mail', label: '邮件管理' },
+  { id: 'observability', label: '运行监控' },
   { id: 'module-management', label: '模块管理' },
 ]
 

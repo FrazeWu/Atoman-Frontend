@@ -135,4 +135,34 @@ describe('BlogPostReader 收藏夹', () => {
     })
     expect(wrapper.find('.post-bookmark-menu').exists()).toBe(false)
   })
+
+  it('作者查看被举报隐藏的文章时可提交申诉', async () => {
+    const hiddenPost = { ...post, status: 'moderated_hidden' }
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('/blog/posts/post-1/appeals') && init?.method === 'POST') {
+        return jsonResponse({ data: { id: 'appeal-1', status: 'pending' } }, 201)
+      }
+      if (url.includes('/blog/posts/post-1')) return jsonResponse({ data: hiddenPost })
+      if (url.includes('/blog/bookmarks')) return jsonResponse({ data: [] })
+      if (url.includes('/related')) return jsonResponse({ data: [] })
+      return jsonResponse({ data: {} })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const wrapper = mountReader()
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="post-hidden-appeal-banner"]').text()).toContain('该文章因举报已暂时隐藏')
+    await wrapper.get('[data-test="post-appeal-toggle"]').trigger('click')
+    await wrapper.get('[data-test="post-appeal-reason"]').setValue('已补充完整来源与核查说明')
+    await wrapper.get('[data-test="post-appeal-form"]').trigger('submit')
+    await flushPromises()
+
+    const appealRequest = fetchMock.mock.calls.find(([input, init]) => (
+      String(input).includes('/blog/posts/post-1/appeals') && init?.method === 'POST'
+    ))
+    expect(JSON.parse(String(appealRequest?.[1]?.body))).toEqual({ reason: '已补充完整来源与核查说明' })
+    expect(wrapper.get('[data-test="post-appeal-message"]').text()).toContain('申诉已提交')
+  })
 })

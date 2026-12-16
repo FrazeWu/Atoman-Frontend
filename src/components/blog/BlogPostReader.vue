@@ -115,6 +115,11 @@ const reportReason = ref('spam')
 const reportNote = ref('')
 const reportLoading = ref(false)
 const reportMessage = ref('')
+const appealOpen = ref(false)
+const appealReason = ref('')
+const appealLoading = ref(false)
+const appealMessage = ref('')
+const appealError = ref('')
 
 const outlineOpen = ref(false)
 const directoryCollapsed = ref(typeof window !== 'undefined' ? window.innerWidth < 1320 : false)
@@ -282,6 +287,7 @@ let consumptionTracker: ReturnType<typeof createContentConsumptionTracker> | nul
 
 const isAcademic = computed(() => readingMode.value === 'double')
 const isOwner = computed(() => authStore.user?.uuid === post.value?.user_id)
+const isModeratedHidden = computed(() => String(post.value?.status || '') === 'moderated_hidden')
 const canDeleteAllComments = computed(() => Boolean(isOwner.value || isAdminRole(authStore.user?.role)))
 const commentsBlockParent = computed(() => isSheet.value && commentsOpen.value && commentSheetMode.value === 'full')
 const commentSheetTitle = computed(() => `博客文章评论-${post.value?.title || '未命名'}`)
@@ -841,6 +847,36 @@ async function reportPost() {
   }
 }
 
+async function submitAppeal() {
+  if (!post.value || !authStore.isAuthenticated || appealLoading.value) return
+  const reason = appealReason.value.trim()
+  if (!reason) return
+  appealLoading.value = true
+  appealMessage.value = ''
+  appealError.value = ''
+  try {
+    const response = await apiRequestResult(api.blog.postAppeals(post.value.id), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ reason }),
+    })
+    if (!response.ok) {
+      if (response.status === 409) {
+        appealOpen.value = false
+        appealMessage.value = '已提交过申诉，请等待处理'
+        return
+      }
+      appealError.value = response.error?.message || '提交申诉失败，请重试'
+      return
+    }
+    appealOpen.value = false
+    appealReason.value = ''
+    appealMessage.value = '申诉已提交，请等待处理'
+  } finally {
+    appealLoading.value = false
+  }
+}
+
 function openComments() {
   commentSheetMode.value = 'partial'
   commentsOpen.value = true
@@ -975,6 +1011,37 @@ defineExpose({
             <RouterLink v-if="!isSheet" :to="`/studio/blog/${post.id}/edit`" class="a-btn a-btn--sm a-btn--secondary">编辑</RouterLink>
             <PButton v-else variant="secondary" size="sm" @click="editPost"><Pencil :size="15" aria-hidden="true" />编辑</PButton>
           </div>
+        </div>
+        <div
+          v-if="isOwner && isModeratedHidden"
+          class="post-appeal-banner"
+          data-test="post-hidden-appeal-banner"
+          role="region"
+          aria-label="文章隐藏提示"
+        >
+          <div class="post-appeal-banner__row">
+            <span>该文章因举报已暂时隐藏</span>
+            <PButton size="sm" variant="secondary" data-test="post-appeal-toggle" @click="appealOpen = !appealOpen">
+              {{ appealOpen ? '收起' : '提交申诉' }}
+            </PButton>
+          </div>
+          <form v-if="appealOpen" class="post-appeal-form" data-test="post-appeal-form" @submit.prevent="submitAppeal">
+            <textarea
+              v-model="appealReason"
+              data-test="post-appeal-reason"
+              rows="3"
+              maxlength="1000"
+              placeholder="说明希望恢复公开的原因"
+              aria-label="申诉说明"
+            />
+            <div class="post-appeal-form__actions">
+              <PButton type="submit" size="sm" data-test="post-appeal-submit" :loading="appealLoading" :disabled="!appealReason.trim() || appealLoading">
+                提交申诉
+              </PButton>
+            </div>
+          </form>
+          <p v-if="appealMessage" class="post-appeal-message" data-test="post-appeal-message" role="status">{{ appealMessage }}</p>
+          <p v-if="appealError" class="post-appeal-error" data-test="post-appeal-error" role="alert">{{ appealError }}</p>
         </div>
         <div class="article-eyebrow post-sheet-byline">
           <div class="post-sheet-byline-left">
@@ -1248,4 +1315,12 @@ defineExpose({
 .prose-blog :deep(.katex-display) { margin: 1.5rem 0; overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none; }
 .prose-blog :deep(.katex-display::-webkit-scrollbar) { display: none; }
 .prose-blog :deep(.katex) { font-size: 1.05rem; }
+.post-appeal-banner { display: grid; gap: 0.75rem; margin: 0 0 1.25rem; padding: 0.85rem 1rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-card); background: var(--a-color-surface-muted); }
+.post-appeal-banner__row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; font-size: var(--a-text-sm); }
+.post-appeal-form { display: grid; gap: 0.6rem; }
+.post-appeal-form textarea { width: 100%; box-sizing: border-box; padding: 0.6rem 0.75rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: var(--a-color-bg); color: var(--a-color-text); font: inherit; resize: vertical; }
+.post-appeal-form__actions { display: flex; justify-content: flex-end; }
+.post-appeal-message, .post-appeal-error { margin: 0; font-size: var(--a-text-sm); }
+.post-appeal-message { color: var(--a-color-text-secondary); }
+.post-appeal-error { color: var(--a-color-danger); }
 </style>

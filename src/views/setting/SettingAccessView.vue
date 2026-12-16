@@ -29,6 +29,10 @@
       <SettingMailAdminPanel />
     </section>
 
+    <section id="observability" class="setting-access__management-section" aria-label="运行监控">
+      <SettingObservabilityPanel />
+    </section>
+
     <section id="module-management" class="setting-access__management-section" aria-label="模块管理">
       <PSectionHeader
         title="模块管理"
@@ -268,6 +272,7 @@ import { BookOpen as Book, MessagesSquare as Messages, Mic as Microphone, Music,
 import SettingAnnouncementsView from '@/views/setting/SettingAnnouncementsView.vue'
 import SettingCommunityView from '@/views/setting/SettingCommunityView.vue'
 import SettingMailAdminPanel from '@/components/setting/SettingMailAdminPanel.vue'
+import SettingObservabilityPanel from '@/components/setting/SettingObservabilityPanel.vue'
 import SettingUsersView from '@/views/setting/SettingUsersView.vue'
 import SettingFeedSourcePanel from '@/components/setting/SettingFeedSourcePanel.vue'
 import SettingForumModeratorPanel from '@/components/setting/SettingForumModeratorPanel.vue'

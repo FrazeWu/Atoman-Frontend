@@ -40,6 +40,7 @@ describe('SettingManagementLayout', () => {
       '社区管理',
       '公告管理',
       '邮件管理',
+      '运行监控',
       '模块管理',
     ])
 

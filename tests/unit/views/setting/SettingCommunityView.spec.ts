@@ -10,6 +10,7 @@ describe('SettingCommunityView', () => {
       SettingForumUserModerationPanel: { template: '<div>处罚历史</div>' },
       SettingForumGroupPanel: { template: '<div>用户组设置</div>' },
       SettingBookReportsPanel: { template: '<div>书籍举报队列</div>' },
+      SettingBlogReportsPanel: { template: '<div>博客举报队列</div>' },
     } } })
     expect(wrapper.text()).toContain('举报列表')
     await wrapper.get('[data-test="community-tab-users"]').trigger('click')
@@ -18,5 +19,7 @@ describe('SettingCommunityView', () => {
     expect(wrapper.text()).toContain('用户组设置')
     await wrapper.get('[data-test="community-tab-book-reports"]').trigger('click')
     expect(wrapper.text()).toContain('书籍举报队列')
+    await wrapper.get('[data-test="community-tab-blog-reports"]').trigger('click')
+    expect(wrapper.text()).toContain('博客举报队列')
   })
 })

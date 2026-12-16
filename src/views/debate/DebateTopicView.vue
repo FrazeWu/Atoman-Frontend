@@ -69,6 +69,16 @@
             <MessageSquare :size="15" aria-hidden="true" />
             讨论
           </PButton>
+          <PButton
+            v-if="isAdmin"
+            data-test="topic-action-protection"
+            variant="secondary"
+            size="sm"
+            @click="openProtectionModal"
+          >
+            <Shield :size="15" aria-hidden="true" />
+            保护
+          </PButton>
         </div>
       </header>
 
@@ -279,6 +289,47 @@
         :debate-title="debate.title"
         @close="closeDetailSheet"
       />
+      <PModal
+        :model-value="protectionModalOpen"
+        title="辩题编辑保护"
+        size="sm"
+        :closable="!protectionSaving"
+        :close-on-backdrop="!protectionSaving"
+        @update:model-value="!protectionSaving && (protectionModalOpen = $event)"
+      >
+        <div class="debate-protection-form" data-test="debate-protection-modal">
+          <PSelect
+            id="debate-protection-level"
+            v-model="protectionLevel"
+            data-test="debate-protection-level"
+            label="保护级别"
+            :disabled="protectionSaving"
+            :options="[
+              { label: '不限制', value: 'none' },
+              { label: '半保护', value: 'semi' },
+              { label: '完全保护', value: 'full' },
+            ]"
+          />
+          <PInput
+            id="debate-protection-reason"
+            v-model="protectionReason"
+            data-test="debate-protection-reason"
+            label="说明"
+            placeholder="输入说明（可选）"
+            :disabled="protectionSaving"
+          />
+          <p v-if="protectionError" class="debate-protection-form__error" role="alert">{{ protectionError }}</p>
+          <p v-if="protectionFeedback" class="debate-protection-form__feedback" role="status">{{ protectionFeedback }}</p>
+        </div>
+        <template #footer>
+          <PButton variant="secondary" size="sm" :disabled="protectionSaving" data-test="debate-protection-remove" @click="removeProtection">
+            解除保护
+          </PButton>
+          <PButton size="sm" :loading="protectionSaving" data-test="debate-protection-save" @click="saveProtection">
+            保存
+          </PButton>
+        </template>
+      </PModal>
     </template>
   </section>
 </template>
@@ -286,8 +337,9 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ChevronLeft, History, MessageSquare, Pencil } from 'lucide-vue-next'
+import { ChevronLeft, History, MessageSquare, Pencil, Shield } from 'lucide-vue-next'
 
+import { apiRequestResult } from '@/api/client'
 import DebateChallengeModal from '@/components/debate/DebateChallengeModal.vue'
 import DebateChallengePanel from '@/components/debate/DebateChallengePanel.vue'
 import DebateConclusionTimeline from '@/components/debate/DebateConclusionTimeline.vue'
@@ -299,8 +351,12 @@ import DebateVotePanel from '@/components/debate/DebateVotePanel.vue'
 import DebateWikiEditor from '@/components/debate/DebateWikiEditor.vue'
 import PButton from '@/components/ui/PButton.vue'
 import PEmpty from '@/components/ui/PEmpty.vue'
+import PInput from '@/components/ui/PInput.vue'
+import PModal from '@/components/ui/PModal.vue'
+import PSelect from '@/components/ui/PSelect.vue'
 import PSkeleton from '@/components/ui/PSkeleton.vue'
 import PReferenceCardList from '@/components/shared/PReferenceCardList.vue'
+import { useApi } from '@/composables/useApi'
 import { useMarkdownRenderer } from '@/composables/useMarkdownRenderer'
 import { referenceHref } from '@/composables/useReferenceRendering'
 import { useAuthStore } from '@/stores/auth'
@@ -357,7 +413,80 @@ const route = useRoute()
 const router = useRouter()
 const debateStore = useDebateStore()
 const authStore = useAuthStore()
+const api = useApi()
 const { renderMarkdown } = useMarkdownRenderer()
+
+const protectionModalOpen = ref(false)
+const protectionLevel = ref<'none' | 'semi' | 'full'>('semi')
+const protectionReason = ref('')
+const protectionSaving = ref(false)
+const protectionError = ref('')
+const protectionFeedback = ref('')
+
+function openProtectionModal() {
+  protectionError.value = ''
+  protectionFeedback.value = ''
+  protectionModalOpen.value = true
+}
+
+function protectionHeaders(json = false): HeadersInit {
+  return {
+    ...(json ? { 'Content-Type': 'application/json' } : {}),
+    ...(authStore.token ? { Authorization: `Bearer ${authStore.token}` } : {}),
+  }
+}
+
+async function saveProtection() {
+  if (!debate.value || protectionSaving.value) return
+  protectionSaving.value = true
+  protectionError.value = ''
+  protectionFeedback.value = ''
+  try {
+    const res = await apiRequestResult(api.debate.protection(debate.value.id), {
+      method: 'PUT',
+      headers: protectionHeaders(true),
+      body: JSON.stringify({
+        protection_level: protectionLevel.value,
+        reason: protectionReason.value.trim(),
+      }),
+    })
+    if (!res.ok) {
+      protectionError.value = res.error?.message || '更新保护设置失败，请重试'
+      return
+    }
+    protectionFeedback.value = '已更新保护设置'
+    protectionModalOpen.value = false
+  } catch {
+    protectionError.value = '更新保护设置失败，请重试'
+  } finally {
+    protectionSaving.value = false
+  }
+}
+
+async function removeProtection() {
+  if (!debate.value || protectionSaving.value) return
+  protectionSaving.value = true
+  protectionError.value = ''
+  protectionFeedback.value = ''
+  try {
+    const res = await apiRequestResult(api.debate.protection(debate.value.id), {
+      method: 'DELETE',
+      headers: protectionHeaders(),
+    })
+    if (!res.ok) {
+      protectionError.value = res.error?.message || '解除保护失败，请重试'
+      return
+    }
+    protectionLevel.value = 'none'
+    protectionReason.value = ''
+    protectionFeedback.value = '已解除保护'
+    protectionModalOpen.value = false
+  } catch {
+    protectionError.value = '解除保护失败，请重试'
+  } finally {
+    protectionSaving.value = false
+  }
+}
 
 const activeTab = ref<DebateTab>('content')
 const lastLoadedRelationView = ref<RelationView | null>(null)
@@ -1443,4 +1572,7 @@ function formatDate(value: string) {
   .debate-header__actions :deep(.p-button) { flex: 1 1 auto; min-width: 0; }
   .debate-content :deep(.debate-reference) { align-items: flex-start; flex-wrap: wrap; }
 }
+.debate-protection-form { display: grid; gap: 0.85rem; }
+.debate-protection-form__error { margin: 0; color: var(--a-color-danger); font-size: var(--a-text-sm); }
+.debate-protection-form__feedback { margin: 0; color: var(--a-color-text-secondary); font-size: var(--a-text-sm); }
 </style>

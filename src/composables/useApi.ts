@@ -43,6 +43,11 @@ export function useApi() {
 				categoryPermissions: `${apiUrl}/forum/category-permissions`,
 				categoryPermission: (id: string) =>
 					`${apiUrl}/forum/category-permissions/${id}`,
+				trustMe: `${apiUrl}/forum/trust/me`,
+				userTrust: (userId: string) =>
+					`${apiUrl}/forum/trust/users/${encodeURIComponent(userId)}`,
+				evaluateUserTrust: (userId: string) =>
+					`${apiUrl}/forum/trust/users/${encodeURIComponent(userId)}/evaluate`,
 			},
 		},
 		music: {
@@ -88,6 +93,9 @@ export function useApi() {
 			postPublicTag: (id: number | string, tagId: number | string) => `${apiUrl}/blog/posts/${id}/public-tags/${tagId}`,
 			postReports: (id: number | string) => `${apiUrl}/blog/posts/${id}/reports`,
 			postAppeals: (id: number | string) => `${apiUrl}/blog/posts/${id}/appeals`,
+			adminPostReports: `${apiUrl}/blog/admin/post-reports`,
+			adminPostReportModeration: (reportId: string) =>
+				`${apiUrl}/blog/admin/post-reports/${encodeURIComponent(reportId)}/moderation`,
 			postRating: (id: number | string) => `${apiUrl}/blog/posts/${id}/rating`,
 			postPublish: (id: number | string) => `${apiUrl}/blog/posts/${id}/publish`,
 			postUnpublish: (id: number | string) =>
@@ -242,6 +250,7 @@ export function useApi() {
 		admin: {
 			siteAccess: `${apiUrl}/admin/site-access`,
 			announcements: `${apiUrl}/admin/announcements`,
+			clientErrorsSummary: `${apiUrl}/admin/client-errors/summary`,
 			feed: {
 				sources: `${apiUrl}/admin/feed/sources`,
 				source: (sourceId: number | string) =>
@@ -272,6 +281,19 @@ export function useApi() {
 				retryItem: (itemId: number | string) =>
 					`${apiUrl}/admin/feed/fulltext/items/${itemId}/retry`,
 			},
+		},
+
+		reputation: {
+			user: (userId: string) =>
+				`${apiUrl}/reputation/users/${encodeURIComponent(userId)}`,
+			blogPost: (postId: string) =>
+				`${apiUrl}/reputation/blog/posts/${encodeURIComponent(postId)}`,
+			runs: `${apiUrl}/reputation/runs`,
+		},
+
+		debate: {
+			protection: (id: string) =>
+				`${apiUrl}/debate/topics/${encodeURIComponent(id)}/protection`,
 		},
 
 		site: {

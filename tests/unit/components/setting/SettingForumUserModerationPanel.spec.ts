@@ -3,11 +3,26 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import SettingForumUserModerationPanel from '@/components/setting/SettingForumUserModerationPanel.vue'
 
+const apiMocks = vi.hoisted(() => ({
+  withTrust: false,
+}))
+
 vi.mock('@/composables/useApi', () => ({ useApi: () => ({
-  users: { search: '/api/users/search' }, v1: { forum: {
+  users: { search: '/api/users/search' },
+  v1: { forum: {
     moderationUsers: '/api/forum/moderation/users',
-    userActions: '/api/forum/moderation/user-actions', applyUserAction: (id: string) => `/api/forum/moderation/users/${id}/actions`,
+    userActions: '/api/forum/moderation/user-actions',
+    applyUserAction: (id: string) => `/api/forum/moderation/users/${id}/actions`,
+    ...(apiMocks.withTrust ? {
+      userTrust: (id: string) => `/api/forum/trust/users/${id}`,
+      evaluateUserTrust: (id: string) => `/api/forum/trust/users/${id}/evaluate`,
+    } : {}),
   } },
+  ...(apiMocks.withTrust ? {
+    reputation: {
+      user: (id: string) => `/api/reputation/users/${id}`,
+    },
+  } : {}),
 }) }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ token: 'admin-token', user: { uuid: 'admin-1', role: 'admin' } }) }))
 
@@ -99,5 +114,46 @@ describe('SettingForumUserModerationPanel', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('bob')
     expect(wrapper.text()).not.toContain('alice')
+  })
+
+  it('loads forum trust and reputation metrics and re-evaluates trust', async () => {
+    apiMocks.withTrust = true
+    try {
+      const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.startsWith('/api/forum/moderation/users?')) {
+          return { ok: true, json: async () => ({ data: [{ uuid: 'u1', username: 'alice', role: 'user', is_active: true }] }) } as Response
+        }
+        if (url.startsWith('/api/forum/moderation/user-actions')) return { ok: true, json: async () => ({ data: [] }) } as Response
+        if (url === '/api/forum/trust/users/u1') {
+          return { ok: true, json: async () => ({ data: { level: 1, evaluated_at: '2026-12-16T00:00:00Z' } }) } as Response
+        }
+        if (url === '/api/reputation/users/u1') {
+          return { ok: true, json: async () => ({ data: { quality: 32.5, quality_state: 'active', contribution_total: 12, evaluation_weight: 1.5, calculated_at: '2026-12-16T00:00:00Z' } }) } as Response
+        }
+        if (url === '/api/forum/trust/users/u1/evaluate' && init?.method === 'POST') {
+          return { ok: true, json: async () => ({ data: { level: 2, evaluated_at: '2026-12-16T01:00:00Z' } }) } as Response
+        }
+        throw new Error(url)
+      })
+      vi.stubGlobal('fetch', fetchMock)
+
+      const wrapper = mount(SettingForumUserModerationPanel, { global: { stubs } })
+      await wrapper.get('[data-test="user-query"]').setValue('ali')
+      await wrapper.get('[data-test="user-search"]').trigger('click')
+      await flushPromises()
+      await wrapper.get('[data-test="select-user-u1"]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.get('[data-test="user-forum-trust"]').text()).toBe('论坛信任 Lv.1')
+      expect(wrapper.get('[data-test="user-reputation-quality"]').text()).toBe('信誉分 32.5')
+      expect(wrapper.get('[data-test="user-reputation-contribution"]').text()).toBe('贡献 12')
+      expect(wrapper.get('[data-test="user-reputation-weight"]').text()).toBe('权重 1.50')
+
+      await wrapper.get('[data-test="evaluate-user-trust"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.get('[data-test="user-forum-trust"]').text()).toBe('论坛信任 Lv.2')
+    } finally {
+      apiMocks.withTrust = false
+    }
   })
 })

@@ -179,6 +179,20 @@ function mountView() {
         DebateWikiEditor: true,
         DebateRevisionSheet: true,
         DebateDiscussionSheet: true,
+        PModal: {
+          props: ['modelValue', 'title'],
+          template: '<section v-if="modelValue"><slot /><slot name="footer" /></section>',
+        },
+        PSelect: {
+          props: ['modelValue', 'options', 'label'],
+          emits: ['update:modelValue'],
+          template: '<select :value="modelValue" @change="$emit(\'update:modelValue\', ($event.target).value)"><option v-for="o in options" :key="o.value" :value="o.value">{{ o.label }}</option></select>',
+        },
+        PInput: {
+          props: ['modelValue', 'placeholder', 'label'],
+          emits: ['update:modelValue'],
+          template: '<input :value="modelValue" :placeholder="placeholder" @input="$emit(\'update:modelValue\', ($event.target).value)" />',
+        },
       },
     },
   })
@@ -753,6 +767,55 @@ describe('DebateTopicView relation experience', () => {
     await flushPromises()
     expect(panel.props('currentUserId')).toBe('user-uuid-member')
     expect(panel.props('canModerate')).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('管理员可打开保护弹窗并提交或解除辩题保护', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/api/v1/debate/topics/root/protection') && (init?.method === 'PUT' || init?.method === 'DELETE')) {
+        return new Response(JSON.stringify({ data: { message: 'ok' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      return new Response(JSON.stringify({ data: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const authStore = useAuthStore()
+    authStore.isAuthenticated = true
+    authStore.token = 'admin-token'
+    authStore.user = { id: 1, uuid: 'admin-1', username: 'admin', role: 'admin' } as never
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    await wrapper.get('[data-test="topic-action-protection"]').trigger('click')
+    await wrapper.get('[data-test="debate-protection-level"]').setValue('full')
+    await wrapper.get('[data-test="debate-protection-reason"]').setValue('争议冷却保护')
+    await wrapper.get('[data-test="debate-protection-save"]').trigger('click')
+    await flushPromises()
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/\/debate\/topics\/root\/protection$/),
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({ protection_level: 'full', reason: '争议冷却保护' }),
+      }),
+    )
+
+    await wrapper.get('[data-test="topic-action-protection"]').trigger('click')
+    await wrapper.get('[data-test="debate-protection-remove"]').trigger('click')
+    await flushPromises()
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/\/debate\/topics\/root\/protection$/),
+      expect.objectContaining({ method: 'DELETE' }),
+    )
     wrapper.unmount()
   })
 })

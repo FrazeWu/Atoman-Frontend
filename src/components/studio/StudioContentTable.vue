@@ -69,12 +69,12 @@
 			<td data-label="操作">
 			  <div class="studio-content-table__actions">
 				<RouterLink
-				  v-if="module === 'blog' && item.status === 'published' && item.visibility === 'public'"
+				  v-if="module === 'blog' && ((item.status === 'published' && item.visibility === 'public') || String(item.status) === 'moderated_hidden')"
 				  class="studio-content-table__action"
 				  :to="`/posts/post/${item.id}`"
 				  :data-testid="`view-public-${item.id}`"
-				  aria-label="查看公开博文"
-				  title="查看公开博文"
+				  :aria-label="String(item.status) === 'moderated_hidden' ? '查看并申诉' : '查看公开博文'"
+				  :title="String(item.status) === 'moderated_hidden' ? '查看并申诉' : '查看公开博文'"
 				>
 				  <ExternalLink :size="16" aria-hidden="true" />
 				</RouterLink>
@@ -259,8 +259,8 @@ const metricColumns = computed(() => ({
   ],
 }[props.module]))
 
-function statusLabel(status: StudioContentStatus) {
-  return { published: '已发布', scheduled: '定时发布', draft: '草稿' }[status]
+function statusLabel(status: StudioContentStatus | string) {
+  return ({ published: '已发布', scheduled: '定时发布', draft: '草稿', moderated_hidden: '已隐藏', archived: '已归档' } as Record<string, string>)[status] ?? status
 }
 
 function visibilityLabel(visibility: StudioVisibility) {

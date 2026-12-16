@@ -176,7 +176,7 @@
             <MIcon name="compass" size="sm" :stroke-width="1.8" />
             <span class="profile-settings-item__label">关于 Atoman</span>
           </div>
-          <span class="profile-settings-item__desc">v1.4.2</span>
+          <span class="profile-settings-item__desc" data-testid="profile-app-version">{{ appVersion }}</span>
         </div>
       </div>
     </section>
@@ -253,6 +253,7 @@ import { computed, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { getActivePinia } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
+import { appVersion } from '@/config/appVersion'
 import { useApi } from '@/composables/useApi'
 import { apiRequestEnvelope, apiRequestResult } from '@/api/client'
 import { listLibrary } from '@/api/bookPrivate'
@@ -355,14 +356,20 @@ onMounted(async () => {
   if (props.user || !authStore?.isAuthenticated || !authStore.user) return
 
   const authorId = authStore.user.uuid || authStore.user.id
+  const authHeaders = authStore.token ? { Authorization: `Bearer ${authStore.token}` } : undefined
   try {
-    const [notesRes, articlesRes, libRes, starsRes] = await Promise.allSettled([
+    const [notesRes, articlesRes, libRes, starsRes, profileRes] = await Promise.allSettled([
       apiRequestEnvelope<any[]>(`${api.blog.shortNotes}?author_id=${encodeURIComponent(String(authorId))}&page=1&page_size=1`),
       apiRequestEnvelope<any[]>(`${api.blog.posts}?author_id=${encodeURIComponent(String(authorId))}&page=1&limit=1`),
       listLibrary(),
       apiRequestResult(`${api.url}/feed/stars?page=1&limit=1`, {
-        headers: authStore.token ? { Authorization: `Bearer ${authStore.token}` } : undefined,
+        headers: authHeaders,
       }),
+      authStore.user.username
+        ? apiRequestResult(api.users.profile(authStore.user.username), {
+            headers: authHeaders,
+          })
+        : Promise.resolve(null),
     ])
 
     let articlesCount = 0
@@ -383,6 +390,14 @@ onMounted(async () => {
     if (starsRes.status === 'fulfilled' && starsRes.value?.ok && starsRes.value.data) {
       const payload = starsRes.value.data as any
       liveStats.value.bookmarks = payload?.total ?? payload?.data?.total ?? payload?.items?.length ?? payload?.data?.items?.length ?? 0
+    }
+
+    if (profileRes.status === 'fulfilled' && profileRes.value?.ok && profileRes.value.data) {
+      const payload = profileRes.value.data as any
+      const followers = payload?.data?.followers_count ?? payload?.followers_count
+      if (typeof followers === 'number' && Number.isFinite(followers)) {
+        liveStats.value.followers = followers
+      }
     }
   } catch (err) {
     console.error('Failed to load profile counters:', err)

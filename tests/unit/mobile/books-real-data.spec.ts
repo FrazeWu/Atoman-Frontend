@@ -16,13 +16,22 @@ vi.mock('vue-router', () => ({
   },
 }))
 
-import { listLibrary, listPrivateNotes, readingStatistics, readingRecommendation, deletePrivateNote } from '@/api/bookPrivate'
+import { listLibrary, listPrivateNotes, readingStatistics, readingRecommendation, deletePrivateNote, saveLibrary, removeLibrary } from '@/api/bookPrivate'
 import { getCloudReadingState } from '@/api/bookReading'
 
 vi.mock('@/api/bookReading', () => ({ getCloudReadingState: vi.fn() }))
 
 vi.mock('@/api/bookPrivate', () => ({
+  shelfStatuses: [
+    { value: 'want_to_read', label: '想读' },
+    { value: 'reading', label: '在读' },
+    { value: 'read', label: '读完' },
+    { value: 'on_hold', label: '暂停' },
+    { value: 'dropped', label: '弃读' },
+  ],
   listLibrary: vi.fn(),
+  saveLibrary: vi.fn(),
+  removeLibrary: vi.fn(),
   listPrivateNotes: vi.fn(),
   deletePrivateNote: vi.fn(),
   readingStatistics: vi.fn(),
@@ -173,5 +182,44 @@ describe('Books Mobile Real Data Wiring', () => {
     expect(wrapper.text()).toContain('加缪读者')
     expect(wrapper.text()).toContain('1') // 1 reading
     expect(wrapper.text()).toContain('1') // 1 read
+  })
+
+  it('filters shelf books by status and updates/removes shelf entries cleanly', async () => {
+    vi.mocked(saveLibrary).mockResolvedValue({
+      id: 'lib-1',
+      work_id: 'w-1',
+      work_title: '局外人',
+      status: 'read',
+      version: 2,
+      tags: [],
+    })
+    vi.mocked(removeLibrary).mockResolvedValue({})
+
+    const authStore = useAuthStore()
+    authStore.token = 'auth-token'
+    authStore.isAuthenticated = true
+
+    const wrapper = mount(BooksShelfView, { global: { plugins: [pinia] } })
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-testid="book-shelf-item"]')).toHaveLength(2)
+    await wrapper.get('[data-testid="books-filter-read"]').trigger('click')
+    expect(wrapper.findAll('[data-testid="book-shelf-item"]')).toHaveLength(1)
+    expect(wrapper.text()).toContain('鼠疫')
+
+    await wrapper.get('[data-testid="books-filter-all"]').trigger('click')
+    expect(wrapper.findAll('[data-testid="book-shelf-item"]')).toHaveLength(2)
+
+    const selects = wrapper.findAll('[data-testid="shelf-status-select"]')
+    await selects[0]!.setValue('read')
+    await flushPromises()
+    expect(saveLibrary).toHaveBeenCalledWith('w-1', 'read', [], expect.objectContaining({ id: 'lib-1' }))
+
+    const removeButtons = wrapper.findAll('[data-testid="remove-shelf-book"]')
+    await removeButtons[1]!.trigger('click')
+    await flushPromises()
+    expect(removeLibrary).toHaveBeenCalledWith(expect.objectContaining({ id: 'lib-2' }))
+    expect(wrapper.findAll('[data-testid="book-shelf-item"]')).toHaveLength(1)
+    wrapper.unmount()
   })
 })

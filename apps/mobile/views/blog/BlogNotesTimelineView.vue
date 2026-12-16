@@ -324,9 +324,14 @@ function openNoteDetail(id: string) {
   }
 }
 
-async function handlePublishNote(payload: { content: string; image?: string }) {
+async function handlePublishNote(payload: { content: string; image?: string; mediaUrls?: string[] }) {
   if (publishingNote.value) return
   const user = authStore?.user
+  const mediaUrls = payload.mediaUrls?.length
+    ? payload.mediaUrls
+    : payload.image
+      ? [payload.image]
+      : []
   const optimisticNote: ShortNoteFeedItem = {
     id: `local-note-${Date.now()}`,
     content: payload.content,
@@ -338,7 +343,7 @@ async function handlePublishNote(payload: { content: string; image?: string }) {
     likes_count: 0,
     comments_count: 0,
     liked: false,
-    image: payload.image,
+    image: mediaUrls[0],
   }
   notes.value.unshift(optimisticNote)
   publishError.value = ''
@@ -349,7 +354,7 @@ async function handlePublishNote(payload: { content: string; image?: string }) {
       method: 'POST',
       body: JSON.stringify({
         content: payload.content,
-        media_urls: payload.image ? [payload.image] : [],
+        media_urls: mediaUrls,
       }),
     })
     if (res?.data) {

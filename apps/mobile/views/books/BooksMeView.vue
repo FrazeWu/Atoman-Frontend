@@ -109,7 +109,7 @@
             <div class="books-shelf-compact-item__info">
               <h3 class="books-shelf-compact-item__title">{{ b.title }}</h3>
               <p class="books-shelf-compact-item__meta">
-                {{ [b.author, typeof b.progress === 'number' && b.progress > 0 ? `读至 ${b.progress}%` : '在读'].filter(Boolean).join(' · ') }}
+                {{ [b.author, b.durationText || (typeof b.progress === 'number' && b.progress > 0 ? `读至 ${b.progress}%` : '在读')].filter(Boolean).join(' · ') }}
               </p>
             </div>
             <MIcon name="chevron-down" size="xs" class="books-shelf-compact-item__arrow" />
@@ -137,7 +137,7 @@
             </div>
             <div class="books-shelf-compact-item__info">
               <h3 class="books-shelf-compact-item__title">{{ b.title }}</h3>
-              <p class="books-shelf-compact-item__meta">{{ [b.author, '已读完'].filter(Boolean).join(' · ') }}</p>
+              <p class="books-shelf-compact-item__meta">{{ [b.author, b.durationText || '已读完'].filter(Boolean).join(' · ') }}</p>
             </div>
             <span class="books-shelf-compact-item__tag">已读</span>
           </article>
@@ -194,8 +194,8 @@ const liveStats = ref({
   readingHours: 0,
 })
 
-const readingList = ref<{ id: string; title: string; author: string; progress?: number }[]>([])
-const finishedList = ref<{ id: string; title: string; author: string }[]>([])
+const readingList = ref<{ id: string; title: string; author: string; progress?: number; durationText?: string }[]>([])
+const finishedList = ref<{ id: string; title: string; author: string; durationText?: string }[]>([])
 
 const profile = computed<ReaderProfile>(() => {
   if (props.initialProfile) {
@@ -225,6 +225,13 @@ const goalPercent = computed<number>(() => {
   return Math.min(100, Math.round((finished / target) * 100))
 })
 
+function formatWorkDuration(seconds?: number): string {
+  if (!seconds || seconds <= 0) return ''
+  if (seconds >= 3600) return `已读 ${(seconds / 3600).toFixed(1)} 小时`
+  const minutes = Math.max(1, Math.round(seconds / 60))
+  return `已读 ${minutes} 分钟`
+}
+
 onMounted(async () => {
   if (props.initialProfile) return
   if (!authStore?.isAuthenticated) return
@@ -236,6 +243,14 @@ onMounted(async () => {
       readingStatistics(),
     ])
 
+    const workSeconds = new Map<string, number>()
+    if (statsRes.status === 'fulfilled' && statsRes.value) {
+      liveStats.value.readingHours = Math.round((statsRes.value.total_seconds || 0) / 3600)
+      for (const work of statsRes.value.works || []) {
+        if (work.work_id) workSeconds.set(work.work_id, work.seconds || 0)
+      }
+    }
+
     if (libRes.status === 'fulfilled' && libRes.value?.items) {
       const items = libRes.value.items
       const readingItems = items.filter((i) => i.status === 'reading')
@@ -246,20 +261,18 @@ onMounted(async () => {
         id: i.work_id,
         title: i.work_title || '未命名书目',
         author: '',
+        durationText: formatWorkDuration(workSeconds.get(i.work_id)),
       }))
       finishedList.value = finishedItems.map((i) => ({
         id: i.work_id,
         title: i.work_title || '未命名书目',
         author: '',
+        durationText: formatWorkDuration(workSeconds.get(i.work_id)),
       }))
     }
 
     if (notesRes.status === 'fulfilled' && notesRes.value) {
       liveStats.value.notesCount = notesRes.value.total ?? notesRes.value.items?.length ?? 0
-    }
-
-    if (statsRes.status === 'fulfilled' && statsRes.value) {
-      liveStats.value.readingHours = Math.round((statsRes.value.total_seconds || 0) / 3600)
     }
   } catch (err) {
     console.error('Failed to load reader profile data:', err)

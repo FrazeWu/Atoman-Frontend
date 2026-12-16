@@ -61,6 +61,16 @@ describe('Profile Mobile Real Data Wiring', () => {
           },
         }), { status: 200, headers: { 'Content-Type': 'application/json' } })
       }
+      if (url.includes('/users/by-username/')) {
+        return new Response(JSON.stringify({
+          code: 0,
+          data: {
+            uuid: 'user-77',
+            username: 'digital_thinker',
+            followers_count: 18,
+          },
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
       return new Response(JSON.stringify({ code: 0, data: [] }), { status: 200 })
     }))
   })
@@ -111,5 +121,11 @@ describe('Profile Mobile Real Data Wiring', () => {
     expect(wrapper.text()).toContain('2')
     // Stats: bookmarks = 4
     expect(wrapper.text()).toContain('4')
+    // Stats: followers = 18
+    expect(wrapper.text()).toContain('18')
+    // Dynamic version instead of hardcoded v1.4.2
+    const versionText = wrapper.get('[data-testid="profile-app-version"]').text()
+    expect(versionText).not.toBe('v1.4.2')
+    expect(versionText.length).toBeGreaterThan(0)
   })
 })

@@ -12,42 +12,49 @@
         class="short-note-composer__textarea"
         placeholder="记录当下闪现的灵感或思考..."
         rows="5"
-        maxlength="1000"
+        maxlength="500"
         data-testid="composer-textarea"
       />
 
       <div class="short-note-composer__tools">
-        <label class="short-note-composer__tool-btn">
+        <label class="short-note-composer__tool-btn" :class="{ 'is-disabled': uploading || mediaUrls.length >= 9 }">
           <MIcon name="plus" size="sm" />
-          <span>添加图片</span>
+          <span>{{ uploading ? '上传中...' : `添加图片 (${mediaUrls.length}/9)` }}</span>
           <input
             type="file"
             accept="image/*"
+            multiple
             class="sr-only"
+            data-testid="composer-image-input"
+            :disabled="uploading || mediaUrls.length >= 9 || effectiveSubmitting"
             @change="handleImageSelected"
           />
         </label>
-        <span class="short-note-composer__counter">{{ content.length }}/1000</span>
+        <span class="short-note-composer__counter">{{ content.length }}/500</span>
       </div>
 
-      <!-- Preview Image if attached -->
-      <div v-if="previewImage" class="short-note-composer__image-preview">
-        <img :src="previewImage" alt="预览图片" class="preview-img" />
-        <button
-          type="button"
-          class="remove-image-btn"
-          aria-label="移除图片"
-          @click="previewImage = ''"
-        >
-          <MIcon name="xmark" size="xs" />
-        </button>
+      <p v-if="uploadError" class="short-note-composer__error" data-testid="composer-upload-error" role="alert">{{ uploadError }}</p>
+
+      <!-- Preview Images if attached -->
+      <div v-if="mediaUrls.length" class="short-note-composer__image-grid" data-testid="composer-image-grid">
+        <div v-for="(url, index) in mediaUrls" :key="`${url}-${index}`" class="short-note-composer__image-preview">
+          <img :src="resolveMediaImageURL(url)" :alt="`预览图片 ${index + 1}`" class="preview-img" />
+          <button
+            type="button"
+            class="remove-image-btn"
+            :aria-label="`移除图片 ${index + 1}`"
+            @click="removeImage(index)"
+          >
+            <MIcon name="xmark" size="xs" />
+          </button>
+        </div>
       </div>
 
       <div class="short-note-composer__actions">
         <MButton
           variant="secondary"
           size="sm"
-          :disabled="effectiveSubmitting"
+          :disabled="effectiveSubmitting || uploading"
           @click="handleCancel"
         >
           取消
@@ -55,7 +62,7 @@
         <MButton
           variant="primary"
           size="sm"
-          :disabled="!content.trim() || effectiveSubmitting"
+          :disabled="!content.trim() || content.length > 500 || effectiveSubmitting || uploading"
           data-testid="composer-submit-btn"
           @click="handleSubmit"
         >
@@ -68,9 +75,14 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { getActivePinia } from 'pinia'
 import MSheet from '@mobile/components/ui/MSheet.vue'
 import MButton from '@mobile/components/ui/MButton.vue'
 import MIcon from '@mobile/components/ui/MIcon.vue'
+import { apiRequestResult } from '@/api/client'
+import { useApi } from '@/composables/useApi'
+import { useAuthStore } from '@/stores/auth'
+import { resolveMediaImageURL } from '@/utils/mediaUrl'
 
 const props = withDefaults(defineProps<{
   modelValue: boolean
@@ -85,11 +97,16 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
-  (e: 'submit', payload: { content: string; image?: string }): void
+  (e: 'submit', payload: { content: string; image?: string; mediaUrls?: string[] }): void
 }>()
 
+const api = useApi()
+const authStore = getActivePinia() ? useAuthStore() : null
+
 const content = ref('')
-const previewImage = ref('')
+const mediaUrls = ref<string[]>([])
+const uploading = ref(false)
+const uploadError = ref('')
 const localSubmitting = ref(false)
 const effectiveSubmitting = computed(() => Boolean(props.submitting ?? localSubmitting.value))
 
@@ -100,44 +117,71 @@ watch(
       content.value = initial
     } else if (!open && prev?.[0]) {
       content.value = ''
-      previewImage.value = ''
+      mediaUrls.value = []
+      uploadError.value = ''
     }
   },
   { immediate: true },
 )
 
 function handleSheetVisibilityChange(val: boolean) {
-  if (!val && effectiveSubmitting.value) return
+  if (!val && (effectiveSubmitting.value || uploading.value)) return
   emit('update:modelValue', val)
 }
 
 function handleCancel() {
-  if (effectiveSubmitting.value) return
+  if (effectiveSubmitting.value || uploading.value) return
   emit('update:modelValue', false)
 }
 
-function handleImageSelected(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
-  if (file) {
-    const reader = new FileReader()
-    reader.onload = (event) => {
-      previewImage.value = (event.target?.result as string) || ''
+async function handleImageSelected(e: Event) {
+  const input = e.target as HTMLInputElement
+  const files = Array.from(input.files ?? []).slice(0, 9 - mediaUrls.value.length)
+  input.value = ''
+  if (!files.length || uploading.value) return
+  uploading.value = true
+  uploadError.value = ''
+  try {
+    for (const file of files) {
+      const body = new FormData()
+      body.append('image', file)
+      const response = await apiRequestResult(api.blog.uploadImage, {
+        method: 'POST',
+        headers: authStore?.token ? { Authorization: `Bearer ${authStore.token}` } : {},
+        body,
+      })
+      const payload = response.data as { data?: { url?: string }; url?: string; error?: string } | null
+      const url = payload?.data?.url ?? payload?.url
+      if (!response.ok || !url) {
+        throw new Error(response.error?.message || payload?.error || '图片上传失败')
+      }
+      mediaUrls.value.push(url)
     }
-    reader.readAsDataURL(file)
+  } catch (err) {
+    uploadError.value = err instanceof Error ? err.message : '图片上传失败'
+  } finally {
+    uploading.value = false
   }
 }
 
+function removeImage(index: number) {
+  mediaUrls.value = mediaUrls.value.filter((_, itemIndex) => itemIndex !== index)
+}
+
 function handleSubmit() {
-  if (!content.value.trim() || effectiveSubmitting.value) return
+  const normalized = content.value.trim()
+  if (!normalized || normalized.length > 500 || effectiveSubmitting.value || uploading.value) return
   localSubmitting.value = true
   try {
     emit('submit', {
-      content: content.value.trim(),
-      image: previewImage.value || undefined,
+      content: normalized,
+      image: mediaUrls.value[0] || undefined,
+      ...(mediaUrls.value.length ? { mediaUrls: [...mediaUrls.value] } : {}),
     })
     if (props.submitting === undefined) {
       content.value = ''
-      previewImage.value = ''
+      mediaUrls.value = []
+      uploadError.value = ''
       emit('update:modelValue', false)
     }
   } finally {
@@ -215,10 +259,21 @@ function handleSubmit() {
   color: var(--a-color-text-secondary, #a1a1aa);
 }
 
+.short-note-composer__tool-btn.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.short-note-composer__image-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
 .short-note-composer__image-preview {
   position: relative;
-  display: inline-block;
-  max-width: 120px;
+  display: block;
+  width: 100%;
   border-radius: var(--a-radius-card, 4px);
   overflow: hidden;
   border: 1px solid var(--a-color-border-soft, #e4e4e7);

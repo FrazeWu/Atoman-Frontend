@@ -56,11 +56,34 @@
       <section v-if="booksList.length > 0" class="books-shelf-section">
         <div class="books-shelf-section__header">
           <h2 class="books-shelf-section__title">书架图书</h2>
-          <span class="books-shelf-section__count">{{ booksList.length }} 本</span>
+          <span class="books-shelf-section__count">{{ filteredBooks.length }} 本</span>
         </div>
-        <div class="books-shelf-list">
+        <div class="books-shelf-filters" role="group" aria-label="阅读状态筛选">
+          <button
+            type="button"
+            class="books-shelf-filter"
+            :class="{ 'is-active': statusFilter === 'all' }"
+            data-testid="books-filter-all"
+            @click="statusFilter = 'all'"
+          >
+            全部
+          </button>
+          <button
+            v-for="item in shelfStatuses"
+            :key="item.value"
+            type="button"
+            class="books-shelf-filter"
+            :class="{ 'is-active': statusFilter === item.value }"
+            :data-testid="`books-filter-${item.value}`"
+            @click="statusFilter = item.value"
+          >
+            {{ item.label }}
+          </button>
+        </div>
+        <div v-if="filteredBooks.length === 0" class="books-shelf-filter-empty">当前筛选下暂无图书</div>
+        <div v-else class="books-shelf-list">
           <div
-            v-for="book in booksList"
+            v-for="book in filteredBooks"
             :key="book.id"
             class="books-shelf-item"
             data-testid="book-shelf-item"
@@ -79,10 +102,32 @@
                 <span v-if="book.format" class="books-shelf-item__badge">{{ book.format }}</span>
               </div>
               <div class="books-shelf-item__meta">
-                <span>{{ book.author }}</span>
+                <span>{{ book.author || statusLabel(book.status) || '未分类' }}</span>
                 <span v-if="book.fileSize" class="books-shelf-item__dot">·</span>
                 <span v-if="book.fileSize">{{ book.fileSize }}</span>
               </div>
+            </div>
+            <div v-if="book.entry" class="books-shelf-item__controls" @click.stop>
+              <select
+                :value="book.status || book.entry.status"
+                class="books-shelf-item__status-select"
+                :aria-label="`修改《${book.title}》状态`"
+                data-testid="shelf-status-select"
+                :disabled="mutatingId === book.id"
+                @change="updateStatus(book, ($event.target as HTMLSelectElement).value as ShelfStatus)"
+              >
+                <option v-for="option in shelfStatuses" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
+              <button
+                type="button"
+                class="books-shelf-item__remove"
+                :aria-label="`移出《${book.title}》`"
+                data-testid="remove-shelf-book"
+                :disabled="mutatingId === book.id"
+                @click="removeFromShelf(book)"
+              >
+                移出
+              </button>
             </div>
           </div>
         </div>
@@ -97,7 +142,7 @@ import { useRouter } from 'vue-router'
 import { getActivePinia } from 'pinia'
 import MIcon from '@mobile/components/ui/MIcon.vue'
 import { useAuthStore } from '@/stores/auth'
-import { listLibrary, readingRecommendation, type LibraryEntry } from '@/api/bookPrivate'
+import { listLibrary, readingRecommendation, removeLibrary, saveLibrary, shelfStatuses, type LibraryEntry, type ShelfStatus } from '@/api/bookPrivate'
 import { getCloudReadingState } from '@/api/bookReading'
 import { resourceReaderPath } from '@/api/bookResources'
 
@@ -110,6 +155,8 @@ export interface ShelfBook {
   progress?: number
   annotationsCount?: number
   cover?: string
+  status?: ShelfStatus
+  entry?: LibraryEntry
 }
 
 const props = withDefaults(
@@ -131,8 +178,16 @@ const loading = ref(false)
 const guest = ref(false)
 const error = ref('')
 const opening = ref(false)
+const mutatingId = ref('')
+const statusFilter = ref<'all' | ShelfStatus>('all')
 const fetchedCurrentReading = ref<ShelfBook | null>(null)
 const fetchedBooks = ref<ShelfBook[]>([])
+
+const statusNameMap = Object.fromEntries(shelfStatuses.map((item) => [item.value, item.label])) as Record<string, string>
+
+function statusLabel(status?: ShelfStatus) {
+  return status ? statusNameMap[status] ?? status : ''
+}
 
 async function loadShelfData() {
   if (props.initialBooks !== undefined || props.currentReading !== undefined || props.initialCurrentBook !== undefined) return
@@ -150,7 +205,13 @@ async function loadShelfData() {
       page = await listLibrary(entries.length)
       entries.push(...page.items)
     } while (page.items.length && entries.length < page.total)
-    fetchedBooks.value = entries.map(entry => ({ id: entry.work_id, title: entry.work_title, author: '' }))
+    fetchedBooks.value = entries.map(entry => ({
+      id: entry.work_id,
+      title: entry.work_title,
+      author: '',
+      status: entry.status,
+      entry,
+    }))
     fetchedCurrentReading.value = null
     const current = entries.find(entry => entry.status === 'reading')
     if (current) {
@@ -163,6 +224,8 @@ async function loadShelfData() {
           author: '',
           progress: Math.round(state.current_percent * 100),
           format: recommendation.asset.format.toUpperCase(),
+          status: current.status,
+          entry: current,
         }
       }
     }
@@ -183,6 +246,49 @@ const booksList = computed<ShelfBook[]>(() => {
   if (props.initialBooks !== undefined) return props.initialBooks
   return fetchedBooks.value
 })
+
+const filteredBooks = computed<ShelfBook[]>(() => {
+  if (statusFilter.value === 'all') return booksList.value
+  return booksList.value.filter((book) => book.status === statusFilter.value)
+})
+
+async function updateStatus(book: ShelfBook, nextStatus: ShelfStatus) {
+  if (!book.entry || mutatingId.value) return
+  mutatingId.value = book.id
+  error.value = ''
+  try {
+    const updated = await saveLibrary(book.id, nextStatus, book.entry.tags || [], book.entry)
+    fetchedBooks.value = fetchedBooks.value.map((item) =>
+      item.id === book.id
+        ? { ...item, status: updated.status, entry: updated }
+        : item,
+    )
+    if (fetchedCurrentReading.value?.id === book.id && nextStatus !== 'reading') {
+      fetchedCurrentReading.value = null
+    }
+  } catch {
+    error.value = '更新阅读状态失败，请重试。'
+  } finally {
+    mutatingId.value = ''
+  }
+}
+
+async function removeFromShelf(book: ShelfBook) {
+  if (!book.entry || mutatingId.value) return
+  mutatingId.value = book.id
+  error.value = ''
+  try {
+    await removeLibrary(book.entry)
+    fetchedBooks.value = fetchedBooks.value.filter((item) => item.id !== book.id)
+    if (fetchedCurrentReading.value?.id === book.id) {
+      fetchedCurrentReading.value = null
+    }
+  } catch {
+    error.value = '移出书架失败，请重试。'
+  } finally {
+    mutatingId.value = ''
+  }
+}
 
 async function openBook(workId: string) {
   if (opening.value) return
@@ -476,5 +582,62 @@ onMounted(() => {
   margin: 0;
   font-size: 0.8125rem;
   color: var(--a-color-muted, #64748b);
+}
+
+.books-shelf-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.books-shelf-filter {
+  padding: 4px 10px;
+  border: 1px solid var(--a-color-border-soft, #e2e8f0);
+  border-radius: var(--a-radius-control, 4px);
+  background: var(--a-color-bg, #ffffff);
+  color: var(--a-color-muted, #64748b);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.books-shelf-filter.is-active {
+  border-color: var(--a-color-primary, #0f172a);
+  color: var(--a-color-text, #0f172a);
+  font-weight: 600;
+}
+
+.books-shelf-filter-empty {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--a-color-muted, #64748b);
+}
+
+.books-shelf-item__controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.books-shelf-item__status-select {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--a-color-border-soft, #e2e8f0);
+  border-radius: var(--a-radius-control, 4px);
+  background: var(--a-color-bg, #ffffff);
+  color: var(--a-color-text, #0f172a);
+  font-size: 0.75rem;
+}
+
+.books-shelf-item__remove {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--a-color-border-soft, #e2e8f0);
+  border-radius: var(--a-radius-control, 4px);
+  background: transparent;
+  color: var(--a-color-danger, #dc2626);
+  font-size: 0.75rem;
+  cursor: pointer;
 }
 </style>

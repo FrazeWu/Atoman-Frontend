@@ -936,7 +936,7 @@ const hasSearchResults = computed(() => searchSongs.value.length > 0 || searchAl
           </SearchSurface>
         </div>
         <PButton
-          v-if="canCreateMusic"
+          v-if="canCreateMusic && authStore?.isAuthenticated"
           variant="primary"
           size="sm"
           class="search-side-action"

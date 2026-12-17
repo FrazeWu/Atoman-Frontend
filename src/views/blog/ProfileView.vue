@@ -65,6 +65,14 @@
                   size="sm"
                   variant="secondary"
                 >私信</PButton>
+                <PButton
+                  v-if="authStore.isAuthenticated && !isSelf && profile.uuid"
+                  data-testid="profile-block-user"
+                  size="sm"
+                  variant="ghost"
+                  :disabled="blockBusy"
+                  @click="toggleBlockUser"
+                >{{ isUserBlocked ? '取消拉黑' : '拉黑' }}</PButton>
                 <PClip
                   v-if="userRssUrl"
                   data-testid="user-rss"
@@ -334,6 +342,7 @@ import CreatorThemeScope from '@/components/theme/CreatorThemeScope.vue'
 import ThemeEscapeHatch from '@/components/theme/ThemeEscapeHatch.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useFeedStore } from '@/stores/feed'
+import { useUserBlocksStore } from '@/stores/userBlocks'
 import { useApi } from '@/composables/useApi'
 import { useCreatorTheme } from '@/composables/useCreatorTheme'
 import { resolveSiteContext } from '@/router/siteContext'
@@ -368,6 +377,32 @@ const props = withDefaults(defineProps<{
 const route = useRoute()
 const authStore = useAuthStore()
 const feedStore = useFeedStore()
+const userBlocksStore = useUserBlocksStore()
+const blockBusy = ref(false)
+const isUserBlocked = computed(() =>
+  Boolean(profile.value?.uuid && userBlocksStore.blockedUsers.some((u) => u.blocked_id === profile.value?.uuid)),
+)
+
+async function toggleBlockUser() {
+  const targetUuid = profile.value?.uuid
+  if (!targetUuid || blockBusy.value) return
+  blockBusy.value = true
+  try {
+    if (isUserBlocked.value) {
+      await userBlocksStore.unblockUser(targetUuid)
+      toastMessage.value = '已取消拉黑'
+    } else {
+      await userBlocksStore.blockUser(targetUuid)
+      toastMessage.value = '已拉黑该用户'
+    }
+    toastVisible.value = true
+  } catch {
+    toastMessage.value = '操作失败，请稍后重试'
+    toastVisible.value = true
+  } finally {
+    blockBusy.value = false
+  }
+}
 const api = useApi()
 const blogSheets = useBlogSheets()
 

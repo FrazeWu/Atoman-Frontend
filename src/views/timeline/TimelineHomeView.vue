@@ -1,6 +1,6 @@
 <template>
   <div class="tl-page">
-    <PPageHeader title="编年" subtitle="按年代脉络对照列国大事、人物生平与因果演变，空间定位统一联动「地球」。" mb="1rem">
+    <PPageHeader title="纪年" subtitle="按年代脉络对照列国大事、人物生平与因果演变，空间定位统一联动「地球」。" mb="1rem">
       <template #action>
         <div class="tl-page-actions">
           <PButton variant="secondary" size="sm" data-testid="open-compare-sheet-btn" @click="compareSheetOpen = true">
@@ -20,7 +20,7 @@
     </PPageHeader>
 
     <!-- Single Unified Control Bar -->
-    <section class="tl-ctrl-bar" aria-label="编年控制栏">
+    <section class="tl-ctrl-bar" aria-label="纪年控制栏">
       <div class="tl-ctrl-bar__group">
         <div class="tl-seg" role="group" aria-label="内容范围">
           <button
@@ -70,7 +70,7 @@
           :class="{ 'is-active': readingMode === 'chronicle' }"
           @click="readingMode = 'chronicle'"
         >
-          编年长卷
+          纪年长卷
         </button>
         <button
           type="button"

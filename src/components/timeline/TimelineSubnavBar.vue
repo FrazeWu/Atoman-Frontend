@@ -18,7 +18,7 @@ import { useRoute } from 'vue-router'
 const route = useRoute()
 
 const navItems = [
-  { to: '/timeline', label: '专题编年' },
+  { to: '/timeline', label: '专题纪年' },
   { to: '/timeline/map', label: '时空地图' },
   { to: '/timeline/events', label: '事件库' },
   { to: '/timeline/persons', label: '人物志' },

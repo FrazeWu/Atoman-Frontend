@@ -24,10 +24,10 @@
           <component :is="itemIcon(item.targetType)" :size="15" class="item-type-icon" aria-hidden="true" />
           <div class="item-texts">
             <div class="item-title-row">
-              <span class="topbar-search-section__title">{{ item.title }}</span>
+              <span class="topbar-search-section__title">{{ sanitizeCardSummary(item.title) }}</span>
               <span v-if="item.meta" class="item-target-tag">{{ item.meta }}</span>
             </div>
-            <span v-if="item.subtitle" class="topbar-search-section__subtitle">{{ item.subtitle }}</span>
+            <span v-if="item.subtitle" class="topbar-search-section__subtitle">{{ sanitizeCardSummary(item.subtitle) }}</span>
           </div>
         </div>
         <span class="item-enter-hint" aria-hidden="true">↵</span>
@@ -40,6 +40,7 @@
 import { computed } from 'vue'
 import { FileText, BookOpen, Rss, Music, Disc, Mic, Video, User, MessageSquare, Sparkles, Layers, Flame, Calendar, type LucideIcon } from 'lucide-vue-next'
 import type { GlobalSearchSection, GlobalSearchSectionType } from '@/composables/useGlobalSearch'
+import { sanitizeCardSummary } from '@/utils/plainSummary'
 
 const props = defineProps<{
   section: GlobalSearchSection

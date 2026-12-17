@@ -7,6 +7,14 @@
           <MIcon name="debate" size="md" />
         </div>
         <h1 class="debate-hall-header__title">{{ headerTitle }}</h1>
+        <router-link
+          v-if="currentMainTab === 'discover'"
+          to="/debate/new"
+          class="debate-hall-header__create"
+          data-testid="mobile-debate-create"
+        >
+          发起辩题
+        </router-link>
       </div>
 
       <!-- Subtabs for Discover (辩题) -->

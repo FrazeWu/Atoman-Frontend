@@ -64,7 +64,7 @@
           @search="search"
         />
         <PButton
-          v-if="canSubmitBook"
+          v-if="canSubmitBook && auth.isAuthenticated"
           size="sm"
           class="book-discover__add-btn"
           :to="auth.isAuthenticated ? { path: '/books/new', query: route.query } : { path: '/login', query: { redirect: '/books/new' } }"

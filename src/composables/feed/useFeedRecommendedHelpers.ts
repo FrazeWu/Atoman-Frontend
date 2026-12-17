@@ -56,8 +56,10 @@ export function normalizeCategory(raw: unknown): FeedSourceFilterCategory {
 }
 
 export function normalizeLanguage(raw: unknown): RecommendationLanguage {
-  if (raw === ALL_RECOMMENDATION_LANGUAGE) return ALL_RECOMMENDATION_LANGUAGE
-  return normalizeRecommendationLanguage(raw) ?? detectDefaultRecommendationLanguage()
+  if (raw === ALL_RECOMMENDATION_LANGUAGE || raw === undefined || raw === null || raw === '') {
+    return ALL_RECOMMENDATION_LANGUAGE
+  }
+  return normalizeRecommendationLanguage(raw) ?? ALL_RECOMMENDATION_LANGUAGE
 }
 
 export function normalizePage(value: unknown) {

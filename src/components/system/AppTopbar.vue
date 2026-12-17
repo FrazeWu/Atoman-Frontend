@@ -46,7 +46,7 @@
       <nav v-if="!isAuthRoute" class="nav" aria-label="主导航">
         <div class="nav-scroll">
           <RouterLink
-            v-for="room in orderedNavRooms.filter(room => !['papers','oracle'].includes(room.key))"
+            v-for="room in primaryNavRooms"
             :key="room.key"
             :to="moduleUrl(room.key)"
             class="nav-link"
@@ -56,11 +56,27 @@
             <span class="nav-link-name">{{ room.name }}</span>
           </RouterLink>
         </div>
+        <details v-if="guestCollapsedNavRooms.length" class="nav-more" data-testid="topbar-guest-more">
+          <summary class="nav-link nav-more__trigger">更多</summary>
+          <div class="nav-more__menu" role="menu">
+            <RouterLink
+              v-for="room in guestCollapsedNavRooms"
+              :key="room.key"
+              :to="moduleUrl(room.key)"
+              class="nav-more__item"
+              :class="{ active: isRoomActive(room.key) }"
+              role="menuitem"
+              @click="handleModuleNavigation"
+            >
+              {{ room.name }}
+            </RouterLink>
+          </div>
+        </details>
         <!-- Keep the final two ordinary module tabs visible when account controls
              occupy extra space. Only the preceding modules scroll if needed. -->
         <div class="nav-tail">
           <RouterLink
-            v-for="room in orderedNavRooms.filter(room => ['papers','oracle'].includes(room.key))"
+            v-for="room in tailNavRooms"
             :key="room.key"
             :to="moduleUrl(room.key)"
             class="nav-link"
@@ -159,6 +175,20 @@ const orderedNavRooms = computed(() => {
   const rooms = [...navRooms.value, ...secondaryNavRooms.value]
   return [...rooms.filter((room) => !['papers','oracle'].includes(room.key)), ...rooms.filter((room) => ['papers','oracle'].includes(room.key))]
 })
+const guestCollapsedKeys = new Set<ModuleRoomKey>(['podcast', 'forum'])
+const primaryNavRooms = computed(() =>
+  orderedNavRooms.value.filter(
+    (room) => !['papers', 'oracle'].includes(room.key) && (showAuthControls.value || !guestCollapsedKeys.has(room.key)),
+  ),
+)
+const guestCollapsedNavRooms = computed(() =>
+  showAuthControls.value
+    ? []
+    : orderedNavRooms.value.filter((room) => guestCollapsedKeys.has(room.key)),
+)
+const tailNavRooms = computed(() =>
+  orderedNavRooms.value.filter((room) => ['papers', 'oracle'].includes(room.key)),
+)
 const siteContext = computed(() => {
   const queryStart = route.fullPath.indexOf('?')
   const search = queryStart >= 0 ? route.fullPath.slice(queryStart) : ''
@@ -597,6 +627,51 @@ html.dark .topbar--auth {
     padding-inline: 0.5rem;
   }
 
+}
+
+.nav-more {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.nav-more__trigger {
+  list-style: none;
+  cursor: pointer;
+}
+
+.nav-more__trigger::-webkit-details-marker {
+  display: none;
+}
+
+.nav-more__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 7.5rem;
+  padding: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  background: var(--a-color-bg);
+  border: 1px solid var(--a-color-border);
+  border-radius: var(--a-radius-control);
+  z-index: var(--a-z-global-menu);
+}
+
+.nav-more__item {
+  display: block;
+  padding: 0.4rem 0.65rem;
+  border-radius: var(--a-radius-control);
+  color: var(--a-color-text);
+  text-decoration: none;
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
+
+.nav-more__item:hover,
+.nav-more__item.active {
+  background: var(--a-color-surface-muted);
+  color: var(--a-color-primary);
 }
 
 .topbar-collapse-btn {

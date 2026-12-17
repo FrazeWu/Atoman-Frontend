@@ -147,12 +147,25 @@ async function loadConversations() {
   if (props.initialConversations !== undefined) return
   try {
     const dmStore = useDMStore()
+    const targetType = String(router.currentRoute.value.query.target_type || '').trim()
+    const targetId = String(router.currentRoute.value.query.target_id || '').trim()
+    if (targetType && targetId && typeof (dmStore as any).createConversation === 'function') {
+      const created = await (dmStore as any).createConversation({
+        target_type: targetType,
+        target_id: targetId,
+      })
+      const createdId = created?.id || created?.conversation_id
+      if (createdId) {
+        await router.replace(`/inbox/chat/${createdId}`)
+        return
+      }
+    }
     await dmStore.reconcileFromServer()
     if (dmStore.conversations) {
       conversations.value = dmStore.conversations.map((c: any) => ({
         id: c.id || c.conversation_id,
-        partyName: c.other_party?.display_name || c.other_username || '用户',
-        avatar: c.other_party?.avatar_url || '',
+        partyName: c.other_party?.display_name || c.other_display_name || c.other_username || '用户',
+        avatar: c.other_party?.avatar_url || c.other_avatar_url || '',
         lastMessage: c.last_message_preview || c.preview || '',
         unreadCount: c.unread_count || 0,
         updatedAt: c.last_message_at

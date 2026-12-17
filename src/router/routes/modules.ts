@@ -65,7 +65,7 @@ export const moduleFeatureRoutes: Record<ModuleRoomKey, RouteRecordRaw[]> = {
         ],
     }],
 	papers: [
-		{ path: "/", component: () => import("@/views/papers/PapersHomeView.vue"), meta: { requiresAuth: true } },
+		{ path: "/", component: () => import("@/views/papers/PapersHomeView.vue"), meta: { restoreSession: true } },
 		{ path: "/invite", component: () => import("@/views/papers/PaperInviteView.vue"), meta: { restoreSession: true } },
 		{ path: "/:projectId", component: () => import("@/views/papers/PaperWorkspaceView.vue"), meta: { playerPresentation: "topbar", requiresAuth: true, hideFooter: true, hideShortcutTrigger: true } },
 	],

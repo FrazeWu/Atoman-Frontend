@@ -103,8 +103,8 @@ const handleClose = () => {
 const drawerRef = ref<HTMLElement | null>(null)
 const isDrawerOpen = computed(() => props.open)
 const { handleKeydown } = useDialogFocus(isDrawerOpen, drawerRef, handleClose, {
-  initialFocus: false,
-  trapFocus: false,
+  initialFocus: 'auto',
+  trapFocus: true,
   lockScroll: true,
   preventScroll: true,
 })

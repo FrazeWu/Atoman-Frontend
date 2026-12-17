@@ -21,6 +21,7 @@ export const ATOMAN_SPACES: SpaceDefinition[] = [
   { key: 'papers', name: '论文', icon: 'file-text', path: '/papers' },
   { key: 'oracle', name: '甲骨文', icon: 'books', path: '/oracle' },
   { key: 'messages', name: '消息', icon: 'messages', path: '/inbox' },
+  { key: 'mail', name: '邮件', icon: 'mail', path: '/mail' },
   { key: 'studio', name: 'Studio', icon: 'studio', path: '/studio' },
 ]
 
@@ -38,6 +39,7 @@ export const SPACE_LABELS: Record<string, string> = {
   debate: '辩论',
   papers: '论文',
   oracle: '甲骨文',
+  mail: '邮件',
   messages: '消息',
   studio: 'Studio',
   me: '个人中心',

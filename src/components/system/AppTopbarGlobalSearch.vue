@@ -246,15 +246,17 @@ const handleInput = () => {
   globalSearch.scheduleSearch(searchDraft.value, searchModule.value)
 }
 
-const expandSearch = () => {
+const expandSearch = async () => {
+  const query = searchDraft.value.trim()
+  if (!query) return
   if (unifiedSearchEnabled) {
-    const location = searchLocation(searchDraft.value, activeFilter.value === 'all' ? '' : activeFilter.value === 'user' ? 'users' : activeFilter.value)
+    const location = searchLocation(query, activeFilter.value === 'all' ? '' : activeFilter.value === 'user' ? 'users' : activeFilter.value)
     closeSearch()
-    void router.push(location)
+    await router.push(location)
     return
   }
   isExpanded.value = true
-  void globalSearch.search(searchDraft.value, 'expanded')
+  void globalSearch.search(query, 'expanded')
 }
 
 const moveActive = (direction: 1 | -1) => {
@@ -490,6 +492,8 @@ onBeforeUnmount(() => {
 }
 
 .palette-filter-pill {
+  flex-shrink: 0;
+  white-space: nowrap;
   border: 0;
   background: transparent;
   color: var(--a-color-muted);

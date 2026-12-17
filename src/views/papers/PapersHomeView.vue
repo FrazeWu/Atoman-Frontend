@@ -1,7 +1,13 @@
 <template>
   <main class="a-page-md papers-home">
     <PPageHeader title="Papers" sub="LaTeX 写作与项目管理" />
-    <p v-if="loading" aria-live="polite">正在加载论文项目...</p>
+    <section v-if="!auth.isAuthenticated" class="papers-home__notice" data-testid="papers-guest-landing">
+      <h2>Atoman Papers</h2>
+      <p>面向科研与长文写作的在线 LaTeX 工作区，支持项目管理、模板库与 ZIP/文件夹导入。</p>
+      <p>登录后可提交内测使用申请，审核通过即可创建私有论文项目。</p>
+      <PButton size="sm" to="/login?redirect=/papers">登录并申请使用</PButton>
+    </section>
+    <p v-else-if="loading" aria-live="polite">正在加载论文项目...</p>
     <section v-else-if="!allowed" class="papers-home__notice">
       <h2>{{ application?.status === 'pending' ? '申请审核中' : application?.status === 'rejected' ? '申请未通过' : application?.status === 'approved' ? '访问权限暂未开放' : '申请使用 Atoman Papers' }}</h2>
       <p v-if="application?.status === 'pending'">申请已提交，请等待管理员审核。通过后会向你的 Atoman 账号邮箱发送通知。</p>
@@ -321,7 +327,13 @@ async function create(confirmed = false) {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  if (!auth.isAuthenticated) {
+    loading.value = false
+    return
+  }
+  void load()
+})
 </script>
 
 

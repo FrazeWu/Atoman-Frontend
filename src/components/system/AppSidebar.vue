@@ -155,7 +155,7 @@
     <!-- 6. TIMELINE MODULE SIDEBAR -->
     <template v-else-if="currentModule === 'timeline'">
       <PSidebarItem to="/timeline" :index="1" :icon="Clock" exact router-active :is-focused="isSidebarFocused(0)">
-        编年
+        纪年
       </PSidebarItem>
       <PSidebarItem to="/timeline/map" :index="2" :icon="Globe" router-active :is-focused="isSidebarFocused(1)">
         地球
@@ -551,7 +551,7 @@ const sidebarNavItems = computed<SidebarNavItem[]>(() => {
       ]
     case 'timeline':
       return [
-        { to: '/timeline', label: '编年', icon: Clock },
+        { to: '/timeline', label: '纪年', icon: Clock },
         { to: '/timeline/map', label: '地球', icon: Globe },
         { to: '/timeline/persons', label: '人物', icon: Users },
         { to: '/timeline/wiki', label: '史料库', icon: BookOpen },

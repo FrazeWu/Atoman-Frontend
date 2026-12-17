@@ -335,7 +335,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ChevronLeft, History, MessageSquare, Pencil, Shield } from 'lucide-vue-next'
 
@@ -344,7 +344,7 @@ import DebateChallengeModal from '@/components/debate/DebateChallengeModal.vue'
 import DebateChallengePanel from '@/components/debate/DebateChallengePanel.vue'
 import DebateConclusionTimeline from '@/components/debate/DebateConclusionTimeline.vue'
 import DebateDiscussionSheet from '@/components/debate/DebateDiscussionSheet.vue'
-import DebateRelationGraph from '@/components/debate/DebateRelationGraph.vue'
+const DebateRelationGraph = defineAsyncComponent(() => import('@/components/debate/DebateRelationGraph.vue'))
 import DebateRevisionSheet from '@/components/debate/DebateRevisionSheet.vue'
 import DebateStructuredPanel from '@/components/debate/DebateStructuredPanel.vue'
 import DebateVotePanel from '@/components/debate/DebateVotePanel.vue'

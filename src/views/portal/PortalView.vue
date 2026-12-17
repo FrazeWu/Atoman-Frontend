@@ -7,10 +7,10 @@
           <span>ATOMAN</span>
         </div>
         <h1 class="portal-hot__hero-title">
-          今日精选 · 内容聚合
+          Atoman · 阅读、音乐与思辨空间
         </h1>
         <p class="portal-hot__hero-subtitle">
-          探索全站精选与最新动态
+          聚合 RSS 订阅、专栏写作、音乐档案与结构化讨论
         </p>
         <div class="portal-hot__hero-actions">
           <PButton variant="primary" size="md" :to="modulePathUrl('feed', '/explore')">
@@ -142,8 +142,8 @@
                     v-if="section.module === 'blog'"
                     :item="{
                       id: item.id,
-                      title: item.title,
-                      summary: item.summary,
+                      title: sanitizeCardSummary(item.title),
+                      summary: sanitizeCardSummary(item.summary),
                       cover_url: item.image_url,
                       created_at: item.published_at,
                       view_count: Math.round(item.score || 0),
@@ -162,8 +162,8 @@
                     v-else-if="section.module === 'feed'"
                     :item="{
                       id: item.id,
-                      title: item.title,
-                      summary: item.summary,
+                      title: sanitizeCardSummary(item.title),
+                      summary: sanitizeCardSummary(item.summary),
                       image_url: item.image_url,
                       created_at: item.published_at,
                       read_count: Math.round(item.score || 0),
@@ -183,8 +183,8 @@
                       <span v-if="item.score_label" class="portal-hot__score">{{ item.score_label }}</span>
                       <span v-if="item.published_at" class="portal-hot__date">{{ formatDate(item.published_at) }}</span>
                     </div>
-                    <h3 class="portal-hot__debate-title">{{ item.title }}</h3>
-                    <p v-if="item.summary" class="portal-hot__debate-summary">{{ item.summary }}</p>
+                    <h3 class="portal-hot__debate-title">{{ sanitizeCardSummary(item.title) }}</h3>
+                    <p v-if="item.summary" class="portal-hot__debate-summary">{{ sanitizeCardSummary(item.summary) }}</p>
                     
                     <!-- 双色立场对比条 -->
                     <div class="portal-hot__stance-wrap" aria-hidden="true">
@@ -202,8 +202,8 @@
 
                   <PContentCard
                     v-else
-                    :title="item.title"
-                    :summary="item.summary"
+                    :title="sanitizeCardSummary(item.title)"
+                    :summary="sanitizeCardSummary(item.summary)"
                     class="content-stream-entry portal-hot__card"
                   >
                     <template #meta>
@@ -272,6 +272,7 @@ import { useApiUrl } from '@/composables/useApiUrl'
 import { moduleNavOrder, moduleRooms, type ModuleRoomKey } from '@/config/moduleRooms'
 import { modulePathUrl, moduleUrl } from '@/router/siteUrls'
 import { useSiteAccessStore } from '@/stores/siteAccess'
+import { sanitizeCardSummary } from '@/utils/plainSummary'
 import type { Video } from '@/types'
 
 interface PortalMusicArtist {

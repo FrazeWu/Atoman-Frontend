@@ -142,6 +142,7 @@ import PHighlightText from '@/components/ui/PHighlightText.vue'
 import PLink from '@/components/ui/PLink.vue'
 import type { Post, ShortNote, FeedItem } from '@/types'
 import { isPlayableFeedPodcast } from '@/utils/feedPodcast'
+import { sanitizeCardSummary } from '@/utils/plainSummary'
 import { formatRatingSummary } from '@/utils/rating'
 import { channelUrl } from '@/router/siteUrls'
 
@@ -210,23 +211,23 @@ const playableFeedItem = computed(() => (
 ))
 
 const displayTitle = computed(() => {
-  if (postItem.value) return postItem.value.title
-  if (feedItem.value) return feedItem.value.title
-  if (shortNoteItem.value) return shortNoteItem.value.content?.slice(0, 30) || '短笺'
-  return props.item.title || ''
+  if (postItem.value) return sanitizeCardSummary(postItem.value.title)
+  if (feedItem.value) return sanitizeCardSummary(feedItem.value.title)
+  if (shortNoteItem.value) return sanitizeCardSummary(shortNoteItem.value.content?.slice(0, 30)) || '短笺'
+  return sanitizeCardSummary(props.item.title || '')
 })
 
 const displaySummary = computed(() => {
-  if (props.excerpt?.trim()) return props.excerpt.trim()
+  if (props.excerpt?.trim()) return sanitizeCardSummary(props.excerpt.trim())
   const post = postItem.value as (Post & { excerpt?: string; description?: string }) | null
   if (post) {
     const summary = post.summary?.trim() || post.excerpt?.trim() || post.description?.trim()
-    return markdownExcerpt(summary || post.content || '')
+    return sanitizeCardSummary(markdownExcerpt(summary || post.content || ''))
   }
   const feed = feedItem.value as (FeedItem & { description?: string }) | null
   if (feed) {
     const summary = feed.summary?.trim() || feed.description?.trim() || feed.content || ''
-    return stripHtml(summary)
+    return sanitizeCardSummary(stripHtml(summary))
   }
   return ''
 })

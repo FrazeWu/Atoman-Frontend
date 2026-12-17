@@ -225,22 +225,16 @@ async function handleSend() {
         await dmStore.sendActiveMessage(text)
       } else if (typeof (dmStore as any).sendMessage === 'function') {
         await (dmStore as any).sendMessage(text)
+      } else {
+        throw new Error('no send method')
       }
     } else {
       throw new Error('no dm store')
     }
     scrollToBottom()
   } catch {
-    // If store send failed, fallback to local append
-    const now = new Date()
-    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
-    chatData.value.messages.push({
-      id: `m-${Date.now()}`,
-      text,
-      time: timeStr,
-      isMe: true,
-    })
-    scrollToBottom()
+    // Preserve draft on failure; do not fabricate a sent message.
+    inputText.value = text
   }
 }
 

@@ -9,14 +9,14 @@
   >
     <div class="tl-cmp-sheet" data-testid="timeline-compare-sheet">
       <p class="tl-cmp-sheet__hint">
-        可随时从编年列表勾选或加入不同时期的历史事件。对比池平时收纳在右上角，点击下方按钮可一键生成并排对比轨道。
+        可随时从纪年列表勾选或加入不同时期的历史事件。对比池平时收纳在右上角，点击下方按钮可一键生成并排对比轨道。
       </p>
 
       <PEmpty
         v-if="!events.length"
         compact
         title="对比池为空"
-        description="在「编年长卷」中点击任意事件右侧的「+ 加入对比」，即可在此集中比对时间跨度与前因后果。"
+        description="在「纪年长卷」中点击任意事件右侧的「+ 加入对比」，即可在此集中比对时间跨度与前因后果。"
         align="center"
       />
 

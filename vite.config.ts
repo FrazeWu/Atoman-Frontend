@@ -93,7 +93,10 @@ export default defineConfig(({ mode }) => {
 						if (id.includes("node_modules/jszip")) return "jszip";
 						if (id.includes("node_modules/pdfjs-dist")) return "pdfjs";
 						if (id.includes("node_modules/epubjs")) return "epubjs";
-						if (id.includes("node_modules/ol")) return "openlayers";
+						if (id.includes("node_modules/maplibre-gl")) return "maplibre-gl";
+						if (id.includes("node_modules/terra-draw")) return "terra-draw";
+						if (id.includes("node_modules/@vue-flow") || id.includes("node_modules/@dagrejs")) return "vue-flow";
+						if (id.includes("node_modules/@codemirror")) return "codemirror";
 						if (id.includes("node_modules/chart.js")) return "chartjs";
 						if (id.includes("node_modules/katex")) return "katex";
 						if (id.includes("node_modules/highlight.js")) return "highlight";

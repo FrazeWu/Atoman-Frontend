@@ -5,6 +5,16 @@
       title="发现"
     />
 
+    <OnboardingFeedRecommendations
+      v-if="showOnboardingRecommendations"
+      :recommendations="onboardingStore.recommendations"
+      :busy="onboardingBusy"
+      :error="onboardingActionError || onboardingStore.recommendationError"
+      :failed-ids="onboardingFailedIds"
+      @subscribe="subscribeOnboardingRecommendations"
+      @skip="skipOnboarding"
+    />
+
     <!-- ═══════════════════════════════════════════════════════════════
          1. 顶部总控工具栏（SearchSurface + 语言选择 + +订阅）
          ═══════════════════════════════════════════════════════════════ -->
@@ -418,6 +428,8 @@ import {
 } from '@/utils/recommendationLanguage'
 import type { AutoAddSubscriptionPayload, FeedArticleSource, FeedExploreRecentItem, FeedExploreSource, FeedItem, FeedRecommendationTheme, FeedSourceCategory, Post, TimelineItem } from '@/types'
 
+import OnboardingFeedRecommendations from '@/components/onboarding/OnboardingFeedRecommendations.vue'
+import type { OnboardingFeedRecommendation } from '@/stores/onboarding'
 import {
   useFeedDiscoverySearch,
   type DiscoverySearchArticle,
@@ -451,6 +463,50 @@ const feedStore = useFeedStore()
 const { resolveSubscriptionState, ensureSubscriptionState } = useFeedSubscriptionState()
 const authStore = useAuthStore()
 const onboardingStore = useOnboardingStore()
+const onboardingBusy = ref(false)
+const onboardingActionError = ref('')
+const onboardingFailedIds = ref<string[]>([])
+const showOnboardingRecommendations = computed(() =>
+  authStore.isAuthenticated
+  && onboardingStore.isVisible
+  && onboardingStore.recommendations.length > 0,
+)
+
+async function subscribeOnboardingRecommendations(items: OnboardingFeedRecommendation[]) {
+  if (!items.length || onboardingBusy.value) return
+  onboardingBusy.value = true
+  onboardingActionError.value = ''
+  onboardingFailedIds.value = []
+  try {
+    const failed: string[] = []
+    for (const item of items) {
+      const ok = await feedStore.autoAddSubscription({ input: item.rss_url, title: item.title })
+      if (!ok) failed.push(item.id)
+    }
+    onboardingFailedIds.value = failed
+    if (failed.length < items.length) {
+      await Promise.all([
+        feedStore.fetchSubscriptions(),
+        onboardingStore.handleSubscriptionSuccess(),
+      ])
+    }
+    if (failed.length) {
+      onboardingActionError.value = `有 ${failed.length} 个订阅源未能订阅，可稍后重试`
+    }
+  } finally {
+    onboardingBusy.value = false
+  }
+}
+
+async function skipOnboarding() {
+  if (onboardingBusy.value) return
+  onboardingBusy.value = true
+  try {
+    await onboardingStore.skip()
+  } finally {
+    onboardingBusy.value = false
+  }
+}
 
 const starredIds = computed(() => feedStore.starredItemIds)
 const bookmarkedIds = computed(() => feedStore.bookmarkedPostIds)

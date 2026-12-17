@@ -1,6 +1,6 @@
 .portal-hot {
   min-height: calc(100vh - 56px);
-  padding-bottom: 96px;
+  padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
   background: var(--a-color-bg);
 }
 
@@ -247,6 +247,7 @@
 .portal-hot__section {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   background: var(--a-color-surface-muted, rgba(0, 0, 0, 0.02));
   border: 1px solid var(--a-color-border-soft);
   border-radius: var(--a-radius-control, 4px);
@@ -458,14 +459,14 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .portal-hot :deep(.p-content-progress__content) { padding-top: 1rem; }
   .portal-hot__sections {
     grid-template-columns: 1fr;
     gap: 16px;
   }
   .portal-hot {
-    padding-bottom: 1.5rem;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
   }
 
   .portal-hot__hero {
@@ -484,14 +485,9 @@
     padding: 1rem 1rem 0;
   }
 
-  .portal-hot__section--blog,
-  .portal-hot__section--feed,
-  .portal-hot__section--debate,
-  .portal-hot__section--video,
-  .portal-hot__section--music,
-  .portal-hot__section--books,
-  .portal-hot__section--podcast {
-    grid-column: span 1;
+  .portal-hot__section {
+    grid-column: 1 / -1 !important;
+    min-width: 0;
   }
 
   .portal-hot__music-grid {

@@ -50,6 +50,19 @@
           <Trash2 :size="13" />
         </button>
       </div>
+      <div v-else-if="authStore.isAuthenticated" class="sticky-owner-actions">
+        <button
+          type="button"
+          class="sticky-action-btn"
+          data-testid="short-note-report-btn"
+          :disabled="reporting || reported"
+          :aria-label="reported ? '已举报该短笺' : '举报短笺'"
+          :title="reported ? '已举报' : '举报短笺'"
+          @click.stop="reportShortNote"
+        >
+          {{ reported ? '已举报' : '举报' }}
+        </button>
+      </div>
     </header>
 
     <!-- 2. 正文与灵感文字 -->
@@ -170,7 +183,7 @@
 import { computed, getCurrentInstance, onMounted, ref, watch, watchEffect } from 'vue'
 import { Heart, MessageSquare, Pencil, Trash2 } from 'lucide-vue-next'
 import { RouterLink, useRouter } from 'vue-router'
-import { apiRequestEnvelope } from '@/api/client'
+import { apiRequestEnvelope, apiRequestResult } from '@/api/client'
 import CommentSideSheet from '@/components/comment/CommentSideSheet.vue'
 import PInteractionActions from '@/components/ui/PInteractionActions.vue'
 import PAvatar from '@/components/ui/PAvatar.vue'
@@ -199,6 +212,29 @@ try {
   router = undefined
 }
 const authStore = useAuthStore()
+const reporting = ref(false)
+const reported = ref(false)
+
+async function reportShortNote() {
+  if (reporting.value || reported.value) return
+  reporting.value = true
+  try {
+    const res = await apiRequestResult(`${api.url}/short-notes/${props.note.id}/reports`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason: 'other', note: '' }),
+    })
+    if (res.ok || res.status === 409) {
+      reported.value = true
+    } else {
+      voteError.value = '举报失败，请稍后重试'
+    }
+  } catch {
+    voteError.value = '举报失败，请稍后重试'
+  } finally {
+    reporting.value = false
+  }
+}
 
 type NoteContentSegment =
   | { type: 'text'; text: string }

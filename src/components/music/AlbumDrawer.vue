@@ -932,6 +932,7 @@ watch(
               {{ bookmarkLoading ? '处理中...' : isBookmarked ? '已收藏' : '收藏' }}
             </PButton>
             <PButton
+              v-if="canArchive"
               variant="secondary"
               data-testid="album-copy-uuid"
               aria-label="复制专辑 ID"

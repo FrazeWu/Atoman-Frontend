@@ -36,7 +36,7 @@
             :class="{ 'is-active': subMode === 'chronicle' }"
             @click="subMode = 'chronicle'"
           >
-            编年列表
+            纪年列表
           </button>
           <button
             type="button"

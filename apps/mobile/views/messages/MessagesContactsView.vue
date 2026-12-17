@@ -118,12 +118,14 @@ watch(
   (convsById) => {
     if (!props.initialContacts && convsById) {
       const partyMap = new Map<string, ContactItem>()
-      Object.values(convsById).forEach((c) => {
-        if (c.other_party && !partyMap.has(c.other_party.id)) {
-          partyMap.set(c.other_party.id, {
-            id: c.other_party.id,
-            name: c.other_party.display_name || '用户',
-            avatar: c.other_party.avatar_url || '',
+      Object.values(convsById).forEach((c: any) => {
+        const convId = String(c.id || c.conversation_id || '')
+        const partyKey = String(c.other_party?.id || c.other_user_id || c.other_username || convId)
+        if (convId && !partyMap.has(partyKey)) {
+          partyMap.set(partyKey, {
+            id: convId,
+            name: c.other_party?.display_name || c.other_display_name || c.other_username || '用户',
+            avatar: c.other_party?.avatar_url || c.other_avatar_url || '',
             bio: c.mailbox?.display_name ? `来自 ${c.mailbox.display_name}` : undefined,
           })
         }

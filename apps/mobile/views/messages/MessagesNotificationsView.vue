@@ -83,10 +83,13 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { getActivePinia } from 'pinia'
 import MIcon from '@mobile/components/ui/MIcon.vue'
 import { useNotificationStore } from '@/stores/notification'
 import { useAuthStore } from '@/stores/auth'
+
+const router = useRouter()
 
 export interface NotificationItem {
   id: string
@@ -125,14 +128,15 @@ function formatNotificationTime(timeStr?: string): string {
   }
 }
 
-function mapStoreNotification(n: any): NotificationItem {
+function mapStoreNotification(n: any): NotificationItem & { targetPath?: string } {
   return {
     id: String(n.id),
     title: n.title || n.actor_name || '新通知',
     category: n.category || 'system',
     content: n.content || n.message || '',
     time: formatNotificationTime(n.created_at || n.time),
-    read: Boolean(n.is_read || n.read),
+    read: Boolean(n.read_at || n.is_read || n.read),
+    targetPath: typeof (n.target_path || n.link || n.url) === 'string' ? (n.target_path || n.link || n.url) : undefined,
   }
 }
 
@@ -157,7 +161,11 @@ watch(
 const categories = [
   { key: 'all', label: '全部' },
   { key: 'reply', label: '回复' },
+  { key: 'mention', label: '提及' },
   { key: 'like', label: '赞' },
+  { key: 'interaction', label: '互动' },
+  { key: 'forum', label: '论坛' },
+  { key: 'collaboration', label: '协作' },
   { key: 'system', label: '系统' },
 ]
 
@@ -193,7 +201,7 @@ async function markAllAsRead() {
   }
 }
 
-function handleNotificationClick(item: NotificationItem) {
+function handleNotificationClick(item: NotificationItem & { targetPath?: string }) {
   item.read = true
   try {
     if (notifStore) {
@@ -205,6 +213,9 @@ function handleNotificationClick(item: NotificationItem) {
     }
   } catch {
     // Graceful fallback
+  }
+  if (item.targetPath && item.targetPath.startsWith('/')) {
+    void router.push(item.targetPath)
   }
 }
 

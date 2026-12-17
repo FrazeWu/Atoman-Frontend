@@ -32,7 +32,7 @@
             <PButton v-if="!collaborationOpen" size="sm" variant="ghost" type="button" :disabled="snapshotMutating" @click="toggleTool('drafts')"><FileClock :size="16"/> 草稿恢复{{draftRows.length?' ('+draftRows.length+')':''}}</PButton>
             <PButton v-if="!collaborationOpen" size="sm" variant="ghost" type="button" :disabled="switchingFile||navigating||saving||uploadBusy||snapshotMutating||memberMutating||compiling||hasActiveCompile" @click="refreshServerProject"><RefreshCw :size="16"/> 刷新项目</PButton>
             <PButton v-if="!collaborationOpen" size="sm" variant="ghost" type="button" @click="toggleTool('members')"><Users :size="16"/> 项目成员</PButton>
-            <PButton v-if="ownerAccess&&(layoutMode==='editor'||sideToolOpen)" size="sm" type="button" variant="ghost" :disabled="!compileEnabled||compiling||saving||switchingFile||navigating||uploadBusy||snapshotMutating||memberMutating||hasActiveCompile||aiRepairActive||aiApplying||(collaborationOpen&&collaborationRevision===null)" @click="compileAndShowPDF"><FileOutput :size="16"/> 编译</PButton>
+            <PButton v-if="ownerAccess&&compileEnabled&&(layoutMode==='editor'||sideToolOpen)" size="sm" type="button" variant="ghost" :disabled="compiling||saving||switchingFile||navigating||uploadBusy||snapshotMutating||memberMutating||hasActiveCompile||aiRepairActive||aiApplying||(collaborationOpen&&collaborationRevision===null)" @click="compileAndShowPDF"><FileOutput :size="16"/> 编译</PButton>
           </div>
         </details>
       </div>
@@ -299,7 +299,7 @@
         <div v-if="!ownerAccess&&!previewJob" class="papers-workspace__preview-empty"><p>{{ sharedPreviewBusy?'正在读取共享 PDF…':'暂无可查看的已编译 PDF。请等待拥有者编译后刷新预览。' }}</p></div>
         <div v-else-if="ownerAccess&&!compileEnabled" class="papers-workspace__preview-empty">
           <strong>编译尚未开放</strong>
-          <p>源码编辑与保存可用。可信编译服务尚未完成生产安全验收，编译按钮保持禁用。</p>
+          <p>可继续编辑、保存或导出源码。</p>
         </div>
         <div v-else-if="ownerAccess&&!compileJob" class="papers-workspace__preview-empty">
           <p>点击编译生成 PDF。</p>
@@ -380,6 +380,7 @@ import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vu
 import { ApiErrorResponseError } from '@/api/client'
 import { ChevronDown, ChevronRight, Folder, FolderOpen, FileCode2, FileText, Image as ImageIcon, Plus, Upload, PanelLeftClose, Sparkles, Search, BookOpen, History, Layers, GitBranch, ClipboardCheck, FileClock, Users, RefreshCw, X, Maximize2, Minimize2, ArrowLeft, ArrowRight, PanelLeft, Columns2, FileCode, FileOutput, Download, Save, ListTree, FolderTree, Settings, FilePlus, Ellipsis, CloudCheck } from 'lucide-vue-next'
 import {useAuthStore} from '@/stores/auth'
+import { buildCanonicalUrl, usePageMeta } from '@/composables/usePageMeta'
 import type PaperAIToolsType from '@/components/papers/PaperAITools.vue'
 import PaperSnapshotTools from '@/components/papers/PaperSnapshotTools.vue'
 import PaperDraftTools from '@/components/papers/PaperDraftTools.vue'
@@ -450,6 +451,25 @@ const aiApplying=ref(false)
 const aiRepairActive=ref(false)
 function setAIRepairActive(active:boolean){aiRepairActive.value=active;if(active)clearAuto();else scheduleAuto()}
 const project = ref<PaperProject | null>(null)
+const { setPageMeta, restorePageMeta } = usePageMeta()
+watch(
+  project,
+  (current) => {
+    if (!current) {
+      restorePageMeta()
+      return
+    }
+    setPageMeta({
+      title: `${current.name} - 论文写作`,
+      description: `${current.name} LaTeX 论文协作项目`,
+      canonical: buildCanonicalUrl(`/papers/${encodeURIComponent(String(current.id))}`),
+      updatedAt: current.updated_at,
+      ogType: 'website',
+      schemaType: 'WebPage',
+    })
+  },
+  { immediate: true },
+)
 const folderManagementV2=ref(false)
 const ownerAccess=computed(()=>!!project.value&&(project.value.access_role===undefined||project.value.access_role==='owner'))
 const aiConnection=shallowRef<PaperAIConnection|null>(null)

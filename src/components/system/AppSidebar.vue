@@ -61,7 +61,7 @@
     <!-- 4. MUSIC MODULE SIDEBAR -->
     <template v-else-if="currentModule === 'music'">
       <PSidebarItem
-        v-for="(item, index) in musicNavItems"
+        v-for="(item, index) in visibleMusicNavItems"
         :key="item.to"
         :to="item.to"
         :index="index + 1"
@@ -463,14 +463,17 @@ const booksNavItems: { to: string; label: string; icon: Component; exact?: boole
 ]
 
 // 5. Music Navigation Items
-const musicNavItems: { to: string; label: string; icon: Component; exact?: boolean; active?: (path: string) => boolean }[] = [
+const musicNavItems: { to: string; label: string; icon: Component; exact?: boolean; authOnly?: boolean; active?: (path: string) => boolean }[] = [
   { to: modulePathUrl('music', '/discover'), label: '发现', icon: Compass, active: path => path === '/music' || path === '/music/discover' },
   { to: modulePathUrl('music', '/tags'), label: '标签', icon: Tags },
   { to: modulePathUrl('music', '/artists'), label: '艺人', icon: Users },
   { to: modulePathUrl('music', '/bookmarks'), label: '收藏', icon: Bookmark },
   { to: modulePathUrl('music', '/history'), label: '历史', icon: History },
-  { to: modulePathUrl('music', '/imports'), label: '导入', icon: Archive },
+  { to: modulePathUrl('music', '/imports'), label: '导入', icon: Archive, authOnly: true },
 ]
+const visibleMusicNavItems = computed(() =>
+  musicNavItems.filter(item => !item.authOnly || authStore?.isAuthenticated),
+)
 
 // 5. Forum Logic
 const popularTags = computed(() => {

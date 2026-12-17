@@ -394,7 +394,7 @@ function handleSearchBlur() {
             </SearchSurface>
           </div>
           <PButton
-            v-if="canCreateMusic"
+            v-if="canCreateMusic && authStore.isAuthenticated"
             variant="primary"
             class="search-side-action"
             @click="startArtistCreation"
@@ -433,7 +433,7 @@ function handleSearchBlur() {
           <p class="state-line">{{ activeTab === 'subscribed' ? '暂无订阅的艺术家' : '没有匹配的艺术家' }}</p>
           <div class="empty-actions">
             <PButton
-              v-if="canCreateMusic"
+              v-if="canCreateMusic && authStore.isAuthenticated"
               variant="primary"
               data-testid="empty-add-artist"
               @click="startArtistCreation"

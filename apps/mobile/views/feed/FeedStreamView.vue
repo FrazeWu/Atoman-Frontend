@@ -28,6 +28,17 @@
       </div>
     </header>
 
+    <section v-if="showOnboardingRecommendations" class="feed-stream-onboarding">
+      <OnboardingFeedRecommendations
+        :recommendations="onboardingStore!.recommendations"
+        :busy="onboardingBusy"
+        :error="onboardingActionError"
+        :failed-ids="onboardingFailedIds"
+        @subscribe="subscribeOnboardingRecommendations"
+        @skip="skipOnboarding"
+      />
+    </section>
+
     <!-- Articles Stream -->
     <div v-if="loading" class="feed-stream-loading">
       <div v-for="n in 3" :key="n" class="feed-stream-skeleton">
@@ -132,8 +143,11 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MAvatar from '@mobile/components/ui/MAvatar.vue'
 import MIcon from '@mobile/components/ui/MIcon.vue'
+import OnboardingFeedRecommendations from '@/components/onboarding/OnboardingFeedRecommendations.vue'
+import { getActivePinia } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
 import { useFeedStore } from '@/stores/feed'
+import { useOnboardingStore, type OnboardingFeedRecommendation } from '@/stores/onboarding'
 import { apiRequestResult } from '@/api/client'
 import { useApi } from '@/composables/useApi'
 
@@ -176,6 +190,55 @@ const route = useRoute()
 const api = useApi()
 const authStore = useAuthStore()
 const feedStore = useFeedStore()
+const onboardingStore = getActivePinia() ? useOnboardingStore() : null
+const onboardingBusy = ref(false)
+const onboardingActionError = ref('')
+const onboardingFailedIds = ref<string[]>([])
+const showOnboardingRecommendations = computed(() => Boolean(
+  !props.initialArticles
+  && activeTab.value === 'recommend'
+  && authStore.isAuthenticated
+  && onboardingStore?.isVisible
+  && onboardingStore.recommendations.length > 0,
+))
+
+async function subscribeOnboardingRecommendations(items: OnboardingFeedRecommendation[]) {
+  if (!onboardingStore || !items.length || onboardingBusy.value) return
+  onboardingBusy.value = true
+  onboardingActionError.value = ''
+  onboardingFailedIds.value = []
+  try {
+    const failed: string[] = []
+    for (const item of items) {
+      const ok = typeof feedStore.autoAddSubscription === 'function'
+        ? await feedStore.autoAddSubscription({ input: item.rss_url, title: item.title })
+        : false
+      if (!ok) failed.push(item.id)
+    }
+    onboardingFailedIds.value = failed
+    if (failed.length < items.length) {
+      await Promise.all([
+        typeof feedStore.fetchSubscriptions === 'function' ? feedStore.fetchSubscriptions() : Promise.resolve(),
+        onboardingStore.handleSubscriptionSuccess(),
+      ])
+    }
+    if (failed.length) {
+      onboardingActionError.value = `有 ${failed.length} 个订阅源未能订阅，可稍后重试`
+    }
+  } finally {
+    onboardingBusy.value = false
+  }
+}
+
+async function skipOnboarding() {
+  if (!onboardingStore || onboardingBusy.value) return
+  onboardingBusy.value = true
+  try {
+    await onboardingStore.skip()
+  } finally {
+    onboardingBusy.value = false
+  }
+}
 
 const activeTab = ref<'recommend' | 'subscriptions'>(
   route.query.tab === 'subscriptions' ? 'subscriptions' : props.initialTab
@@ -453,6 +516,9 @@ async function fetchArticles() {
 }
 
 onMounted(() => {
+  if (authStore.isAuthenticated && onboardingStore?.isVisible && !onboardingStore.recommendations.length) {
+    void onboardingStore.loadRecommendations()
+  }
   if (!props.initialArticles) {
     void fetchArticles()
   }
@@ -476,6 +542,10 @@ onMounted(() => {
   background-color: var(--a-color-surface, #ffffff);
   border-bottom: 1px solid var(--a-color-border-soft, #e2e8f0);
   padding: 8px 16px;
+}
+
+.feed-stream-onboarding {
+  padding: 12px 16px 0;
 }
 
 .feed-stream-tabs {

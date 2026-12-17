@@ -80,7 +80,7 @@
       @click="toggleDropdown('user')"
     >
       <span class="user-avatar">
-        <img v-if="avatarSrc" :src="avatarSrc" :alt="`${authStore.user?.username || '用户'}的头像`" />
+        <img v-if="avatarSrc && !avatarFailed" :src="avatarSrc" :alt="`${authStore.user?.username || '用户'}的头像`" @error="avatarFailed = true" />
         <span v-else>{{ userInitial }}</span>
       </span>
       <span class="user-name">{{ authStore.user?.username }}</span>
@@ -98,7 +98,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Mail } from 'lucide-vue-next'
 import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -136,7 +136,9 @@ const activeDropdown = ref<string | null>(null)
 const userBtnRef = ref<HTMLButtonElement | null>(null)
 let notifHoverTimer: ReturnType<typeof setTimeout> | null = null
 const userInitial = computed(() => (authStore.user?.username || '?').charAt(0).toUpperCase())
+const avatarFailed = ref(false)
 const avatarSrc = computed(() => authStore.user?.avatar_url ? resolveMediaURL(authStore.user.avatar_url) : '')
+watch(avatarSrc, () => { avatarFailed.value = false })
 const userSettingsPath = computed(() => `/users/${authStore.user?.username || ''}/settings`)
 const showSiteSettings = computed(() => isAdminRole(authStore.user?.role))
 

@@ -23,6 +23,7 @@ const authStore = useAuthStore()
 const bookmarks = useVideoBookmarks()
 const watchLaterError = ref('')
 const thumbnailFailed = ref(false)
+const thumbnailLoaded = ref(false)
 const avatarFailed = ref(false)
 const avatarUrl = computed(() => {
   const url = videoAvatarSource(props.video)
@@ -43,7 +44,7 @@ const thumbnailMobileSrcSet = computed(() => {
   return url ? resolveMediaImageSrcSet(url, [384]) : ''
 })
 
-watch(thumbnailSource, () => { thumbnailFailed.value = false })
+watch(thumbnailSource, () => { thumbnailFailed.value = false; thumbnailLoaded.value = false })
 watch(avatarUrl, () => { avatarFailed.value = false })
 
 async function toggleWatchLater() {
@@ -86,6 +87,7 @@ const avatarLetter = () =>
   <PMediaCard variant="landscape" class="vc-card">
     <div class="vc-thumb">
       <RouterLink :to="to || `/videos/watch/${video.id}`" class="vc-thumb-link">
+        <span v-if="thumbnailUrl && !thumbnailLoaded" class="vc-thumb-skeleton" aria-hidden="true" />
         <picture v-if="thumbnailUrl">
           <source media="(max-width: 768px)" :srcset="thumbnailMobileSrcSet || thumbnailUrl" sizes="calc(100vw - 2rem)" />
           <img
@@ -99,6 +101,7 @@ const avatarLetter = () =>
             :loading="priority ? 'eager' : 'lazy'"
             :fetchpriority="priority ? 'high' : 'auto'"
             decoding="async"
+            @load="thumbnailLoaded = true"
             @error="thumbnailFailed = true"
           />
         </picture>
@@ -189,6 +192,25 @@ const avatarLetter = () =>
   align-items: center;
   justify-content: center;
   color: var(--a-color-muted);
+}
+
+.vc-thumb-skeleton {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    var(--a-color-surface-muted, #f1f5f9) 0%,
+    var(--a-color-border-soft, #e2e8f0) 50%,
+    var(--a-color-surface-muted, #f1f5f9) 100%
+  );
+  background-size: 200% 100%;
+  animation: vc-shimmer 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes vc-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
 .vc-play-overlay {

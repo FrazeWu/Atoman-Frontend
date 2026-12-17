@@ -19,7 +19,7 @@
       @dblclick.stop="$emit('open-lyrics')"
     >
       <img
-        v-if="coverUrl"
+        v-if="coverUrl && !coverFailed"
         :src="resolveMediaImageURL(coverUrl, { width: 96 })"
         alt=""
         class="player-cover"
@@ -28,6 +28,7 @@
         decoding="async"
         width="48"
         height="48"
+        @error="coverFailed = true"
       />
       <span v-else class="player-cover-fallback">{{ coverFallback }}</span>
       <svg class="player-mini-progress-ring" :data-progress="miniProgressPercent" viewBox="0 0 100 100" aria-hidden="true">
@@ -66,10 +67,11 @@
 </template>
 
 <script setup lang="ts">
+import { ref, watch } from 'vue'
 import { Play, Pause, ChevronLeft } from 'lucide-vue-next'
 import { resolveMediaImageURL } from '@/utils/mediaUrl'
 
-defineProps<{
+const props = defineProps<{
   coverUrl?: string
   coverFallback?: string
   songTitle?: string
@@ -77,6 +79,9 @@ defineProps<{
   isPlaying: boolean
   miniProgressPercent: number
 }>()
+
+const coverFailed = ref(false)
+watch(() => props.coverUrl, () => { coverFailed.value = false })
 
 defineEmits<{
   'toggle-play': []

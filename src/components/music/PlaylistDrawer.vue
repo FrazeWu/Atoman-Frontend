@@ -2,7 +2,9 @@
 <script setup lang="ts">
 import { reportError } from '@/utils/logger'
 import { computed, inject, ref, watch } from 'vue'
-import { AlertCircle, Bookmark, Check, Disc, Play } from 'lucide-vue-next'
+import { AlertCircle, Bookmark, Check, Disc, Flag, Play } from 'lucide-vue-next'
+import ContentReportDialog from '@/components/shared/ContentReportDialog.vue'
+import { submitContentReport, type SubmitReportReasonInput } from '@/api/reports'
 import PSheet from '@/components/ui/PSheet.vue'
 import PButton from '@/components/ui/PButton.vue'
 import PEmpty from '@/components/ui/PEmpty.vue'
@@ -14,6 +16,7 @@ import { useMusicDrawers } from '@/composables/useMusicDrawers'
 import { useLoginRedirect } from '@/composables/useLoginRedirect'
 import { useRequestGeneration } from '@/composables/useRequestGeneration'
 import { useMusicSheetNavigation } from '@/composables/useMusicSheetNavigation'
+import { buildCanonicalUrl, buildMetaDescription, usePageMeta } from '@/composables/usePageMeta'
 import {
   createPlaylistBookmark,
   deletePlaylistBookmark,
@@ -82,6 +85,23 @@ const playlistSongRequests = useRequestGeneration()
 const playlistSongMeta = ref({ page: 1, page_size: 20, total: 0, has_more: false })
 const playlistSongsLoading = ref(false)
 const playAllLoading = ref(false)
+const reportDialogOpen = ref(false)
+const reportFeedback = ref('')
+
+async function submitPlaylistReport(input: SubmitReportReasonInput) {
+  if (!playlist.value) return
+  reportFeedback.value = ''
+  await submitContentReport(
+    {
+      target_type: 'music_playlist',
+      target_id: String(playlist.value.id),
+      reason: input.reason,
+      note: input.note,
+    },
+    authStore.token ?? undefined,
+  )
+  reportFeedback.value = '已提交举报'
+}
 
 async function loadBookmarkState(playlistId: string, isCurrentLoad: () => boolean) {
   if (!authStore.isAuthenticated) {
@@ -140,6 +160,7 @@ async function loadPlaylist(playlistId: string | null) {
   }
 
   errorMessage.value = ''
+  reportFeedback.value = ''
   try {
     const sessionRestore = authStore.restoreSession()
     const detail = await getMusicPlaylist(playlistId)
@@ -209,6 +230,7 @@ function cancelEditPlaylist() {
   if (saving.value || deleting.value || coverUploading.value) return
   syncEditForm(playlist.value)
   errorMessage.value = ''
+  reportFeedback.value = ''
   editing.value = false
 }
 
@@ -252,6 +274,7 @@ async function savePlaylist() {
 
   saving.value = true
   errorMessage.value = ''
+  reportFeedback.value = ''
   try {
     const payload = {
       name: editName.value.trim(),
@@ -293,6 +316,7 @@ async function confirmDeletePlaylist() {
   const targetId = String(playlist.value.id)
   deleting.value = true
   errorMessage.value = ''
+  reportFeedback.value = ''
   try {
     await deleteMusicPlaylist(targetId)
     modulePlaylistDetailCache.delete(targetId)
@@ -319,6 +343,7 @@ async function removePlaylistSong(songId: string) {
 
   removingSongIds.value = new Set([...removingSongIds.value, songId])
   errorMessage.value = ''
+  reportFeedback.value = ''
   try {
     await removeMusicPlaylistSong(playlist.value.id, songId)
     const nextPlaylist: MusicPlaylistDetail = {
@@ -350,6 +375,7 @@ async function persistSongOrder(nextSongs: MusicSongListItem[]) {
 
   reordering.value = true
   errorMessage.value = ''
+  reportFeedback.value = ''
   try {
     while (pendingSongOrders.size > 0) {
       const nextOrder = pendingSongOrders.entries().next().value
@@ -361,6 +387,7 @@ async function persistSongOrder(nextSongs: MusicSongListItem[]) {
         confirmedSongOrders.set(queuedPlaylistId, [...songs])
         if (playlist.value?.id === queuedPlaylistId) {
           errorMessage.value = ''
+  reportFeedback.value = ''
           modulePlaylistDetailCache.set(String(queuedPlaylistId), playlist.value)
           queryClient?.setQueryData(musicKeys.playlistDetail(queuedPlaylistId), playlist.value)
         }
@@ -469,6 +496,7 @@ async function playPlaylist() {
   const generation = playlistRequests.currentGeneration()
   playAllLoading.value = true
   errorMessage.value = ''
+  reportFeedback.value = ''
   try {
     const allSongs: MusicSongListItem[] = []
     let page = 1
@@ -512,6 +540,7 @@ async function toggleBookmark() {
 
   bookmarkLoading.value = true
   errorMessage.value = ''
+  reportFeedback.value = ''
   try {
     if (wasBookmarked) {
       await deletePlaylistBookmark(playlistId)
@@ -541,6 +570,29 @@ async function toggleBookmark() {
     if (isCurrentTarget()) bookmarkLoading.value = false
   }
 }
+
+const { setPageMeta, restorePageMeta } = usePageMeta()
+
+watch(
+  [isOpen, topLayer, playlist, displayCover],
+  ([open, top, current, cover]) => {
+    if (!open) {
+      restorePageMeta()
+      return
+    }
+    if (!top || !current) return
+    setPageMeta({
+      title: `${current.name} - 歌单`,
+      description: buildMetaDescription(current.description, current.name),
+      canonical: buildCanonicalUrl(`/music/playlist/${encodeURIComponent(String(current.id))}`),
+      image: cover || undefined,
+      author: current.owner_username || undefined,
+      ogType: 'music.playlist',
+      schemaType: 'MusicPlaylist',
+    })
+  },
+  { immediate: true },
+)
 
 watch(playlistId, loadPlaylist, { immediate: true })
 watch(playlist, syncEditForm, { immediate: true })
@@ -637,7 +689,17 @@ watch(
           <Bookmark v-else-if="!bookmarkLoading" :size="16" aria-hidden="true" />
           {{ isBookmarked ? '已收藏' : '收藏歌单' }}
         </PButton>
+        <PButton
+          v-if="authStore.isAuthenticated && !ownsPlaylist"
+          variant="secondary"
+          data-testid="playlist-report-button"
+          @click="reportDialogOpen = true"
+        >
+          <Flag :size="16" aria-hidden="true" />
+          举报
+        </PButton>
       </div>
+      <p v-if="reportFeedback" class="state-line" role="status">{{ reportFeedback }}</p>
 
       <!-- Tracks Table -->
       <div class="tracks-container">
@@ -776,6 +838,13 @@ watch(
     :loading="deleting"
     @confirm="confirmDeletePlaylist"
     @cancel="deletePending = false"
+  />
+  <ContentReportDialog
+    v-if="playlist"
+    v-model="reportDialogOpen"
+    title="举报歌单"
+    above-player
+    :on-submit="submitPlaylistReport"
   />
 </template>
 

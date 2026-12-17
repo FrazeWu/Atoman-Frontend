@@ -136,6 +136,12 @@ html[data-player-active="true"] {
 	--a-player-reserved-height: var(--a-player-height);
 }
 
+@media (min-width: 768px) and (max-width: 1024px) {
+	:root {
+		--a-player-height: 6.75rem;
+	}
+}
+
 html[data-player-active="true"][data-player-pinned="true"] {
 	--a-player-reserved-height: var(--a-player-height);
 }

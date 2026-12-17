@@ -196,6 +196,7 @@ import BookResourceUpload from '@/components/books/BookResourceUpload.vue'
 import BookCover from '@/components/books/BookCover.vue'
 import PButton from '@/components/ui/PButton.vue'
 import PConfirm from '@/components/ui/PConfirm.vue'
+import { buildCanonicalUrl, buildMetaDescription, usePageMeta } from '@/composables/usePageMeta'
 import './bookCatalog.css'
 
 const route = useRoute()
@@ -210,7 +211,31 @@ const busyFile = ref('')
 const bestCandidate = ref<EditionFile | null>(null)
 const visibilityCandidate = ref<EditionFile | null>(null)
 const loading = ref(true)
+const { setPageMeta, restorePageMeta } = usePageMeta()
 const edition = computed(() => work.value?.editions.find(item => item.id === metadata.value?.entity_id))
+
+watch(
+  [edition, work],
+  ([currentEdition, currentWork]) => {
+    if (!currentEdition) {
+      restorePageMeta()
+      return
+    }
+    const editionTitle = currentEdition.title?.trim() || currentWork?.title?.trim() || currentEdition.id
+    const authorLabel = currentWork?.authors?.map((a) => a.name).filter(Boolean).join(' / ')
+    setPageMeta({
+      title: `${editionTitle} - 图书版本`,
+      description: buildMetaDescription(currentEdition.subtitle || currentWork?.description, editionTitle),
+      canonical: buildCanonicalUrl(`/books/edition/${encodeURIComponent(String(currentEdition.id))}`),
+      image: currentEdition.cover_url || currentWork?.cover_url || undefined,
+      author: authorLabel || undefined,
+      publishedAt: currentEdition.published_date || undefined,
+      ogType: 'book',
+      schemaType: 'Book',
+    })
+  },
+  { immediate: true },
+)
 const bestFile = computed(() => files.value.find(item => item.is_best) || files.value[0])
 const otherFiles = computed(() => files.value.filter(item => item.revision_id !== bestFile.value?.revision_id))
 const languageLabels: Record<string, string> = {

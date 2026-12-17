@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { deleteVideoRating, getRecommendedVideos, getVideo, getVideoResource, recordVideoView, reprocessVideo, setVideoRating, type VideoRatingSummary } from '@/api/video'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Copy, MessageSquare, Play, Share2 } from 'lucide-vue-next'
+import { Copy, Flag, MessageSquare, Play, Share2 } from 'lucide-vue-next'
+import { submitContentReport, type SubmitReportReasonInput } from '@/api/reports'
+import ContentReportDialog from '@/components/shared/ContentReportDialog.vue'
 import { RouterLink, useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import type { CommentTargetRef } from '@/api/comments'
 import type { Collection, Video } from '@/types'
@@ -28,6 +30,7 @@ import { pickLatestMediaProgress } from '@/utils/mediaProgressConflict'
 import { useOfflineMediaSource } from '@/composables/useOfflineMediaSource'
 import { videoAvatarSource, videoThumbnailSource } from '@/utils/videoPresentation'
 import { createContentConsumptionTracker, useContentLifecycle } from '@/composables/useContentLifecycle'
+import { buildCanonicalUrl, buildMetaDescription, usePageMeta } from '@/composables/usePageMeta'
 
 type VideoDetailResponse = Video & {
   liked?: boolean
@@ -54,6 +57,7 @@ const { requireLogin } = useLoginRedirect()
 const feedStore = useFeedStore()
 const bookmarks = useVideoBookmarks()
 const lifecycle = useContentLifecycle()
+const { setPageMeta, restorePageMeta } = usePageMeta()
 const videoId = computed(() => String(route.params.id || ''))
 const commentTarget = computed<CommentTargetRef>(() => ({ kind: 'video', resourceId: videoId.value }))
 const interactions = useInteractions('videos', 'video', videoId)
@@ -64,6 +68,26 @@ const activeCollection = ref<Collection | null>(null)
 const collectionVideos = ref<Video[]>([])
 const recommended = ref<Video[]>([])
 const loading = ref(true)
+
+watch(
+  video,
+  (current) => {
+    if (!current) {
+      restorePageMeta()
+      return
+    }
+    setPageMeta({
+      title: `${current.title} - 视频`,
+      description: buildMetaDescription(current.description, current.title),
+      canonical: buildCanonicalUrl(`/videos/watch/${encodeURIComponent(String(current.id))}`),
+      image: current.thumbnail_url ? resolveMediaURL(current.thumbnail_url) : undefined,
+      publishedAt: current.created_at,
+      ogType: 'video.other',
+      schemaType: 'VideoObject',
+    })
+  },
+  { immediate: true },
+)
 const error = ref('')
 const theaterMode = ref(getStoredTheaterMode())
 const videoError = ref('')
@@ -84,6 +108,26 @@ const channelSubscriptionBusy = ref(false)
 const canDeleteAllComments = computed(() => Boolean(
   authStore.user?.uuid === video.value?.user_id || isModeratorRole(authStore.user?.role),
 ))
+const canReportVideo = computed(() => Boolean(
+  authStore.isAuthenticated && video.value && authStore.user?.uuid !== video.value.user_id,
+))
+const reportDialogOpen = ref(false)
+
+async function submitVideoReport(input: SubmitReportReasonInput) {
+  if (!video.value) return
+  actionFeedback.value = ''
+  actionError.value = ''
+  await submitContentReport(
+    {
+      target_type: 'video',
+      target_id: String(video.value.id),
+      reason: input.reason,
+      note: input.note,
+    },
+    authStore.token ?? undefined,
+  )
+  actionFeedback.value = '已提交举报'
+}
 const completedCollectionVideoIds = computed(() => collectionVideos.value
   .filter((item) => {
     const progress = getVideoProgress(item.id)
@@ -870,6 +914,16 @@ async function toggleChannelSubscription() {
             <MessageSquare :size="16" aria-hidden="true" />
             评论 {{ interactions.commentCount.value }}
           </button>
+          <button
+            v-if="canReportVideo"
+            type="button"
+            class="vd-comment-action"
+            data-testid="video-report"
+            @click="reportDialogOpen = true"
+          >
+            <Flag :size="16" aria-hidden="true" />
+            举报
+          </button>
         </div>
         <p v-if="actionFeedback" class="vd-action-feedback" role="status">{{ actionFeedback }}</p>
         <p v-if="actionError" class="vd-action-feedback vd-action-feedback--error" role="alert">{{ actionError }}</p>
@@ -921,6 +975,12 @@ async function toggleChannelSubscription() {
       @close="commentsOpen = false"
       @seek="handleSeekToTimestamp"
       @count-change="interactions.commentCount.value = $event"
+    />
+    <ContentReportDialog
+      v-if="video"
+      v-model="reportDialogOpen"
+      title="举报视频"
+      :on-submit="submitVideoReport"
     />
   </div>
 </template>

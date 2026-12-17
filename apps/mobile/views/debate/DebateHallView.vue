@@ -53,6 +53,54 @@
           我的参与
         </button>
       </nav>
+
+      <div v-if="currentMainTab === 'discover'" class="debate-hall-filters">
+        <form class="debate-hall-search" @submit.prevent="runSearch">
+          <MIcon name="search" size="xs" />
+          <input
+            v-model="searchQuery"
+            type="search"
+            class="debate-hall-search__input"
+            placeholder="搜索辩题"
+            aria-label="搜索辩题"
+            data-testid="debate-search-input"
+          />
+          <button
+            v-if="searchQuery"
+            type="button"
+            class="debate-hall-search__clear"
+            aria-label="清除搜索"
+            @click="clearSearch"
+          >
+            清除
+          </button>
+          <button type="submit" class="debate-hall-search__submit" data-testid="debate-search-submit">
+            搜索
+          </button>
+        </form>
+        <div v-if="availableTags.length" class="debate-hall-tags" role="group" aria-label="按标签筛选">
+          <button
+            type="button"
+            class="debate-hall-tag"
+            :class="{ 'is-active': !activeTag }"
+            data-testid="debate-tag-all"
+            @click="selectTag('')"
+          >
+            全部标签
+          </button>
+          <button
+            v-for="tag in availableTags"
+            :key="tag"
+            type="button"
+            class="debate-hall-tag"
+            :class="{ 'is-active': activeTag === tag }"
+            :data-testid="`debate-tag-${tag}`"
+            @click="selectTag(tag)"
+          >
+            #{{ tag }}
+          </button>
+        </div>
+      </div>
     </header>
 
     <!-- Topics Stream -->
@@ -218,6 +266,7 @@ export interface DebateTopic {
   affirmativeCount: number
   negativeCount: number
   userVote?: 'affirmative' | 'negative' | null
+  tags?: string[]
   isHot?: boolean
 }
 
@@ -268,21 +317,46 @@ const headerTitle = computed(() => {
 
 const debateStore = useDebateStore()
 const activeTab = ref<'all' | 'hot' | 'participated'>('all')
+const searchQuery = ref('')
+const activeTag = ref('')
+const knownTags = ref<string[]>([])
 const loading = ref(false)
+let loadSequence = 0
 
 const topics = ref<DebateTopic[]>(
   props.initialTopics ? [...props.initialTopics] : []
 )
 
+const availableTags = computed(() => {
+  const seen = new Set<string>(knownTags.value)
+  for (const item of topics.value) {
+    for (const tag of item.tags ?? []) {
+      const trimmed = tag.trim()
+      if (trimmed) seen.add(trimmed)
+    }
+  }
+  return [...seen]
+})
+
 async function loadDebates() {
   if (props.initialTopics !== undefined) return
+  const sequence = ++loadSequence
   loading.value = true
   try {
-    await debateStore.fetchDebates({ page: 1, limit: 30 })
+    const query = searchQuery.value.trim()
+    const tag = activeTag.value.trim()
+    await debateStore.fetchDebates({
+      page: 1,
+      limit: 30,
+      ...(query ? { search: query } : {}),
+      ...(tag ? { tag } : {}),
+    })
+    if (sequence !== loadSequence) return
     if (debateStore.debates && debateStore.debates.length > 0) {
       topics.value = debateStore.debates.map((d: any) => {
         const aff = d.vote_summary?.affirmative_votes ?? d.affirmative_votes ?? 0
         const neg = d.vote_summary?.negative_votes ?? d.negative_votes ?? 0
+        const tags = Array.isArray(d.tags) ? d.tags.map((item: unknown) => String(item).trim()).filter(Boolean) : []
         return {
           id: String(d.id),
           title: d.title,
@@ -290,17 +364,39 @@ async function loadDebates() {
           affirmativeCount: aff,
           negativeCount: neg,
           userVote: d.user_vote === 'affirmative' || d.user_vote === 'negative' ? d.user_vote : null,
+          tags,
           isHot: aff + neg > 10,
         }
       })
+      if (!query && !tag) {
+        const collected = new Set<string>(knownTags.value)
+        for (const item of topics.value) {
+          for (const t of item.tags ?? []) collected.add(t)
+        }
+        knownTags.value = [...collected]
+      }
     } else {
       topics.value = []
     }
   } catch {
-    topics.value = []
+    if (sequence === loadSequence) topics.value = []
   } finally {
-    loading.value = false
+    if (sequence === loadSequence) loading.value = false
   }
+}
+
+function runSearch() {
+  void loadDebates()
+}
+
+function clearSearch() {
+  searchQuery.value = ''
+  void loadDebates()
+}
+
+function selectTag(tag: string) {
+  activeTag.value = activeTag.value === tag ? '' : tag
+  void loadDebates()
 }
 
 const participatedTopics = computed(() => {
@@ -308,13 +404,25 @@ const participatedTopics = computed(() => {
 })
 
 const filteredTopics = computed(() => {
+  let list = topics.value
   if (activeTab.value === 'hot') {
-    return topics.value.filter((t) => t.isHot || t.affirmativeCount + t.negativeCount > 10)
+    list = list.filter((t) => t.isHot || t.affirmativeCount + t.negativeCount > 10)
+  } else if (activeTab.value === 'participated') {
+    list = participatedTopics.value
   }
-  if (activeTab.value === 'participated') {
-    return participatedTopics.value
+  const q = searchQuery.value.trim().toLowerCase()
+  const tag = activeTag.value.trim()
+  if (tag) {
+    list = list.filter((t) => (t.tags ?? []).includes(tag))
   }
-  return topics.value
+  if (q) {
+    list = list.filter((t) =>
+      t.title.toLowerCase().includes(q)
+      || t.description.toLowerCase().includes(q)
+      || (t.tags ?? []).some((item) => item.toLowerCase().includes(q)),
+    )
+  }
+  return list
 })
 
 const displayTopics = computed(() => {
@@ -661,5 +769,74 @@ onMounted(() => {
   padding: 48px 16px;
   color: var(--a-color-muted, #64748b);
   font-size: 0.875rem;
+}
+
+.debate-hall-filters {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0 10px;
+  border-top: 1px solid var(--a-color-border-soft, #e2e8f0);
+}
+
+.debate-hall-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  min-height: 36px;
+  border: 1px solid var(--a-color-border-soft, #e2e8f0);
+  border-radius: var(--a-radius-control, 4px);
+  background: var(--a-color-bg-subtle, #f8fafc);
+  color: var(--a-color-muted, #64748b);
+}
+
+.debate-hall-search__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--a-color-text, #0f172a);
+  font-size: 0.875rem;
+  outline: none;
+}
+
+.debate-hall-search__clear,
+.debate-hall-search__submit {
+  border: 0;
+  background: transparent;
+  color: var(--a-color-primary, #2563eb);
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+
+.debate-hall-search__clear {
+  color: var(--a-color-muted, #64748b);
+}
+
+.debate-hall-tags {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.debate-hall-tag {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border: 1px solid var(--a-color-border-soft, #e2e8f0);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--a-color-muted, #64748b);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.debate-hall-tag.is-active {
+  border-color: var(--a-color-primary, #2563eb);
+  background: color-mix(in srgb, var(--a-color-primary, #2563eb) 10%, transparent);
+  color: var(--a-color-primary, #2563eb);
+  font-weight: 500;
 }
 </style>

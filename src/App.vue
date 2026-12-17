@@ -54,6 +54,7 @@ import { useTransitionRelay } from '@/composables/useTransitionRelay'
 import { useKeyboardShortcuts, type KeyboardShortcut } from '@/composables/useKeyboardShortcuts'
 import { scheduleGoogleAnalytics } from '@/utils/analytics'
 import { scheduleIdleTask } from '@/utils/scheduleIdleTask'
+import { clearRouteFallbackTitle, resetRoutePageMeta } from '@/composables/usePageMeta'
 
 declare global {
   interface Window {
@@ -145,12 +146,13 @@ watch(
   () => route.path,
   (path) => {
     if (typeof document === 'undefined') return
-    document.title = routeTitleForPath(path)
+    resetRoutePageMeta(routeTitleForPath(path))
   },
   { immediate: true },
 )
 
 onBeforeUnmount(() => {
+  clearRouteFallbackTitle()
   cancelIdleWork()
   if (typeof document !== 'undefined') {
     delete document.documentElement.dataset.playerActive

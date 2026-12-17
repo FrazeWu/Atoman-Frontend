@@ -9,6 +9,7 @@
       <button data-test="community-tab-groups" :class="{ active: tab === 'groups' }" @click="tab = 'groups'">用户组</button>
       <button data-test="community-tab-book-reports" :class="{ active: tab === 'books' }" @click="tab = 'books'">书籍举报</button>
       <button data-test="community-tab-blog-reports" :class="{ active: tab === 'blog' }" @click="tab = 'blog'">博客举报</button>
+      <button data-test="community-tab-content-reports" :class="{ active: tab === 'content' }" @click="tab = 'content'">内容举报</button>
       <button :class="{ active: tab === 'dm' }" @click="tab = 'dm'">私信举报</button>
     </nav>
 
@@ -18,6 +19,7 @@
     <SettingForumGroupPanel v-else-if="tab === 'groups'" />
     <SettingBookReportsPanel v-else-if="tab === 'books'" />
     <SettingBlogReportsPanel v-else-if="tab === 'blog'" />
+    <SettingContentReportsPanel v-else-if="tab === 'content'" />
     <DMAdminReportsPanel v-else />
   </section>
 </template>
@@ -30,10 +32,11 @@ import SettingForumUserModerationPanel from '@/components/setting/SettingForumUs
 import SettingCommentReportsPanel from '@/components/setting/SettingCommentReportsPanel.vue'
 import SettingBookReportsPanel from '@/components/setting/SettingBookReportsPanel.vue'
 import SettingBlogReportsPanel from '@/components/setting/SettingBlogReportsPanel.vue'
+import SettingContentReportsPanel from '@/components/setting/SettingContentReportsPanel.vue'
 import PSectionHeader from '@/components/ui/PSectionHeader.vue'
 import DMAdminReportsPanel from '@/components/dm/DMAdminReportsPanel.vue'
 
-const tab = ref<'moderation' | 'comments' | 'users' | 'groups' | 'books' | 'blog' | 'dm'>('moderation')
+const tab = ref<'moderation' | 'comments' | 'users' | 'groups' | 'books' | 'blog' | 'content' | 'dm'>('moderation')
 </script>
 
 <style scoped>

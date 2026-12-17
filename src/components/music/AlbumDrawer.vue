@@ -22,12 +22,15 @@ import MusicDescriptionPreview from '@/components/music/MusicDescriptionPreview.
 import MusicTagList from '@/components/music/MusicTagList.vue'
 import SongRatingControl from '@/components/music/SongRatingControl.vue'
 import TrackPopularityBars from '@/components/music/TrackPopularityBars.vue'
-import { Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, Heart, History, Merge, MoreHorizontal, Pause, Pencil, Play, Plus, UserRound } from 'lucide-vue-next'
+import { Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, Flag, Heart, History, Merge, MoreHorizontal, Pause, Pencil, Play, Plus, UserRound } from 'lucide-vue-next'
+import ContentReportDialog from '@/components/shared/ContentReportDialog.vue'
+import { submitContentReport, type SubmitReportReasonInput } from '@/api/reports'
 import { useMusicDrawers } from '@/composables/useMusicDrawers'
 import { useLoginRedirect } from '@/composables/useLoginRedirect'
 import { useRequestGeneration } from '@/composables/useRequestGeneration'
 import { useMusicSheetNavigation } from '@/composables/useMusicSheetNavigation'
 import { useMusicFavoritePlaylist } from '@/composables/useMusicFavoritePlaylist'
+import { buildCanonicalUrl, buildMetaDescription, usePageMeta } from '@/composables/usePageMeta'
 import {
   createAlbumBookmark,
   deleteAlbumBookmark,
@@ -761,9 +764,50 @@ function openAlbumHistory() {
   openNestedAction('history', { albumId: albumId.value, title: album.value?.title || '' })
 }
 
+const reportDialogOpen = ref(false)
+
+async function submitAlbumReport(input: SubmitReportReasonInput) {
+  if (!album.value) return
+  await submitContentReport(
+    {
+      target_type: 'music_album',
+      target_id: String(album.value.id),
+      reason: input.reason,
+      note: input.note,
+    },
+    authStore.token ?? undefined,
+  )
+  toastMessage.value = '已提交举报'
+  toastVisible.value = true
+}
+
 function guardPlaylistMenu(event: MouseEvent) {
   if (!requireLogin()) event.stopPropagation()
 }
+
+const { setPageMeta, restorePageMeta } = usePageMeta()
+
+watch(
+  [isOpen, topLayer, album, coverUrl],
+  ([open, top, current, cover]) => {
+    if (!open) {
+      restorePageMeta()
+      return
+    }
+    if (!top || !current) return
+    setPageMeta({
+      title: `${current.title} - 专辑`,
+      description: buildMetaDescription(current.description, `${current.title}${artistNames.value ? ` · ${artistNames.value}` : ''}`),
+      canonical: buildCanonicalUrl(`/music/album/${encodeURIComponent(String(current.id))}`),
+      image: cover || undefined,
+      author: artistNames.value && artistNames.value !== 'Unknown Artist' ? artistNames.value : undefined,
+      publishedAt: current.release_date || undefined,
+      ogType: 'music.album',
+      schemaType: 'MusicAlbum',
+    })
+  },
+  { immediate: true },
+)
 
 watch(albumId, loadAlbum, { immediate: true })
 watch(() => isAuthenticated.value, () => void loadAlbum(albumId.value))
@@ -950,7 +994,7 @@ watch(
               </template>
               <template #default="{ close }">
                 <div class="album-more-menu">
-                  <button type="button" data-testid="album-edit-action" :disabled="album?.edit_status && album.edit_status !== 'development'" @click="close(); editAlbum()">
+                  <button v-if="isAuthenticated" type="button" data-testid="album-edit-action" :disabled="album?.edit_status && album.edit_status !== 'development'" @click="close(); editAlbum()">
                     <Pencil :size="16" aria-hidden="true" />
                     编辑专辑
                   </button>
@@ -961,9 +1005,13 @@ watch(
                   <button v-if="canArchive && album?.lifecycle_status === 'active'" type="button" data-testid="album-archive-action" :disabled="archiveBusy" @click="close(); requestArchiveAlbum()">
                     归档
                   </button>
-                  <button type="button" data-testid="album-merge-action" @click="close(); mergeAlbum()">
+                  <button v-if="isAuthenticated" type="button" data-testid="album-merge-action" @click="close(); mergeAlbum()">
                     <Merge :size="16" aria-hidden="true" />
                     合并重复条目
+                  </button>
+                  <button v-if="isAuthenticated" type="button" data-testid="album-report-action" @click="close(); reportDialogOpen = true">
+                    <Flag :size="16" aria-hidden="true" />
+                    举报专辑
                   </button>
                 </div>
               </template>
@@ -1201,6 +1249,13 @@ watch(
     @count-change="handleCommentCountChange"
   />
   <MusicArchiveConfirm :show="Boolean(archiveTargetId)" title="归档专辑" :loading="archiveBusy" :error="archiveError" @confirm="archiveCurrentAlbum" @cancel="archiveTargetId = ''" />
+  <ContentReportDialog
+    v-if="album"
+    v-model="reportDialogOpen"
+    title="举报专辑"
+    above-player
+    :on-submit="submitAlbumReport"
+  />
 </template>
 
 <style scoped>

@@ -16,6 +16,7 @@ import { useMusicDrawers } from '@/composables/useMusicDrawers'
 import { useLoginRedirect } from '@/composables/useLoginRedirect'
 import { useRequestGeneration } from '@/composables/useRequestGeneration'
 import { useMusicSheetNavigation } from '@/composables/useMusicSheetNavigation'
+import { buildCanonicalUrl, buildMetaDescription, usePageMeta } from '@/composables/usePageMeta'
 import { usePlayerStore } from '@/stores/player'
 import type { Song } from '@/types'
 import type { MusicSheetLayer } from './musicSheetTypes'
@@ -64,6 +65,27 @@ const displayName = computed(() => artist.value?.display_name || artist.value?.n
 const sheetTitle = computed(() => displayName.value.trim()
   ? `艺术家-${displayName.value.trim()}`
   : '艺术家-加载中')
+const { setPageMeta, restorePageMeta } = usePageMeta()
+
+watch(
+  [isOpen, topLayer, artist, displayName],
+  ([open, top, current, name]) => {
+    if (!open) {
+      restorePageMeta()
+      return
+    }
+    if (!top || !current || !name) return
+    setPageMeta({
+      title: `${name} - 音乐人`,
+      description: buildMetaDescription(current.bio, name),
+      canonical: buildCanonicalUrl(`/music/artist/${encodeURIComponent(String(current.id))}`),
+      image: current.image_url || undefined,
+      ogType: 'profile',
+      schemaType: 'MusicGroup',
+    })
+  },
+  { immediate: true },
+)
 const returnCurrentArtist = () => props.layer && returnToLayer(props.layer.key)
 const albums = ref<MusicAlbumListItem[]>([])
 const songs = ref<MusicSongListItem[]>([])
@@ -710,6 +732,7 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
           {{ isBookmarked ? '已订阅' : '订阅' }}
         </PButton>
         <PButton
+          v-if="isAuthenticated"
           size="sm"
           variant="secondary"
           :disabled="artist?.edit_status && artist.edit_status !== 'development'"
@@ -719,7 +742,7 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
           修改艺术家信息
         </PButton>
         <PButton
-          v-if="canCreateMusic"
+          v-if="canCreateMusic && isAuthenticated"
           size="sm"
           variant="primary"
           data-testid="artist-create-album-action"
@@ -728,6 +751,7 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
           创建专辑/歌曲
         </PButton>
         <PButton
+          v-if="isAuthenticated"
           size="sm"
           variant="secondary"
           data-testid="artist-link-album-action"
@@ -736,6 +760,7 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
           关联现有专辑
         </PButton>
         <PButton
+          v-if="isAuthenticated"
           size="sm"
           variant="ghost"
           data-testid="artist-merge-action"

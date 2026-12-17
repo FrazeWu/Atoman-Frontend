@@ -29,7 +29,7 @@
         <div class="books-current-card__body">
           <!-- 58x80 Book Spine/Cover -->
           <div class="books-current-card__spine">
-            <img v-if="currentReadingBook.cover" :src="currentReadingBook.cover" :alt="currentReadingBook.title" class="books-current-card__img" />
+            <img v-if="currentReadingBook.cover && !failedCoverIds.has(`current:${currentReadingBook.id}`)" :src="currentReadingBook.cover" :alt="currentReadingBook.title" class="books-current-card__img" @error="markCoverFailed(`current:${currentReadingBook.id}`)" />
             <div v-else class="books-current-card__placeholder">
               <MIcon name="books" size="md" />
             </div>
@@ -182,6 +182,10 @@ const mutatingId = ref('')
 const statusFilter = ref<'all' | ShelfStatus>('all')
 const fetchedCurrentReading = ref<ShelfBook | null>(null)
 const fetchedBooks = ref<ShelfBook[]>([])
+const failedCoverIds = ref(new Set<string>())
+function markCoverFailed(id: string) {
+  failedCoverIds.value = new Set(failedCoverIds.value).add(id)
+}
 
 const statusNameMap = Object.fromEntries(shelfStatuses.map((item) => [item.value, item.label])) as Record<string, string>
 

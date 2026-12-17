@@ -350,6 +350,7 @@ import { resolveSiteContext } from '@/router/siteContext'
 import { channelUrl, moduleUrl, userUrl } from '@/composables/useSubdomainNav'
 import { desktopAppPath } from '@/utils/desktopAppUrl'
 import { useBlogSheets } from '@/composables/useBlogSheets'
+import { buildCanonicalUrl, buildMetaDescription, usePageMeta } from '@/composables/usePageMeta'
 import type { Channel, PodcastEpisode, Post, UserProfile, Video } from '@/types'
 
 type RelationTab = 'following' | 'followers'
@@ -459,6 +460,27 @@ const isProfilePrivate = computed(() => Boolean(profile.value?.private_profile &
 const displayName = computed(() => isProfilePrivate.value
   ? profile.value?.username || ''
   : profile.value?.display_name || profile.value?.username || '')
+const { setPageMeta, restorePageMeta } = usePageMeta()
+
+watch(
+  [profile, displayName, isProfilePrivate],
+  ([current, label, isPrivate]) => {
+    if (props.embedded) return
+    if (!current || !label) {
+      restorePageMeta()
+      return
+    }
+    setPageMeta({
+      title: `${label} 的主页`,
+      description: isPrivate ? `@${current.username} 的主页` : buildMetaDescription(current.bio, `@${current.username} 的主页`),
+      canonical: buildCanonicalUrl(`/users/${encodeURIComponent(current.username)}`),
+      image: !isPrivate && current.avatar_url ? current.avatar_url : undefined,
+      ogType: 'profile',
+      schemaType: 'ProfilePage',
+    })
+  },
+  { immediate: true },
+)
 const userRssUrl = computed(() => profile.value?.username ? api.rss.user(profile.value.username) : '')
 const relationTitle = computed(() => relationTab.value === 'following' ? '订阅中' : '被订阅')
 const relationEntries = computed(() => relationCache.value[relationTab.value])
@@ -881,8 +903,21 @@ async function loadProfilePage() {
   if (authStore.isAuthenticated) {
     void feedStore.fetchBookmarkedPostIds()
     void feedStore.fetchReadingListIds()
+    if (authStore.token && userBlocksStore && !userBlocksStore.blockedUsers.length && !userBlocksStore.loading) {
+      void userBlocksStore.fetchBlockedUsers().catch(() => {})
+    }
   }
 }
+
+watch(
+  () => [authStore.isAuthenticated, authStore.token, authStore.user?.uuid] as const,
+  ([authed, token]) => {
+    if (authed && token && userBlocksStore && !userBlocksStore.blockedUsers.length && !userBlocksStore.loading) {
+      void userBlocksStore.fetchBlockedUsers().catch(() => {})
+    }
+  },
+  { immediate: true },
+)
 
 watch([() => route.fullPath, () => props.handle], () => { void loadProfilePage() })
 onMounted(() => { void loadProfilePage() })

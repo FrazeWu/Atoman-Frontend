@@ -24,6 +24,10 @@
 
     <!-- Message Bubbles Scroll Area -->
     <main ref="messagesContainer" class="chat-messages">
+      <div v-if="loadError" class="chat-error-banner" role="alert" data-testid="chat-load-error">
+        <span>{{ loadError }}</span>
+        <button type="button" class="chat-retry-btn" @click="loadConversation">重试</button>
+      </div>
       <div
         v-for="msg in chatData.messages"
         :key="msg.id"
@@ -44,12 +48,19 @@
     </main>
 
     <!-- Fixed Bottom Composer -->
+    <div v-if="sendError" class="chat-send-error" role="alert" data-testid="chat-send-error">
+      <span>{{ sendError }}</span>
+      <button type="button" class="chat-retry-btn" :disabled="sending || !inputText.trim()" @click="handleSend">
+        重新发送
+      </button>
+    </div>
     <footer class="chat-composer">
       <div class="chat-composer__input" data-testid="chat-input">
         <MInput
           v-model="inputText"
           placeholder="输入消息..."
           clearable
+          :disabled="sending"
           @keydown.enter.prevent="handleSend"
         />
       </div>
@@ -57,10 +68,10 @@
         size="md"
         variant="primary"
         data-testid="chat-send-btn"
-        :disabled="!inputText.trim()"
+        :disabled="sending || !inputText.trim()"
         @click="handleSend"
       >
-        发送
+        {{ sending ? '发送中' : '发送' }}
       </MButton>
     </footer>
   </div>
@@ -109,6 +120,9 @@ const authStore = getActivePinia() ? useAuthStore() : null
 
 const messagesContainer = ref<HTMLElement | null>(null)
 const inputText = ref('')
+const sending = ref(false)
+const sendError = ref('')
+const loadError = ref('')
 
 const chatData = ref<ChatSessionData>(
   props.initialChat ? { ...props.initialChat } : {
@@ -202,8 +216,9 @@ function scrollToBottom() {
 
 async function handleSend() {
   const text = inputText.value.trim()
-  if (!text) return
+  if (!text || sending.value) return
 
+  sendError.value = ''
   inputText.value = ''
 
   if (props.initialChat) {
@@ -219,6 +234,7 @@ async function handleSend() {
     return
   }
 
+  sending.value = true
   try {
     if (dmStore) {
       if (typeof dmStore.sendActiveMessage === 'function') {
@@ -232,34 +248,45 @@ async function handleSend() {
       throw new Error('no dm store')
     }
     scrollToBottom()
-  } catch {
+  } catch (err) {
     // Preserve draft on failure; do not fabricate a sent message.
     inputText.value = text
+    sendError.value = err instanceof Error && err.message && err.message !== 'no send method' && err.message !== 'no dm store'
+      ? `发送失败：${err.message}`
+      : '消息发送失败，请重试'
+  } finally {
+    sending.value = false
   }
 }
 
-onMounted(async () => {
+async function loadConversation() {
   const id = String(route.params.id || '')
-  if (!props.initialChat && id) {
-    try {
-      if (dmStore) {
-        await dmStore.openConversation(id)
-        const conv = dmStore.activeConversation
-        if (conv) {
-          chatData.value.partyName = conv.other_party?.display_name || '用户'
-          chatData.value.partyAvatar = conv.other_party?.avatar_url || ''
-        }
-        if (dmStore.messagesByConversation[id]?.length) {
-          chatData.value.messages = dmStore.messagesByConversation[id].map(mapStoreMessage)
-        }
-      } else {
-        throw new Error('no dm store')
+  if (props.initialChat || !id) return
+  loadError.value = ''
+  try {
+    if (dmStore) {
+      await dmStore.openConversation(id)
+      const conv = dmStore.activeConversation
+      if (conv) {
+        chatData.value.partyName = conv.other_party?.display_name || '用户'
+        chatData.value.partyAvatar = conv.other_party?.avatar_url || ''
       }
-    } catch {
-      // 保持空会话状态
+      if (dmStore.messagesByConversation[id]?.length) {
+        chatData.value.messages = dmStore.messagesByConversation[id].map(mapStoreMessage)
+      }
+    } else {
+      throw new Error('no dm store')
     }
+  } catch (err) {
+    loadError.value = err instanceof Error && err.message && err.message !== 'no dm store'
+      ? `加载会话失败：${err.message}`
+      : '会话加载失败，请重试'
   }
   scrollToBottom()
+}
+
+onMounted(async () => {
+  await loadConversation()
 })
 </script>
 
@@ -403,5 +430,39 @@ onMounted(async () => {
 
 .chat-composer__input {
   flex: 1;
+}
+
+.chat-error-banner,
+.chat-send-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  font-size: 13px;
+  color: var(--a-color-danger, #dc2626);
+  background: color-mix(in srgb, var(--a-color-danger, #dc2626) 8%, var(--a-color-surface, #ffffff));
+  border-top: 1px solid color-mix(in srgb, var(--a-color-danger, #dc2626) 24%, transparent);
+}
+
+.chat-error-banner {
+  border-top: 0;
+  border-radius: var(--a-radius-control, 4px);
+}
+
+.chat-retry-btn {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border: 1px solid currentColor;
+  border-radius: var(--a-radius-control, 4px);
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.chat-retry-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 </style>

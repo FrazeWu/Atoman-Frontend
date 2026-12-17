@@ -68,6 +68,7 @@ import { useFeedStore } from '@/stores/feed'
 import type { FeedArticleSource, FeedItem, FeedItemDetail, FeedItemReader, TimelineItem } from '@/types'
 import { reportError } from '@/utils/logger'
 import { isStandaloneMobileApp } from '@/utils/appRuntime'
+import { buildCanonicalUrl, buildMetaDescription, usePageMeta } from '@/composables/usePageMeta'
 
 const route = useRoute()
 const router = useRouter()
@@ -77,6 +78,7 @@ const playerStore = usePlayerStore()
 const feedStore = useFeedStore()
 const { resolveSubscriptionState, ensureSubscriptionState } = useFeedSubscriptionState()
 const isMobileApp = isStandaloneMobileApp()
+const { setPageMeta, restorePageMeta } = usePageMeta()
 
 const loading = ref(false)
 const articleSheetVisible = ref(true)
@@ -86,6 +88,28 @@ const sourceSubscribeBusy = ref(false)
 const routeState = ref<FeedArticleRouteState | null>(readFeedArticleRouteState())
 const sourceArticles = ref<TimelineItem[]>(routeState.value?.sourceArticles || [])
 const item = ref<FeedItem | null>(null)
+
+watch(
+  item,
+  (current) => {
+    if (!current) {
+      restorePageMeta()
+      return
+    }
+    const title = current.title?.trim() || '订阅文章'
+    setPageMeta({
+      title: `${title} - 订阅`,
+      description: buildMetaDescription(current.summary, title),
+      canonical: buildCanonicalUrl(`/feed/item/${encodeURIComponent(String(current.id))}`),
+      image: current.image_url || undefined,
+      author: current.author || current.feed_source?.title,
+      publishedAt: current.published_at,
+      ogType: 'article',
+      schemaType: 'Article',
+    })
+  },
+  { immediate: true },
+)
 const reader = ref<FeedItemReader | null>(null)
 const article = computed<TimelineItem | null>(() => item.value ? ({
   type: 'feed_item',

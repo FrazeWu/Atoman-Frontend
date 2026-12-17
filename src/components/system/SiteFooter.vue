@@ -102,7 +102,7 @@ function openPanel(panel: FootbarPanel, label: string) {
   height: 100%;
   max-width: 1152px;
   margin: 0 auto;
-  padding: 0 var(--a-space-6);
+  padding: 0 var(--a-space-6) var(--a-content-bottom-offset, 0px);
 }
 
 .site-footer-grid {
@@ -241,7 +241,7 @@ function openPanel(panel: FootbarPanel, label: string) {
 
 @media (max-width: 767px) {
   .site-footer-inner {
-    padding: 0 var(--a-space-5) env(safe-area-inset-bottom, 0px);
+    padding: 0 var(--a-space-5) calc(var(--a-content-bottom-offset, 0px) + env(safe-area-inset-bottom, 0px));
   }
 
   .site-footer-grid {

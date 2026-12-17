@@ -316,11 +316,25 @@ describe("Music ArtistsView.vue", () => {
 		expect(mocks.openArtist).toHaveBeenCalledWith("artist-2");
 	});
 
+	it("hides artist creation primary button for unauthenticated guests", async () => {
+		const pinia = createTestingPinia({ createSpy: vi.fn });
+		useAuthStore(pinia).isAuthenticated = false;
+		const wrapper = mount(ArtistsView, {
+			global: {
+				plugins: [pinia],
+			},
+		});
+		await flushPromises();
+
+		expect(wrapper.text()).not.toContain("添加艺术家");
+	});
+
 	it("offers wiki edit actions when no artists match", async () => {
 		mocks.listRecommendedArtists.mockResolvedValueOnce({
 			data: [],
 		});
 		const pinia = createTestingPinia({ createSpy: vi.fn });
+		useAuthStore(pinia).isAuthenticated = true;
 		const wrapper = mount(ArtistsView, {
 			global: {
 				plugins: [pinia],

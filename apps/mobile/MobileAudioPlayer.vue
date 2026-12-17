@@ -16,10 +16,11 @@
       @touchend="handleTouchEnd"
     >
       <img
-        v-if="player.currentSong?.cover_url"
+        v-if="player.currentSong?.cover_url && !coverFailed"
         :src="player.currentSong.cover_url"
         alt=""
         class="mobile-mini-player__cover"
+        @error="coverFailed = true"
       />
       <span v-else class="mobile-mini-player__cover mobile-mini-player__cover--fallback">
         <MIcon name="note" size="sm" />
@@ -83,7 +84,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, type CSSProperties } from 'vue'
+import { computed, ref, watch, type CSSProperties } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePlayerStore } from '@/stores/player'
 import { useMusicFavoritePlaylist } from '@/composables/useMusicFavoritePlaylist'
@@ -110,6 +111,9 @@ async function handleToggleFavorite() {
     console.error('Toggle favorite failed:', err)
   }
 }
+
+const coverFailed = ref(false)
+watch(() => player.currentSong?.cover_url, () => { coverFailed.value = false })
 
 const isDragging = ref(false)
 const dragOffsetY = ref(0)

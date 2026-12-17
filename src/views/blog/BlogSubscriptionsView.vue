@@ -8,13 +8,7 @@
       accent
       sub="已订阅的频道、专栏合集与创作者动态"
       mb="1rem"
-    >
-      <template #action>
-        <PButton v-if="!authStore.isAuthenticated" to="/login" variant="secondary" size="sm">
-          登录
-        </PButton>
-      </template>
-    </PPageHeader>
+    />
 
     <PEmpty v-if="!authStore.isAuthenticated" title="请先登录" description="登录后即可查看已关注频道的最新动态">
       <template #action>

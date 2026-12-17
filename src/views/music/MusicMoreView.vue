@@ -28,7 +28,7 @@
         <span>归档管理</span>
         <ChevronRight :size="18" aria-hidden="true" />
       </RouterLink>
-      <RouterLink to="/music/imports" class="music-more-view__link">
+      <RouterLink v-if="authStore?.isAuthenticated" to="/music/imports" class="music-more-view__link">
         <Archive :size="20" aria-hidden="true" />
         <span>导入中心</span>
         <ChevronRight :size="18" aria-hidden="true" />

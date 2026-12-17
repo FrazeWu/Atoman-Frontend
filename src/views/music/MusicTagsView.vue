@@ -255,7 +255,7 @@ onBeforeUnmount(() => {
             <Hash v-else :size="30" aria-hidden="true" />
           </template>
           <template #action>
-            <PButton v-if="canCreate" size="sm" variant="secondary" :loading="creating" :disabled="!isAuthenticated" data-testid="music-tag-create" @click="createTag">
+            <PButton v-if="canCreate && isAuthenticated" size="sm" variant="secondary" :loading="creating" data-testid="music-tag-create" @click="createTag">
               创建“{{ query.trim() }}”
             </PButton>
           </template>

@@ -25,7 +25,7 @@
       <p v-if="loading" role="status">正在检索字形…</p>
       <div v-if="items.length" class="oracle-grid">
         <RouterLink v-for="item in items" :key="item.id" class="oracle-glyph" :to="oracleEntryLink(item.id)">
-          <img :src="oracleImage(item.id)" alt="原始字形" loading="lazy" width="128" height="128">
+          <OracleGlyphImage :src="oracleImage(item.id)" alt="原始字形" width="128" height="128" :fallback-text="item.display || item.label" />
           <strong>{{item.display || item.label}}</strong>
           <small>{{oracleLabels[item.status] || item.status}}</small>
           <small>{{item.occurrence_count}} 字例 <span v-if="store.profile.learned.includes(item.id)">· 已学</span></small>
@@ -39,7 +39,7 @@
       <p v-if="loading" role="status">正在加载字形…</p>
       <template v-if="entry">
         <div class="oracle-detail">
-          <img class="oracle-detail-image" :src="oracleImage(entry.id,ordinal,kind,'medium')" alt="字形原始图像" width="340" height="340">
+          <OracleGlyphImage image-class="oracle-detail-image" :src="oracleImage(entry.id,ordinal,kind,'medium')" alt="字形原始图像" width="340" height="340" loading="eager" :fallback-text="entry.display || entry.label" />
           <div>
             <h2>{{entry.display || entry.label}}</h2>
             <p>{{oracleLabels[entry.status]}}</p>
@@ -67,9 +67,9 @@
             </template>
           </div>
           <div class="oracle-samples">
-            <PButton v-for="s in samples" :key="s.ordinal" variant="secondary" :aria-label="'字例 '+(s.ordinal+1)" :class="{'oracle-selected':s.ordinal===ordinal}" @click="selectSample(s.ordinal)"><img :src="oracleImage(entry.id,s.ordinal,kind)" alt="字例" width="64" height="64" loading="lazy"/></PButton>
+            <PButton v-for="s in samples" :key="s.ordinal" variant="secondary" :aria-label="'字例 '+(s.ordinal+1)" :class="{'oracle-selected':s.ordinal===ordinal}" @click="selectSample(s.ordinal)"><OracleGlyphImage :src="oracleImage(entry.id,s.ordinal,kind)" alt="字例" width="64" height="64" :fallback-text="`#${s.ordinal+1}`" /></PButton>
           </div>
-          <img v-if="whole&&entry.origin!=='hust'" class="oracle-context" :src="oracleImage(entry.id,ordinal,kind,'large',true)" alt="整版原始图像"/>
+          <OracleGlyphImage v-if="whole&&entry.origin!=='hust'" image-class="oracle-context" :src="oracleImage(entry.id,ordinal,kind,'large',true)" alt="整版原始图像" fallback-text="整版图像暂不可用" />
           <p v-if="inscription" class="oracle-muted">{{inscription.sentence_id}} · 以下为数据集参考标注，并非已验证的完整释文。</p>
           <div v-if="inscription" class="oracle-token-row"><span v-for="token in inscription.tokens" :key="token.token_id" :class="{'oracle-selected':token.selected}">{{token.reference_candidates.join('/')||'□'}}</span></div>
         </div>
@@ -101,7 +101,7 @@
       <p class="oracle-muted">仅依据数据集参考标签进行识字练习，答错10分钟后复习，答对逐步延长间隔。</p>
       <div v-if="question" class="oracle-quiz">
         <p>{{questionIndex+1}} / {{questions.length}} · 已答对 {{correct}}</p>
-        <img :src="oracleImage(question.id,0,'preview','medium')" alt="请选择此字形的参考释文" width="260" height="260">
+        <OracleGlyphImage :src="oracleImage(question.id,0,'preview','medium')" alt="请选择此字形的参考释文" width="260" height="260" loading="eager" :fallback-text="question.reference || '字形'" />
         <div class="oracle-options">
           <PButton v-for="opt in question.options" :key="opt" :variant="answer===opt?'primary':'secondary'" :disabled="answer!==null||!store.ready" @click="chooseAnswer(opt)">{{opt}}</PButton>
         </div>
@@ -117,7 +117,7 @@
       <div class="oracle-research-grid">
         <article v-for="c in filteredCandidates.slice(0,researchLimit)" :key="c.id" class="oracle-record">
           <RouterLink :to="oracleEntryLink(c.id)" class="oracle-candidate-title">
-            <img :src="oracleImage(c.id)" width="84" height="84" alt="候选字形" loading="lazy"/>
+            <OracleGlyphImage :src="oracleImage(c.id)" width="84" height="84" alt="候选字形" :fallback-text="c.label" />
             <div><strong>#{{c.rank}} · {{c.label}}</strong><small>身份未核实</small></div>
           </RouterLink>
           <p>{{c.documents}} 图像记录 · {{c.occurrences}} 字例 · {{c.sentences}} 辞例组</p>
@@ -154,7 +154,7 @@
       <div class="oracle-research-grid">
         <article v-for="id in personalIds.slice(0,personalLimit)" :key="id" class="oracle-record">
           <RouterLink :to="oracleEntryLink(id)" class="oracle-candidate-title">
-            <img :src="oracleImage(id)" width="72" height="72" alt="原始字形" loading="lazy"/>
+            <OracleGlyphImage :src="oracleImage(id)" width="72" height="72" alt="原始字形" :fallback-text="store.profile.meta[id]?.display || id" />
             <div><strong>{{store.profile.meta[id]?.display||store.profile.reviews[id]?.question.reference||id}}</strong><small>{{id}}</small></div>
           </RouterLink>
           <p v-if="store.profile.notes[id]">{{store.profile.notes[id]}}</p>
@@ -182,6 +182,7 @@ import PTextarea from '@/components/ui/PTextarea.vue'
 import PEmpty from '@/components/ui/PEmpty.vue'
 import PActionFeedback from '@/components/ui/PActionFeedback.vue'
 import PaginationBar from '@/components/ui/PaginationBar.vue'
+import OracleGlyphImage from '@/components/oracle/OracleGlyphImage.vue'
 import { oracleGet, oracleImage, oracleEntryLink, oracleLabels, type OracleEntry, type OraclePage, type OracleStats, type OracleSample, type OracleInscription, type OracleQuestion, type OracleCandidate, type OracleDossier, type OracleEvidence } from '@/api/oracle'
 import { nextReview } from './profileData'
 const route=useRoute(),router=useRouter(),auth=useAuthStore(),store=useOracleStore()

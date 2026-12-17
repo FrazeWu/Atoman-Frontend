@@ -165,9 +165,11 @@ import BookWikiPanel from '@/components/books/BookWikiPanel.vue'
 import { wikiMetadata } from '@/api/bookWiki'
 import { searchCatalogWorks } from '@/api/bookCatalog'
 import type { BookPublicWork } from '@/entities/book/model/types'
+import { buildCanonicalUrl, buildMetaDescription, usePageMeta } from '@/composables/usePageMeta'
 
 const route = useRoute()
 const auth = useAuthStore()
+const { setPageMeta, restorePageMeta } = usePageMeta()
 
 const personId = computed(() => String(route.params.personId || ''))
 
@@ -175,6 +177,24 @@ const loading = ref(false)
 const error = ref('')
 const authorName = ref('')
 const authorBio = ref('')
+
+watch(
+  [personId, authorName, authorBio],
+  ([id, name, bio]) => {
+    if (!id || !name.trim()) {
+      restorePageMeta()
+      return
+    }
+    setPageMeta({
+      title: `${name.trim()} - 作者`,
+      description: buildMetaDescription(bio, name.trim()),
+      canonical: buildCanonicalUrl(`/books/author/${encodeURIComponent(id)}`),
+      ogType: 'profile',
+      schemaType: 'Person',
+    })
+  },
+  { immediate: true },
+)
 
 const works = ref<BookPublicWork[]>([])
 const worksLoading = ref(false)

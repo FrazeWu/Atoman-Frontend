@@ -1028,7 +1028,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   min-height: 100%;
   background-color: #ffffff;
-  padding-bottom: var(--mobile-music-page-bottom, calc(56px + env(safe-area-inset-bottom, 16px) + 1.5rem));
+  padding-bottom: calc(var(--mobile-music-page-bottom, calc(56px + env(safe-area-inset-bottom, 16px) + 1.5rem)) + var(--mobile-app-player-reserved-height, 0px));
 }
 
 /* Top Sticky Navigation Bar */

@@ -10,6 +10,11 @@
     ]"
     :style="wrapStyle"
   >
+    <span
+      v-if="optimizedSrc && !isLoaded && !isError"
+      class="p-image-skeleton"
+      aria-hidden="true"
+    />
     <img
       v-if="optimizedSrc && !isError"
       :src="optimizedSrc"
@@ -167,6 +172,25 @@ function handleError(event: Event) {
   box-shadow: none !important;
   background-color: var(--a-color-surface-muted, #f8fafc);
   border-radius: inherit;
+}
+
+.p-image-skeleton {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    var(--a-color-surface-muted, #f1f5f9) 0%,
+    var(--a-color-border-soft, #e2e8f0) 50%,
+    var(--a-color-surface-muted, #f1f5f9) 100%
+  );
+  background-size: 200% 100%;
+  animation: p-image-shimmer 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes p-image-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
 .p-image {

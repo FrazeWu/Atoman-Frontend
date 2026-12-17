@@ -133,10 +133,11 @@
         <div class="mobile-books-discover__hero-body">
           <div class="mobile-books-discover__hero-cover">
             <img
-              v-if="heroBook.cover_url"
+              v-if="heroBook.cover_url && !failedCoverKeys.has(`hero:${heroBook.id}`)"
               :src="getCoverUrl(heroBook)"
               :alt="heroBook.title"
               class="mobile-books-discover__hero-img"
+              @error="markCoverFailed(`hero:${heroBook.id}`)"
             />
             <div v-else class="mobile-books-discover__hero-placeholder" aria-hidden="true">
               <span class="mobile-books-discover__placeholder-title">{{ heroBook.title }}</span>
@@ -199,11 +200,12 @@
           <!-- Cover (48x68) -->
           <div class="mobile-books-discover__cover-wrap">
             <img
-              v-if="getCoverUrl(work)"
+              v-if="getCoverUrl(work) && !failedCoverKeys.has(work.id)"
               :src="getCoverUrl(work)"
               :alt="work.title"
               class="mobile-books-discover__cover-img"
               loading="lazy"
+              @error="markCoverFailed(work.id)"
             />
             <div v-else class="mobile-books-discover__cover-placeholder" aria-hidden="true">
               <span class="mobile-books-discover__placeholder-title">{{ work.title }}</span>
@@ -294,6 +296,10 @@ const loading = ref(props.initialWorks === undefined)
 const loadError = ref('')
 const worksList = ref<DiscoverWorkItem[]>(props.initialWorks ? [...props.initialWorks] : [])
 const rankedWorks = ref<RankedItem[]>([])
+const failedCoverKeys = ref(new Set<string>())
+function markCoverFailed(key: string) {
+  failedCoverKeys.value = new Set(failedCoverKeys.value).add(key)
+}
 
 // Mobile Facets State
 const activeLang = ref('')

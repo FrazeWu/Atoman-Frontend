@@ -5,6 +5,7 @@
       <header class="music-sidebar-playlists__header">
         <p class="music-sidebar-playlists__eyebrow a-font-meta">我的歌单</p>
         <button
+          v-if="isAuthenticated"
           type="button"
           class="create-playlist-btn"
           title="新建歌单"
@@ -77,6 +78,7 @@
     <template v-else>
       <div class="collapsed-icons">
         <button
+          v-if="isAuthenticated"
           type="button"
           class="collapsed-icon-btn collapsed-plus"
           title="新建歌单"

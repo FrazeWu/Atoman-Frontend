@@ -869,7 +869,7 @@ watch(() => route.params.artistId, (id, previous) => {
   flex-direction: column;
   min-height: 100%;
   background-color: var(--a-color-bg, #ffffff);
-  padding-bottom: var(--mobile-music-page-bottom, 2rem);
+  padding-bottom: calc(var(--mobile-music-page-bottom, 2rem) + var(--mobile-app-player-reserved-height, 0px));
 }
 
 .mobile-artist-detail__topbar {

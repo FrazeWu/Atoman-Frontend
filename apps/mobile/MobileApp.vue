@@ -3,6 +3,7 @@
     class="app-shell mobile-app-shell"
     :class="{ 'mobile-app-shell--with-player': showMobilePlayer }"
   >
+    <a href="#main-content" class="skip-to-content">跳至正文</a>
     <MobileTopbar
       v-if="showMobileTopbar"
       :current-space="currentSpace"
@@ -24,6 +25,8 @@
       @close="isDrawerOpen = false"
     />
     <main
+      id="main-content"
+      tabindex="-1"
       class="app-main mobile-app-main"
       :class="{ 'app-main--auth': isAuthRoute, 'mobile-app-main--no-bottom-nav': !showMobileBottomNav, 'mobile-app-main--with-player': showMobilePlayer, 'mobile-app-main--papers-workspace': isPapersWorkspace }"
     >
@@ -437,6 +440,24 @@ html.dark .mobile-app-shell {
   --a-color-primary-hover: #60a5fa;
   --a-color-primary-pressed: #2563eb;
   --a-color-primary-contrast: #ffffff;
+}
+
+.skip-to-content {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 9999;
+  padding: 0.5rem 0.9rem;
+  background: var(--a-color-primary, #111827);
+  color: var(--a-color-primary-contrast, #ffffff);
+  font-size: 0.875rem;
+  text-decoration: none;
+  border-radius: var(--a-radius-control, 4px);
+}
+
+.skip-to-content:focus {
+  left: 0.75rem;
+  top: calc(0.75rem + env(safe-area-inset-top, 0px));
 }
 
 .mobile-app-main {

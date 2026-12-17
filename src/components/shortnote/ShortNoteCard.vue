@@ -55,10 +55,10 @@
           type="button"
           class="sticky-action-btn"
           data-testid="short-note-report-btn"
-          :disabled="reporting || reported"
+          :disabled="reported"
           :aria-label="reported ? '已举报该短笺' : '举报短笺'"
           :title="reported ? '已举报' : '举报短笺'"
-          @click.stop="reportShortNote"
+          @click.stop="openReportDialog"
         >
           {{ reported ? '已举报' : '举报' }}
         </button>
@@ -177,13 +177,21 @@
     @close="showComments = false"
     @count-change="interactions.commentCount.value = $event"
   />
+  <ContentReportDialog
+    v-model="reportDialogOpen"
+    title="举报短笺"
+    :reasons="SHORT_NOTE_REPORT_REASONS"
+    :on-submit="submitReport"
+  />
 </template>
 
 <script setup lang="ts">
 import { computed, getCurrentInstance, onMounted, ref, watch, watchEffect } from 'vue'
 import { Heart, MessageSquare, Pencil, Trash2 } from 'lucide-vue-next'
 import { RouterLink, useRouter } from 'vue-router'
-import { apiRequestEnvelope, apiRequestResult } from '@/api/client'
+import { apiRequestEnvelope } from '@/api/client'
+import { SHORT_NOTE_REPORT_REASONS, submitShortNoteReport, type SubmitReportReasonInput } from '@/api/reports'
+import ContentReportDialog from '@/components/shared/ContentReportDialog.vue'
 import CommentSideSheet from '@/components/comment/CommentSideSheet.vue'
 import PInteractionActions from '@/components/ui/PInteractionActions.vue'
 import PAvatar from '@/components/ui/PAvatar.vue'
@@ -212,28 +220,18 @@ try {
   router = undefined
 }
 const authStore = useAuthStore()
-const reporting = ref(false)
+const reportDialogOpen = ref(false)
 const reported = ref(false)
 
-async function reportShortNote() {
-  if (reporting.value || reported.value) return
-  reporting.value = true
-  try {
-    const res = await apiRequestResult(`${api.url}/short-notes/${props.note.id}/reports`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason: 'other', note: '' }),
-    })
-    if (res.ok || res.status === 409) {
-      reported.value = true
-    } else {
-      voteError.value = '举报失败，请稍后重试'
-    }
-  } catch {
-    voteError.value = '举报失败，请稍后重试'
-  } finally {
-    reporting.value = false
-  }
+function openReportDialog() {
+  if (reported.value) return
+  voteError.value = ''
+  reportDialogOpen.value = true
+}
+
+async function submitReport(input: SubmitReportReasonInput) {
+  await submitShortNoteReport(props.note.id, input, authStore.token ?? undefined)
+  reported.value = true
 }
 
 type NoteContentSegment =

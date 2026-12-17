@@ -336,13 +336,14 @@
           >
             <div class="feed-media-entry__thumbnail">
               <img
-                v-if="item.podcast_episode.episode_cover_url"
+                v-if="item.podcast_episode.episode_cover_url && !failedMediaThumbIds.has(`podcast:${item.podcast_episode.id}`)"
                 :src="feedImageURL(item.podcast_episode.episode_cover_url, 320)"
                 :alt="item.podcast_episode.post?.title || '单集封面'"
                 width="320"
                 height="180"
                 loading="lazy"
                 decoding="async"
+                @error="markMediaThumbFailed(`podcast:${item.podcast_episode.id}`)"
               >
               <span v-else>播客</span>
             </div>
@@ -366,13 +367,14 @@
           >
             <div class="feed-media-entry__thumbnail">
               <img
-                v-if="item.video.thumbnail_url"
+                v-if="item.video.thumbnail_url && !failedMediaThumbIds.has(`video:${item.video.id}`)"
                 :src="feedImageURL(item.video.thumbnail_url, 640)"
                 :alt="item.video.title"
                 width="640"
                 height="360"
                 loading="lazy"
                 decoding="async"
+                @error="markMediaThumbFailed(`video:${item.video.id}`)"
               >
               <span v-else>视频</span>
             </div>
@@ -559,6 +561,11 @@ const priorityReasonLabel = (reason?: string) => ({
   subscription_priority_normal: '来自普通优先订阅',
   subscription_priority_low: '来自低优先订阅',
 }[reason || ''] || '')
+
+const failedMediaThumbIds = ref(new Set<string>())
+const markMediaThumbFailed = (key: string) => {
+  failedMediaThumbIds.value = new Set(failedMediaThumbIds.value).add(key)
+}
 
 const {
   visibleTimeline,

@@ -10,8 +10,10 @@ import {
   setPodcastRating,
   deletePodcastRating,
 } from '@/api/podcast'
-import { Bookmark, Check, Headphones } from 'lucide-vue-next'
+import { Bookmark, Check, Flag, Headphones } from 'lucide-vue-next'
 import RatingControl from '@/components/shared/RatingControl.vue'
+import ContentReportDialog from '@/components/shared/ContentReportDialog.vue'
+import { submitContentReport, type SubmitReportReasonInput } from '@/api/reports'
 import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import type { PodcastEpisode } from '@/types'
@@ -24,18 +26,46 @@ import CommentSideSheet from '@/components/comment/CommentSideSheet.vue'
 import PDiscussionFAB from '@/components/ui/PDiscussionFAB.vue'
 import { useContentLifecycle } from '@/composables/useContentLifecycle'
 import { writePodcastProgress } from '@/composables/usePodcastProgress'
+import { buildCanonicalUrl, buildMetaDescription, usePageMeta } from '@/composables/usePageMeta'
 
 const authStore = useAuthStore()
 const feedStore = useFeedStore()
 const player = usePlayerStore()
 const lifecycle = useContentLifecycle()
 const route = useRoute()
+const { setPageMeta, restorePageMeta } = usePageMeta()
 const ratingsEnabled = import.meta.env.VITE_PODCAST_RATINGS_ENABLED !== 'false'
 const showRoute = (slug: string) => (route.path.startsWith('/podcasts') ? `/podcasts/show/${slug}` : `/show/${slug}`)
 const ep = ref<PodcastEpisode | null>(null)
+
+watch(
+  ep,
+  (current) => {
+    if (!current) {
+      restorePageMeta()
+      return
+    }
+    const epTitle = current.post?.title?.trim() || current.channel?.name?.trim() || current.id
+    const cover = episodeCover(current)
+    setPageMeta({
+      title: `${epTitle} - 播客`,
+      description: buildMetaDescription(current.post?.summary || current.post?.content, epTitle),
+      canonical: buildCanonicalUrl(showRoute(current.channel?.slug || '') === `/show/${current.channel?.slug || ''}`
+        ? `/episode/${encodeURIComponent(current.id)}`
+        : `/podcasts/episode/${encodeURIComponent(current.id)}`),
+      image: cover || undefined,
+      publishedAt: current.post?.published_at || current.created_at,
+      updatedAt: current.post?.updated_at,
+      ogType: 'article',
+      schemaType: 'PodcastEpisode',
+    })
+  },
+  { immediate: true },
+)
 const loading = ref(true)
 const error = ref('')
 const actionMessage = ref('')
+const reportDialogOpen = ref(false)
 const ratingLoading = ref(false)
 const ratingError = ref('')
 const commentsOpen = ref(false)
@@ -67,8 +97,9 @@ async function loadEpisode(id: string) {
   error.value = ''
   actionMessage.value = ''
   ratingLoading.value = false
-  ratingError.value = ''
-  commentsOpen.value = false
+    ratingError.value = ''
+    commentsOpen.value = false
+    reportDialogOpen.value = false
   commentCount.value = undefined
   loading.value = true
 
@@ -146,6 +177,21 @@ function playEpisode() {
   if (!ep.value) return
   player.setQueueFromPodcastEpisodes([ep.value])
   player.playQueuedSong(player.createPodcastEpisodeSong(ep.value))
+}
+
+async function submitPodcastReport(input: SubmitReportReasonInput) {
+  if (!ep.value) return
+  actionMessage.value = ''
+  await submitContentReport(
+    {
+      target_type: 'podcast_episode',
+      target_id: String(ep.value.id),
+      reason: input.reason,
+      note: input.note,
+    },
+    authStore.token ?? undefined,
+  )
+  actionMessage.value = '已提交举报'
 }
 
 async function hydrateBookmarkStates(episodeId: string, channelId: string | undefined, request: number) {
@@ -330,6 +376,16 @@ function currentCommentTime() {
             variant="secondary"
             @click="shareEpisode"
           />
+          <PButton
+            v-if="authStore.isAuthenticated && ep.post?.user_id !== authStore.user?.uuid"
+            size="sm"
+            variant="secondary"
+            data-testid="podcast-report"
+            @click="reportDialogOpen = true"
+          >
+            <Flag :size="15" aria-hidden="true" />
+            举报
+          </PButton>
         </div>
         <RatingControl
           v-if="ratingsEnabled && ep.post?.status === 'published'"
@@ -367,6 +423,12 @@ function currentCommentTime() {
       @close="commentsOpen = false"
       @seek="player.seek($event)"
       @count-change="commentCount = $event"
+    />
+    <ContentReportDialog
+      v-model="reportDialogOpen"
+      title="举报播客单集"
+      above-player
+      :on-submit="submitPodcastReport"
     />
   </div>
 </template>

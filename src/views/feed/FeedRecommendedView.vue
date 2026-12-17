@@ -1239,13 +1239,25 @@ watch([() => authStore.isAuthenticated, () => route.query.read_article_id], ([is
   }
 })
 
-watch(() => authStore.isAuthenticated, () => { void ensureSubscriptionState() }, { immediate: true })
+watch(
+  [() => authStore.isAuthenticated, () => onboardingStore.isVisible],
+  ([isAuth, isVisible]) => {
+    void ensureSubscriptionState()
+    if (isAuth && isVisible && !onboardingStore.recommendations.length && !onboardingStore.loadingRecommendations) {
+      void onboardingStore.loadRecommendations()
+    }
+  },
+  { immediate: true },
+)
 
 onMounted(() => {
   window.addEventListener('scroll', persistExploreScroll, { passive: true })
   void fetchThemes()
   void fetchRecommendations().finally(() => { void restoreExploreScroll() })
   if (authStore.isAuthenticated) {
+    if (onboardingStore.isVisible && !onboardingStore.recommendations.length) {
+      void onboardingStore.loadRecommendations()
+    }
     restorePendingSubscriptionSource()
     void restorePendingArticle()
     const batchFetch = (feedStore as { fetchAllMembershipIds?: () => Promise<void> }).fetchAllMembershipIds

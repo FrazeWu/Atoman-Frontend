@@ -92,12 +92,13 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { Bookmark, BookMarked, Check } from 'lucide-vue-next'
 import { RouterLink, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { ApiErrorResponseError } from '@/api/client'
 import { getBookList, saveBookListBookmark, type BookListDetail } from '@/api/bookLists'
+import { buildCanonicalUrl, buildMetaDescription, usePageMeta } from '@/composables/usePageMeta'
 import PButton from '@/components/ui/PButton.vue'
 import PPageHeader from '@/components/ui/PPageHeader.vue'
 import CommentSection from '@/components/comment/CommentSection.vue'
@@ -105,7 +106,27 @@ import './bookLists.css'
 
 const route = useRoute()
 const auth = useAuthStore()
+const { setPageMeta, restorePageMeta } = usePageMeta()
 const detail = ref<BookListDetail | null>(null)
+
+watch(
+  detail,
+  (current) => {
+    if (!current) {
+      restorePageMeta()
+      return
+    }
+    setPageMeta({
+      title: `${current.title} - 书单`,
+      description: buildMetaDescription(current.description, current.title),
+      canonical: buildCanonicalUrl(`/books/lists/${encodeURIComponent(String(current.id))}`),
+      publishedAt: current.published_at || undefined,
+      ogType: 'article',
+      schemaType: 'CollectionPage',
+    })
+  },
+  { immediate: true },
+)
 const isBookmarked = ref(false)
 const loading = ref(true)
 const error = ref('')

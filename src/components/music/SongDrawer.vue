@@ -6,7 +6,9 @@ export const moduleSongDetailCache = new Map<string, MusicSongDetail>()
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ChevronLeft, ChevronRight, Copy, Heart, History, ListPlus, Pencil, Play, Plus, StepForward } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Copy, Flag, Heart, History, ListPlus, Pencil, Play, Plus, StepForward } from 'lucide-vue-next'
+import ContentReportDialog from '@/components/shared/ContentReportDialog.vue'
+import { submitContentReport, type SubmitReportReasonInput } from '@/api/reports'
 import { deleteMusicSongRating, setMusicSongRating, type MusicLyricsAnnotation, type MusicLyricsAnnotationVote, type MusicSongLyricsLine, type MusicSongListItem } from '@/api/musicV1'
 import MusicAnnotationWorkspace from '@/components/music/MusicAnnotationWorkspace.vue'
 import MusicLyricsLine from '@/components/music/MusicLyricsLine.vue'
@@ -32,6 +34,7 @@ import { useMusicFavoritePlaylist } from '@/composables/useMusicFavoritePlaylist
 import { useMusicLyrics } from '@/composables/useMusicLyrics'
 import { removePendingMusicLyricsAnnotation } from '@/composables/usePendingMusicLyricsAnnotations'
 import { useRequestGeneration } from '@/composables/useRequestGeneration'
+import { buildCanonicalUrl, buildMetaDescription, usePageMeta } from '@/composables/usePageMeta'
 import { useMusicSheetNavigation } from '@/composables/useMusicSheetNavigation'
 import { reportError } from '@/utils/logger'
 import { formatAlbumTypeLabel } from '@/utils/musicMedia'
@@ -98,6 +101,46 @@ const archiveBusy = ref(false)
 const archiveTargetId = ref('')
 const archiveError = ref('')
 const canArchive = computed(() => isAdminRole(authStore.user?.role))
+const reportDialogOpen = ref(false)
+const { setPageMeta, restorePageMeta } = usePageMeta()
+
+watch(
+  [isOpen, topLayer, detail, displayedCover],
+  ([open, top, currentDetail, cover]) => {
+    if (!open) {
+      restorePageMeta()
+      return
+    }
+    const song = currentDetail?.song
+    if (!top || !song) return
+    const artistLabel = song.artists?.map((a) => a.name).filter(Boolean).join(' / ')
+    setPageMeta({
+      title: `${song.title} - 歌曲`,
+      description: buildMetaDescription(song.description, `${song.title}${artistLabel ? ` · ${artistLabel}` : ''}`),
+      canonical: buildCanonicalUrl(`/music/song/${encodeURIComponent(String(song.id))}`),
+      image: cover || undefined,
+      author: artistLabel || undefined,
+      publishedAt: song.release_date || undefined,
+      ogType: 'music.song',
+      schemaType: 'MusicRecording',
+    })
+  },
+  { immediate: true },
+)
+
+async function submitSongReport(input: SubmitReportReasonInput) {
+  if (!detail.value) return
+  await submitContentReport(
+    {
+      target_type: 'music_song',
+      target_id: String(detail.value.song.id),
+      reason: input.reason,
+      note: input.note,
+    },
+    'token' in authStore ? (authStore.token ?? undefined) : undefined,
+  )
+  showToast('已提交举报')
+}
 const detailRequests = useRequestGeneration()
 const {
   lyrics,
@@ -658,7 +701,7 @@ watch(
           <div class="song-detail__actions song-detail__actions--primary">
             <PButton class="song-detail__play" data-testid="song-detail-play" :disabled="!detail.playable" @click="player.playSong(playable(detail.song))"><Play :size="16" aria-hidden="true" />播放</PButton>
             <PButton v-if="canArchive && detail.song.lifecycle_status === 'active'" data-testid="song-detail-archive" variant="secondary" :disabled="archiveBusy" @click="requestArchiveSong">归档</PButton>
-            <PButton data-testid="song-detail-edit" variant="secondary" :disabled="detail.song.edit_status !== undefined && (detail.song.edit_status !== 'development' || detail.song.album?.edit_status === 'closed')" aria-label="编辑歌曲" title="编辑歌曲" @click="editSong"><Pencil :size="16" aria-hidden="true" />编辑</PButton>
+            <PButton v-if="authStore.isAuthenticated" data-testid="song-detail-edit" variant="secondary" :disabled="detail.song.edit_status !== undefined && (detail.song.edit_status !== 'development' || detail.song.album?.edit_status === 'closed')" aria-label="编辑歌曲" title="编辑歌曲" @click="editSong"><Pencil :size="16" aria-hidden="true" />编辑</PButton>
             <PButton variant="secondary" :loading="actionBusy === 'favorite'" :aria-label="favoriteSongIds.has(String(detail.song.id)) ? '移出最爱' : '加入最爱'" :title="favoriteSongIds.has(String(detail.song.id)) ? '移出最爱' : '加入最爱'" @click="toggleFavorite"><Heart :size="16" :fill="favoriteSongIds.has(String(detail.song.id)) ? 'currentColor' : 'none'" aria-hidden="true" /></PButton>
             <PDropdown position="right">
               <template #trigger>
@@ -675,6 +718,7 @@ watch(
             <PButton variant="secondary" :disabled="!detail.playable" aria-label="加入队列" title="加入队列" @click="queueSong(false)"><ListPlus :size="16" aria-hidden="true" /></PButton>
             <PButton variant="secondary" aria-label="版本记录" title="版本记录" @click="openSongHistory"><History :size="16" aria-hidden="true" />版本</PButton>
             <PButton v-if="canArchive" variant="secondary" data-testid="song-detail-copy-uuid" aria-label="复制歌曲 ID" title="复制歌曲 ID" @click="copySongUuid"><Copy :size="16" aria-hidden="true" />复制 ID</PButton>
+            <PButton v-if="authStore.isAuthenticated" variant="secondary" data-testid="song-detail-report" aria-label="举报歌曲" title="举报歌曲" @click="reportDialogOpen = true"><Flag :size="16" aria-hidden="true" />举报</PButton>
           </div>
           <MusicDescriptionPreview
             v-if="detail.song.description"
@@ -807,6 +851,13 @@ watch(
     </main>
   </PSheet>
   <MusicArchiveConfirm :show="Boolean(archiveTargetId)" title="归档歌曲" :loading="archiveBusy" :error="archiveError" @confirm="archiveCurrentSong" @cancel="archiveTargetId = ''" />
+  <ContentReportDialog
+    v-if="detail"
+    v-model="reportDialogOpen"
+    title="举报歌曲"
+    above-player
+    :on-submit="submitSongReport"
+  />
 </template>
 
 <style scoped>

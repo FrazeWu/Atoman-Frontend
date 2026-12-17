@@ -262,6 +262,7 @@ import InteractionBar from '@/components/shared/InteractionBar.vue'
 import PReferenceCardList from '@/components/shared/PReferenceCardList.vue'
 import CommentSideSheet from '@/components/comment/CommentSideSheet.vue'
 import { useApi } from '@/composables/useApi'
+import { buildCanonicalUrl, buildMetaDescription, usePageMeta } from '@/composables/usePageMeta'
 import { useInteractions } from '@/composables/useInteractions'
 import { usePlayerStore } from '@/stores/player'
 import { useBlogMediaEmbeds } from '@/composables/useBlogMediaEmbeds'
@@ -273,6 +274,28 @@ const authStore = useAuthStore()
 const { renderMarkdown } = useMarkdownRenderer()
 const { postEmbeds, musicEmbeds, videoEmbeds, load: loadMediaEmbeds } = useBlogMediaEmbeds()
 const topicId = computed(() => String(route.params.id || ''))
+const { setPageMeta, restorePageMeta } = usePageMeta()
+
+watch(
+  () => forumStore.currentTopic,
+  (current) => {
+    if (!current || String(current.id) !== topicId.value) {
+      restorePageMeta()
+      return
+    }
+    setPageMeta({
+      title: `${current.title} - 论坛`,
+      description: buildMetaDescription(current.content, current.title),
+      canonical: buildCanonicalUrl(`/forum/topic/${encodeURIComponent(String(current.id))}`),
+      author: current.user?.display_name || current.user?.username,
+      publishedAt: current.created_at,
+      updatedAt: current.updated_at,
+      ogType: 'article',
+      schemaType: 'DiscussionForumPosting',
+    })
+  },
+  { immediate: true },
+)
 const interactions = useInteractions('forum', 'forum_topic', topicId)
 const commentsOpen = ref(false)
 const topicContentAnchor = ref<HTMLElement | null>(null)

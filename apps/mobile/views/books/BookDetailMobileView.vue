@@ -30,10 +30,11 @@
       <section class="book-detail-mobile__hero">
         <div class="book-detail-mobile__cover-wrap">
           <img
-            v-if="book.cover"
+            v-if="book.cover && !coverFailed"
             :src="book.cover"
             :alt="book.title"
             class="book-detail-mobile__cover-img"
+            @error="coverFailed = true"
           />
           <div v-else class="book-detail-mobile__cover-placeholder">
             <MIcon name="books" size="lg" />
@@ -149,6 +150,8 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const book = ref<BookDetailData | null>(null)
+const coverFailed = ref(false)
+watch(() => book.value?.cover, () => { coverFailed.value = false })
 const loadError = ref('')
 const actionError = ref('')
 const shareFeedback = ref('')

@@ -434,6 +434,7 @@ import { ApiErrorResponseError } from '@/api/client'
 import { getCatalogWork, type CatalogWork } from '@/api/bookCatalog'
 import { setWorkRating, removeWorkRating, type WorkRating } from '@/api/bookCommunity'
 import { listWorkNotes, type WorkNoteItem } from '@/api/bookReading'
+import { buildCanonicalUrl, buildMetaDescription, usePageMeta } from '@/composables/usePageMeta'
 import './bookCatalog.css'
 import './bookPrivate.css'
 
@@ -442,8 +443,30 @@ const router = useRouter()
 const auth = useAuthStore()
 const siteAccessStore = useSiteAccessStore()
 const canSubmitBook = computed(() => siteAccessStore.isFeatureEnabled('books', 'books.submit'))
+const { setPageMeta, restorePageMeta } = usePageMeta()
 
 const work = ref<CatalogWork>()
+
+watch(
+  work,
+  (current) => {
+    if (!current) {
+      restorePageMeta()
+      return
+    }
+    const authorLabel = current.authors?.map((a) => a.name).filter(Boolean).join(' / ')
+    setPageMeta({
+      title: `${current.title} - 图书`,
+      description: buildMetaDescription(current.description || current.subtitle, `${current.title}${authorLabel ? ` · ${authorLabel}` : ''}`),
+      canonical: buildCanonicalUrl(`/books/work/${encodeURIComponent(String(current.id))}`),
+      image: current.cover_url || current.editions?.[0]?.cover_url || undefined,
+      author: authorLabel || undefined,
+      ogType: 'book',
+      schemaType: 'Book',
+    })
+  },
+  { immediate: true },
+)
 const workRating = ref<WorkRating | null>(null)
 const ratingBusy = ref(false)
 const ratingError = ref('')

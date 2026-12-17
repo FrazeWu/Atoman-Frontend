@@ -70,6 +70,16 @@
             讨论
           </PButton>
           <PButton
+            v-if="canReportDebate"
+            data-test="topic-action-report"
+            variant="secondary"
+            size="sm"
+            @click="reportDialogOpen = true"
+          >
+            <Flag :size="15" aria-hidden="true" />
+            举报
+          </PButton>
+          <PButton
             v-if="isAdmin"
             data-test="topic-action-protection"
             variant="secondary"
@@ -80,6 +90,7 @@
             保护
           </PButton>
         </div>
+        <p v-if="reportFeedback" class="debate-header__feedback" role="status">{{ reportFeedback }}</p>
       </header>
 
       <div
@@ -330,6 +341,11 @@
           </PButton>
         </template>
       </PModal>
+      <ContentReportDialog
+        v-model="reportDialogOpen"
+        title="举报辩题"
+        :on-submit="submitDebateReport"
+      />
     </template>
   </section>
 </template>
@@ -337,9 +353,11 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ChevronLeft, History, MessageSquare, Pencil, Shield } from 'lucide-vue-next'
+import { ChevronLeft, Flag, History, MessageSquare, Pencil, Shield } from 'lucide-vue-next'
 
 import { apiRequestResult } from '@/api/client'
+import { submitContentReport, type SubmitReportReasonInput } from '@/api/reports'
+import ContentReportDialog from '@/components/shared/ContentReportDialog.vue'
 import DebateChallengeModal from '@/components/debate/DebateChallengeModal.vue'
 import DebateChallengePanel from '@/components/debate/DebateChallengePanel.vue'
 import DebateConclusionTimeline from '@/components/debate/DebateConclusionTimeline.vue'
@@ -357,6 +375,7 @@ import PSelect from '@/components/ui/PSelect.vue'
 import PSkeleton from '@/components/ui/PSkeleton.vue'
 import PReferenceCardList from '@/components/shared/PReferenceCardList.vue'
 import { useApi } from '@/composables/useApi'
+import { buildCanonicalUrl, buildMetaDescription, usePageMeta } from '@/composables/usePageMeta'
 import { useMarkdownRenderer } from '@/composables/useMarkdownRenderer'
 import { referenceHref } from '@/composables/useReferenceRendering'
 import { useAuthStore } from '@/stores/auth'
@@ -413,6 +432,7 @@ const route = useRoute()
 const router = useRouter()
 const debateStore = useDebateStore()
 const authStore = useAuthStore()
+const { setPageMeta, restorePageMeta } = usePageMeta()
 const api = useApi()
 const { renderMarkdown } = useMarkdownRenderer()
 
@@ -532,10 +552,51 @@ const relationViewEpoch: Record<RelationView, number> = { tree: 0, graph: 0 }
 
 const routeDebateID = computed(() => String(route.params.id || ''))
 const isAdmin = computed(() => authStore.user?.role === 'admin' || authStore.user?.role === 'owner')
+const canReportDebate = computed(() => Boolean(
+  authStore.isAuthenticated && debate.value && authStore.user?.uuid !== debate.value.user_id,
+))
+const reportDialogOpen = ref(false)
+const reportFeedback = ref('')
+
+async function submitDebateReport(input: SubmitReportReasonInput) {
+  if (!debate.value) return
+  reportFeedback.value = ''
+  await submitContentReport(
+    {
+      target_type: 'debate_topic',
+      target_id: debate.value.id,
+      reason: input.reason,
+      note: input.note,
+    },
+    authStore.token ?? undefined,
+  )
+  reportFeedback.value = '已提交举报'
+}
 const debate = computed(() => {
   if (!routeDebateSettled.value || debateStore.currentDebate?.id !== routeDebateID.value) return null
   return debateStore.currentDebate
 })
+
+watch(
+  debate,
+  (current) => {
+    if (!current) {
+      restorePageMeta()
+      return
+    }
+    setPageMeta({
+      title: `${current.title} - 辩论`,
+      description: buildMetaDescription(current.description || current.content, current.title),
+      canonical: buildCanonicalUrl(`/debate/${encodeURIComponent(current.id)}`),
+      author: current.user?.display_name || current.user?.username,
+      publishedAt: current.created_at,
+      updatedAt: current.updated_at,
+      ogType: 'article',
+      schemaType: 'DiscussionForumPosting',
+    })
+  },
+  { immediate: true },
+)
 const debateCitationReferences = computed(() => normalizeDebateReferences(debate.value?.references ?? []))
 
 interface CitationActionItem {
@@ -1575,4 +1636,5 @@ function formatDate(value: string) {
 .debate-protection-form { display: grid; gap: 0.85rem; }
 .debate-protection-form__error { margin: 0; color: var(--a-color-danger); font-size: var(--a-text-sm); }
 .debate-protection-form__feedback { margin: 0; color: var(--a-color-text-secondary); font-size: var(--a-text-sm); }
+.debate-header__feedback { margin: 0.35rem 0 0; color: var(--a-color-text-secondary); font-size: var(--a-text-sm); }
 </style>

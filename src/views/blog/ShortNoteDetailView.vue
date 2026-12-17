@@ -38,14 +38,40 @@ import PConfirm from '@/components/ui/PConfirm.vue'
 import PButton from '@/components/ui/PButton.vue'
 import { useApi } from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
+import { buildCanonicalUrl, buildMetaDescription, usePageMeta } from '@/composables/usePageMeta'
 import type { ShortNote } from '@/types'
 
 const route = useRoute()
 const router = useRouter()
 const api = useApi()
 const authStore = useAuthStore()
+const { setPageMeta, restorePageMeta } = usePageMeta()
 const id = computed(() => String(route.params.id ?? ''))
 const note = ref<ShortNote | null>(null)
+
+watch(
+  note,
+  (current) => {
+    if (!current) {
+      restorePageMeta()
+      return
+    }
+    const authorName = current.user?.display_name || current.user?.username || ''
+    const snippet = buildMetaDescription(current.content, '短笺')
+    const shortTitle = snippet.length > 36 ? `${snippet.slice(0, 36)}…` : snippet
+    setPageMeta({
+      title: `${authorName ? `${authorName}的短笺：` : ''}${shortTitle}`,
+      description: snippet,
+      canonical: buildCanonicalUrl(`/posts/notes/${encodeURIComponent(String(current.id))}`),
+      author: authorName || undefined,
+      publishedAt: current.created_at,
+      updatedAt: current.updated_at,
+      ogType: 'article',
+      schemaType: 'SocialMediaPosting',
+    })
+  },
+  { immediate: true },
+)
 const loading = ref(true)
 const error = ref('')
 const deletePending = ref<ShortNote | null>(null)

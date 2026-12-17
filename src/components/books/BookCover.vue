@@ -1,5 +1,6 @@
 <template>
-  <div class="book-cover" :class="[`book-cover--${variant}`, { 'has-image': showImage }]">
+  <div class="book-cover" :class="[`book-cover--${variant}`, { 'has-image': showImage, 'is-loading': showImage && !loaded }]">
+    <div v-if="showImage && !loaded" class="book-cover__skeleton" aria-hidden="true" />
     <!-- 1. 具体的书：如果有真实图片，渲染原始封面图片 -->
     <img
       v-if="showImage"
@@ -135,6 +136,26 @@ watch(
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.book-cover__skeleton {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(
+    90deg,
+    var(--a-color-surface-muted, #f1f5f9) 0%,
+    var(--a-color-border-soft, #e2e8f0) 50%,
+    var(--a-color-surface-muted, #f1f5f9) 100%
+  );
+  background-size: 200% 100%;
+  animation: book-cover-shimmer 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes book-cover-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
 /* =====================================================================

@@ -25,11 +25,12 @@
           <!-- 频道头像 / 封面 -->
           <div class="blog-rail-avatar">
             <img
-              v-if="ch.cover_url || ch.user?.avatar_url"
+              v-if="(ch.cover_url || ch.user?.avatar_url) && !failedChannelAvatars.has(String(ch.id))"
               :src="ch.cover_url || ch.user?.avatar_url"
               :alt="ch.name"
               loading="lazy"
               class="blog-rail-avatar-img"
+              @error="markChannelAvatarFailed(String(ch.id))"
             />
             <span v-else class="blog-rail-avatar-fallback" aria-hidden="true">
               {{ (ch.name || 'P').slice(0, 1).toUpperCase() }}
@@ -72,6 +73,7 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue'
 import { ArrowUpRight, Flame, Layers } from 'lucide-vue-next'
 import type { BlogChannel } from './blogHomeTypes'
 
@@ -82,6 +84,11 @@ defineProps<{
 const emit = defineEmits<{
   (e: 'open-channel', channel: BlogChannel): void
 }>()
+
+const failedChannelAvatars = ref(new Set<string>())
+function markChannelAvatarFailed(id: string) {
+  failedChannelAvatars.value = new Set(failedChannelAvatars.value).add(id)
+}
 </script>
 
 <style scoped>

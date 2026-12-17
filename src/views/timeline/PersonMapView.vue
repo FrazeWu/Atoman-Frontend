@@ -236,6 +236,7 @@ import TimelineSourcesEditor from '@/components/timeline/TimelineSourcesEditor.v
 import { timelineWikiApi } from '@/api/timeline/wiki'
 import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
+import { buildCanonicalUrl, buildMetaDescription, usePageMeta } from '@/composables/usePageMeta'
 import { isModeratorRole } from '@/utils/roles'
 import type {
   TimelineFusedTrajectoryStop,
@@ -249,8 +250,27 @@ const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const toast = useToast()
+const { setPageMeta, restorePageMeta } = usePageMeta()
 
 const person = ref<TimelinePerson | null>(null)
+
+watch(
+  person,
+  (current) => {
+    if (!current) {
+      restorePageMeta()
+      return
+    }
+    setPageMeta({
+      title: `${current.name} - 人物行迹`,
+      description: buildMetaDescription(current.bio, current.name),
+      canonical: buildCanonicalUrl(`/timeline/person/${encodeURIComponent(String(current.id))}`),
+      ogType: 'profile',
+      schemaType: 'Person',
+    })
+  },
+  { immediate: true },
+)
 const loading = ref(false)
 const selectedStopId = ref('')
 const showPersonEditor = ref(false)

@@ -12,7 +12,7 @@
       @click="$emit('toggle-lyrics')"
     >
       <img
-        v-if="currentSong?.cover_url"
+        v-if="currentSong?.cover_url && !coverFailed"
         :src="resolveMediaImageURL(currentSong.cover_url, { width: 96 })"
         alt=""
         class="player-cover"
@@ -21,6 +21,7 @@
         decoding="async"
         width="48"
         height="48"
+        @error="coverFailed = true"
       />
       <div v-else class="player-cover-fallback">{{ resolvedCoverFallback }}</div>
       <span class="cover-overlay" aria-hidden="true"><PIcon name="chevron-up" size="lg" /></span>
@@ -116,7 +117,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import PIcon from '@/components/ui/PIcon.vue'
 import AudioPlayerPlaylistPopover from '@/components/music/AudioPlayerPlaylistPopover.vue'
 import { resolveMediaImageURL } from '@/utils/mediaUrl'
@@ -159,6 +160,9 @@ defineEmits<{
   (e: 'add-podcast-bookmark', episodeId: string | undefined): void
   (e: 'add-podcast-listen-later', episodeId: string | undefined): void
 }>()
+
+const coverFailed = ref(false)
+watch(() => props.currentSong?.cover_url, () => { coverFailed.value = false })
 
 const isFavorite = computed(() => {
   if (!props.currentSong?.id) return false

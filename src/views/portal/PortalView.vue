@@ -239,9 +239,14 @@
         </template>
 
         <section v-else class="portal-hot__empty">
-          <p class="portal-hot__kicker">暂无内容</p>
+          <p class="portal-hot__kicker">欢迎来到 Atoman</p>
           <h2>还没有可展示的热点内容</h2>
-          <p>可以先从任一模块开始发布、订阅或讨论，首页会自动汇总最活跃的内容。</p>
+          <p>登录后即可一键挑选精选 RSS 源，或先直接浏览各个模块内容。</p>
+          <div class="portal-hot__empty-cta">
+            <PButton variant="primary" size="md" :to="{ path: '/login', query: { redirect: '/feed' } }">
+              登录并选择订阅源
+            </PButton>
+          </div>
           <div class="portal-hot__fallback-links">
             <RouterLink
               v-for="room in visibleRooms"

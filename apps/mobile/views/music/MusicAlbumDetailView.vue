@@ -817,7 +817,7 @@ onUnmounted(() => {
   flex-direction: column;
   min-height: 100%;
   background-color: #ffffff;
-  padding-bottom: var(--mobile-music-page-bottom, 3rem);
+  padding-bottom: calc(var(--mobile-music-page-bottom, 3rem) + var(--mobile-app-player-reserved-height, 0px));
   position: relative;
 }
 

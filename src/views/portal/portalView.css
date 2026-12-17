@@ -418,6 +418,12 @@
   line-height: 1.6;
 }
 
+.portal-hot__empty-cta {
+  margin-bottom: 24px;
+  display: flex;
+  justify-content: center;
+}
+
 .portal-hot__fallback-links {
   display: flex;
   flex-wrap: wrap;

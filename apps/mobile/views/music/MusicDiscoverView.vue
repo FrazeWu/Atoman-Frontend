@@ -29,10 +29,11 @@
     >
       <div class="mobile-music-discover__featured-cover">
         <img
-          v-if="featuredRecommendation.cover_url"
+          v-if="featuredRecommendation.cover_url && !failedMediaKeys.has(`featured:${featuredRecommendation.id}`)"
           :src="featuredRecommendation.cover_url"
           :alt="featuredRecommendation.title"
           class="mobile-music-discover__featured-img"
+          @error="markMediaFailed(`featured:${featuredRecommendation.id}`)"
         />
         <div v-else class="mobile-music-discover__featured-art">
           <MIcon name="waveform" size="lg" />
@@ -69,11 +70,12 @@
         >
           <div class="mobile-music-discover__album-cover">
             <img
-              v-if="album.cover_url"
+              v-if="album.cover_url && !failedMediaKeys.has(`album:${album.id}`)"
               :src="album.cover_url"
               :alt="album.title"
               class="mobile-music-discover__album-img"
               loading="lazy"
+              @error="markMediaFailed(`album:${album.id}`)"
             />
             <div v-else class="mobile-music-discover__album-art">
               <MIcon name="note" size="md" />
@@ -105,11 +107,12 @@
         >
           <div class="mobile-music-discover__artist-avatar">
             <img
-              v-if="artist.avatar_url"
+              v-if="artist.avatar_url && !failedMediaKeys.has(`artist:${artist.id}`)"
               :src="artist.avatar_url"
               :alt="artist.name"
               class="mobile-music-discover__artist-img"
               loading="lazy"
+              @error="markMediaFailed(`artist:${artist.id}`)"
             />
             <div v-else class="mobile-music-discover__artist-art">
               <MIcon name="person" size="md" />
@@ -140,11 +143,12 @@
         >
           <div class="mobile-music-discover__card-cover">
             <img
-              v-if="playlist.cover_url"
+              v-if="playlist.cover_url && !failedMediaKeys.has(`playlist:${playlist.id}`)"
               :src="playlist.cover_url"
               :alt="playlist.name"
               class="mobile-music-discover__card-img"
               loading="lazy"
+              @error="markMediaFailed(`playlist:${playlist.id}`)"
             />
             <div v-else class="mobile-music-discover__card-art">
               <MIcon name="waveform" size="lg" />
@@ -180,11 +184,12 @@
           
           <div class="mobile-music-discover__track-cover">
             <img
-              v-if="track.cover_url"
+              v-if="track.cover_url && !failedMediaKeys.has(`track:${track.id}`)"
               :src="track.cover_url"
               :alt="track.title"
               class="mobile-music-discover__track-img"
               loading="lazy"
+              @error="markMediaFailed(`track:${track.id}`)"
             />
             <div v-else class="mobile-music-discover__track-art">
               <MIcon name="note" size="sm" />
@@ -245,6 +250,10 @@ const artists = ref<MobileArtistItem[]>([])
 const recentTracks = ref<Song[]>([])
 const loading = ref(false)
 const loadError = ref(false)
+const failedMediaKeys = ref(new Set<string>())
+function markMediaFailed(key: string) {
+  failedMediaKeys.value = new Set(failedMediaKeys.value).add(key)
+}
 const hasContent = computed(() => albums.value.length > 0 || artists.value.length > 0
   || playlists.value.length > 0 || recentTracks.value.length > 0)
 

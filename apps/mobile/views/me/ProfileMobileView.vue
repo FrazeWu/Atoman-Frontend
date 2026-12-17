@@ -146,6 +146,25 @@
           </div>
         </div>
 
+        <!-- Blocked Users -->
+        <RouterLink
+          v-if="authStore?.isAuthenticated && profile.username"
+          :to="`/users/${profile.username}/settings`"
+          class="profile-settings-item profile-settings-item--link"
+          data-testid="settings-blocked-users-link"
+        >
+          <div class="profile-settings-item__left">
+            <MIcon name="user-x" size="sm" :stroke-width="1.8" />
+            <span class="profile-settings-item__label">已屏蔽用户</span>
+          </div>
+          <div class="profile-settings-item__right">
+            <span class="profile-settings-item__hint">
+              {{ userBlocksStore?.blockedUsers.length ? `${userBlocksStore.blockedUsers.length} 人` : '管理' }}
+            </span>
+            <MIcon name="chevron-right" size="xs" custom-class="profile-settings-chevron" />
+          </div>
+        </RouterLink>
+
         <!-- Notifications -->
         <RouterLink to="/inbox/notifications" class="profile-settings-item profile-settings-item--link">
           <div class="profile-settings-item__left">
@@ -253,6 +272,7 @@ import { computed, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { getActivePinia } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
+import { useUserBlocksStore } from '@/stores/userBlocks'
 import { appVersion } from '@/config/appVersion'
 import { useApi } from '@/composables/useApi'
 import { apiRequestEnvelope, apiRequestResult } from '@/api/client'
@@ -294,6 +314,7 @@ try {
 }
 const api = useApi()
 const authStore = getActivePinia() ? useAuthStore() : null
+const userBlocksStore = getActivePinia() ? useUserBlocksStore() : null
 
 const isDarkMode = ref(readStoredThemeIsDark())
 const cacheSizeText = ref(formatLocalCacheSize())
@@ -354,6 +375,10 @@ watch(profile, (newVal) => {
 
 onMounted(async () => {
   if (props.user || !authStore?.isAuthenticated || !authStore.user) return
+
+  if (userBlocksStore && authStore.token && !userBlocksStore.blockedUsers.length && !userBlocksStore.loading) {
+    void userBlocksStore.fetchBlockedUsers().catch(() => {})
+  }
 
   const authorId = authStore.user.uuid || authStore.user.id
   const authHeaders = authStore.token ? { Authorization: `Bearer ${authStore.token}` } : undefined

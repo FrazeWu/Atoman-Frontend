@@ -7,8 +7,7 @@
       mb="1.25rem"
     >
       <template #action>
-        <PButton v-if="!authStore.isAuthenticated" to="/login" variant="secondary" size="sm">登录</PButton>
-        <div v-else class="blog-home__preference-actions">
+        <div v-if="authStore.isAuthenticated" class="blog-home__preference-actions">
           <PButton size="sm" variant="secondary" :loading="recommendationPreferenceLoading" @click="toggleRecommendationPreference">
             {{ personalizedRecommendations ? '个性化推荐' : '按时间线' }}
           </PButton>

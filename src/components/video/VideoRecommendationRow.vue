@@ -8,6 +8,7 @@ const props = defineProps<{
   videos: Video[]
 }>()
 const failedThumbnailIds = ref(new Set<string>())
+const loadedThumbnailIds = ref(new Set<string>())
 
 function fmtDuration(seconds: number) {
   if (!seconds) return ''
@@ -38,6 +39,10 @@ function videoLinkLabel(video: Video) {
 function markThumbnailFailed(videoID: string) {
   failedThumbnailIds.value = new Set(failedThumbnailIds.value).add(videoID)
 }
+
+function markThumbnailLoaded(videoID: string) {
+  loadedThumbnailIds.value = new Set(loadedThumbnailIds.value).add(videoID)
+}
 </script>
 
 <template>
@@ -48,7 +53,8 @@ function markThumbnailFailed(videoID: string) {
     <div class="vrr__grid">
       <RouterLink v-for="item in videos" :key="item.id" class="vrr__card" :to="`/videos/watch/${item.id}`" :aria-label="videoLinkLabel(item)">
         <div class="vrr__thumbnail">
-          <img v-if="thumbnailUrl(item)" :src="thumbnailUrl(item)" :alt="item.title" width="640" height="360" loading="lazy" decoding="async" @error="markThumbnailFailed(item.id)">
+          <span v-if="thumbnailUrl(item) && !loadedThumbnailIds.has(item.id)" class="vrr__skeleton" aria-hidden="true" />
+          <img v-if="thumbnailUrl(item)" :src="thumbnailUrl(item)" :alt="item.title" width="640" height="360" loading="lazy" decoding="async" @load="markThumbnailLoaded(item.id)" @error="markThumbnailFailed(item.id)">
           <span v-else class="vrr__placeholder" aria-hidden="true" />
           <time v-if="item.duration_sec" class="vrr__duration">{{ fmtDuration(item.duration_sec) }}</time>
         </div>
@@ -123,6 +129,20 @@ function markThumbnailFailed(videoID: string) {
   width: 100%;
   height: 100%;
   background: var(--a-color-surface-muted);
+}
+
+.vrr__skeleton {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--a-color-surface-muted, #f1f5f9) 0%, var(--a-color-border-soft, #e2e8f0) 50%, var(--a-color-surface-muted, #f1f5f9) 100%);
+  background-size: 200% 100%;
+  animation: vrr-shimmer 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes vrr-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
 .vrr__duration {

@@ -433,7 +433,7 @@
               >
                 疆域内事件与人物
               </PButton>
-              <PButton size="sm" variant="secondary" @click="startRegionDraw">框选区域编年</PButton>
+              <PButton size="sm" variant="secondary" @click="startRegionDraw">框选区域纪年</PButton>
               <PButton size="sm" variant="secondary" @click="openEncountersDrawer">人物行迹交汇</PButton>
             </div>
             <div v-if="interactionMode === 'draw-region'" class="tl-dock-tip">
@@ -759,7 +759,7 @@
 
         <!-- Mode: Region Analysis -->
         <template v-else-if="drawerMode === 'region'">
-          <div v-if="drawerLoading" class="tl-drawer-state">正在生成区域编年史…</div>
+          <div v-if="drawerLoading" class="tl-drawer-state">正在生成区域纪年史…</div>
           <template v-else-if="regionAnalysis">
             <div class="tl-drawer-meta">
               框选区域内共检索到 {{ regionAnalysis.events_count }} 条事件、{{ regionAnalysis.places_count }} 处古今地名。
@@ -844,7 +844,7 @@
               在此坐标继续添加标注
             </PButton>
             <RouterLink :to="`/timeline?event=${selectedEvent.id}`" class="tl-drawer-link">
-              前往编年页查看完整词条 →
+              前往纪年页查看完整词条 →
             </RouterLink>
           </div>
         </template>
@@ -1182,7 +1182,7 @@ const drawerTitle = computed(() => {
     case 'heatmap':
       return '事件分布热力'
     case 'region':
-      return '框选区域编年'
+      return '框选区域纪年'
     case 'encounters':
       return '人物行迹交汇'
     case 'event':

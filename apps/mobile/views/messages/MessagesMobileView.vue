@@ -147,8 +147,8 @@ async function loadConversations() {
   if (props.initialConversations !== undefined) return
   try {
     const dmStore = useDMStore()
-    const targetType = String(router.currentRoute.value.query.target_type || '').trim()
-    const targetId = String(router.currentRoute.value.query.target_id || '').trim()
+    const targetType = String(router.currentRoute?.value?.query?.target_type || '').trim()
+    const targetId = String(router.currentRoute?.value?.query?.target_id || '').trim()
     if (targetType && targetId && typeof (dmStore as any).createConversation === 'function') {
       const created = await (dmStore as any).createConversation({
         target_type: targetType,

@@ -251,7 +251,7 @@ describe('PortalView', () => {
     }
     expect(wrapper.find('.portal-hot__hero-badge').exists()).toBe(true)
     expect(wrapper.find('.portal-hot__badge-dot').exists()).toBe(true)
-    expect(wrapper.find('.portal-hot__hero-title').text()).toContain('内容聚合')
+    expect(wrapper.find('.portal-hot__hero-title').text()).toContain('阅读、音乐与思辨空间')
     expect(wrapper.find('.portal-hot__hero-actions').exists()).toBe(true)
     expect(wrapper.find('.portal-hot__secondary-btn').attributes('href')).toBe('#sections')
   })

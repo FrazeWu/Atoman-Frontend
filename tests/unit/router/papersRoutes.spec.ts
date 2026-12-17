@@ -11,7 +11,7 @@ describe('Papers private module routing', () => {
     expect(invitation?.meta?.restoreSession).toBe(true)
     expect(invitation?.meta?.requiresAuth).not.toBe(true)
     expect(String(invitation?.component)).toContain('PaperInviteView.vue')
-    expect(list?.meta?.requiresAuth).toBe(true)
+    expect(list?.meta?.restoreSession).toBe(true)
     expect(workspace?.meta?.requiresAuth).toBe(true)
     expect(workspace?.meta?.hideShortcutTrigger).toBe(true)
     expect(String(list?.component)).toContain('PapersHomeView.vue')

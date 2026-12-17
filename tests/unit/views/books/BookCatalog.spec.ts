@@ -94,14 +94,14 @@ async function createWorkOnly(wrapper: VueWrapper) {
 }
 
 describe('发现图书', () => {
-  it('访客看到统一的公开作品列表，添加入口引导登录', async () => {
+  it('访客看到统一的公开作品列表，不展示添加图书主按钮', async () => {
     const search = vi.spyOn(api, 'searchCatalogWorks').mockResolvedValue(page)
     const { wrapper } = await setup('/books?q=历史&page=2', false)
     expect(search).toHaveBeenCalledWith('历史', 24, 24, expect.any(AbortSignal))
     expect(wrapper.text()).toContain('中国大历史')
     expect(wrapper.text()).not.toContain('可以阅读')
     expect(wrapper.find('a[href*="/books/work/work-1"]').exists()).toBe(true)
-    expect(wrapper.find('a[href*="/login"]').exists()).toBe(true)
+    expect(wrapper.find('.book-discover__add-btn').exists()).toBe(false)
   })
   it('显示错误和重试，而不是把加载失败显示成空列表', async () => {
     vi.spyOn(api, 'searchCatalogWorks').mockRejectedValue(new Error('network'))

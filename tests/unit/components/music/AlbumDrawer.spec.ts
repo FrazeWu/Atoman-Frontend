@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ApiErrorResponseError } from "../../../../src/api/client";
+import { useAuthStore } from "../../../../src/stores/auth";
 // @ts-expect-error Vitest resolves Vue SFCs through Vite; this test is outside the Vue TS project.
 import AlbumDrawer from "../../../../src/components/music/AlbumDrawer.vue";
 
@@ -660,12 +661,14 @@ describe("AlbumDrawer.vue", () => {
 		);
 	});
 
-	it("copies the album ID from the detail action", async () => {
+	it("copies the album ID from the detail action for admins", async () => {
 		const writeText = vi.fn().mockResolvedValue(undefined);
 		Object.defineProperty(navigator, "clipboard", {
 			configurable: true,
 			value: { writeText },
 		});
+		const auth = useAuthStore();
+		auth.user = { id: 1, uuid: "admin-1", username: "admin", role: "admin" } as never;
 
 		const wrapper = mount(AlbumDrawer);
 		await flushPromises();

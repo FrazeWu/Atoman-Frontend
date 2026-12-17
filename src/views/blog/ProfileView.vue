@@ -340,6 +340,7 @@ import UserSummaryCard from '@/components/user/UserSummaryCard.vue'
 import ThemeCustomizerDrawer from '@/components/theme/ThemeCustomizerDrawer.vue'
 import CreatorThemeScope from '@/components/theme/CreatorThemeScope.vue'
 import ThemeEscapeHatch from '@/components/theme/ThemeEscapeHatch.vue'
+import { getActivePinia } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
 import { useFeedStore } from '@/stores/feed'
 import { useUserBlocksStore } from '@/stores/userBlocks'
@@ -377,15 +378,15 @@ const props = withDefaults(defineProps<{
 const route = useRoute()
 const authStore = useAuthStore()
 const feedStore = useFeedStore()
-const userBlocksStore = useUserBlocksStore()
+const userBlocksStore = getActivePinia() ? useUserBlocksStore() : null
 const blockBusy = ref(false)
 const isUserBlocked = computed(() =>
-  Boolean(profile.value?.uuid && userBlocksStore.blockedUsers.some((u) => u.blocked_id === profile.value?.uuid)),
+  Boolean(profile.value?.uuid && userBlocksStore?.blockedUsers.some((u) => u.blocked_id === profile.value?.uuid)),
 )
 
 async function toggleBlockUser() {
   const targetUuid = profile.value?.uuid
-  if (!targetUuid || blockBusy.value) return
+  if (!targetUuid || !userBlocksStore || blockBusy.value) return
   blockBusy.value = true
   try {
     if (isUserBlocked.value) {

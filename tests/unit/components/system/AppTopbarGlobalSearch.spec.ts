@@ -226,4 +226,13 @@ describe('AppTopbarGlobalSearch a11y & keynav', () => {
 
     modal.remove()
   })
+
+  it('collapses search pill to icon width on mobile and narrow viewports without overlapping topbar controls', () => {
+    const searchSource = readFileSync(resolve(process.cwd(), 'src/components/system/AppTopbarGlobalSearch.vue'), 'utf8')
+    const topbarSource = readFileSync(resolve(process.cwd(), 'src/components/system/AppTopbar.vue'), 'utf8')
+
+    expect(searchSource).toMatch(/@media \(max-width:\s*950px\)\s*\{[^}]*\.search-pill\s*\{[^}]*width:\s*2\.25rem/s)
+    expect(topbarSource).not.toContain('flex-basis: 0;')
+    expect(topbarSource).toMatch(/@media \(max-width:\s*720px\)[\s\S]*\.topbar-search-slot\s*\{\s*flex:\s*0 0 2\.25rem;/m)
+  })
 })

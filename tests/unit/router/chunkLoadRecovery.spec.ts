@@ -84,7 +84,21 @@ describe('chunk load recovery', () => {
     expect(isChunkLoadError(new Error('Unable to preload CSS for /assets/Forum.css'))).toBe(true)
     expect(isChunkLoadError(new TypeError('Loading module from “http://localhost/assets/DiscoverView-a1b2.js” was blocked because of a disallowed MIME type (“text/html”).'))).toBe(true)
     expect(isChunkLoadError(new TypeError('NetworkError when attempting to fetch resource.'))).toBe(true)
+    expect(isChunkLoadError(new Error('Couldn\'t resolve component "default" at "/music/song/:songId"'))).toBe(true)
+    expect(isChunkLoadError(new TypeError('Cannot read properties of undefined (reading \'default\')'))).toBe(true)
     expect(isChunkLoadError(new Error('API request failed'))).toBe(false)
+  })
+
+  it('recovers from window runtime errors caused by missing default component exports', () => {
+    const { beforeEachHandler, resourceErrorHandler } = install()
+    beforeEachHandler({ fullPath: '/music/song/123' })
+
+    const err = new TypeError("Cannot read properties of undefined (reading 'default')")
+    resourceErrorHandler({ target: window as unknown as HTMLElement, error: err, message: err.message })
+
+    expect(reportError).toHaveBeenCalledWith(err, '全局检测到 Chunk 资源失效，正在自动刷新并加载最新页面...')
+    expect(replace).toHaveBeenCalledOnce()
+    expect(replace.mock.calls[0][0]).toContain('/music/song/123?_cc_refresh=')
   })
 
   it('correctly identifies app chunk elements vs Cloudflare or third-party scripts', () => {

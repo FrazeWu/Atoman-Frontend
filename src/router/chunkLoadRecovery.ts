@@ -35,7 +35,9 @@ const chunkLoadErrorPattern = new RegExp([
   'loading module from',
   'fetch dynamically imported module',
   'loading chunk',
-  'dynamically imported module'
+  'dynamically imported module',
+  "couldn't resolve component",
+  "cannot read properties of undefined \\(reading 'default'\\)"
 ].join('|'), 'i')
 
 export function isChunkLoadError(error: unknown): boolean {
@@ -160,6 +162,11 @@ export function installChunkLoadRecovery(router: Router) {
       if (isAppChunkElement(target)) {
         const src = (target as HTMLScriptElement).src || (target as HTMLLinkElement).href
         reportError(event.error || event.message, `静态资源加载错误: ${src}`)
+        triggerRecoveryReload(pendingRouteUrl || window.location.href)
+        return
+      }
+      if (!(target instanceof HTMLElement) && isChunkLoadError(event.error || event.message)) {
+        reportError(event.error || event.message, '全局检测到 Chunk 资源失效，正在自动刷新并加载最新页面...')
         triggerRecoveryReload(pendingRouteUrl || window.location.href)
       }
     },

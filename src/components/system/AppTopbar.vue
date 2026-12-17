@@ -584,7 +584,7 @@ html.dark .topbar--auth {
   }
 
   .topbar-search-slot {
-    flex-basis: 0;
+    flex: 0 0 2.25rem;
   }
 }
 

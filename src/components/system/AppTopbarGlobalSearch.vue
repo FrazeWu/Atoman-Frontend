@@ -381,8 +381,8 @@ onBeforeUnmount(() => {
   line-height: 1;
 }
 
-/* At tablet widths a full-width pill overlaps the adjacent module navigation. */
-@media (min-width: 721px) and (max-width: 950px) {
+/* On narrow and tablet viewports a full-width pill overlaps adjacent topbar controls. */
+@media (max-width: 950px) {
   .search-pill {
     width: 2.25rem;
     min-width: 2.25rem;

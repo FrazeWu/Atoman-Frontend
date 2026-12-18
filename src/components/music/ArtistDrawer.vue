@@ -11,7 +11,9 @@ import PSelect from '@/components/ui/PSelect.vue'
 import PaginationBar from '@/components/ui/PaginationBar.vue'
 import PSegmentedControl from '@/components/ui/PSegmentedControl.vue'
 import MusicContributorsBlock from '@/components/music/MusicContributorsBlock.vue'
+import MusicDescriptionPreview from '@/components/music/MusicDescriptionPreview.vue'
 import MusicEntryStateControl from '@/components/music/MusicEntryStateControl.vue'
+import TrackPopularityBars from '@/components/music/TrackPopularityBars.vue'
 import { useMusicDrawers } from '@/composables/useMusicDrawers'
 import { useLoginRedirect } from '@/composables/useLoginRedirect'
 import { useRequestGeneration } from '@/composables/useRequestGeneration'
@@ -41,6 +43,7 @@ import { musicKeys } from '@/entities/music'
 
 const moduleArtistDetailCache = new Map<string, MusicArtistListItem>()
 const moduleArtistReleasesCache = new Map<string, { albums?: MusicAlbumListItem[]; songs?: MusicSongListItem[]; meta: any }>()
+const moduleArtistTopSongsCache = new Map<string, MusicSongListItem[]>()
 
 function resolveQueryClient(): QueryClient | null {
   return inject(VUE_QUERY_CLIENT, null)
@@ -89,6 +92,8 @@ watch(
 const returnCurrentArtist = () => props.layer && returnToLayer(props.layer.key)
 const albums = ref<MusicAlbumListItem[]>([])
 const songs = ref<MusicSongListItem[]>([])
+const topSongs = ref<MusicSongListItem[]>([])
+const topSongsExpanded = ref(false)
 const loading = ref(false)
 const releaseLoading = ref(false)
 const errorMessage = ref('')
@@ -157,6 +162,39 @@ const formerNames = computed(() => {
     period: startDate || endDate ? `（${startDate || ''}-${endDate || ''}）` : '',
   }))
 })
+const artistAlbumCount = computed(() => {
+  const current = artist.value as (MusicArtistListItem & { albums?: unknown }) | null
+  if (current) {
+    if (typeof current.albums === 'number' && Number.isFinite(current.albums)) return current.albums
+    if (Array.isArray(current.albums) && current.albums.length > 0) return current.albums.length
+  }
+  if (releaseType.value === 'album') {
+    return releaseMeta.value.total || albums.value.length
+  }
+  return albums.value.length
+})
+
+const artistStatsLine = computed(() => {
+  const current = artist.value
+  if (!current) return ''
+  const parts: string[] = []
+  const origin = [current.nationality?.trim(), current.birth_place?.trim()].filter(Boolean).join(' · ')
+  if (origin) parts.push(origin)
+  const birthDate = formatStoredPartialDate(current.birth_date, current.birth_date_precision)
+  if (birthDate) {
+    parts.push(current.artist_form === 'group' ? `成立于 ${birthDate}` : `生于 ${birthDate}`)
+  } else if (current.birth_year && current.birth_year > 0) {
+    parts.push(current.death_year && current.death_year > 0 ? `${current.birth_year}–${current.death_year}` : `${current.birth_year} 年`)
+  } else if (current.artist_form === 'group' && current.active_start_date) {
+    const activeStart = formatStoredPartialDate(current.active_start_date, current.active_start_date_precision)
+    if (activeStart) parts.push(`活跃于 ${activeStart}`)
+  }
+  if (artistAlbumCount.value > 0) parts.push(`${artistAlbumCount.value} 张专辑`)
+  if (current.play_count && current.play_count > 0) parts.push(`${current.play_count} 次播放`)
+  if (current.bookmark_count && current.bookmark_count > 0) parts.push(`${current.bookmark_count} 人订阅`)
+  return parts.join(' · ')
+})
+
 const memberGroups = computed(() => artist.value?.member_groups ?? { current: [], former: [] })
 const hasMemberGroups = computed(() => (
   artist.value?.artist_form === 'group'
@@ -261,10 +299,13 @@ const sortedAlbums = computed(() => {
 })
 
 const artistSongs = computed(() => songs.value)
+const visibleTopSongs = computed(() => (topSongsExpanded.value ? topSongs.value : topSongs.value.slice(0, 5)))
+const topSongsMaxPlayCount = computed(() => Math.max(...topSongs.value.map((song) => Number(song.play_count) || 0), 0))
+const artistSongsMaxPlayCount = computed(() => Math.max(...artistSongs.value.map((song) => Number(song.play_count) || 0), 0))
 
-const playableArtistSongs = computed<Song[]>(() => {
+function toPlayableSongs(items: MusicSongListItem[]): Song[] {
   const playable: Song[] = []
-  for (const song of artistSongs.value) {
+  for (const song of items) {
     const audioUrl = song.audio_url?.trim()
     if (!audioUrl) continue
     const releaseDate = song.release_date || ''
@@ -292,9 +333,19 @@ const playableArtistSongs = computed<Song[]>(() => {
     })
   }
   return playable
-})
+}
+
+const playableArtistSongs = computed<Song[]>(() => toPlayableSongs(artistSongs.value))
+const playableTopSongs = computed<Song[]>(() => toPlayableSongs(topSongs.value))
 
 const playableArtistSongIds = computed(() => new Set(playableArtistSongs.value.map((song) => String(song.id))))
+const playableTopSongIds = computed(() => new Set(playableTopSongs.value.map((song) => String(song.id))))
+const canPlayTopSongs = computed(() => playableTopSongs.value.length > 0)
+const isPlayingTopSongs = computed(() => {
+  const current = player.currentSong
+  if (!player.isPlaying || !current) return false
+  return playableTopSongIds.value.has(String(current.source_id || current.id))
+})
 
 function openArtistSong(song: MusicSongListItem) {
   openSong(song.id)
@@ -304,19 +355,41 @@ function canPlayArtistSong(song: MusicSongListItem) {
   return playableArtistSongIds.value.has(String(song.id))
 }
 
+function canPlayTopSong(song: MusicSongListItem) {
+  return playableTopSongIds.value.has(String(song.id))
+}
+
 function isArtistSongPlaying(song: MusicSongListItem) {
   const current = player.currentSong
   return player.isPlaying && !!current && String(current.source_id || current.id) === String(song.id)
 }
 
-function playArtistSong(song: MusicSongListItem) {
-  if (!canPlayArtistSong(song)) return
+function playSongInQueue(song: MusicSongListItem, queue: Song[]) {
   if (isArtistSongPlaying(song)) {
     player.togglePlay()
     return
   }
-  const startIndex = playableArtistSongs.value.findIndex((item) => String(item.id) === String(song.id))
-  if (startIndex >= 0) player.playAlbum(playableArtistSongs.value, startIndex)
+  const startIndex = queue.findIndex((item) => String(item.id) === String(song.id))
+  if (startIndex >= 0) player.playAlbum(queue, startIndex)
+}
+
+function playArtistSong(song: MusicSongListItem) {
+  if (!canPlayArtistSong(song)) return
+  playSongInQueue(song, playableArtistSongs.value)
+}
+
+function playTopSong(song: MusicSongListItem) {
+  if (!canPlayTopSong(song)) return
+  playSongInQueue(song, playableTopSongs.value)
+}
+
+function playAllTopSongs() {
+  if (!playableTopSongs.value.length) return
+  if (isPlayingTopSongs.value) {
+    player.togglePlay()
+    return
+  }
+  player.playAlbum(playableTopSongs.value, 0)
 }
 
 function formatArtistSongDuration(seconds?: number) {
@@ -473,6 +546,29 @@ async function loadArtistBookmarkState(targetArtistId: string, isCurrentLoad: ()
   }
 }
 
+async function loadArtistTopSongs(targetArtistId: string, isCurrentLoad: () => boolean, forceRefresh: boolean) {
+  if (!forceRefresh) {
+    const cached = moduleArtistTopSongsCache.get(targetArtistId)
+    if (cached) {
+      if (isCurrentLoad()) topSongs.value = cached
+      return
+    }
+  }
+  try {
+    const response = await listMusicSongs(
+      { artist_id: targetArtistId, sort: 'hot', page: 1, page_size: 10 },
+      forceRefresh ? { force: true } : undefined,
+    )
+    if (!isCurrentLoad()) return
+    const items = response.data ?? []
+    topSongs.value = items
+    moduleArtistTopSongsCache.set(targetArtistId, items)
+  } catch (error) {
+    if (isCurrentLoad()) topSongs.value = []
+    reportError(error, 'Failed to load artist top songs:')
+  }
+}
+
 async function loadArtist(targetArtistId: string | null) {
   const { isCurrent: isCurrentLoad } = artistRequests.beginRequest()
   releaseRequests.beginRequest()
@@ -484,6 +580,8 @@ async function loadArtist(targetArtistId: string | null) {
       artist.value = null
       albums.value = []
       songs.value = []
+      topSongs.value = []
+      topSongsExpanded.value = false
       isBookmarked.value = false
       contributors.value = []
       contributorTotal.value = 0
@@ -500,6 +598,9 @@ async function loadArtist(targetArtistId: string | null) {
     ? queryClient.getQueryData<MusicArtistListItem>(musicKeys.artistDetail(targetArtistId))
     : null
   const cachedArtist = cachedFromMemory ?? cachedFromQuery
+
+  topSongsExpanded.value = false
+  topSongs.value = !shouldForceRefresh ? (moduleArtistTopSongsCache.get(targetArtistId) ?? []) : []
 
   if (cachedArtist) {
     artist.value = cachedArtist
@@ -531,6 +632,7 @@ async function loadArtist(targetArtistId: string | null) {
     loading.value = false
     void Promise.all([
       loadArtistReleases(targetArtistId, 1, true),
+      loadArtistTopSongs(targetArtistId, isCurrentLoad, shouldForceRefresh),
       loadArtistContributors(targetArtistId, isCurrentLoad),
       loadArtistBookmarkState(targetArtistId, isCurrentLoad),
     ])
@@ -612,6 +714,7 @@ watch(
   () => {
     moduleArtistDetailCache.clear()
     moduleArtistReleasesCache.clear()
+    moduleArtistTopSongsCache.clear()
     queryClient?.invalidateQueries({ queryKey: musicKeys.artists() })
   },
 )
@@ -659,7 +762,7 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
           <div class="artist-header-profile artist-loading-header" data-testid="artist-loading-header" aria-label="正在加载艺术家详情">
             <PSkeleton class="artist-skeleton-avatar" variant="rect" width="90px" height="90px" />
             <div class="artist-header-info">
-              <PSkeleton class="artist-skeleton-name" width="min(20rem, 60vw)" height="2.6rem" />
+              <PSkeleton class="artist-skeleton-name" width="14rem" height="2.6rem" />
               <PSkeleton width="12rem" height="0.85rem" />
               <PSkeleton width="16rem" height="0.85rem" />
             </div>
@@ -673,12 +776,21 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
               <UserRound :size="32" aria-hidden="true" />
             </div>
             <div class="artist-header-info">
-              <h2 class="title">{{ displayName || `Artist ${artistId}` }}</h2>
+              <h2 class="title">{{ displayName || '音乐人' }}</h2>
               <p v-if="artist?.legal_name" class="artist-meta-line">本名：{{ artist.legal_name }}</p>
               <p v-if="formerNames.length" class="artist-meta-line">曾用名：{{ formerNames.map((item) => `${item.name}${item.period}`).join(' / ') }}</p>
+              <p v-if="artistStatsLine" class="artist-stats-line">{{ artistStatsLine }}</p>
             </div>
           </div>
-          <p v-if="artist?.bio" class="artist-bio">{{ artist.bio }}</p>
+          <MusicDescriptionPreview
+            v-if="artist?.bio?.trim()"
+            class="artist-bio-preview"
+            :description="artist.bio"
+            content-id="artist-bio"
+            test-id="artist-bio-toggle"
+            :show-label="false"
+            :max-lines="3"
+          />
         </template>
       </div>
     </template>
@@ -825,6 +937,85 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
         </div>
       </div>
 
+      <section v-if="!loading && artist && topSongs.length" class="artist-top-tracks" data-testid="artist-top-tracks">
+        <div class="artist-top-tracks-header">
+          <h3 class="artist-section-title">热门曲目</h3>
+          <PButton
+            v-if="canPlayTopSongs"
+            size="sm"
+            variant="primary"
+            data-testid="artist-play-hot-btn"
+            @click="playAllTopSongs"
+          >
+            <Pause v-if="isPlayingTopSongs" :size="14" aria-hidden="true" />
+            <Play v-else :size="14" aria-hidden="true" />
+            <span>{{ isPlayingTopSongs ? '暂停' : '播放全部' }}</span>
+          </PButton>
+        </div>
+        <div class="artist-top-tracks-list">
+          <div
+            v-for="(song, index) in visibleTopSongs"
+            :key="`top-${song.id}`"
+            class="track artist-track artist-top-track"
+          >
+            <button
+              type="button"
+              class="track-play-btn"
+              :disabled="!canPlayTopSong(song)"
+              :aria-label="`${isArtistSongPlaying(song) ? '暂停' : '播放'} ${song.title}`"
+              :data-testid="`artist-top-track-play-${song.id}`"
+              @click="playTopSong(song)"
+            >
+              <span class="track-num">{{ index + 1 }}</span>
+              <Pause v-if="isArtistSongPlaying(song)" class="track-play-icon" :size="14" fill="currentColor" />
+              <Play v-else class="track-play-icon" :size="14" fill="currentColor" />
+            </button>
+            <div class="artist-track-info">
+              <button
+                type="button"
+                class="track-title artist-track-title"
+                :title="song.title"
+                :data-testid="`artist-top-track-title-${song.id}`"
+                @click="openArtistSong(song)"
+              >
+                {{ song.title }}
+              </button>
+              <div v-if="song.album" class="artist-track-album-line">
+                <button
+                  type="button"
+                  class="artist-track-album"
+                  @click.stop="openAlbum(song.album.id)"
+                >
+                  {{ song.album.title }}
+                </button>
+              </div>
+            </div>
+            <div class="track-meta">
+              <span v-if="!canPlayTopSong(song)" class="track-unavailable">无音频</span>
+              <div class="track-popularity-col">
+                <TrackPopularityBars
+                  :play-count="song.play_count"
+                  :max-play-count="topSongsMaxPlayCount"
+                  size="sm"
+                />
+              </div>
+              <span v-if="formatArtistSongDuration(song.duration_sec)" class="track-time">
+                {{ formatArtistSongDuration(song.duration_sec) }}
+              </span>
+            </div>
+          </div>
+        </div>
+        <button
+          v-if="topSongs.length > 5"
+          type="button"
+          class="artist-top-tracks-more"
+          data-testid="artist-top-tracks-toggle"
+          @click="topSongsExpanded = !topSongsExpanded"
+        >
+          {{ topSongsExpanded ? '收起' : `查看全部 ${topSongs.length} 首` }}
+        </button>
+      </section>
+
       <div v-if="!loading && artist" class="album-list-header">
         <PSegmentedControl v-model="releaseType" :options="releaseTypeOptions" />
         <div class="album-list-controls">
@@ -878,7 +1069,7 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
       <p v-if="!loading && errorMessage" class="state-line state-line--error">{{ errorMessage }}</p>
       <p v-else-if="!loading && !releaseLoading && releaseErrorMessage" class="state-line state-line--error">{{ releaseErrorMessage }}</p>
       <p v-else-if="!loading && !releaseLoading && artist && !(showingAlbums ? sortedAlbums.length : artistSongs.length)" class="state-line">
-        {{ releaseType === 'group' ? '暂未收录关联乐队作品，请先确认成员关系是否完整。' : releaseType === 'album' ? '暂未收录直接署名的专辑。' : '暂未收录直接署名的独立歌曲。' }}
+        {{ releaseType === 'group' ? '暂未收录关联乐队作品，请先确认成员关系是否完整。' : releaseType === 'album' ? '暂未收录直接署名的专辑。' : topSongs.length > 0 ? '暂未收录独立发行的单曲，可在上方热门曲目直接播放。' : '暂未收录直接署名的独立歌曲。' }}
       </p>
 
       <template v-if="!loading && !releaseLoading && artist && showingAlbums">
@@ -964,6 +1155,13 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
           </div>
           <div class="track-meta">
             <span v-if="!canPlayArtistSong(song)" class="track-unavailable">无音频</span>
+            <div class="track-popularity-col">
+              <TrackPopularityBars
+                :play-count="song.play_count"
+                :max-play-count="artistSongsMaxPlayCount"
+                size="sm"
+              />
+            </div>
             <span class="artist-track-type">{{ song.album ? '专辑曲目' : formatAlbumTypeLabel(song.release_type) }}</span>
             <span class="artist-track-date">{{ formatAlbumReleaseDate(song) }}</span>
             <span v-if="formatArtistSongDuration(song.duration_sec)" class="track-time">

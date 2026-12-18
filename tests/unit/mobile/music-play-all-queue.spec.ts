@@ -337,6 +337,30 @@ describe('mobile complete music queues', () => {
     wrapper.unmount()
   })
 
+  it('mobile artist falls back to hot album tracks when standalone singles are empty', async () => {
+    const queue = spyQueue()
+    await router.push('/music/artist/album-only')
+    vi.mocked(api.getMusicArtist).mockResolvedValue({
+      id: 'album-only',
+      name: '周乘宇',
+      play_count: 28,
+      albums: [{ id: 'alb-1', title: '商业与玩法', year: 2026 }],
+    } as never)
+    vi.mocked(api.listMusicSongs).mockImplementation(async (filters) => ({
+      data: filters.sort === 'hot' ? [first, second] : [],
+      meta: { page: 1, page_size: 20, total: filters.sort === 'hot' ? 2 : 0, has_more: false },
+    }) as never)
+    const wrapper = mount(MusicArtistDetailView, { global: { plugins: [pinia, router] } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('1 张专辑 · 28 次播放')
+    const playBtn = wrapper.get('[data-testid="artist-play-all-btn"]')
+    expect(playBtn.attributes('disabled')).toBeUndefined()
+    expect(wrapper.get('[data-testid="artist-tab-songs"]').text()).toContain('热门曲目')
+    await playBtn.trigger('click')
+    expect(queue).toHaveBeenCalledWith([expect.objectContaining({ id: 'first' }), expect.objectContaining({ id: 'second' })], 0)
+    wrapper.unmount()
+  })
+
 
   it('retains lyrics already present in the album response while building its queue', async () => {
     const play = spyQueue()

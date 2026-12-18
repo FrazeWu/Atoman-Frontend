@@ -809,6 +809,7 @@ export type MusicSongListItem = {
 	rating_score?: number;
 	rating_count?: number;
 	viewer_rating?: number | null;
+	play_count?: number;
 	match_status?: string;
 	match_provider?: string;
 	match_external_id?: string;

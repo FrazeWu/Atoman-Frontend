@@ -744,5 +744,68 @@ describe("ArtistDrawer.vue", () => {
 
 		expect(wrapper.text()).toContain("Ye");
 		expect(wrapper.text()).not.toContain("艺术家信息加载失败");
+		wrapper.unmount();
+	});
+
+	it("renders header stats line and top popular tracks with play queue and toggle", async () => {
+		drawerState.value = { artistId: "artist-hot-1", artistRefreshToken: 0 };
+		getMusicArtist.mockResolvedValue({
+			id: "artist-hot-1",
+			name: "周乘宇",
+			nationality: "中国",
+			bio: "第一行简介。\n第二行简介。",
+			play_count: 28,
+			bookmark_count: 5,
+			albums: [{ id: "alb-1", title: "商业与玩法", entry_status: "open" }],
+			entry_status: "open",
+		});
+		listMusicAlbums.mockResolvedValue({
+			data: [{ id: "alb-1", title: "商业与玩法", entry_status: "open" }],
+			meta: { page: 1, page_size: 24, total: 1, has_more: false },
+		});
+		listMusicSongs.mockImplementation(async (filters) => {
+			if (filters.sort === "hot") {
+				return {
+					data: Array.from({ length: 6 }, (_, i) => ({
+						id: `hot-${i + 1}`,
+						title: `热门歌 ${i + 1}`,
+						play_count: 10 - i,
+						audio_url: `https://cdn.example.com/hot-${i + 1}.mp3`,
+						duration_sec: 180 + i,
+						album: { id: "alb-1", title: "商业与玩法" },
+						artists: [{ id: "artist-hot-1", name: "周乘宇" }],
+					})),
+					meta: { page: 1, page_size: 10, total: 6, has_more: false },
+				};
+			}
+			return { data: [], meta: { page: 1, page_size: 24, total: 0, has_more: false } };
+		});
+
+		const wrapper = mount(ArtistDrawer);
+		await flushPromises();
+		await flushPromises();
+
+		expect(wrapper.text()).toContain("中国 · 1 张专辑 · 28 次播放 · 5 人订阅");
+		expect(wrapper.text()).not.toContain("Artist artist-hot-1");
+		expect(wrapper.get('[data-testid="artist-top-tracks"]').exists()).toBe(true);
+		expect(wrapper.findAll(".artist-top-track")).toHaveLength(5);
+		expect(wrapper.findAll(".track-popularity-bars").length).toBeGreaterThanOrEqual(5);
+
+		await wrapper.get('[data-testid="artist-top-tracks-toggle"]').trigger("click");
+		expect(wrapper.findAll(".artist-top-track")).toHaveLength(6);
+
+		await wrapper.get('[data-testid="artist-play-hot-btn"]').trigger("click");
+		expect(playerMocks.playAlbum).toHaveBeenCalledWith(
+			expect.arrayContaining([
+				expect.objectContaining({ id: "hot-1", title: "热门歌 1" }),
+				expect.objectContaining({ id: "hot-6", title: "热门歌 6" }),
+			]),
+			0,
+		);
+
+		await wrapper.get('[data-testid="artist-release-type-song"]').trigger("click");
+		await flushPromises();
+		expect(wrapper.text()).toContain("可在上方热门曲目直接播放");
+		wrapper.unmount();
 	});
 });

@@ -44,10 +44,15 @@
 
         <div class="mobile-artist-detail__info">
           <h1 class="mobile-artist-detail__name">{{ artist.name }}</h1>
-          <p v-if="artist.nationality" class="mobile-artist-detail__meta">
-            {{ artist.nationality }}
+          <p v-if="artistMetaLine" class="mobile-artist-detail__meta">
+            {{ artistMetaLine }}
           </p>
-          <p v-if="artist.bio" class="mobile-artist-detail__bio">
+          <p
+            v-if="artist.bio"
+            class="mobile-artist-detail__bio"
+            :class="{ 'is-expanded': bioExpanded }"
+            @click="bioExpanded = !bioExpanded"
+          >
             {{ artist.bio }}
           </p>
         </div>
@@ -81,7 +86,7 @@
               class="mobile-artist-detail__play-round-btn"
               :disabled="!songs.some(canPlayMusicSong)"
               data-testid="artist-play-all-btn"
-              aria-label="播放热门单曲"
+              :aria-label="songsIsHotFallback ? '播放热门曲目' : '播放热门单曲'"
               @click="handlePlayAll"
             >
               <MIcon name="player-play" size="xs" />
@@ -115,7 +120,7 @@
             data-testid="artist-tab-songs"
             @click="activeTab = 'songs'"
           >
-            <span>单曲</span>
+            <span>{{ songsIsHotFallback ? '热门曲目' : '单曲' }}</span>
             <span v-if="songs.length" class="mobile-artist-detail__tab-badge">{{ songs.length }}</span>
           </button>
           <button
@@ -133,7 +138,7 @@
         <!-- Subheader: Count summary & Sort Switcher (热度 / 时间) -->
         <div v-if="activeTab !== 'group'" class="mobile-artist-detail__list-subheader">
           <span class="mobile-artist-detail__list-count-label">
-            {{ activeTab === 'songs' ? `${displaySongs.length} 首单曲` : `${displayAlbums.length} 张专辑` }}
+            {{ activeTab === 'songs' ? `${displaySongs.length} 首${songsIsHotFallback ? '热门曲目' : '单曲'}` : `${displayAlbums.length} 张专辑` }}
           </span>
 
           <!-- Right: Compact Sort Switcher (热度 / 时间) with minimal rounded corners -->
@@ -466,6 +471,7 @@ export interface MobileArtistDetailData {
   avatar_url?: string
   nationality?: string
   bio?: string
+  play_count?: number
 }
 
 export interface MobileArtistAlbumItem {
@@ -609,9 +615,18 @@ function handleGoToAlbum(song: Song) {
 const loading = ref(false)
 const loadError = ref('')
 const songsError = ref('')
+const songsIsHotFallback = ref(false)
+const bioExpanded = ref(false)
 const artist = ref<MobileArtistDetailData | null>(props.initialArtist || null)
 const songs = ref<Song[]>(props.initialSongs || [])
 const albums = ref<MobileArtistAlbumItem[]>(props.initialAlbums || [])
+const artistMetaLine = computed(() => {
+  const parts: string[] = []
+  if (artist.value?.nationality?.trim()) parts.push(artist.value.nationality.trim())
+  if (albums.value.length > 0) parts.push(`${albums.value.length} 张专辑`)
+  if (artist.value?.play_count && artist.value.play_count > 0) parts.push(`${artist.value.play_count} 次播放`)
+  return parts.join(' · ')
+})
 const artistForm = ref<'person' | 'group'>('person')
 const groupAlbums = ref<MusicAlbumListItem[]>([])
 const groupSongs = ref<MusicSongListItem[]>([])
@@ -750,6 +765,8 @@ async function loadArtistData(force = false) {
   loading.value = true
   loadError.value = ''
   songsError.value = ''
+  songsIsHotFallback.value = false
+  bioExpanded.value = false
   artist.value = null
   songs.value = []
   albums.value = []
@@ -771,6 +788,7 @@ async function loadArtistData(force = false) {
       avatar_url: data.image_url || '',
       nationality: data.nationality || '',
       bio: data.bio || '',
+      play_count: data.play_count,
     }
     albums.value = Array.isArray(data.albums)
       ? data.albums.map((album) => ({
@@ -783,10 +801,22 @@ async function loadArtistData(force = false) {
     try {
       const result = await listMusicSongs({ artist_id: id, release_type: 'single,leak', page: 1, page_size: 20 }, { force })
       if (generation !== detailGeneration || String(route.params.artistId || '') !== id) return
-      songs.value = (result?.data || []).map((song) => toPlayerSong(song, {
+      let nextSongs = (result?.data || []).map((song) => toPlayerSong(song, {
         avatar_url: artist.value?.avatar_url,
         name: artist.value?.name,
       }))
+      if (!nextSongs.length && albums.value.length > 0) {
+        const hotResult = await listMusicSongs({ artist_id: id, sort: 'hot', page: 1, page_size: 20 }, { force })
+        if (generation !== detailGeneration || String(route.params.artistId || '') !== id) return
+        nextSongs = (hotResult?.data || []).map((song) => toPlayerSong(song, {
+          avatar_url: artist.value?.avatar_url,
+          name: artist.value?.name,
+        }))
+        if (nextSongs.length > 0) {
+          songsIsHotFallback.value = true
+        }
+      }
+      songs.value = nextSongs
       if (songs.value.length > 0) {
         void loadFavoriteSongs(songs.value.map(s => String(s.id)))
       }
@@ -1015,6 +1045,12 @@ watch(() => route.params.artistId, (id, previous) => {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  cursor: pointer;
+}
+
+.mobile-artist-detail__bio.is-expanded {
+  display: block;
+  overflow: visible;
 }
 
 /* Spotify-style Hero Controls */

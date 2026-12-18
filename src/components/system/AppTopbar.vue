@@ -56,6 +56,20 @@
             <span class="nav-link-name">{{ room.name }}</span>
           </RouterLink>
         </div>
+        <!-- Keep the final two ordinary module tabs visible when account controls
+             occupy extra space. Only the preceding modules scroll if needed. -->
+        <div class="nav-tail">
+          <RouterLink
+            v-for="room in tailNavRooms"
+            :key="room.key"
+            :to="moduleUrl(room.key)"
+            class="nav-link"
+            :class="{ active: isRoomActive(room.key) }"
+            @click="handleModuleNavigation"
+          >
+            <span class="nav-link-name">{{ room.name }}</span>
+          </RouterLink>
+        </div>
         <details
           v-if="collapsedNavRooms.length"
           ref="navMoreRef"
@@ -84,21 +98,6 @@
             </RouterLink>
           </div>
         </details>
-        <!-- Keep the final two ordinary module tabs visible when account controls
-             occupy extra space. Only the preceding modules scroll if needed. -->
-        <div class="nav-tail">
-          <RouterLink
-            v-for="room in tailNavRooms"
-            :key="room.key"
-            :to="moduleUrl(room.key)"
-            class="nav-link"
-            :class="{ active: isRoomActive(room.key) }"
-            @click="handleModuleNavigation"
-          >
-            <span class="nav-link-name">{{ room.name }}</span>
-          </RouterLink>
-
-        </div>
       </nav>
 
       <div class="nav-right">
@@ -681,7 +680,7 @@ html.dark .topbar--auth {
 .nav-more__menu {
   position: absolute;
   top: calc(100% + 6px);
-  left: 0;
+  right: 0;
   min-width: 7.5rem;
   padding: 0.35rem;
   display: flex;

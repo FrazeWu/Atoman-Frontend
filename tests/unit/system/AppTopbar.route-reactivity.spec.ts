@@ -45,10 +45,12 @@ describe("AppTopbar route reactivity", () => {
 	it("keeps OracleGraph as the last native module after Papers", async () => {
 		const router = await makeRouter();
 		const wrapper = mount(AppTopbar, { global: { plugins: [router] } });
-		const tabs = wrapper.findAll(".nav .nav-link");
+		const tabs = wrapper.findAll(".nav a.nav-link");
 		const last = tabs[tabs.length - 1]!;
 		expect(last.text()).toBe("甲骨文");
 		expect(last.attributes("href")).toBe("/oracle");
+		const navChildren = Array.from(wrapper.get(".nav").element.children).map((el) => el.className);
+		expect(navChildren).toEqual(["nav-scroll", "nav-tail", "nav-more"]);
 		expect(wrapper.get(".nav-tail").findAll(".nav-link")).toHaveLength(2);
 		expect(wrapper.get(".nav-tail .nav-link").text()).toBe("论文");
 		expect(wrapper.find('a[href="https://oracle.atoman.org/"]').exists()).toBe(false);

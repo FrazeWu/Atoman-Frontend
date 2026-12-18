@@ -101,7 +101,38 @@ export function installClientErrorRouteTracking(router: Router) {
 }
 
 function isStaticAssetContext(context: string | undefined) {
-  return Boolean(context && (context.includes('静态资源') || context.includes('Chunk 资源')))
+  return Boolean(context && (context.includes('静态资源') || context.includes('Chunk 资源') || context.includes('lazy-load')))
+}
+
+function isNetworkOrHandledApiError(error: unknown) {
+  if (error && typeof error === 'object') {
+    const err = error as { name?: unknown; status?: unknown; httpStatus?: unknown }
+    if (err.name === 'AbortError' || err.name === 'ApiErrorResponseError') return true
+    if (typeof err.status === 'number' || typeof err.httpStatus === 'number') return true
+  }
+  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : ''
+  return /^(?:failed to fetch|network ?error|load failed|offline|timeout|aborted)\b/i.test(message.trim()) ||
+    /timed out|ECONN|ERR_NETWORK|status code \d{3}/i.test(message)
+}
+
+function isUnexpectedRuntimeBug(error: unknown) {
+  return (
+    error instanceof TypeError ||
+    error instanceof ReferenceError ||
+    error instanceof RangeError ||
+    error instanceof SyntaxError
+  )
+}
+
+function isExplicitAppContext(context: string) {
+  return (
+    context.startsWith('业务异常') ||
+    context.startsWith('App:') ||
+    context.includes('Transition') ||
+    context.includes('navigation failed') ||
+    context.includes('Failed to parse') ||
+    context.includes('chunk recovery')
+  )
 }
 
 export function classifyClientError(context: string | undefined, error: unknown): ClientErrorKind | null {
@@ -117,6 +148,10 @@ export function classifyClientError(context: string | undefined, error: unknown)
   ) {
     return 'window'
   }
+  const trimmedContext = context?.trim()
+  if (!trimmedContext) return null
+  if (isNetworkOrHandledApiError(error)) return null
+  if (isUnexpectedRuntimeBug(error) || isExplicitAppContext(trimmedContext)) return 'window'
   return null
 }
 

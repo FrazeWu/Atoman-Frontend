@@ -31,13 +31,20 @@ describe('client error reporting', () => {
     })).toBe('/users/:id/posts/:id')
   })
 
-  it('classifies the four production sources and ignores handled API failures', () => {
+  it('classifies runtime, chunk, and explicit business errors while ignoring handled API failures', () => {
     expect(classifyClientError('未处理运行时错误', new Error('boom'))).toBe('window')
     expect(classifyClientError('未处理 Promise 异常', 'rejected')).toBe('unhandledrejection')
     expect(classifyClientError('Vue mobile: render', new Error('render'))).toBe('vue')
     expect(classifyClientError('路由或Chunk资源加载失败', new Error('Failed to fetch dynamically imported module'))).toBe('chunk')
     expect(classifyClientError('静态资源加载错误: /assets/app.js', 'missing')).toBe('chunk')
+    expect(classifyClientError('Failed to lazy-load KaTeX runtime', new Error('load failed'))).toBe('chunk')
+    expect(classifyClientError('业务异常: 状态不一致', new Error('unexpected state'))).toBe('window')
+    expect(classifyClientError('Failed to parse relay data', new SyntaxError('Unexpected token'))).toBe('window')
+    expect(classifyClientError('Failed to fetch album:', new TypeError("Cannot read properties of undefined (reading 'tracks')"))).toBe('window')
     expect(classifyClientError('Failed to fetch timeline', new Error('offline'))).toBeNull()
+    expect(classifyClientError('Failed to fetch timeline', new TypeError('Failed to fetch'))).toBeNull()
+    expect(classifyClientError('Failed to create debate', Object.assign(new Error('Validation failed'), { name: 'ApiErrorResponseError', status: 400 }))).toBeNull()
+    expect(classifyClientError(undefined, new TypeError('unlabeled'))).toBeNull()
   })
 
   it('sends release, route, and user agent without emails, tokens, or query secrets', async () => {

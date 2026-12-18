@@ -11,6 +11,7 @@ const spaceRoutes: Array<[RegExp, MobileSpace]> = [
   [/^\/(?:posts|post|channel|channels|collection|users)(?:\/|$)/, 'blog'],
   [/^\/debate(?:\/|$)/, 'debate'],
   [/^\/(?:inbox|messages|notifications)(?:\/|$)/, 'messages'],
+  [/^\/mail(?:\/|$)/, 'mail'],
   [/^\/studio(?:\/|$)/, 'studio'],
   [/^\/podcasts(?:\/|$)/, 'podcast'],
   [/^\/videos(?:\/|$)/, 'video'],
@@ -22,7 +23,7 @@ const spaceRoutes: Array<[RegExp, MobileSpace]> = [
 /** Unknown routes must never silently inherit the music navigation. */
 export function resolveMobileSpace(path: string, searchModule?: unknown, previousSpace: MobileSpace = 'global'): MobileSpace {
   const normalized = path.split(/[?#]/, 1)[0] || '/'
-  if (/^\/users\/[^/]+\/settings(?:\/|$)/.test(normalized)) return 'global'
+  if (/^\/users\/[^/]+\/settings(?:\/|$)/.test(normalized)) return previousSpace
   if (normalized === '/search') {
     return typeof searchModule === 'string' && Object.prototype.hasOwnProperty.call(SPACE_TABS, searchModule)
       ? searchModule : 'global'

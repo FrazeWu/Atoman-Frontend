@@ -95,9 +95,9 @@ defineExpose({ post, loading, errorStatus, isAcademic, bookmarked, postEmbeds, m
 <style scoped>
 .theme-customize-launcher {
   position: fixed;
-  bottom: 1.5rem;
+  bottom: calc(1.5rem + var(--a-content-bottom-offset, 0px));
   right: 1.5rem;
-  z-index: var(--a-z-popover, 45);
+  z-index: calc(var(--a-z-navigation, 100) + 1);
   display: flex;
   align-items: center;
   gap: 0.375rem;

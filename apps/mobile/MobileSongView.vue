@@ -70,6 +70,7 @@
           <span>加入队列</span>
         </button>
         <button
+          v-if="authStore.isAuthenticated"
           type="button"
           class="mobile-song-view__action"
           :disabled="song.edit_status !== undefined && song.edit_status !== 'development'"
@@ -99,7 +100,7 @@
       </Teleport>
       <p v-if="feedback" class="mobile-song-view__feedback" role="status">{{ feedback }}</p>
 
-      <dl class="mobile-song-view__metadata">
+      <dl v-if="song.album || formattedReleaseDate || song.duration_sec" class="mobile-song-view__metadata">
         <div v-if="song.album">
           <dt>专辑</dt>
           <dd>
@@ -107,9 +108,9 @@
             <span v-else>{{ song.album.title }}</span>
           </dd>
         </div>
-        <div v-if="song.release_date">
+        <div v-if="formattedReleaseDate">
           <dt>发行日期</dt>
-          <dd>{{ song.release_date }}</dd>
+          <dd>{{ formattedReleaseDate }}</dd>
         </div>
         <div v-if="song.duration_sec">
           <dt>时长</dt>
@@ -124,9 +125,9 @@
         test-id="mobile-song-description-toggle"
       />
 
-      <section v-if="song.lyrics" class="mobile-song-view__lyrics" aria-labelledby="lyrics-heading">
+      <section v-if="formattedLyrics" class="mobile-song-view__lyrics" aria-labelledby="lyrics-heading">
         <h2 id="lyrics-heading">歌词</h2>
-        <p>{{ song.lyrics }}</p>
+        <p>{{ formattedLyrics }}</p>
       </section>
     </section>
   </main>
@@ -144,6 +145,8 @@ import { useLoginRedirect } from '@/composables/useLoginRedirect'
 import { useMusicFavoritePlaylist } from '@/composables/useMusicFavoritePlaylist'
 import { useMusicDrawers } from '@/composables/useMusicDrawers'
 import MusicDescriptionPreview from '@/components/music/MusicDescriptionPreview.vue'
+import { formatStoredPartialDate } from '@/components/music/birthDateMask'
+import { parseLrcLyrics } from '@/utils/musicLyrics'
 import type { Song } from '@/types'
 
 const route = useRoute()
@@ -161,6 +164,20 @@ let loadGeneration = 0
 const songId = computed(() => (route.params.songId || route.params.id) as string)
 const song = computed(() => detail.value?.song as MusicSongListItem)
 const artistText = computed(() => detail.value?.artists.map((artist) => artist.name).join(' / ') || song.value?.artists?.map((artist) => artist.name).join(' / ') || '未知艺术家')
+const formattedReleaseDate = computed(() => {
+  const raw = song.value?.release_date?.trim() || ''
+  if (!raw || /^0{3}[01]-/.test(raw) || raw.startsWith('0000-00-00')) return ''
+  return formatStoredPartialDate(raw, song.value?.release_date_precision)
+})
+const formattedLyrics = computed(() => {
+  const raw = song.value?.lyrics?.trim() || ''
+  if (!raw) return ''
+  const lrcLines = parseLrcLyrics(raw)
+  if (lrcLines.length > 0) {
+    return lrcLines.map((line) => line.text).filter(Boolean).join('\n')
+  }
+  return raw
+})
 const isFavorite = computed(() => Boolean(song.value && favoriteSongIds.value.has(String(song.value.id))))
 const actionBusy = ref('')
 const feedback = ref('')
@@ -434,17 +451,19 @@ watch(songId, loadSong, { immediate: true })
 }
 
 .mobile-song-view__actions {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   padding: 0.25rem 0;
 }
 
 .mobile-song-view__actions .mobile-song-view__play {
-  grid-column: 1 / -1;
+  flex: 1 0 100%;
 }
 
 .mobile-song-view__action {
+  flex: 1 1 0;
+  min-width: 0;
   display: grid;
   min-height: 52px;
   place-items: center;
@@ -556,8 +575,15 @@ watch(songId, loadSong, { immediate: true })
   text-align: center;
 }
 
-.mobile-song-view__state--error {
-  color: var(--a-color-danger);
+.mobile-song-view__state--error h1 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--a-color-fg);
+}
+
+.mobile-song-view__state--error p {
+  font-size: 0.9rem;
+  color: var(--a-color-muted);
 }
 
 .mobile-song-view__state button {

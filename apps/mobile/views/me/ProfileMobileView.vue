@@ -118,22 +118,6 @@
     <section class="profile-settings-section">
       <h2 class="profile-section-title">偏好与设置</h2>
       <div class="profile-settings-list">
-        <!-- Theme Mode Toggle -->
-        <div class="profile-settings-item">
-          <div class="profile-settings-item__left">
-            <MIcon :name="isDarkMode ? 'moon' : 'sun'" size="sm" :stroke-width="1.8" />
-            <span class="profile-settings-item__label">主题外观</span>
-          </div>
-          <button
-            type="button"
-            class="profile-toggle-btn"
-            data-testid="settings-theme-toggle"
-            @click="toggleTheme"
-          >
-            {{ isDarkMode ? '深色' : '浅色' }}
-          </button>
-        </div>
-
         <!-- Account Security -->
         <div class="profile-settings-item" @click="handleSecurity">
           <div class="profile-settings-item__left">
@@ -316,7 +300,6 @@ const api = useApi()
 const authStore = getActivePinia() ? useAuthStore() : null
 const userBlocksStore = getActivePinia() ? useUserBlocksStore() : null
 
-const isDarkMode = ref(readStoredThemeIsDark())
 const cacheSizeText = ref(formatLocalCacheSize())
 const editSheetOpen = ref(false)
 const savingProfile = ref(false)
@@ -429,18 +412,6 @@ onMounted(async () => {
   }
 })
 
-function readStoredThemeIsDark(): boolean {
-  if (typeof window === 'undefined') return false
-  try {
-    const stored = window.localStorage.getItem('theme')
-    if (stored === 'dark') return true
-    if (stored === 'light') return false
-  } catch {
-    // Ignore storage access errors
-  }
-  return typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
-}
-
 function getSafeCacheKeys(): string[] {
   if (typeof window === 'undefined') return []
   const keys: string[] = []
@@ -529,20 +500,6 @@ if (route) {
   watch(() => route.fullPath, () => {
     if (!savingProfile.value) editSheetOpen.value = false
   })
-}
-
-function toggleTheme() {
-  isDarkMode.value = !isDarkMode.value
-  if (typeof document !== 'undefined') {
-    document.documentElement.classList.toggle('dark', isDarkMode.value)
-  }
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem('theme', isDarkMode.value ? 'dark' : 'light')
-    } catch {
-      // Ignore storage access errors
-    }
-  }
 }
 
 function handleSecurity() {

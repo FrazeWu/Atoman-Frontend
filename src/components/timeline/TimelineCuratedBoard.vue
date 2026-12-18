@@ -289,6 +289,8 @@ onMounted(async () => {
   align-items: center;
   gap: 0.6rem;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .tl-curated-kicker {
@@ -301,7 +303,9 @@ onMounted(async () => {
 }
 
 .tl-curated-select-wrap {
-  min-width: 14rem;
+  flex: 1 1 14rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .tl-curated-sub {
@@ -332,10 +336,16 @@ onMounted(async () => {
 }
 
 .tl-curated-map-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
+  background: var(--a-color-bg);
   font-size: 0.8rem;
   font-weight: 500;
   color: var(--a-color-fg);
-  text-decoration: underline;
+  text-decoration: none;
 }
 
 .tl-curated-loading {

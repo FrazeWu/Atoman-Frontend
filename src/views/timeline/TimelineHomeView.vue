@@ -646,10 +646,16 @@ watch(
 }
 
 .tl-globe-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
+  background: var(--a-color-bg);
   font-size: 0.82rem;
   font-weight: 500;
   color: var(--a-color-fg);
-  text-decoration: underline;
+  text-decoration: none;
 }
 
 .tl-filter-strip {

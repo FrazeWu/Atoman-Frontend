@@ -1100,14 +1100,14 @@ onUnmounted(() => {
 
 .mobile-player-view {
   position: fixed;
-  inset: 0 0 calc(56px + env(safe-area-inset-bottom, 0px));
+  inset: 0;
   z-index: var(--a-z-player, 720);
   width: 100%;
-  height: calc(100dvh - 56px - env(safe-area-inset-bottom, 0px));
+  height: 100dvh;
   box-sizing: border-box;
   max-width: 32rem;
   margin: 0 auto;
-  padding: env(safe-area-inset-top, 0.75rem) 1.25rem 1rem;
+  padding: max(0.75rem, env(safe-area-inset-top, 0px)) 1.25rem max(1rem, env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1179,8 +1179,8 @@ onUnmounted(() => {
 
 .mobile-player-view__header-action span {
   position: absolute;
-  top: -0.35rem;
-  right: -0.35rem;
+  top: 0.15rem;
+  right: 0.15rem;
   min-width: 1.1rem;
   padding: 0 0.2rem;
   border-radius: var(--a-radius-control, 4px);

@@ -100,14 +100,14 @@
                 :alt="`${channel.user?.display_name || channel.user?.username || '未知作者'} 的头像`"
                 size="xs"
               />
-              <a
+              <RouterLink
                 v-if="channel.user?.username"
-                :href="userUrl(channel.user.username)"
+                :to="userUrl(channel.user.username)"
                 class="channel-author-link"
               >
                 {{ channel.user.display_name || channel.user.username }}
                 <span class="author-handle">@{{ channel.user.username }}</span>
-              </a>
+              </RouterLink>
               <span v-else class="channel-author-link">未知作者</span>
             </div>
             <span class="meta-dot">·</span>
@@ -681,9 +681,9 @@ onMounted(() => {
 
 .theme-customize-launcher {
   position: fixed;
-  bottom: 1.5rem;
+  bottom: calc(1.5rem + var(--a-content-bottom-offset, 0px));
   right: 1.5rem;
-  z-index: var(--a-z-popover, 45);
+  z-index: calc(var(--a-z-navigation, 100) + 1);
   display: flex;
   align-items: center;
   gap: 0.375rem;

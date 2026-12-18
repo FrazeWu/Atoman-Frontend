@@ -83,7 +83,7 @@
                 <PButton
                   v-if="isSelf"
                   data-testid="edit-profile"
-                  :href="desktopAppPath(`/users/${profile.username}/settings`)"
+                  :to="`/users/${profile.username}/settings`"
                   size="sm"
                   variant="secondary"
                 >用户设置</PButton>
@@ -348,7 +348,6 @@ import { useApi } from '@/composables/useApi'
 import { useCreatorTheme } from '@/composables/useCreatorTheme'
 import { resolveSiteContext } from '@/router/siteContext'
 import { channelUrl, moduleUrl, userUrl } from '@/composables/useSubdomainNav'
-import { desktopAppPath } from '@/utils/desktopAppUrl'
 import { useBlogSheets } from '@/composables/useBlogSheets'
 import { buildCanonicalUrl, buildMetaDescription, usePageMeta } from '@/composables/usePageMeta'
 import type { Channel, PodcastEpisode, Post, UserProfile, Video } from '@/types'

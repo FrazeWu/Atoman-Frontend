@@ -35,6 +35,9 @@ const closeOverlay = () => {
   min-width: 0;
   padding: 1rem;
 }
+.mobile-module-layout:has(.tl-map-workspace) {
+  padding: 0;
+}
 .mobile-module-layout :deep(.a-page),
 .mobile-module-layout :deep(.a-page-md),
 .mobile-module-layout :deep(.a-page-xl),

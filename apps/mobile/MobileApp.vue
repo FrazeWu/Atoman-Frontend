@@ -179,6 +179,24 @@ const subRouteTitle = computed(() => {
   return ''
 })
 
+const isDrawerOpen = ref(false)
+
+const effectiveRoutePath = computed(() => {
+  if (route.matched.length === 0 && typeof window !== 'undefined') {
+    return window.location.pathname || '/'
+  }
+  return route.path || '/'
+})
+
+const initialSpace = typeof window !== 'undefined'
+  ? resolveMobileSpace(window.location.pathname || '/', new URLSearchParams(window.location.search).get('module') ?? undefined)
+  : 'global'
+const lastActiveSpace = ref<MobileSpace>(initialSpace)
+
+const currentSpace = computed<MobileSpace>(() =>
+  resolveMobileSpace(effectiveRoutePath.value, route.query.module, lastActiveSpace.value)
+)
+
 const isDetailRoute = computed(() => isMobileDetailRoute(route.path))
 const isPapersWorkspace=computed(()=>route.meta.papersWorkspace===true)
 
@@ -189,6 +207,7 @@ const isFullscreenPlayerRoute = computed(() => (
 const showMobileTopbar = computed(() => {
   if(isPapersWorkspace.value)return false
   if (route.path === '/feed' && typeof route.query.source_id === 'string') return false
+  if (route.path === '/feed/stats' || route.path === '/posts/subscriptions') return false
   if (isFullscreenPlayerRoute.value) return false
   if (/^\/books\/(?:read|public-read)\//.test(route.path)) return false
   if (/^\/(?:inbox|messages)\/chat\//.test(route.path)) return false
@@ -205,8 +224,8 @@ const showMobileTopbar = computed(() => {
 
 const showMobileBottomNav = computed(() => {
   if(isPapersWorkspace.value)return false
-  const p = (route.path || '/').replace(/\/$/, '') || '/'
-  if (p === '/music/lyrics') return false
+  const p = (effectiveRoutePath.value || '/').replace(/\/$/, '') || '/'
+  if (p === '/music/player' || p === '/music/lyrics') return false
   if (/^\/music(\/|$)/.test(p)) return true
   if (isAuthRoute.value) return false
   if (/^\/books\/(?:read|public-read)\//.test(p)) return false
@@ -224,11 +243,16 @@ watch(
   ([hasNav, hasPlayer]) => {
     if (typeof document === 'undefined') return
     const navOffset = hasNav ? '56px + env(safe-area-inset-bottom, 0px)' : '0px'
-    const playerOffset = hasPlayer ? '56px' : '0px'
-    const safeBottom = !hasNav && hasPlayer ? 'env(safe-area-inset-bottom, 0px)' : '0px'
+    const playerOffset = hasPlayer
+      ? (hasNav ? '58px' : '60px + env(safe-area-inset-bottom, 0px)')
+      : '0px'
     document.documentElement.style.setProperty(
       '--a-content-bottom-offset',
-      `calc(${navOffset} + ${playerOffset} + ${safeBottom})`,
+      `calc(${navOffset} + ${playerOffset})`,
+    )
+    document.documentElement.style.setProperty(
+      '--mobile-app-player-reserved-height',
+      hasPlayer ? `calc(${playerOffset})` : '0px',
     )
   },
   { immediate: true },
@@ -245,14 +269,6 @@ const handleBack = () => {
   }
 }
 
-const isDrawerOpen = ref(false)
-
-const lastActiveSpace = ref<MobileSpace>('global')
-
-const currentSpace = computed<MobileSpace>(() =>
-  resolveMobileSpace(route.path || '/', route.query.module, lastActiveSpace.value)
-)
-
 watch(
   () => route.fullPath,
   () => {
@@ -261,7 +277,7 @@ watch(
 )
 
 watch(
-  () => route.path,
+  effectiveRoutePath,
   (path) => {
     const next = resolveMobileSpace(path || '/')
     if (next !== 'global') lastActiveSpace.value = next
@@ -303,7 +319,7 @@ const handleSearch = () => {
 
 const handleNotifications = () => {
   if (router && typeof router.push === 'function') {
-    void router.push('/inbox').catch(() => {})
+    void router.push('/inbox/notifications').catch(() => {})
   }
 }
 
@@ -362,6 +378,7 @@ onBeforeUnmount(() => {
     delete document.documentElement.dataset.playerPinned
     delete document.documentElement.dataset.playerPresentation
     document.documentElement.style.removeProperty('--a-content-bottom-offset')
+    document.documentElement.style.removeProperty('--mobile-app-player-reserved-height')
   }
 })
 </script>
@@ -393,8 +410,9 @@ body {
   /* hidden 会将 overflow-y 计算为 auto，避免在固定底栏外再创建滚动容器。 */
   overflow-x: clip;
   overscroll-behavior-x: none;
-  --mobile-app-player-height: 56px;
+  --mobile-app-player-height: 58px;
   --mobile-app-player-reserved-height: 0px;
+  --a-topbar-height: calc(52px + env(safe-area-inset-top, 0px));
   --a-color-bg: #ffffff;
   --a-color-fg: #1c1c1e;
   --a-color-text: #1c1c1e;
@@ -499,7 +517,7 @@ html.dark .mobile-app-shell {
 }
 
 .mobile-app-main--no-bottom-nav.mobile-app-main--with-player {
-  padding-bottom: calc(var(--mobile-app-player-height, 64px) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(var(--mobile-app-player-reserved-height, 60px) + 8px);
 }
 
 .mobile-app-main--papers-workspace {
@@ -509,7 +527,7 @@ html.dark .mobile-app-shell {
 }
 
 .mobile-app-shell--with-player {
-  --mobile-app-player-reserved-height: var(--mobile-app-player-height);
+  --mobile-app-player-reserved-height: calc(var(--mobile-app-player-height) + env(safe-area-inset-bottom, 0px));
 }
 
 .mobile-app-shell .p-dropdown-panel {

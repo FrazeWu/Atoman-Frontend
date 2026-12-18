@@ -23,6 +23,7 @@ describe('mobile module navigation ownership', () => {
     ['/papers','papers'],
     ['/papers/project-id','papers'],
     ['/inbox/notifications', 'messages'],
+    ['/mail', 'mail'],
     ['/studio', 'studio'],
     ['/debate', 'debate'],
     ['/podcasts', 'podcast'],
@@ -46,10 +47,16 @@ describe('mobile module navigation ownership', () => {
     expect(resolveMobileSpace('/search', 'not-a-module')).toBe('global')
   })
 
-  it('keeps the prior space only on the shared /me route', () => {
+  it('keeps the prior space on shared /me and settings routes', () => {
     expect(resolveMobileSpace('/me', undefined, 'studio')).toBe('studio')
+    expect(resolveMobileSpace('/users/demo/settings', undefined, 'music')).toBe('music')
     expect(resolveMobileSpace('/me')).toBe('global')
     expect(resolveMobileSpace('/privacy', undefined, 'music')).toBe('global')
+  })
+
+  it('does not include legacy 模块 tab in global or papers navigation', () => {
+    expect(SPACE_TABS.global.map((t) => t.label)).toEqual(['首页', '推荐', '音乐', '我的'])
+    expect(SPACE_TABS.papers.map((t) => t.label)).toEqual(['论文', '搜索', '通知', '我的'])
   })
 
   it('every extra module bottom tab leads to a registered content route', () => {

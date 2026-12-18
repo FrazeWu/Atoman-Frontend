@@ -61,8 +61,8 @@ describe("MobileModuleSwitcher", () => {
 		expect(wrapper.text()).toContain("音乐");
 		expect(wrapper.text()).toContain("通知");
 		expect(wrapper.text()).toContain("私信");
-		expect(wrapper.text()).toContain("Studio");
-		expect(wrapper.findAll('a[href="/inbox"]').length).toBe(
+		expect(wrapper.text()).toContain("创作台");
+		expect(wrapper.findAll('a[href="/inbox/notifications"]').length).toBe(
 			1,
 		);
 		expect(wrapper.findAll('a[href="/inbox?tab=dm"]').length).toBe(1);

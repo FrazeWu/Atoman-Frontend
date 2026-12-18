@@ -70,6 +70,7 @@ describe('Mobile Navigation Shell', () => {
       expect(notifyBtn.exists()).toBe(true)
       await notifyBtn.trigger('click')
       expect(wrapper.emitted('notifications')).toBeTruthy()
+      expect(wrapper.find('[data-testid="oraclegraph-topbar-link"]').exists()).toBe(false)
     })
   })
 
@@ -88,6 +89,9 @@ describe('Mobile Navigation Shell', () => {
 
       const keys = items.map((el) => el.attributes('data-space-key'))
       expect(keys).toEqual(['global', 'feed', 'music', 'podcast', 'video', 'forum', 'timeline', 'books', 'movies', 'blog', 'debate', 'papers', 'oracle', 'messages', 'mail', 'studio'])
+      expect(wrapper.text()).toContain('全部空间')
+      expect(wrapper.text()).not.toContain('ATOMAN SPACES')
+      expect(wrapper.text()).not.toContain('Hi-Res')
     })
 
     it('does not render content or drawer when open is false', () => {
@@ -281,6 +285,9 @@ describe('Mobile Navigation Shell', () => {
         routes: [
           { path: '/', component: { template: '<div>Home</div>' } },
           { path: '/music', component: { template: '<div>Music</div>' } },
+          { path: '/inbox', component: { template: '<div>Inbox</div>' } },
+          { path: '/inbox/notifications', component: { template: '<div>Inbox Notifications</div>' } },
+          { path: '/mail', component: { template: '<div>Mail</div>' } },
           { path: '/notifications', component: { template: '<div>Notifications</div>' } },
         ],
       })
@@ -307,6 +314,13 @@ describe('Mobile Navigation Shell', () => {
       await wrapper.vm.$nextTick()
       const topbar = wrapper.findComponent(MobileTopbar)
       expect(topbar.props('currentSpace')).toBe('messages')
+
+      const pushSpy = vi.spyOn(router, 'push')
+      await topbar.vm.$emit('notifications')
+      expect(pushSpy).toHaveBeenCalledWith('/inbox/notifications')
+
+      await wrapper.findComponent(MobileSpaceDrawer).vm.$emit('select-space', 'mail')
+      expect(pushSpy).toHaveBeenCalledWith('/mail')
     })
 
     it('keeps the player and navigation in one dock and preserves safe area without navigation', async () => {

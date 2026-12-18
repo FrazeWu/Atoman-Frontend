@@ -537,7 +537,7 @@ onMounted(() => {
 
 .feed-stream-header {
   position: sticky;
-  top: 0;
+  top: var(--a-topbar-height, 52px);
   z-index: 10;
   background-color: var(--a-color-surface, #ffffff);
   border-bottom: 1px solid var(--a-color-border-soft, #e2e8f0);

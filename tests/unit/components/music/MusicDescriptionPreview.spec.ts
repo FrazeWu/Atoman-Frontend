@@ -43,6 +43,42 @@ describe("MusicDescriptionPreview.vue", () => {
     expect(toggle.text()).toContain("展开");
   });
 
+  it("supports hiding label, compact variant, and collapsing blank lines while clamped", async () => {
+    const multiline = "第一段简介。\n\n第二段简介在展开后才保留空行。";
+    const wrapper = mount(MusicDescriptionPreview, {
+      props: {
+        description: multiline,
+        contentId: "compact-description",
+        testId: "compact-description-toggle",
+        showLabel: false,
+        maxLines: 3,
+        variant: "compact",
+      },
+    });
+    await nextTick();
+
+    expect(wrapper.find(".music-description-preview__label").exists()).toBe(false);
+    expect(wrapper.find(".music-description-preview--compact").exists()).toBe(true);
+
+    const content = wrapper.get("#compact-description");
+    expect(content.text()).toBe("第一段简介。\n第二段简介在展开后才保留空行。");
+
+    Object.defineProperties(content.element, {
+      clientHeight: { configurable: true, value: 60 },
+      scrollHeight: { configurable: true, value: 110 },
+    });
+    window.dispatchEvent(new Event("resize"));
+    await nextTick();
+
+    const toggle = wrapper.get('[data-testid="compact-description-toggle"]');
+    await toggle.trigger("click");
+    expect(content.text()).toBe(multiline);
+
+    await toggle.trigger("click");
+    expect(toggle.attributes("aria-expanded")).toBe("false");
+    expect(content.text()).toBe("第一段简介。\n第二段简介在展开后才保留空行。");
+  });
+
   it("does not render a collapse control for a short description", async () => {
     const wrapper = mount(MusicDescriptionPreview, {
       props: {

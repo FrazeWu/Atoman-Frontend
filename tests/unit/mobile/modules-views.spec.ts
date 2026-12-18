@@ -501,7 +501,7 @@ describe('Mobile Independent Module Views (Task 5)', () => {
       expect(wrapper.text()).toContain('320')
     })
 
-    it('renders theme mode switch and logout action', async () => {
+    it('hides incomplete theme toggle and renders logout action', async () => {
       const wrapper = mount(ProfileMobileView, {
         props: {
           user: mockProfile,
@@ -511,7 +511,7 @@ describe('Mobile Independent Module Views (Task 5)', () => {
         },
       })
 
-      expect(wrapper.find('[data-testid="settings-theme-toggle"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="settings-theme-toggle"]').exists()).toBe(false)
       expect(wrapper.find('[data-testid="logout-btn"]').exists()).toBe(true)
     })
   })

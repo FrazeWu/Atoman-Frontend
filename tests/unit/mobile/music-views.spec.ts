@@ -23,6 +23,7 @@ vi.mock('@/api/client', () => ({
 
 vi.mock('@/api/musicV1', () => ({
   getMusicHome: vi.fn(),
+  getMusicAlbum: vi.fn(),
   getMusicBookmarkIds: vi.fn().mockResolvedValue({ album_ids: [], artist_ids: [], playlist_ids: [] }),
   createAlbumBookmark: vi.fn().mockResolvedValue({ id: 'bm-1' }),
   deleteAlbumBookmark: vi.fn().mockResolvedValue({ deleted: true }),
@@ -856,6 +857,75 @@ describe('Mobile Independent Music Views & Player', () => {
       expect(hot.attributes('data-heat-level')).toBe('5')
       expect(hot.attributes('aria-label')).toBe('播放 400 次')
       expect(cold.attributes('data-heat-level')).toBe('0')
+    })
+
+    it('renders album metadata beside cover, expandable description below cover, and actions underneath', async () => {
+      vi.mocked(musicApi.getMusicAlbum).mockResolvedValueOnce({
+        id: 'alb-desc-1',
+        title: '商业与玩法',
+        artists: [{ id: 'art-1', name: '周乘宇' }],
+        album_type: 'album',
+        year: 2026,
+        description: '第一段专辑简介内容，介绍概念与创作背景。\n\n第二段详细介绍制作阵容与现场风格，长度超过三行后折叠展示。',
+        songs: [
+          { id: 's-1', title: 'Track 1', duration_sec: 180, audio_url: '/a.mp3' },
+        ],
+      } as any)
+
+      await router.push('/music/album/alb-desc-1')
+      const wrapper = mount(MusicAlbumDetailView, {
+        global: {
+          plugins: [pinia, router],
+        },
+      })
+      await flushPromises()
+
+      const hero = wrapper.get('.mobile-album-detail__hero')
+      const header = hero.get('.mobile-album-detail__hero-header')
+      expect(header.find('.mobile-album-detail__cover-wrap').exists()).toBe(true)
+      expect(header.find('.mobile-album-detail__info').text()).toContain('商业与玩法')
+      expect(header.find('.mobile-album-detail__info').text()).toContain('周乘宇')
+      expect(header.find('.mobile-album-detail__info').text()).toContain('专辑')
+      expect(header.find('.mobile-album-detail__info').text()).toContain('2026 年')
+      expect(header.find('.mobile-album-detail__info').text()).toContain('1 首歌曲')
+
+      const sectionOrder = Array.from(hero.element.children).map((el) => el.className)
+      expect(sectionOrder).toEqual([
+        'mobile-album-detail__hero-header',
+        'mobile-album-detail__description-wrap',
+        'mobile-album-detail__hero-bar',
+      ])
+
+      const descContent = hero.get('#mobile-album-description-alb-desc-1')
+      expect(descContent.text()).toContain('第一段专辑简介内容')
+      expect(hero.find('.music-description-preview__label').exists()).toBe(false)
+
+      Object.defineProperties(descContent.element, {
+        clientHeight: { configurable: true, value: 60 },
+        scrollHeight: { configurable: true, value: 120 },
+      })
+      window.dispatchEvent(new Event('resize'))
+      await flushPromises()
+
+      const toggle = hero.get('[data-testid="mobile-album-description-toggle"]')
+      expect(toggle.attributes('aria-expanded')).toBe('false')
+      await toggle.trigger('click')
+      expect(toggle.attributes('aria-expanded')).toBe('true')
+      expect(descContent.classes()).toContain('is-expanded')
+    })
+
+    it('omits the description block when album description is empty', () => {
+      const wrapper = mount(MusicAlbumDetailView, {
+        props: {
+          initialAlbum: { ...mockAlbum, description: '   ' },
+          initialSongs: mockSongs,
+        },
+        global: {
+          plugins: [pinia, router],
+        },
+      })
+
+      expect(wrapper.find('.mobile-album-detail__description-wrap').exists()).toBe(false)
     })
   })
 

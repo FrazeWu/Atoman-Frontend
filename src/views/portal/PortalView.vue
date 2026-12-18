@@ -506,97 +506,56 @@ onBeforeUnmount(() => {
 
 .portal-hot__section-placeholder {
   min-height: 22rem;
+  border-radius: var(--a-radius-control, 4px);
+  background: var(--a-color-surface-muted);
 }
 
-.portal-hot__section-placeholder--blog {
+.portal-hot__section-placeholder--blog,
+.portal-hot__section--blog > .portal-hot__section-body {
   min-height: 30.625rem;
 }
 
-.portal-hot__section--blog > .portal-hot__section-body,
-.portal-hot__section-placeholder--blog {
+.portal-hot__section-placeholder--feed,
+.portal-hot__section--feed > .portal-hot__section-body {
   min-height: 30.625rem;
 }
 
-.portal-hot__section-placeholder--feed {
-  min-height: 30.625rem;
-}
-
-.portal-hot__section--feed > .portal-hot__section-body,
-.portal-hot__section-placeholder--feed {
-  min-height: 30.625rem;
-}
-
-.portal-hot__section-placeholder--music {
+.portal-hot__section-placeholder--music,
+.portal-hot__section--music > .portal-hot__section-body {
   min-height: 16.625rem;
 }
 
-.portal-hot__section--music > .portal-hot__section-body,
-.portal-hot__section-placeholder--music {
-  min-height: 16.625rem;
-}
-
-.portal-hot__section-placeholder--video {
+.portal-hot__section-placeholder--video,
+.portal-hot__section--video > .portal-hot__section-body {
   min-height: 37.875rem;
 }
 
-.portal-hot__section--video > .portal-hot__section-body,
-.portal-hot__section-placeholder--video {
-  min-height: 37.875rem;
-}
-
-.portal-hot__section-placeholder--debate {
-  min-height: 9.8125rem;
-}
-
-.portal-hot__section--debate > .portal-hot__section-body,
-.portal-hot__section-placeholder--debate {
+.portal-hot__section-placeholder--debate,
+.portal-hot__section--debate > .portal-hot__section-body {
   min-height: 9.8125rem;
 }
 
 @media (max-width: 720px) {
-  .portal-hot__section-placeholder--blog {
-    min-height: 49.4375rem;
-  }
-
+  .portal-hot__section-placeholder--blog,
   .portal-hot__section--blog > .portal-hot__section-body,
-  .portal-hot__section-placeholder--blog {
-    min-height: 49.4375rem;
+  .portal-hot__section-placeholder--feed,
+  .portal-hot__section--feed > .portal-hot__section-body {
+    min-height: 12rem;
   }
 
-  .portal-hot__section-placeholder--feed {
-    min-height: 46.75rem;
+  .portal-hot__section-placeholder--music,
+  .portal-hot__section--music > .portal-hot__section-body {
+    min-height: 10rem;
   }
 
-  .portal-hot__section--feed > .portal-hot__section-body,
-  .portal-hot__section-placeholder--feed {
-    min-height: 46.75rem;
+  .portal-hot__section-placeholder--video,
+  .portal-hot__section--video > .portal-hot__section-body {
+    min-height: 12rem;
   }
 
-  .portal-hot__section-placeholder--music {
-    min-height: 28.875rem;
-  }
-
-  .portal-hot__section--music > .portal-hot__section-body,
-  .portal-hot__section-placeholder--music {
-    min-height: 28.875rem;
-  }
-
-  .portal-hot__section-placeholder--video {
-    min-height: 74.3125rem;
-  }
-
-  .portal-hot__section--video > .portal-hot__section-body,
-  .portal-hot__section-placeholder--video {
-    min-height: 74.3125rem;
-  }
-
-  .portal-hot__section-placeholder--debate {
-    min-height: 9.8125rem;
-  }
-
-  .portal-hot__section--debate > .portal-hot__section-body,
-  .portal-hot__section-placeholder--debate {
-    min-height: 9.8125rem;
+  .portal-hot__section-placeholder--debate,
+  .portal-hot__section--debate > .portal-hot__section-body {
+    min-height: 7.5rem;
   }
 }
 </style>

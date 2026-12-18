@@ -14,8 +14,8 @@ export function useUnifiedSearch(state: Ref<SearchState>, preview = false) {
   const capabilityCache = new Map<string, { value: SearchCapabilities; expiresAt: number }>()
   let generation = 0
   let controller: AbortController | undefined
-  const selectedModule = computed(() => capabilities.value?.modules.find(m => m.module === state.value.module))
-  const selectedType = computed(() => selectedModule.value?.types.find(t => state.value.types.length === 1 && t.key === state.value.types[0]))
+  const selectedModule = computed(() => capabilities.value?.modules?.find(m => m.module === state.value.module))
+  const selectedType = computed(() => selectedModule.value?.types?.find(t => state.value.types.length === 1 && t.key === state.value.types[0]))
   const capability = computed(() => selectedType.value || selectedModule.value)
 
   function reset() {

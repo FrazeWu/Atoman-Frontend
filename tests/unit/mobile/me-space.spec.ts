@@ -104,7 +104,7 @@ describe('ProfileMobileView.vue (Option A - 全站聚合资产与数字生活中
     expect(wrapper.text()).toContain('收藏队列')
   })
 
-  it('renders settings list, and toggles theme mode upon clicking theme switch', async () => {
+  it('keeps unfinished theme mode switch hidden in settings list', async () => {
     const wrapper = mount(ProfileMobileView, {
       props: {
         user: mockUser,
@@ -115,11 +115,7 @@ describe('ProfileMobileView.vue (Option A - 全站聚合资产与数字生活中
     })
 
     const themeToggle = wrapper.find('[data-testid="settings-theme-toggle"]')
-    expect(themeToggle.exists()).toBe(true)
-    expect(themeToggle.text()).toContain('浅色')
-
-    await themeToggle.trigger('click')
-    expect(themeToggle.text()).toContain('深色')
+    expect(themeToggle.exists()).toBe(false)
   })
 
   it('allows editing profile via MSheet drawer and updates state', async () => {

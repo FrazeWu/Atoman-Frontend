@@ -24,9 +24,13 @@ function detailResponse(pathname: string) {
   if (pathname.includes("/music/albums/")) {
     return {
       id: "album-1",
-      title: "测试专辑",
-      cover_url: "",
-      artists: [],
+      title: "商业与玩法",
+      album_type: "album",
+      year: 2026,
+      cover_url: coverDataURL,
+      description:
+        "《商业与玩法》是中国说唱音乐人周乘宇与卡力老虎于 2026 年联合推出的合作专辑，收录 13 首曲目。\n\n第二段用于检验移动端长简介在默认折叠状态下不会在空白行单独出现省略号，并且点击展开与收起后排版自然顺畅。",
+      artists: [{ id: "artist-1", name: "周乘宇" }, { id: "artist-2", name: "卡力老虎" }],
       songs: [
         {
           id: "song-1",
@@ -34,7 +38,9 @@ function detailResponse(pathname: string) {
           track_number: 1,
           duration_seconds: 210,
           audio_url: "https://example.test/song.mp3",
-          artists: [],
+          lyrics: "测试歌词第一行",
+          play_count: 120,
+          artists: [{ id: "artist-1", name: "周乘宇" }],
         },
         {
           id: "song-2",
@@ -42,7 +48,8 @@ function detailResponse(pathname: string) {
           track_number: 2,
           duration_seconds: 185,
           audio_url: "https://example.test/song-2.mp3",
-          artists: [],
+          play_count: 45,
+          artists: [{ id: "artist-2", name: "卡力老虎" }],
         },
       ],
     };
@@ -430,23 +437,18 @@ test.describe("Mobile route screenshot matrix", () => {
     await page.screenshot({ path: testInfo.outputPath('playlist-player-and-nav.png') });
     await player.locator('.mobile-mini-player__track').click();
     await expect(page).toHaveURL(/\/music\/player$/);
-    await expect(dock).toBeVisible();
-    await expect(nav).toBeVisible();
+    await expect(nav).toHaveCount(0);
     await expect(player).toHaveCount(0);
     for (const viewport of [{ width: 428, height: 926 }, { width: 375, height: 667 }, { width: 667, height: 375 }]) {
       await page.setViewportSize(viewport);
       await expect.poll(() => page.evaluate(() => {
-        const nav = document.querySelector('.mobile-bottom-nav')!;
-        const n = nav.getBoundingClientRect();
         const p = document.querySelector('.mobile-player-view')!.getBoundingClientRect();
-        const tab = nav.querySelector('[data-tab-key="playlists"]')!;
-        const t = tab.getBoundingClientRect();
-        return Math.abs(n.bottom - innerHeight) < 1 && p.bottom <= n.top + 1
-          && tab.contains(document.elementFromPoint(t.x + t.width / 2, t.y + t.height / 2));
+        const badge = document.querySelector('.mobile-player-view__header-action span')?.getBoundingClientRect();
+        return Math.abs(p.bottom - innerHeight) <= 1 && (!badge || (badge.top >= 0 && badge.right <= innerWidth));
       })).toBe(true);
     }
     await page.setViewportSize({ width: 428, height: 926 });
-    await page.screenshot({ path: testInfo.outputPath('player-with-navigation.png') });
+    await page.screenshot({ path: testInfo.outputPath('player-fullscreen.png') });
     await page.goBack();
     await expect(page).toHaveURL(/\/music\/playlists$/);
     await expect(player).toBeVisible();
@@ -539,7 +541,7 @@ test.describe("Mobile route screenshot matrix", () => {
 
       const shouldShowBottomNav =
         !/^\/(?:login|register|forgot-password)$/.test(pathname) &&
-        !/^\/music\/lyrics$/.test(pathname) &&
+        !/^\/music\/(?:lyrics|player)$/.test(pathname) &&
         !/^\/books\/(?:read|public-read)\//.test(pathname) &&
         !/^\/(?:inbox|messages)\/chat\//.test(pathname) &&
         !/^\/posts\/notes\/[^/]+/.test(pathname) &&
@@ -592,9 +594,14 @@ test.describe("Mobile route screenshot matrix", () => {
 
       if (/^\/music\/(?:artist|album|playlist)\//.test(pathname)) {
         await expect(page.locator(".mobile-bottom-nav__bar")).toBeVisible();
-        const sheetContent = page.locator(pathname.startsWith('/music/playlist/')
+        const sheetSelector = pathname.startsWith('/music/playlist/')
           ? '.mobile-playlist-detail__content'
-          : '.p-sheet-mobile-page__content');
+          : pathname.startsWith('/music/album/')
+            ? '.mobile-album-detail__content'
+            : pathname.startsWith('/music/artist/')
+              ? '.mobile-artist-detail__content'
+              : '.p-sheet-mobile-page__content';
+        const sheetContent = page.locator(sheetSelector);
         const sheetMetrics = await sheetContent.evaluate((element) => ({
           scrollWidth: element.scrollWidth,
           clientWidth: element.clientWidth,
@@ -611,7 +618,46 @@ test.describe("Mobile route screenshot matrix", () => {
       }
 
       if (pathname === "/music/album/album-1") {
-        const track = page.locator('[data-testid="track-play-song-1"]').locator("..");
+        const header = page.locator(".mobile-album-detail__hero-header");
+        const cover = header.locator(".mobile-album-detail__cover-wrap");
+        const info = header.locator(".mobile-album-detail__info");
+        const desc = page.locator(".mobile-album-detail__description-wrap");
+        const bar = page.locator(".mobile-album-detail__hero-bar");
+        await expect(cover).toBeVisible();
+        await expect(info).toBeVisible();
+        await expect(desc).toBeVisible();
+        await expect(bar).toBeVisible();
+
+        const [coverBox, infoBox, headerBox, descBox, barBox] = await Promise.all([
+          cover.boundingBox(),
+          info.boundingBox(),
+          header.boundingBox(),
+          desc.boundingBox(),
+          bar.boundingBox(),
+        ]);
+        expect(coverBox).not.toBeNull();
+        expect(infoBox).not.toBeNull();
+        expect(headerBox).not.toBeNull();
+        expect(descBox).not.toBeNull();
+        expect(barBox).not.toBeNull();
+        expect(infoBox!.x).toBeGreaterThanOrEqual(coverBox!.x + coverBox!.width);
+        expect(descBox!.y).toBeGreaterThanOrEqual(headerBox!.y + headerBox!.height - 1);
+        expect(barBox!.y).toBeGreaterThanOrEqual(descBox!.y + descBox!.height - 1);
+
+        const toggle = page.getByTestId("mobile-album-description-toggle");
+        await expect(toggle).toBeVisible();
+        await expect(toggle).toHaveAttribute("aria-expanded", "false");
+        await toggle.click();
+        await expect(toggle).toHaveAttribute("aria-expanded", "true");
+        await page.screenshot({
+          animations: "disabled",
+          path: testInfo.outputPath("mobile-music-album-expanded.png"),
+          fullPage: true,
+        });
+        await toggle.click();
+        await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+        const track = page.locator('[data-testid="album-song-item"]').first();
         await expect(track).toBeVisible();
         const trackMetrics = await track.evaluate((element) => ({
           right: element.getBoundingClientRect().right,

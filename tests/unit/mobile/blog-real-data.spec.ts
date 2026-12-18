@@ -267,6 +267,45 @@ describe('Blog Mobile Real Data Wiring', () => {
     )
   })
 
+  it('shows error state without hardcoded demo note when API fails and preserves reply on submit error', async () => {
+    currentRouteParams = { id: 'missing-note' }
+    mockApiEnvelope.mockRejectedValueOnce(new Error('not found'))
+
+    const failWrapper = mount(ShortNoteDetailMobileView, {
+      global: { plugins: [pinia] },
+    })
+    await flushPromises()
+
+    expect(failWrapper.find('[data-testid="note-load-error"]').exists()).toBe(true)
+    expect(failWrapper.text()).not.toContain('工作颂歌')
+    expect(failWrapper.text()).not.toContain('手艺人的专注感')
+
+    mockApiEnvelope.mockRejectedValueOnce(new Error('reply failed'))
+    const replyWrapper = mount(ShortNoteDetailMobileView, {
+      global: { plugins: [pinia] },
+      props: {
+        initialNote: {
+          id: 'note-reply-err',
+          content: '真实短笺内容',
+          author: { name: '作者', avatar: '' },
+          likes_count: 1,
+          comments_count: 0,
+        },
+      },
+    })
+    await flushPromises()
+
+    expect(replyWrapper.text()).not.toContain('收藏')
+    const input = replyWrapper.find('.reply-input')
+    await input.setValue('一条回复')
+    await replyWrapper.find('.detail-reply-bar button').trigger('click')
+    await flushPromises()
+
+    expect(replyWrapper.find('.detail-reply-bar__error').text()).toContain('失败')
+    expect((input.element as HTMLInputElement).value).toBe('一条回复')
+    expect(replyWrapper.findAll('.comment-item')).toHaveLength(0)
+  })
+
   it('publishes note via POST /api/v1/short-notes in BlogNotesTimelineView', async () => {
     const authStore = useAuthStore()
     authStore.user = {

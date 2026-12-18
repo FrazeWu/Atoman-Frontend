@@ -158,4 +158,35 @@ describe('MobileSongView', () => {
     expect(wrapper.text()).toContain('第二首')
     expect(wrapper.text()).not.toContain('第一首')
   })
+
+  it('omits sentinel 0001-01-01 release_date and formats LRC lyrics without timestamps', async () => {
+    mocks.getMusicSongDetail.mockResolvedValue({
+      song: {
+        id: 'song-lrc',
+        title: 'Closed on Sunday',
+        audio_url: '/closed.mp3',
+        release_date: '0001-01-01T00:00:00Z',
+        lyrics: '[00:29.89]Closed on Sunday\n[00:34.12]You are my Chick-fil-A',
+      },
+      artists: [],
+      playable: true,
+    })
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/music/song/:songId', component: MobileSongView }],
+    })
+    await router.push('/music/song/song-lrc')
+    await router.isReady()
+
+    const wrapper = mount(MobileSongView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('0001-01-01')
+    expect(wrapper.find('.mobile-song-view__metadata').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Closed on Sunday')
+    expect(wrapper.text()).toContain('You are my Chick-fil-A')
+    expect(wrapper.text()).not.toContain('[00:29.89]')
+    expect(wrapper.text()).not.toContain('[00:34.12]')
+  })
 })

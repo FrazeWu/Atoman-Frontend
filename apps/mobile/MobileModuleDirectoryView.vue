@@ -25,7 +25,7 @@
           <span>个人资料</span>
           <ChevronRight :size="18" aria-hidden="true" />
         </RouterLink>
-        <RouterLink to="/inbox" class="mobile-module-directory__row">
+        <RouterLink to="/inbox/notifications" class="mobile-module-directory__row">
           <Bell :size="20" aria-hidden="true" />
           <span>通知</span>
           <span v-if="inboxStore.totalUnread > 0" class="mobile-module-directory__unread">{{ inboxStore.totalUnread > 99 ? '99+' : inboxStore.totalUnread }}</span>
@@ -44,7 +44,7 @@
         </RouterLink>
         <RouterLink to="/studio" class="mobile-module-directory__row">
           <PenLine :size="20" aria-hidden="true" />
-          <span>Studio</span>
+          <span>创作台</span>
           <ChevronRight :size="18" aria-hidden="true" />
         </RouterLink>
         <RouterLink v-if="authStore.user" :to="`/users/${authStore.user.username}/settings`" class="mobile-module-directory__row">

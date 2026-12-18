@@ -204,7 +204,7 @@ onMounted(() => {
 <style scoped>
 .blog-list-view {
   min-height: 100vh;
-  background-color: #ffffff;
+  background-color: var(--a-color-bg, #ffffff);
   padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
 }
 
@@ -215,10 +215,10 @@ onMounted(() => {
   padding: 10px 16px;
   overflow-x: auto;
   scrollbar-width: none;
-  background-color: #ffffff;
+  background-color: var(--a-color-bg, #ffffff);
   border-bottom: 1px solid var(--a-color-border-soft, #f1f5f9);
   position: sticky;
-  top: 0;
+  top: var(--a-topbar-height, 52px);
   z-index: 10;
 }
 

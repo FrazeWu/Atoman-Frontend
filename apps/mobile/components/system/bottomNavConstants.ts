@@ -8,8 +8,8 @@ export interface NavTabItem {
 export const SPACE_TABS: Record<string, NavTabItem[]> = {
   global: [
     { key: 'home', label: '首页', icon: 'compass', path: '/' },
-    { key: 'modules', label: '模块', icon: 'library', path: '/modules' },
-    { key: 'search', label: '搜索', icon: 'search', path: '/search' },
+    { key: 'feed', label: '推荐', icon: 'feed', path: '/feed' },
+    { key: 'music', label: '音乐', icon: 'music', path: '/music' },
     { key: 'me', label: '我的', icon: 'person', path: '/me' },
   ],
   podcast: [
@@ -75,7 +75,13 @@ export const SPACE_TABS: Record<string, NavTabItem[]> = {
   oracle: [{key:"learn",label:"学习",icon:"books",path:"/oracle"},{key:"catalog",label:"检索",icon:"search",path:"/oracle/catalog"},{key:"research",label:"研究",icon:"notes",path:"/oracle/research"},{key:"profile",label:"我的",icon:"person",path:"/oracle/profile"}],
   papers: [
     { key: 'projects', label: '论文', icon: 'file-text', path: '/papers' },
-    { key: 'modules', label: '模块', icon: 'library', path: '/modules' },
+    { key: 'search', label: '搜索', icon: 'search', path: '/search?module=papers' },
+    { key: 'notifications', label: '通知', icon: 'bell', path: '/inbox/notifications' },
+    { key: 'me', label: '我的', icon: 'person', path: '/me' },
+  ],
+  mail: [
+    { key: 'inbox', label: '邮件', icon: 'mail', path: '/mail' },
+    { key: 'search', label: '搜索', icon: 'search', path: '/search?module=blog' },
     { key: 'notifications', label: '通知', icon: 'bell', path: '/inbox/notifications' },
     { key: 'me', label: '我的', icon: 'person', path: '/me' },
   ],

@@ -502,9 +502,9 @@ onMounted(() => {
 
 .debate-hall-header {
   position: sticky;
-  top: 0;
+  top: var(--a-topbar-height, 52px);
   z-index: 10;
-  background-color: #ffffff;
+  background-color: var(--a-color-bg, #ffffff);
   border-bottom: 1px solid var(--a-color-border-soft, #e2e8f0);
   padding: 12px 16px 0;
   box-sizing: border-box;
@@ -529,6 +529,23 @@ onMounted(() => {
   font-size: 1.125rem;
   font-weight: var(--a-font-weight-strong, 500);
   color: var(--a-color-text, #0f172a);
+}
+
+.debate-hall-header__create {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: var(--a-radius-control, 4px);
+  background-color: var(--a-color-primary, #0066cc);
+  color: var(--a-color-primary-contrast, #ffffff);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 .debate-hall-tabs {

@@ -343,7 +343,7 @@ function handleTrackClick() {
 }
 
 .mobile-app-dock--without-nav > .mobile-mini-player {
-  margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  margin-bottom: 8px;
 }
 
 .mobile-mini-player__progress {

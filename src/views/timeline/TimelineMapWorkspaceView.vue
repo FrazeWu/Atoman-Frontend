@@ -1997,8 +1997,8 @@ onBeforeUnmount(() => {
 
 @media (max-width: 768px) {
   .tl-map-workspace {
-    height: calc(100dvh - 7rem);
-    min-height: 34rem;
+    height: calc(100dvh - var(--a-topbar-height, 52px) - var(--a-content-bottom-offset, 56px));
+    min-height: 22rem;
   }
 
   .tl-locate-bar {

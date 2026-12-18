@@ -26,7 +26,17 @@
 
     <!-- Main Content -->
     <main class="short-note-detail-content">
-      <article v-if="note" class="detail-note-card">
+      <div v-if="loading && !note" class="short-note-detail-state">
+        <p class="short-note-detail-state__text">正在加载短笺...</p>
+      </div>
+
+      <div v-else-if="loadError && !note" class="short-note-detail-state" role="alert" data-testid="note-load-error">
+        <p class="short-note-detail-state__text">{{ loadError }}</p>
+        <MButton size="sm" variant="secondary" @click="loadDetailData">重试</MButton>
+      </div>
+
+      <template v-else-if="note">
+      <article class="detail-note-card">
         <!-- Author Row -->
         <div class="detail-author-row">
           <MAvatar
@@ -63,16 +73,6 @@
             <MIcon name="heart" size="sm" />
             <span>{{ note.likes_count ?? 0 }} 赞</span>
           </button>
-
-          <button
-            type="button"
-            class="detail-action-btn"
-            :class="{ 'is-saved': note.bookmarked }"
-            @click="toggleBookmark"
-          >
-            <MIcon name="bookmark" size="sm" />
-            <span>{{ note.bookmarked ? '已收藏' : '收藏' }}</span>
-          </button>
         </div>
       </article>
 
@@ -101,26 +101,30 @@
           </div>
         </div>
       </section>
+      </template>
     </main>
 
     <!-- Bottom Quick Reply Bar -->
-    <footer class="detail-reply-bar">
-      <input
-        v-model="replyText"
-        type="text"
-        class="reply-input"
-        placeholder="写下你的回复..."
-        @focus="handleInputFocus"
-        @keyup.enter="handleSendReply"
-      />
-      <MButton
-        variant="primary"
-        size="sm"
-        :disabled="!replyText.trim()"
-        @click="handleSendReply"
-      >
-        发送
-      </MButton>
+    <footer v-if="note" class="detail-reply-bar">
+      <div class="detail-reply-bar__row">
+        <input
+          v-model="replyText"
+          type="text"
+          class="reply-input"
+          placeholder="写下你的回复..."
+          @focus="handleInputFocus"
+          @keyup.enter="handleSendReply"
+        />
+        <MButton
+          variant="primary"
+          size="sm"
+          :disabled="!replyText.trim() || sendingReply"
+          @click="handleSendReply"
+        >
+          {{ sendingReply ? '发送中' : '发送' }}
+        </MButton>
+      </div>
+      <p v-if="replyError" class="detail-reply-bar__error" role="alert">{{ replyError }}</p>
     </footer>
   </div>
 </template>
@@ -183,30 +187,13 @@ const api = useApi()
 const authStore = getActivePinia() ? useAuthStore() : null
 
 const replyText = ref('')
+const replyError = ref('')
 const sendingReply = ref(false)
 const loading = ref(false)
+const loadError = ref('')
 
-const note = ref<ShortNoteDetailItem>(
-  props.initialNote || {
-    id: (route.params.id as string) || 'n-1',
-    content: '今天阅读了阿兰·德波顿的《工作颂歌》，对于现代劳动的异化有了新的领悟。在自动化加速的今天，保留纯粹的手艺感知格外珍贵。',
-    author: { name: '思绪记录者', avatar: '' },
-    created_at: new Date(Date.now() - 3600000).toISOString(),
-    likes_count: 12,
-    comments_count: 2,
-    liked: false,
-    bookmarked: false,
-  }
-)
-
-const comments = ref<CommentItem[]>([
-  {
-    id: 'c-1',
-    author: { name: '文字客', avatar: '' },
-    text: '手艺人的专注感是抵抗虚无的最佳方式。',
-    created_at: new Date(Date.now() - 1800000).toISOString(),
-  },
-])
+const note = ref<ShortNoteDetailItem | null>(props.initialNote || null)
+const comments = ref<CommentItem[]>([])
 
 function handleBack() {
   if (typeof window !== 'undefined' && window.history.length > 1) {
@@ -217,6 +204,7 @@ function handleBack() {
 }
 
 function handleShare() {
+  if (!note.value) return
   if (navigator.share) {
     void navigator.share({
       title: '短笺分享',
@@ -227,6 +215,7 @@ function handleShare() {
 }
 
 async function toggleLike() {
+  if (!note.value) return
   const prevLiked = note.value.liked
   const prevCount = note.value.likes_count
   note.value.liked = !prevLiked
@@ -237,19 +226,19 @@ async function toggleLike() {
       method: note.value.liked ? 'POST' : 'DELETE',
     })
   } catch {
-    note.value.liked = prevLiked
-    note.value.likes_count = prevCount
+    if (note.value) {
+      note.value.liked = prevLiked
+      note.value.likes_count = prevCount
+    }
   }
 }
 
-function toggleBookmark() {
-  note.value.bookmarked = !note.value.bookmarked
-}
-
 async function handleSendReply() {
+  if (!note.value) return
   const text = replyText.value.trim()
   if (!text || sendingReply.value) return
   sendingReply.value = true
+  replyError.value = ''
 
   try {
     const res = await apiRequestEnvelope<any>(api.blog.shortNoteComments(note.value.id), {
@@ -269,14 +258,7 @@ async function handleSendReply() {
     replyText.value = ''
     note.value.comments_count = (note.value.comments_count || 0) + 1
   } catch {
-    comments.value.unshift({
-      id: `local-c-${Date.now()}`,
-      author: { name: authStore?.user?.display_name || '我', avatar: '' },
-      text,
-      created_at: new Date().toISOString(),
-    })
-    replyText.value = ''
-    note.value.comments_count = (note.value.comments_count || 0) + 1
+    replyError.value = '回复发送失败，请稍后重试'
   } finally {
     sendingReply.value = false
   }
@@ -299,9 +281,13 @@ function formatTime(isoString?: string): string {
 async function loadDetailData() {
   if (props.initialNote) return
   const id = route.params.id as string
-  if (!id) return
+  if (!id) {
+    loadError.value = '未找到短笺信息'
+    return
+  }
 
   loading.value = true
+  loadError.value = ''
   try {
     const res = await apiRequestEnvelope<any>(api.blog.shortNote(id))
     if (res?.data) {
@@ -321,29 +307,32 @@ async function loadDetailData() {
         images: Array.isArray(data.media) ? data.media.map((m: any) => m.url) : [],
         image: Array.isArray(data.media) && data.media[0] ? data.media[0].url : undefined,
       }
+    } else {
+      loadError.value = '未找到该短笺'
     }
   } catch {
-    // Keep fallback note on error
+    loadError.value = '短笺加载失败，请重试'
   }
 
-  try {
-    const commentsRes = await apiRequestEnvelope<any[]>(api.blog.shortNoteComments(id))
-    if (commentsRes?.data && Array.isArray(commentsRes.data)) {
-      comments.value = commentsRes.data.map((c: any) => ({
-        id: String(c.id),
-        author: {
-          name: c.author?.display_name || c.author?.username || c.user?.display_name || c.user?.username || '用户',
-          avatar: c.author?.avatar_url || c.user?.avatar_url || '',
-        },
-        text: c.content || '',
-        created_at: c.created_at,
-      }))
+  if (note.value) {
+    try {
+      const commentsRes = await apiRequestEnvelope<any[]>(api.blog.shortNoteComments(id))
+      if (commentsRes?.data && Array.isArray(commentsRes.data)) {
+        comments.value = commentsRes.data.map((c: any) => ({
+          id: String(c.id),
+          author: {
+            name: c.author?.display_name || c.author?.username || c.user?.display_name || c.user?.username || '用户',
+            avatar: c.author?.avatar_url || c.user?.avatar_url || '',
+          },
+          text: c.content || '',
+          created_at: c.created_at,
+        }))
+      }
+    } catch {
+      comments.value = []
     }
-  } catch {
-    // Keep existing comments on error
-  } finally {
-    loading.value = false
   }
+  loading.value = false
 }
 
 onMounted(() => {
@@ -357,7 +346,23 @@ onMounted(() => {
   flex-direction: column;
   min-height: 100%;
   background: var(--a-color-bg, #ffffff);
-  padding-bottom: 70px;
+  padding-bottom: calc(76px + var(--mobile-app-player-reserved-height, 0px) + env(safe-area-inset-bottom, 0px));
+}
+
+.short-note-detail-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 56px 16px;
+  text-align: center;
+}
+
+.short-note-detail-state__text {
+  margin: 0;
+  font-size: 13px;
+  color: var(--a-color-muted, #64748b);
 }
 
 .short-note-detail-topbar {
@@ -558,11 +563,23 @@ onMounted(() => {
   border-top: 1px solid var(--a-color-border-soft, #ebebeb);
   padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 4px;
   z-index: var(--a-z-navigation, 100);
   transition: bottom 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
   box-shadow: none !important;
+}
+
+.detail-reply-bar__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.detail-reply-bar__error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--a-color-danger, #dc2626);
 }
 
 .reply-input {

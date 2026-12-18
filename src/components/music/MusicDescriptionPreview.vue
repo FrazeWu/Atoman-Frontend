@@ -8,16 +8,30 @@ const props = withDefaults(defineProps<{
   contentId: string
   testId: string
   maxWidth?: string
+  showLabel?: boolean
+  maxLines?: number
+  variant?: 'default' | 'compact'
 }>(), {
   description: '',
   emptyText: '',
   maxWidth: '44rem',
+  showLabel: true,
+  maxLines: 3,
+  variant: 'default',
 })
 
 const descriptionElement = ref<HTMLElement | null>(null)
 const expanded = ref(false)
 const canExpand = ref(false)
-const displayText = computed(() => props.description.trim() || props.emptyText)
+const rawDescription = computed(() => props.description.trim())
+// Avoid rendering a standalone "..." on a blank separator line while clamped.
+const collapsedDescription = computed(() =>
+  rawDescription.value.replace(/\r?\n(?:[ \t]*\r?\n)+/g, '\n')
+)
+const displayText = computed(() => {
+  if (!rawDescription.value) return props.emptyText
+  return expanded.value ? rawDescription.value : collapsedDescription.value
+})
 let resizeObserver: ResizeObserver | null = null
 
 function measureOverflow() {
@@ -49,7 +63,7 @@ function togglePreview() {
   if (!expanded.value) void nextTick(measureOverflow)
 }
 
-watch(displayText, () => {
+watch([rawDescription, () => props.emptyText, () => props.maxLines], () => {
   void resetPreview()
 })
 
@@ -65,8 +79,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="music-description-preview" :style="{ maxWidth }">
-    <p class="music-description-preview__label">简介</p>
+  <section
+    class="music-description-preview"
+    :class="{ 'music-description-preview--compact': variant === 'compact' }"
+    :style="{
+      maxWidth,
+      '--music-description-lines': String(maxLines),
+    }"
+  >
+    <p v-if="showLabel" class="music-description-preview__label">简介</p>
     <p
       :id="contentId"
       ref="descriptionElement"
@@ -114,7 +135,23 @@ onBeforeUnmount(() => {
   line-height: 1.6;
   white-space: pre-wrap;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: var(--music-description-lines, 3);
+}
+
+.music-description-preview--compact {
+  gap: 0.2rem;
+}
+
+.music-description-preview--compact .music-description-preview__content {
+  color: var(--a-color-text-secondary, #64748b);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.music-description-preview--compact .music-description-preview__toggle {
+  min-height: 2rem;
+  padding: 0.2rem 0;
+  font-size: 12.5px;
 }
 
 .music-description-preview__content.is-expanded {

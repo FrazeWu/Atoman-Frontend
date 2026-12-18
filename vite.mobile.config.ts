@@ -26,6 +26,8 @@ export default defineConfig(({ mode }) => {
 	const env = loadEnv(mode, frontendRoot, "");
 	const apiProxyTarget = env.VITE_DEV_PROXY_TARGET || "http://127.0.0.1:8080";
 	const apiProxyOrigin = env.VITE_DEV_PROXY_ORIGIN?.trim();
+	const objectStorageProxyTarget =
+		env.VITE_DEV_OBJECT_STORAGE_PROXY_TARGET || "http://127.0.0.1:9100";
 	const apiProxy = {
 		target: apiProxyTarget,
 		changeOrigin: true,
@@ -45,6 +47,11 @@ export default defineConfig(({ mode }) => {
 			proxy: {
 				"/api": { ...apiProxy, ws: true },
 				"/uploads": { ...apiProxy },
+				"/__object-storage": {
+					target: objectStorageProxyTarget,
+					changeOrigin: true,
+					rewrite: (proxyPath) => proxyPath.replace(/^\/__object-storage/, ""),
+				},
 			},
 		},
 		preview: {
@@ -53,6 +60,11 @@ export default defineConfig(({ mode }) => {
 			proxy: {
 				"/api": { ...apiProxy },
 				"/uploads": { ...apiProxy },
+				"/__object-storage": {
+					target: objectStorageProxyTarget,
+					changeOrigin: true,
+					rewrite: (proxyPath) => proxyPath.replace(/^\/__object-storage/, ""),
+				},
 			},
 		},
 		resolve: {

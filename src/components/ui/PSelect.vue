@@ -253,6 +253,8 @@ onBeforeUnmount(() => document.removeEventListener('click', handleClickOutside))
 <style scoped>
 .p-field {
   display: grid;
+  min-width: 0;
+  max-width: 100%;
   gap: 0.5rem;
 }
 
@@ -269,10 +271,14 @@ onBeforeUnmount(() => document.removeEventListener('click', handleClickOutside))
 
 .p-select-root {
   position: relative;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .p-select-trigger {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;

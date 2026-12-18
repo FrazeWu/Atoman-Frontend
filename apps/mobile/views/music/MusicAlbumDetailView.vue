@@ -42,50 +42,67 @@
 
     <!-- Content -->
     <main v-else-if="album" class="mobile-album-detail__content">
-      <!-- Hero Header (Spotify Inspired, Borderless) -->
+      <!-- Hero Header -->
       <section class="mobile-album-detail__hero">
-        <div class="mobile-album-detail__cover-wrap">
-          <img
-            v-if="album.cover_url"
-            :src="album.cover_url"
-            :alt="album.title"
-            class="mobile-album-detail__cover-img"
-          />
-          <div v-else class="mobile-album-detail__cover-art">
-            <MIcon name="note" size="lg" />
+        <div class="mobile-album-detail__hero-header">
+          <div class="mobile-album-detail__cover-wrap">
+            <img
+              v-if="album.cover_url"
+              :src="album.cover_url"
+              :alt="album.title"
+              class="mobile-album-detail__cover-img"
+            />
+            <div v-else class="mobile-album-detail__cover-art">
+              <MIcon name="note" size="lg" />
+            </div>
+          </div>
+
+          <div class="mobile-album-detail__info">
+            <h1 class="mobile-album-detail__name">{{ album.title }}</h1>
+
+            <div class="mobile-album-detail__artist-wrap">
+              <button
+                v-if="album.artist_id"
+                type="button"
+                class="mobile-album-detail__artist-link"
+                @click="handleGoArtist(album.artist_id)"
+              >
+                <div class="mobile-album-detail__artist-avatar">
+                  <MIcon name="person" size="xs" />
+                </div>
+                <span class="mobile-album-detail__artist-name">{{ album.artist }}</span>
+              </button>
+              <span v-else class="mobile-album-detail__artist">{{ album.artist }}</span>
+            </div>
+
+            <div class="mobile-album-detail__meta-row">
+              <span
+                v-if="albumTypeLabel"
+                class="mobile-album-detail__type-label"
+              >
+                {{ albumTypeLabel }}
+              </span>
+              <span v-if="albumTypeLabel && album.year" class="mobile-album-detail__meta-dot">·</span>
+              <span v-if="album.year" class="mobile-album-detail__year">{{ album.year }} 年</span>
+              <span v-if="albumTypeLabel || album.year" class="mobile-album-detail__meta-dot">·</span>
+              <span class="mobile-album-detail__count">{{ songs.length }} 首歌曲</span>
+            </div>
           </div>
         </div>
 
-        <div class="mobile-album-detail__info">
-          <h1 class="mobile-album-detail__name">{{ album.title }}</h1>
-
-          <div class="mobile-album-detail__artist-wrap">
-            <button
-              v-if="album.artist_id"
-              type="button"
-              class="mobile-album-detail__artist-link"
-              @click="handleGoArtist(album.artist_id)"
-            >
-              <div class="mobile-album-detail__artist-avatar">
-                <MIcon name="person" size="xs" />
-              </div>
-              <span class="mobile-album-detail__artist-name">{{ album.artist }}</span>
-            </button>
-            <span v-else class="mobile-album-detail__artist">{{ album.artist }}</span>
-          </div>
-
-          <div class="mobile-album-detail__meta-row">
-            <span
-              v-if="album.album_type && formatAlbumTypeLabel(album.album_type)"
-              class="mobile-album-detail__type-label"
-            >
-              {{ formatAlbumTypeLabel(album.album_type) }}
-            </span>
-            <span v-if="album.year" class="mobile-album-detail__meta-dot">·</span>
-            <span v-if="album.year" class="mobile-album-detail__year">{{ album.year }} 年</span>
-            <span class="mobile-album-detail__meta-dot">·</span>
-            <span class="mobile-album-detail__count">{{ songs.length }} 首歌曲</span>
-          </div>
+        <div
+          v-if="albumDescription"
+          class="mobile-album-detail__description-wrap"
+        >
+          <MusicDescriptionPreview
+            :description="albumDescription"
+            :content-id="albumDescriptionId"
+            test-id="mobile-album-description-toggle"
+            max-width="100%"
+            :show-label="false"
+            :max-lines="3"
+            variant="compact"
+          />
         </div>
 
         <!-- Spotify-style Hero Controls Bar -->
@@ -403,6 +420,7 @@ import {
 import { compareAlbumTracks, formatAlbumTypeLabel } from '@/utils/musicMedia'
 import { getMaxAlbumPlayCount } from '@/utils/musicPopularity'
 import { useMusicFavoritePlaylist } from '@/composables/useMusicFavoritePlaylist'
+import MusicDescriptionPreview from '@/components/music/MusicDescriptionPreview.vue'
 import TrackPopularityBars from '@/components/music/TrackPopularityBars.vue'
 import MButton from '@mobile/components/ui/MButton.vue'
 import MIcon from '@mobile/components/ui/MIcon.vue'
@@ -415,6 +433,7 @@ export interface AlbumDetailData {
   year?: string | number
   album_type?: string
   cover_url?: string
+  description?: string
 }
 
 const props = withDefaults(
@@ -442,6 +461,11 @@ const loading = ref(false)
 const loadError = ref('')
 const album = ref<AlbumDetailData | null>(props.initialAlbum || null)
 const songs = ref<Song[]>([...(props.initialSongs || [])].sort(compareAlbumTracks))
+const albumTypeLabel = computed(() =>
+  album.value?.album_type ? formatAlbumTypeLabel(album.value.album_type) : ''
+)
+const albumDescription = computed(() => (album.value?.description || '').trim())
+const albumDescriptionId = computed(() => `mobile-album-description-${album.value?.id || 'current'}`)
 const hasAnyTrackLyrics = computed(() => songs.value.some((song) => Boolean(song.lyrics?.trim())))
 const maxSongPlayCount = computed(() => getMaxAlbumPlayCount(songs.value))
 const isScrolled = ref(false)
@@ -724,6 +748,7 @@ async function loadAlbumData(force = false) {
       year: data.year || '',
       album_type: data.album_type || '',
       cover_url: data.cover_url || '',
+      description: typeof data.description === 'string' ? data.description.trim() : '',
     }
     songs.value = Array.isArray(data.songs)
       ? [...data.songs].sort(compareAlbumTracks).map((song) => toPlayerSong(song, {
@@ -889,7 +914,47 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
-/* Hero Header: Borderless Spotify Style */
+.mobile-album-detail__loading {
+  padding: 8px 16px 12px 16px;
+}
+
+.mobile-album-detail__hero-skeleton {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.mobile-album-detail__skeleton-cover {
+  width: 112px;
+  height: 112px;
+  border-radius: 6px;
+  background-color: #f0f0f0;
+  flex-shrink: 0;
+}
+
+.mobile-album-detail__skeleton-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mobile-album-detail__skeleton-title {
+  height: 20px;
+  width: 72%;
+  border-radius: 4px;
+  background-color: #f0f0f0;
+}
+
+.mobile-album-detail__skeleton-sub {
+  height: 14px;
+  width: 48%;
+  border-radius: 4px;
+  background-color: #f0f0f0;
+}
+
+/* Hero Header: Borderless Mobile Layout */
 .mobile-album-detail__hero {
   display: flex;
   flex-direction: column;
@@ -897,14 +962,21 @@ onUnmounted(() => {
   border: none;
 }
 
+.mobile-album-detail__hero-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
 .mobile-album-detail__cover-wrap {
-  width: 140px;
-  height: 140px;
-  border-radius: 4px;
+  width: 112px;
+  height: 112px;
+  border-radius: 6px;
   overflow: hidden;
   background: #f4f4f5;
   border: none;
-  margin-bottom: 14px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -921,9 +993,13 @@ onUnmounted(() => {
 }
 
 .mobile-album-detail__info {
+  flex: 1;
+  min-width: 0;
+  min-height: 112px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  justify-content: center;
+  gap: 5px;
 }
 
 .mobile-album-detail__name {
@@ -932,24 +1008,28 @@ onUnmounted(() => {
   color: var(--a-color-text, #111111);
   margin: 0;
   line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .mobile-album-detail__artist-wrap {
   display: flex;
   align-items: center;
-  margin-top: 2px;
+  min-width: 0;
 }
 
 .mobile-album-detail__artist-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
+  min-width: 0;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--a-color-text, #111111);
   background: transparent;
   border: none;
   padding: 0;
+  text-align: left;
   cursor: pointer;
 }
 
@@ -961,7 +1041,14 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   color: #666666;
+}
+
+.mobile-album-detail__artist-name,
+.mobile-album-detail__artist {
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
 .mobile-album-detail__artist {
@@ -973,10 +1060,11 @@ onUnmounted(() => {
 .mobile-album-detail__meta-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
-  font-size: 11px;
+  font-size: 11.5px;
+  line-height: 1.35;
   color: var(--a-color-text-muted, #888888);
-  margin-top: 2px;
 }
 
 .mobile-album-detail__meta-dot {
@@ -984,12 +1072,16 @@ onUnmounted(() => {
   color: #bbbbbb;
 }
 
-/* Spotify-style Action Bar */
+.mobile-album-detail__description-wrap {
+  margin-top: 12px;
+}
+
+/* Action Bar */
 .mobile-album-detail__hero-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 14px;
+  margin-top: 12px;
 }
 
 .mobile-album-detail__hero-actions-left {

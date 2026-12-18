@@ -279,3 +279,142 @@ export function historicalDateToLegacyISO(input?: TimelineHistoricalDateInput | 
   const dd = String(input.day || 1).padStart(2, '0')
   return `${sign}${absY}-${mm}-${dd}T00:00:00Z`
 }
+
+const SEASON_DEFAULT_MONTH: Record<string, number> = {
+  spring: 3,
+  春: 3,
+  summer: 6,
+  夏: 6,
+  autumn: 9,
+  fall: 9,
+  秋: 9,
+  winter: 12,
+  冬: 12,
+}
+
+export interface HistoricalTimestampFields {
+  year?: number | null
+  month?: number | null
+  day?: number | null
+  season?: string | null
+  iso?: string | null
+}
+
+/**
+ * Parse historical BCE/CE date fields or ISO strings into UTC milliseconds.
+ * Maps BCE historical years to astronomical years (BCE 1 -> astro 0) so
+ * chronological ordering and spans skip nonexistent year 0.
+ */
+export function parseHistoricalDateToMs(input?: HistoricalTimestampFields | null): number {
+  if (!input) return Number.NaN
+
+  const trimmedIso = input.iso?.trim() || ''
+  let year = typeof input.year === 'number' && Number.isFinite(input.year) && input.year !== 0
+    ? Math.trunc(input.year)
+    : null
+  let month = typeof input.month === 'number' && Number.isFinite(input.month) && input.month >= 1 && input.month <= 12
+    ? Math.trunc(input.month)
+    : null
+  let day = typeof input.day === 'number' && Number.isFinite(input.day) && input.day >= 1 && input.day <= 31
+    ? Math.trunc(input.day)
+    : null
+  let hour = 0
+  let minute = 0
+  let second = 0
+  let ms = 0
+
+  if (trimmedIso) {
+    const isoMatch = /^(-?\d{1,6})(?:[-/](\d{1,2}|--))?(?:[-/](\d{1,2}|--))?(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?)?/.exec(trimmedIso)
+    if (isoMatch) {
+      const isoYear = Number.parseInt(isoMatch[1], 10)
+      if (year === null && Number.isFinite(isoYear) && isoYear !== 0) year = isoYear
+
+      // Preserve timezone offsets and exact native timestamps for modern CE ISO strings.
+      if (
+        !trimmedIso.startsWith('-') &&
+        isoYear >= 100 &&
+        month === null &&
+        day === null &&
+        (input.year == null || year === isoYear)
+      ) {
+        const nativeMs = Date.parse(trimmedIso)
+        if (Number.isFinite(nativeMs)) return nativeMs
+      }
+
+      if (month === null && isoMatch[2] && isoMatch[2] !== '--' && isoMatch[2] !== '00') {
+        const parsedMonth = Number.parseInt(isoMatch[2], 10)
+        if (parsedMonth >= 1 && parsedMonth <= 12) month = parsedMonth
+      }
+      if (day === null && isoMatch[3] && isoMatch[3] !== '--' && isoMatch[3] !== '00') {
+        const parsedDay = Number.parseInt(isoMatch[3], 10)
+        if (parsedDay >= 1 && parsedDay <= 31) day = parsedDay
+      }
+      if (isoMatch[4] !== undefined) {
+        hour = Number.parseInt(isoMatch[4], 10) || 0
+        minute = Number.parseInt(isoMatch[5] || '0', 10) || 0
+        second = Number.parseInt(isoMatch[6] || '0', 10) || 0
+        ms = Number.parseInt((isoMatch[7] || '0').padEnd(3, '0'), 10) || 0
+      }
+    } else if (year === null) {
+      const nativeMs = Date.parse(trimmedIso)
+      if (Number.isFinite(nativeMs)) return nativeMs
+    }
+  }
+
+  if (year === null) return Number.NaN
+  if (month === null && input.season) {
+    month = SEASON_DEFAULT_MONTH[input.season.trim().toLowerCase()] ?? SEASON_DEFAULT_MONTH[input.season.trim()] ?? null
+  }
+
+  const astroYear = year < 0 ? year + 1 : year
+  const d = new Date(0)
+  d.setUTCFullYear(astroYear, (month ?? 1) - 1, day ?? 1)
+  d.setUTCHours(hour, minute, second, ms)
+  return d.getTime()
+}
+
+export interface TimelineEventTimestampLike {
+  event_date: string
+  end_date?: string
+  start_year?: number
+  start_month?: number | null
+  start_day?: number | null
+  start_season?: string
+  start_sort_key?: number
+  end_year?: number | null
+  end_month?: number | null
+  end_day?: number | null
+  end_season?: string
+}
+
+export function extractEventBoundaryMs(event: TimelineEventTimestampLike, boundary: 'start' | 'end'): number {
+  const startMs = parseHistoricalDateToMs({
+    year: event.start_year,
+    month: event.start_month,
+    day: event.start_day,
+    season: event.start_season,
+    iso: event.event_date,
+  })
+  if (boundary === 'start') return startMs
+
+  const hasEnd = Boolean(event.end_date?.trim()) || (typeof event.end_year === 'number' && event.end_year !== 0)
+  if (!hasEnd) return startMs
+
+  const endMs = parseHistoricalDateToMs({
+    year: event.end_year,
+    month: event.end_month,
+    day: event.end_day,
+    season: event.end_season,
+    iso: event.end_date,
+  })
+  return Number.isFinite(endMs) ? endMs : startMs
+}
+
+export function compareTimelineEventsByDate(a: TimelineEventTimestampLike, b: TimelineEventTimestampLike): number {
+  const aMs = extractEventBoundaryMs(a, 'start')
+  const bMs = extractEventBoundaryMs(b, 'start')
+  if (Number.isFinite(aMs) && Number.isFinite(bMs)) return aMs - bMs
+  if (Number.isFinite(aMs)) return -1
+  if (Number.isFinite(bMs)) return 1
+  return (a.start_sort_key ?? 0) - (b.start_sort_key ?? 0)
+}

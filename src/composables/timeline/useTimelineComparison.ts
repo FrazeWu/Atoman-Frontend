@@ -3,6 +3,12 @@ import { useRoute, useRouter } from 'vue-router'
 import { apiRequestResult } from '@/api/client'
 import { useApi } from '@/composables/useApi'
 import type { TimelineEvent } from '@/types'
+import {
+  compareTimelineEventsByDate,
+  extractEventBoundaryMs,
+  extractEventDisplayDate,
+  formatHistoricalDate,
+} from '@/utils/historicalDate'
 import { reportError } from '@/utils/logger'
 
 type TimelineViewMode = 'lanes' | 'map'
@@ -33,12 +39,8 @@ const parseCompareQuery = (value: unknown): string[] => {
 const parseModeQuery = (value: unknown): TimelineViewMode =>
   normalizeSingleQueryValue(value) === 'map' ? 'map' : 'lanes'
 
-const getEventStartMs = (event: TimelineEvent) => new Date(event.event_date).getTime()
-const getEventEndMs = (event: TimelineEvent) => {
-  if (!event.end_date) return getEventStartMs(event)
-  const endMs = new Date(event.end_date).getTime()
-  return Number.isFinite(endMs) ? endMs : getEventStartMs(event)
-}
+const getEventStartMs = (event: TimelineEvent) => extractEventBoundaryMs(event, 'start')
+const getEventEndMs = (event: TimelineEvent) => extractEventBoundaryMs(event, 'end')
 
 export function useTimelineComparison({ sortedEvents }: TimelineComparisonOptions) {
   const api = useApi()
@@ -70,7 +72,12 @@ export function useTimelineComparison({ sortedEvents }: TimelineComparisonOption
   )
   const compareSet = computed(() => new Set(compareIds.value))
 
-  const isInstantEvent = (event: TimelineEvent) => getEventEndMs(event) <= getEventStartMs(event)
+  const isInstantEvent = (event: TimelineEvent) => {
+    const startMs = getEventStartMs(event)
+    const endMs = getEventEndMs(event)
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return true
+    return endMs <= startMs
+  }
   const canMapEvent = (event: TimelineEvent) =>
     typeof event.latitude === 'number'
     && Number.isFinite(event.latitude)
@@ -85,7 +92,7 @@ export function useTimelineComparison({ sortedEvents }: TimelineComparisonOption
     for (const event of compareEvents.value) {
       if (canMapEvent(event)) eventsById.set(event.id, event)
     }
-    return Array.from(eventsById.values()).sort((a, b) => getEventStartMs(a) - getEventStartMs(b))
+    return Array.from(eventsById.values()).sort(compareTimelineEventsByDate)
   })
 
   const compareBounds = computed(() => {
@@ -94,10 +101,13 @@ export function useTimelineComparison({ sortedEvents }: TimelineComparisonOption
     let min = Number.POSITIVE_INFINITY
     let max = Number.NEGATIVE_INFINITY
     for (const event of compareEvents.value) {
-      min = Math.min(min, getEventStartMs(event))
-      max = Math.max(max, getEventEndMs(event))
+      const startMs = getEventStartMs(event)
+      const endMs = getEventEndMs(event)
+      if (Number.isFinite(startMs)) min = Math.min(min, startMs)
+      if (Number.isFinite(endMs)) max = Math.max(max, endMs)
     }
 
+    if (!Number.isFinite(min) || !Number.isFinite(max)) return null
     const safeMax = max === min ? max + DAY_MS : max
     return { min, max: safeMax, span: safeMax - min }
   })
@@ -105,14 +115,11 @@ export function useTimelineComparison({ sortedEvents }: TimelineComparisonOption
   const formatDatetime = (value: string) => {
     if (!value) return ''
     if (value.startsWith('-')) {
-      const parts = value.slice(1).split('-')
-      const year = parts[0]
-      const suffix = parts.length > 1 ? `-${parts.slice(1).join('-')}` : ''
-      return `公元前 ${parseInt(year, 10)} 年${suffix ? suffix.slice(0, 6).replace('-', ' ').replace('-', ' 月') + ' 日' : ''}`
+      return formatHistoricalDate(undefined, value)
     }
 
     const date = new Date(value)
-    if (Number.isNaN(date.getTime())) return value.slice(0, 16)
+    if (Number.isNaN(date.getTime())) return formatHistoricalDate(undefined, value)
     const hours = date.getHours()
     const minutes = date.getMinutes()
     const dateLabel = value.slice(0, 10)
@@ -123,28 +130,47 @@ export function useTimelineComparison({ sortedEvents }: TimelineComparisonOption
 
   const formatTickLabel = (timestamp: number) => {
     const bounds = compareBounds.value
-    if (!bounds) return ''
+    if (!bounds || !Number.isFinite(timestamp)) return ''
 
     const totalDays = bounds.span / DAY_MS
     const date = new Date(timestamp)
-    const year = date.getFullYear()
-    const month = String(date.getMonth() + 1).padStart(2, '0')
-    const day = String(date.getDate()).padStart(2, '0')
-    if (year <= 0) return `BCE ${Math.abs(year)}`
+    const astroYear = date.getUTCFullYear()
+    const year = astroYear <= 0 ? astroYear - 1 : astroYear
+    const month = String(date.getUTCMonth() + 1).padStart(2, '0')
+    const day = String(date.getUTCDate()).padStart(2, '0')
+    if (year < 0) return `前 ${Math.abs(year)} 年`
     if (totalDays > 365 * 2) return `${year}`
     if (totalDays > 60) return `${year}-${month}`
     return `${year}-${month}-${day}`
   }
 
+  const formatStartDisplay = (event: TimelineEvent) =>
+    event.date_display || event.start_year ? extractEventDisplayDate(event) : formatDatetime(event.event_date)
+
+  const formatEndDisplay = (event: TimelineEvent) => {
+    if (event.end_year) {
+      return formatHistoricalDate({
+        year: event.end_year,
+        month: event.end_month ?? undefined,
+        day: event.end_day ?? undefined,
+        season: event.end_season,
+        circa: event.end_circa,
+        calendar_text: event.end_calendar_text,
+      })
+    }
+    return event.end_date ? formatDatetime(event.end_date) : formatStartDisplay(event)
+  }
+
   const formatEventRange = (event: TimelineEvent) =>
     isInstantEvent(event)
-      ? formatDatetime(event.event_date)
-      : `${formatDatetime(event.event_date)} — ${formatDatetime(event.end_date || event.event_date)}`
+      ? formatStartDisplay(event)
+      : `${formatStartDisplay(event)} — ${formatEndDisplay(event)}`
 
   const getDurationLabel = (event: TimelineEvent) => {
     if (isInstantEvent(event)) return '单点事件'
 
     const diffMs = Math.max(getEventEndMs(event) - getEventStartMs(event), 0)
+    if (!Number.isFinite(diffMs) || diffMs <= 0) return '单点事件'
     const totalMinutes = diffMs / (60 * 1000)
     const totalHours = diffMs / (60 * 60 * 1000)
     const totalDays = diffMs / DAY_MS
@@ -173,11 +199,14 @@ export function useTimelineComparison({ sortedEvents }: TimelineComparisonOption
     const bounds = compareBounds.value
     if (!bounds) return {}
 
-    const startRatio = (getEventStartMs(event) - bounds.min) / bounds.span
+    const startMs = getEventStartMs(event)
+    if (!Number.isFinite(startMs)) return {}
+    const startRatio = (startMs - bounds.min) / bounds.span
     const left = Math.max(0, Math.min(100, startRatio * 100))
     if (isInstantEvent(event)) return { left: `${left}%` }
 
-    const endRatio = (getEventEndMs(event) - bounds.min) / bounds.span
+    const endMs = getEventEndMs(event)
+    const endRatio = Number.isFinite(endMs) ? (endMs - bounds.min) / bounds.span : startRatio
     return {
       left: `${left}%`,
       width: `${Math.max((endRatio - startRatio) * 100, 1.75)}%`,

@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   ageAtYear,
+  compareTimelineEventsByDate,
   computeYearGanZhi,
+  extractEventBoundaryMs,
   formatHistoricalDate,
   formatHistoricalYear,
   historicalDateToMaskState,
+  parseHistoricalDateToMs,
   parseMaskedHistoricalDate,
   resolveCategoryMeta,
   yearsBetweenNoZero,
@@ -63,5 +66,30 @@ describe('historicalDate utility', () => {
     expect(resolveCategoryMeta('military').label).toBe('军事战争')
     expect(resolveCategoryMeta('历史').key).toBe('politics')
     expect(resolveCategoryMeta('外交').key).toBe('diplomacy')
+  })
+
+  it('parses BCE legacy ISO strings and chronological order without year 0 or NaN', () => {
+    const bce770 = parseHistoricalDateToMs({ year: -770, iso: '-0770-01-01T00:00:00Z' })
+    const bce707Autumn = parseHistoricalDateToMs({ year: -707, season: 'autumn', iso: '-0707-09-01T00:00:00Z' })
+    const bce1 = parseHistoricalDateToMs({ year: -1, iso: '-0001-01-01T00:00:00Z' })
+    const ce1 = parseHistoricalDateToMs({ year: 1, iso: '0001-01-01T00:00:00Z' })
+    const ce42 = parseHistoricalDateToMs({ iso: '0042-05-01T00:00:00Z' })
+
+    expect(Number.isFinite(bce770)).toBe(true)
+    expect(Number.isFinite(bce707Autumn)).toBe(true)
+    expect(bce770).toBeLessThan(bce707Autumn)
+    expect(bce707Autumn).toBeLessThan(bce1)
+    expect(bce1).toBeLessThan(ce1)
+    expect(ce1).toBeLessThan(ce42)
+
+    // -1 BCE -> +1 CE spans 1 calendar year (366 days in astro year 0), skipping nonexistent year 0.
+    expect(Math.round((ce1 - bce1) / (24 * 60 * 60 * 1000))).toBe(366)
+    expect(Number.isNaN(parseHistoricalDateToMs({ iso: 'invalid-date' }))).toBe(true)
+
+    const eEarly = { event_date: '-0770-01-01T00:00:00Z', start_year: -770 }
+    const eMid = { event_date: '-0707-09-01T00:00:00Z', start_year: -707 }
+    const eLate = { event_date: '0220-01-01T00:00:00Z', start_year: 220 }
+    expect(extractEventBoundaryMs(eEarly, 'start')).toBe(extractEventBoundaryMs(eEarly, 'end'))
+    expect([eLate, eEarly, eMid].sort(compareTimelineEventsByDate)).toEqual([eEarly, eMid, eLate])
   })
 })

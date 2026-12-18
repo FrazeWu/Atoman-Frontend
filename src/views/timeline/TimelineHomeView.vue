@@ -376,6 +376,7 @@ import { useTimelinePersonCreation } from '@/composables/timeline/useTimelinePer
 import { useTimelineToolsSheet } from '@/composables/timeline/useTimelineToolsSheet'
 import {
   TIMELINE_CATEGORIES,
+  compareTimelineEventsByDate,
   extractEventDisplayDate,
   resolveCategoryMeta,
 } from '@/utils/historicalDate'
@@ -410,7 +411,7 @@ const categoryOptions = computed(() => [
 ])
 
 const sortedEvents = computed(() =>
-  [...events.value].sort((a, b) => new Date(a.event_date).getTime() - new Date(b.event_date).getTime()),
+  [...events.value].sort(compareTimelineEventsByDate),
 )
 
 const {

@@ -19,6 +19,10 @@ test.describe('Navigation', () => {
       ))
       await page.goto('/')
       await siteAccessResponse
+      const navMoreTrigger = page.locator('header nav [data-testid="topbar-nav-more"] summary')
+      if (link.name === '播客' || link.name === '论坛') {
+        await navMoreTrigger.click()
+      }
       const navLink = page.locator('header nav').getByRole('link', { name: link.name, exact: true })
       await expect(navLink).toBeVisible()
       await navLink.click()

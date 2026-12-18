@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // @ts-expect-error The isolated test TS project does not load Vue's SFC shim.
 import AppTopbar from "@/components/system/AppTopbar.vue";
+import { useAuthStore } from "@/stores/auth";
 import { usePlayerPresenceStore } from "@/stores/playerPresence";
 
 const makeRouter = async () => {
@@ -13,6 +14,8 @@ const makeRouter = async () => {
 		routes: [
 			{ path: "/", component: { template: "<div />" } },
 			{ path: "/feed", component: { template: "<div />" } },
+			{ path: "/podcasts", component: { template: "<div />" } },
+			{ path: "/forum", component: { template: "<div />" } },
 			{ path: "/papers", component: { template: "<div />" } },
             { path: "/oracle", component: { template: "<div />" } },
 			{ path: "/music", component: { template: "<div />" } },
@@ -166,6 +169,52 @@ describe("AppTopbar route reactivity", () => {
 		expect(wrapper.get(".topbar").classes()).not.toContain("is-scrolled");
 
 		mainContent.remove();
+		wrapper.unmount();
+	});
+
+	it("collapses low-traffic modules into 更多 for both guests and authenticated users and highlights/closes cleanly", async () => {
+		const router = await makeRouter();
+		const authStore = useAuthStore();
+		authStore.user = {
+			id: 1,
+			uuid: "user-1",
+			username: "alice",
+			email: "alice@example.com",
+			role: "user",
+		};
+		authStore.isAuthenticated = true;
+
+		const wrapper = mount(AppTopbar, {
+			attachTo: document.body,
+			global: {
+				plugins: [router],
+				stubs: { AppTopbarAuthControls: true },
+			},
+		});
+		await flushPromises();
+
+		expect(wrapper.findAll(".nav-scroll .nav-link").map((link) => link.text())).not.toContain("播客");
+		expect(wrapper.findAll(".nav-scroll .nav-link").map((link) => link.text())).not.toContain("论坛");
+
+		const moreDetails = wrapper.get('[data-testid="topbar-nav-more"]');
+		const moreSummary = moreDetails.get("summary");
+		expect(moreSummary.text()).toContain("更多");
+		expect(moreDetails.findAll(".nav-more__item").map((item) => item.text())).toEqual(["播客", "论坛"]);
+
+		(moreDetails.element as HTMLDetailsElement).open = true;
+		await moreDetails.find('.nav-more__item[href="/podcasts"]').trigger("click");
+		await flushPromises();
+
+		expect(router.currentRoute.value.path).toBe("/podcasts");
+		expect((moreDetails.element as HTMLDetailsElement).open).toBe(false);
+		expect(moreSummary.classes()).toContain("active");
+
+		// Closes on Escape via useDetailsMenuAutoClose
+		(moreDetails.element as HTMLDetailsElement).open = true;
+		document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+		await flushPromises();
+		expect((moreDetails.element as HTMLDetailsElement).open).toBe(false);
+
 		wrapper.unmount();
 	});
 });

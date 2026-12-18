@@ -56,11 +56,23 @@
             <span class="nav-link-name">{{ room.name }}</span>
           </RouterLink>
         </div>
-        <details v-if="guestCollapsedNavRooms.length" class="nav-more" data-testid="topbar-guest-more">
-          <summary class="nav-link nav-more__trigger">更多</summary>
+        <details
+          v-if="collapsedNavRooms.length"
+          ref="navMoreRef"
+          class="nav-more"
+          data-testid="topbar-nav-more"
+        >
+          <summary
+            class="nav-link nav-more__trigger"
+            :class="{ active: hasActiveCollapsedRoom }"
+            aria-label="更多"
+          >
+            <span class="nav-link-name">更多</span>
+            <PIcon name="chevron-down" size="xs" class="nav-more__chevron" aria-hidden="true" />
+          </summary>
           <div class="nav-more__menu" role="menu">
             <RouterLink
-              v-for="room in guestCollapsedNavRooms"
+              v-for="room in collapsedNavRooms"
               :key="room.key"
               :to="moduleUrl(room.key)"
               class="nav-more__item"
@@ -120,6 +132,7 @@ import { usePlayerPresenceStore } from '@/stores/playerPresence'
 import { useSheetStore } from '@/stores/sheet'
 import { useSiteAccessStore } from '@/stores/siteAccess'
 import { useBlogSheets } from '@/composables/useBlogSheets'
+import { useDetailsMenuAutoClose } from '@/composables/useDetailsMenuAutoClose'
 import { moduleUrl } from '@/router/siteUrls'
 import { isRoomRouteActive, moduleNavOrder, moduleRooms, topbarNavOrder, type ModuleRoomKey } from '@/config/moduleRooms'
 import { appVersion } from '@/config/appVersion'
@@ -140,9 +153,17 @@ const playerPresence = usePlayerPresenceStore()
 const MobileModuleSwitcher = defineAsyncComponent(() => import('@/components/system/MobileModuleSwitcher.vue'))
 const AppTopbarAuthControls = defineAsyncComponent(() => import('@/components/system/AppTopbarAuthControls.vue'))
 const showMobileModuleSwitcher = ref(false)
+const navMoreRef = ref<HTMLDetailsElement | null>(null)
 let mobileViewportQuery: MediaQueryList | null = null
 
+useDetailsMenuAutoClose('.nav-more[open]')
+
+const closeNavMoreMenu = () => {
+  if (navMoreRef.value) navMoreRef.value.open = false
+}
+
 const handleBrandClick = () => {
+  closeNavMoreMenu()
   requestLyricsClose()
   blogSheets.closeAll()
   if (sheetStore.stack.length > 0) {
@@ -156,6 +177,7 @@ const requestLyricsClose = () => {
 }
 
 const handleModuleNavigation = () => {
+  closeNavMoreMenu()
   requestLyricsClose()
   blogSheets.closeAll()
   if (sheetStore.stack.length > 0) sheetStore.clearStack(false)
@@ -175,16 +197,14 @@ const orderedNavRooms = computed(() => {
   const rooms = [...navRooms.value, ...secondaryNavRooms.value]
   return [...rooms.filter((room) => !['papers','oracle'].includes(room.key)), ...rooms.filter((room) => ['papers','oracle'].includes(room.key))]
 })
-const guestCollapsedKeys = new Set<ModuleRoomKey>(['podcast', 'forum'])
+const collapsedNavKeys = new Set<ModuleRoomKey>(['podcast', 'forum'])
 const primaryNavRooms = computed(() =>
   orderedNavRooms.value.filter(
-    (room) => !['papers', 'oracle'].includes(room.key) && (showAuthControls.value || !guestCollapsedKeys.has(room.key)),
+    (room) => !['papers', 'oracle'].includes(room.key) && !collapsedNavKeys.has(room.key),
   ),
 )
-const guestCollapsedNavRooms = computed(() =>
-  showAuthControls.value
-    ? []
-    : orderedNavRooms.value.filter((room) => guestCollapsedKeys.has(room.key)),
+const collapsedNavRooms = computed(() =>
+  orderedNavRooms.value.filter((room) => collapsedNavKeys.has(room.key)),
 )
 const tailNavRooms = computed(() =>
   orderedNavRooms.value.filter((room) => ['papers', 'oracle'].includes(room.key)),
@@ -196,6 +216,9 @@ const siteContext = computed(() => {
 })
 
 const isRoomActive = (key: ModuleRoomKey) => isRoomRouteActive(key, siteContext.value)
+const hasActiveCollapsedRoom = computed(() =>
+  collapsedNavRooms.value.some((room) => isRoomActive(room.key)),
+)
 
 const mobileModule = computed<ModuleRoomKey | null>(() => (
   siteContext.value.type === 'module' ? siteContext.value.module : null
@@ -352,7 +375,8 @@ html.dark .topbar {
 }
 .topbar:has(.topbar-search-wrap.is-open),
 .topbar:has(.notif-dropdown-wrap.is-open),
-.topbar:has(.dropdown-wrap .dropdown) {
+.topbar:has(.dropdown-wrap .dropdown),
+.topbar:has(.nav-more[open]) {
   z-index: var(--a-z-global-menu);
 }
 
@@ -635,8 +659,19 @@ html.dark .topbar--auth {
 }
 
 .nav-more__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   list-style: none;
   cursor: pointer;
+}
+
+.nav-more__chevron {
+  transition: transform 0.16s ease;
+}
+
+.nav-more[open] .nav-more__chevron {
+  transform: rotate(180deg);
 }
 
 .nav-more__trigger::-webkit-details-marker {
@@ -646,7 +681,7 @@ html.dark .topbar--auth {
 .nav-more__menu {
   position: absolute;
   top: calc(100% + 6px);
-  right: 0;
+  left: 0;
   min-width: 7.5rem;
   padding: 0.35rem;
   display: flex;

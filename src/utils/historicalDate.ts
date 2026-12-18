@@ -374,7 +374,8 @@ export function parseHistoricalDateToMs(input?: HistoricalTimestampFields | null
 }
 
 export interface TimelineEventTimestampLike {
-  event_date: string
+  event_date?: string
+  date?: string
   end_date?: string
   start_year?: number
   start_month?: number | null
@@ -393,7 +394,7 @@ export function extractEventBoundaryMs(event: TimelineEventTimestampLike, bounda
     month: event.start_month,
     day: event.start_day,
     season: event.start_season,
-    iso: event.event_date,
+    iso: event.event_date ?? event.date,
   })
   if (boundary === 'start') return startMs
 

@@ -6,6 +6,7 @@ import { registerSessionReset } from '@/stores/sessionReset'
 import type { TimelineEvent, TimelinePerson, PersonLocation } from '@/types'
 import { useAuthStore } from '@/stores/auth'
 import { useApi } from '@/composables/useApi'
+import { compareTimelineEventsByDate } from '@/utils/historicalDate'
 
 const api = useApi()
 
@@ -385,9 +386,7 @@ export const useTimelineStore = defineStore('timeline', () => {
         if (currentPerson.value?.id === personId) {
           if (!currentPerson.value.locations) currentPerson.value.locations = []
           currentPerson.value.locations.push(data.data)
-          currentPerson.value.locations.sort(
-            (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-          )
+          currentPerson.value.locations.sort(compareTimelineEventsByDate)
         }
         return data.data as PersonLocation
       }
@@ -418,9 +417,7 @@ export const useTimelineStore = defineStore('timeline', () => {
           const idx = currentPerson.value.locations.findIndex((l) => l.id === locationId)
           if (idx !== -1) {
             currentPerson.value.locations[idx] = data.data
-            currentPerson.value.locations.sort(
-              (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-            )
+            currentPerson.value.locations.sort(compareTimelineEventsByDate)
           }
         }
         return data.data as PersonLocation

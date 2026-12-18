@@ -91,5 +91,9 @@ describe('historicalDate utility', () => {
     const eLate = { event_date: '0220-01-01T00:00:00Z', start_year: 220 }
     expect(extractEventBoundaryMs(eEarly, 'start')).toBe(extractEventBoundaryMs(eEarly, 'end'))
     expect([eLate, eEarly, eMid].sort(compareTimelineEventsByDate)).toEqual([eEarly, eMid, eLate])
+
+    const locEarly = { date: '-0655-01-01T00:00:00Z', start_year: -655 }
+    const locLate = { date: '-0632-04-01T00:00:00Z', start_year: -632 }
+    expect([locLate, locEarly].sort(compareTimelineEventsByDate)).toEqual([locEarly, locLate])
   })
 })

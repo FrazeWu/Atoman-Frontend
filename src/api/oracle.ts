@@ -12,7 +12,8 @@ export interface OracleProfile {format:'oraclegraph-study-v2';learned:string[];f
 export interface OracleProfileVersion {revision:number;payload:OracleProfile}
 export interface OracleParallel {comparison_id:string;references:string[];patterns:number;target_token:string;target_ordinal:number;comparison_token:string;comparison_ordinal:number}
 export interface OracleCandidate {id:string;label:string;rank:number;occurrences:number;documents:number;sentences:number;comparison_count:number;sampled:number;in_bounds:number;pairs:OracleParallel[];identity_verified:boolean;decipherment_verified:boolean;snapshot_date:string}
-export interface OracleInscription {sentence_id:string;document_id:string;token_count:number;tokens:{token_id:string;label:string;reference_candidates:string[];selected:boolean}[]}
+export interface OracleToken {token_id:string;label:string;sublabel?:string;bbox?:string;order_number?:number;reference_candidates:string[];selected:boolean;entry_id?:string;sample_ordinal?:number}
+export interface OracleInscription {sentence_id:string;document_id:string;document_width?:number;document_height?:number;group_category?:string;token_count:number;tokens:OracleToken[];status?:string}
 export const oracleLabels:Record<string,string>={editorial_reference:'OBIMD 参考释文',dataset_reference:'HUST 参考释文',no_reference:'缺少参考释文',dataset_undeciphered:'HUST 未释分区',dataset_other:'HUST 其他分类',unlabeled:'无主标签字例'}
 function url(path:string,params:Record<string,string|number>={}) {const q=new URLSearchParams(Object.entries(params).map(([k,v])=>[k,String(v)]));return useApiUrl()+'/oracle'+path+(q.size?'?'+q:'')}
 export async function oracleGet<T>(path:string,params:Record<string,string|number>={},signal?:AbortSignal){return (await apiRequestEnvelope<T>(url(path,params),{signal,cache:'no-store'})).data}

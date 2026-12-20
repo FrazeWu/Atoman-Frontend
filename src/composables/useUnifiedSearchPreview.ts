@@ -24,15 +24,17 @@ export function useUnifiedSearchPreview(module: string | (() => string) = '', ty
     failed.value = false
     partial.value = false
   }
+  const resolveModule = () => typeof module === 'function' ? module() : module
+  const minPreviewLength = () => resolveModule() === 'oracle' ? 1 : 2
   async function search(q: string, _limit?: number) {
     reset()
     q = q.trim()
-    if (Array.from(q).length < 2) return
+    if (Array.from(q).length < minPreviewLength()) return
     const current = generation
     controller = new AbortController()
     loading.value = true
     try {
-      const result = await searchApi.search({ q, scope: 'public', module: typeof module === 'function' ? module() : module, types: [...types()], sort: '', page: 1, filters: {} }, controller.signal, true)
+      const result = await searchApi.search({ q, scope: 'public', module: resolveModule(), types: [...types()], sort: '', page: 1, filters: {} }, controller.signal, true)
       if (current !== generation) return
       items.value = (result.groups || []).flatMap(group => group.items || [])
       partial.value = result.partial
@@ -44,7 +46,7 @@ export function useUnifiedSearchPreview(module: string | (() => string) = '', ty
   }
   function schedule(q: string, _limit?: number) {
     reset()
-    if (Array.from(q.trim()).length < 2) return
+    if (Array.from(q.trim()).length < minPreviewLength()) return
     loading.value = true
     timer = setTimeout(() => { void search(q) }, 250)
   }

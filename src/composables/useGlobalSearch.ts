@@ -63,6 +63,7 @@ const sectionOrder: readonly GlobalSearchSectionType[] = [
   'podcast',
   'video',
   'timeline',
+  'oracle',
 ]
 
 const targetLabels: Record<string, string> = {
@@ -89,6 +90,7 @@ const targetLabels: Record<string, string> = {
   channel: '频道',
   collection: '合集',
   comment: '评论',
+  entry: '甲骨文字形',
 }
 
 function isModuleRoomKey(value: string): value is ModuleRoomKey {

@@ -34,6 +34,7 @@ const MODULE_LABELS: Record<string, string> = {
   podcast: '播客',
   timeline: '时间线',
   feed: '动态',
+  oracle: '甲骨文',
 }
 
 function getModuleLabel(mod: string): string {

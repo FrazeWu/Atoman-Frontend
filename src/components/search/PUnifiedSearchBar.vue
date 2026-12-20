@@ -19,6 +19,7 @@ const MODULE_NAMES: Record<string, string> = {
   podcast: '播客',
   timeline: '时间线',
   feed: '动态',
+  oracle: '甲骨文',
 }
 
 export interface PUnifiedSearchBarProps {
@@ -98,10 +99,12 @@ watch(() => [props.module, props.types, props.scope], () => {
 
 const previewHits = computed<SearchHit[]>(() => preview.items.value || [])
 
+const minPreviewLength = computed(() => props.module === 'oracle' ? 1 : 2)
+
 const hasDropdownContent = computed(() => {
   if (!previewEnabled.value) return false
   const trimmed = query.value.trim()
-  if (Array.from(trimmed).length < 2) return false
+  if (Array.from(trimmed).length < minPreviewLength.value) return false
   return (
     preview.loading.value ||
     preview.failed.value ||
@@ -118,7 +121,7 @@ const handleQueryUpdate = (val: string) => {
   if (!previewEnabled.value) return
 
   const trimmed = val.trim()
-  if (Array.from(trimmed).length >= 2) {
+  if (Array.from(trimmed).length >= minPreviewLength.value) {
     preview.schedule(trimmed)
     isDropdownOpen.value = true
   } else {
@@ -133,7 +136,7 @@ const handleScopeUpdate = (val: string) => {
 
 const handleFocus = () => {
   isFocused.value = true
-  if (previewEnabled.value && Array.from(query.value.trim()).length >= 2) {
+  if (previewEnabled.value && Array.from(query.value.trim()).length >= minPreviewLength.value) {
     isDropdownOpen.value = true
   }
 }

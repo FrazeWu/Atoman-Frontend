@@ -51,7 +51,7 @@ export function useUnifiedSearch(state: Ref<SearchState>, preview = false) {
         capabilityCache.set(cacheKey, { value: caps, expiresAt: Date.now() + capabilityCacheTtlMs })
       }
       capabilities.value = caps
-      if (preview && Array.from(input.q).length < 2) return
+      if (preview && Array.from(input.q).length < (input.module === 'oracle' ? 1 : 2)) return
       if (!input.q && (!input.module || !input.types.length || !capability.value?.allow_empty_query)) return
       const response = await searchApi.search(input, request.signal, preview)
       if (current === generation) result.value = response

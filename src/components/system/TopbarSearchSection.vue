@@ -73,6 +73,7 @@ function itemIcon(targetType: string): LucideIcon {
   switch (targetType) {
     case 'work':
     case 'book_list':
+    case 'entry':
       return BookOpen
     case 'post':
     case 'article':

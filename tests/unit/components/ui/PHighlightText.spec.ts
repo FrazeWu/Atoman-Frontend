@@ -28,6 +28,20 @@ describe('textHighlight utility', () => {
       { text: 'Sea', match: true },
     ])
   })
+
+  it('highlights CJK fallback sub-terms when unspaced phrase is absent verbatim', () => {
+    expect(highlightSegments('商业与玩法', '商业玩法')).toEqual([
+      { text: '商业', match: true },
+      { text: '与', match: false },
+      { text: '玩法', match: true },
+    ])
+    expect(highlightSegments('孔子生于鲁国昌平乡', '孔子和鲁国')).toEqual([
+      { text: '孔子', match: true },
+      { text: '生于', match: false },
+      { text: '鲁国', match: true },
+      { text: '昌平乡', match: false },
+    ])
+  })
 })
 
 describe('PHighlightText component', () => {

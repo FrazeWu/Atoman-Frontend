@@ -172,13 +172,21 @@ export function useGlobalSearch(options: GlobalSearchOptions = {}) {
       grouped.set(item.type, items)
     }
 
+    if (unifiedSearchEnabled) {
+      return Array.from(grouped.entries()).map(([type, items]) => ({
+        type,
+        label: type === 'user' ? '用户' : moduleRooms[type].name,
+        items,
+      }))
+    }
+
     return sectionOrder.flatMap((type) => {
       const items = grouped.get(type) ?? []
       if (items.length === 0) return []
       return [{
         type,
         label: type === 'user' ? '用户' : moduleRooms[type].name,
-        items: unifiedSearchEnabled ? items : interleaveItems(items, sectionLimit.value),
+        items: interleaveItems(items, sectionLimit.value),
       }]
     })
   })

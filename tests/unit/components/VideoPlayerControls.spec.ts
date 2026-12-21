@@ -19,8 +19,10 @@ describe("VideoPlayerControls", () => {
 		expect(playerControlsSource).toContain("bottom: 100%;");
 		expect(playerControlsSource).not.toContain("bottom: calc(100% + 0.5rem);");
 	});
-	it("keeps unavailable quality and settings disabled, while exposing real subtitle tracks", () => {
+	it("exposes adaptive quality switcher when levels are provided while keeping unavailable settings disabled", () => {
 		expect(playerControlsSource).toContain('data-control="quality"')
+		expect(playerControlsSource).toContain('qualityLevels?: VideoQualityOption[]')
+		expect(playerControlsSource).toContain("emit('selectQuality', option.index)")
 		expect(playerControlsSource).toContain('画质切换暂不可用')
 		expect(playerControlsSource).toContain('subtitlesAvailable?: boolean')
 		expect(playerControlsSource).toContain("function toggleSubtitles()")

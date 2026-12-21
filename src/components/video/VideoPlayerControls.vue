@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Volume2, Volume1, VolumeX, Play, Pause, Maximize, Minimize, Settings, Tv, Captions, PictureInPicture } from 'lucide-vue-next'
 import type { VideoPreviewThumbnail } from '@/types'
+import type { VideoQualityOption } from '@/composables/video/useHlsPlayback'
 import { formatTimestampLabel } from '@/composables/useMediaTimeAnchors'
 import { subscribeToMediaElement } from '@/utils/mediaElementState'
 
@@ -12,10 +13,14 @@ const props = defineProps<{
   theaterMode?: boolean
   thumbnails?: VideoPreviewThumbnail[]
   subtitlesAvailable?: boolean
+  qualityLevels?: VideoQualityOption[]
+  selectedQuality?: number
+  activeQualityLabel?: string
 }>()
 
 const emit = defineEmits<{
   toggleTheater: []
+  selectQuality: [index: number]
 }>()
 
 const isPlaying = ref(false)
@@ -296,7 +301,29 @@ watch(() => props.videoElement, (video, previousVideo) => {
 
       <div class="vpc-right">
         <!-- 画质 -->
-        <button class="vpc-text-control" type="button" data-control="quality" title="画质切换暂不可用" aria-label="画质切换暂不可用" disabled>
+        <div v-if="qualityLevels?.length" class="vpc-menu" data-control="quality">
+          <button
+            class="vpc-text-control vpc-speed-trigger"
+            type="button"
+            aria-label="切换画质"
+          >
+            {{ activeQualityLabel || '自动' }}
+          </button>
+          <div class="vpc-speed-menu">
+            <button
+              v-for="option in qualityLevels"
+              :key="option.index"
+              class="vpc-speed-option"
+              :class="{ 'vpc-speed-option--active': option.index === (selectedQuality ?? -1) }"
+              type="button"
+              :data-quality="option.label"
+              @click="emit('selectQuality', option.index)"
+            >
+              {{ option.label }}
+            </button>
+          </div>
+        </div>
+        <button v-else class="vpc-text-control" type="button" data-control="quality" title="画质切换暂不可用" aria-label="画质切换暂不可用" disabled>
           画质
         </button>
 

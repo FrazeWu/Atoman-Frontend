@@ -90,6 +90,7 @@ export default defineConfig(({ mode }) => {
 						if (id.includes("spaceConstants") || id.includes("bottomNavConstants"))
 							return "mobile-space-constants";
 						if (id.includes("node_modules/music-metadata")) return "music-metadata";
+						if (id.includes("node_modules/hls.js")) return "hls";
 						if (id.includes("node_modules/jszip")) return "jszip";
 						if (id.includes("node_modules/pdfjs-dist")) return "pdfjs";
 						if (id.includes("node_modules/epubjs")) return "epubjs";

@@ -15,6 +15,14 @@ export type VideoProcessingStatus =
 	| "ready"
 	| "failed";
 
+export interface VideoHLSVariant {
+	label: string;
+	width: number;
+	height: number;
+	bandwidth: number;
+	url: string;
+}
+
 export interface VideoPreviewThumbnail {
 	time_sec: number;
 	url: string;
@@ -53,6 +61,10 @@ export interface Video {
 	processing_status?: VideoProcessingStatus;
 	processing_error?: string;
 	preview_thumbnails?: VideoPreviewThumbnail[];
+	hls_status?: VideoProcessingStatus;
+	hls_master_url?: string;
+	hls_variants?: VideoHLSVariant[];
+	hls_error?: string;
 	tags: VideoTag[];
 	collections?: Collection[];
 	created_at: string;

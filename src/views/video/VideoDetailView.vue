@@ -28,6 +28,7 @@ import { isModeratorRole } from '@/utils/roles'
 import { resolveMediaURL } from '@/utils/mediaUrl'
 import { pickLatestMediaProgress } from '@/utils/mediaProgressConflict'
 import { useOfflineMediaSource } from '@/composables/useOfflineMediaSource'
+import { useHlsPlayback } from '@/composables/video/useHlsPlayback'
 import { videoAvatarSource, videoThumbnailSource } from '@/utils/videoPresentation'
 import { createContentConsumptionTracker, useContentLifecycle } from '@/composables/useContentLifecycle'
 import { buildCanonicalUrl, buildMetaDescription, usePageMeta } from '@/composables/usePageMeta'
@@ -151,6 +152,32 @@ const {
   cacheCurrentMedia: cacheCurrentVideo,
   removeCurrentMedia: removeCurrentVideo,
 } = useOfflineMediaSource(nativeVideoUrl)
+const hlsMasterUrl = computed(() => (
+  video.value?.hls_status === 'ready' && video.value?.hls_master_url
+    ? resolveMediaURL(video.value.hls_master_url)
+    : ''
+))
+const hlsVariants = computed(() => (
+  video.value?.hls_variants?.map((variant) => ({
+    ...variant,
+    url: resolveMediaURL(variant.url),
+  }))
+))
+const videoElement = ref<HTMLVideoElement | null>(null)
+const {
+  qualityLevels: hlsQualityLevels,
+  selectedQuality: hlsSelectedQuality,
+  activeQualityLabel: hlsActiveQualityLabel,
+  isHlsActive,
+  selectQuality: selectHlsQuality,
+  reload: reloadHlsPlayback,
+} = useHlsPlayback({
+  videoElement,
+  hlsUrl: hlsMasterUrl,
+  fallbackUrl: nativeVideoUrl,
+  offlineBlobUrl: offlineVideoUrl,
+  variants: hlsVariants,
+})
 const subtitleUrl = computed(() => video.value?.subtitle_url ? resolveMediaURL(video.value.subtitle_url) : '')
 const channelCoverUrl = computed(() => {
   const url = video.value ? videoAvatarSource(video.value) : ''
@@ -170,7 +197,6 @@ const canReprocessVideo = computed(() => Boolean(
   && authStore.user?.uuid === video.value?.user_id,
 ))
 
-const videoElement = ref<HTMLVideoElement | null>(null)
 const currentPlaybackTime = ref(0)
 const timestampHint = ref('')
 let lastProgressSave = 0
@@ -570,6 +596,10 @@ function handleVideoPlay(event: Event) {
 function retryVideoPlayback() {
   resumePosition.value = null
   videoError.value = ''
+  if (isHlsActive.value) {
+    reloadHlsPlayback()
+    return
+  }
   videoElement.value?.load()
 }
 
@@ -749,7 +779,7 @@ async function toggleChannelSubscription() {
           <template v-else-if="video.storage_type === 'local' && nativeVideoUrl">
             <video
               ref="videoElement"
-              :src="offlineVideoUrl"
+              :src="hlsMasterUrl ? undefined : offlineVideoUrl"
               :poster="posterUrl"
               class="vd-native"
               playsinline
@@ -806,8 +836,12 @@ async function toggleChannelSubscription() {
             :duration-sec="video.duration_sec"
             :thumbnails="video.preview_thumbnails"
             :subtitles-available="Boolean(video.subtitle_url)"
+            :quality-levels="hlsQualityLevels"
+            :selected-quality="hlsSelectedQuality"
+            :active-quality-label="hlsActiveQualityLabel"
             :theater-mode="theaterMode"
             @toggle-theater="toggleTheaterMode"
+            @select-quality="selectHlsQuality"
           />
         </template>
         <template #actions>

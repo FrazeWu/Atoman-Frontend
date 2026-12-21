@@ -2077,5 +2077,47 @@ describe("player store", () => {
 		// Still playing because this tab had the fresher play request!
 		expect(store.isPlaying).toBe(true);
 	});
+
+	it("restores track duration from duration_sec or persisted duration instead of showing 0:00", () => {
+		localStorage.setItem(
+			"playbackState",
+			JSON.stringify({
+				version: 1,
+				savedAt: Date.now(),
+				song: {
+					id: "mtg-1",
+					title: "meet the grahams",
+					audio_url: "https://cdn.example.com/mtg.mp3",
+					audio_status: "ready",
+					duration_sec: 392,
+				},
+				currentTime: 242,
+			}),
+		);
+		setActivePinia(createPinia());
+		const store = usePlayerStore();
+		expect(store.currentTime).toBe(242);
+		expect(store.duration).toBe(392);
+
+		localStorage.setItem(
+			"playbackState",
+			JSON.stringify({
+				version: 1,
+				savedAt: Date.now(),
+				song: {
+					id: "legacy-1",
+					title: "Legacy Track",
+					audio_url: "https://cdn.example.com/legacy.mp3",
+					audio_status: "ready",
+				},
+				currentTime: 45,
+				duration: 210,
+			}),
+		);
+		setActivePinia(createPinia());
+		const legacyStore = usePlayerStore();
+		expect(legacyStore.currentTime).toBe(45);
+		expect(legacyStore.duration).toBe(210);
+	});
 });
 

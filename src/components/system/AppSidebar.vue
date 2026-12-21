@@ -93,14 +93,16 @@
         <PSidebarItem
           v-for="(cat, index) in forumStore.categories"
           :key="cat.id"
-          :icon="Folder"
+          :icon="sidebarCollapsed ? Folder : undefined"
           :active="Boolean(route && $route.query.category_id === String(cat.id))"
           :is-focused="isSidebarFocused(index + 1)"
           @click="selectCategory(cat.id)"
         >
-          <span class="sidebar-cat-dot" :style="{ background: cat.color || 'var(--a-color-fg)' }" />
-          <span style="flex:1">{{ cat.name }}</span>
-          <span class="a-label" style="font-size:0.7rem">{{ cat.topic_count || 0 }}</span>
+          <span class="sidebar-cat-row">
+            <span class="sidebar-cat-dot" :style="{ background: cat.color || 'var(--a-color-fg)' }" />
+            <span class="sidebar-cat-name">{{ cat.name }}</span>
+            <span class="sidebar-cat-count a-label">{{ cat.topic_count || 0 }}</span>
+          </span>
         </PSidebarItem>
       </template>
       <template v-if="!sidebarCollapsed && popularTags.length > 0">
@@ -617,12 +619,34 @@ watch(
 </script>
 
 <style scoped>
+.sidebar-cat-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+}
+
 .sidebar-cat-dot {
   display: inline-block;
   width: 0.5rem;
   height: 0.5rem;
   border-radius: var(--a-radius-control);
-  margin-right: 0.5rem;
+  flex-shrink: 0;
+}
+
+.sidebar-cat-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-cat-count {
+  margin-left: auto;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
 

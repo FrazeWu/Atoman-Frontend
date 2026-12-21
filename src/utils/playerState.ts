@@ -13,10 +13,20 @@ export type PersistedPlaybackState = {
   song?: Song | null
   queue?: Song[]
   currentTime?: number
+  duration?: number
   volume?: number
   isShuffled?: boolean
   repeatMode?: string
   playbackMode?: string
+}
+
+export function resolveSongDurationSec(song: unknown): number {
+  if (!song || typeof song !== 'object') return 0
+  const candidate = song as { duration?: unknown; duration_sec?: unknown; duration_seconds?: unknown }
+  for (const raw of [candidate.duration, candidate.duration_sec, candidate.duration_seconds]) {
+    if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) return raw
+  }
+  return 0
 }
 
 export function normalizePlaybackSong(song: Song, resolveAudioURL: (url: string) => string): Song {

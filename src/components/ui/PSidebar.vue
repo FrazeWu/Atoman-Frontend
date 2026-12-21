@@ -117,6 +117,8 @@ const { sidebarCollapsed } = useSidebar()
 }
 
 :deep(.p-sidebar-item-label) {
+  flex: 1;
+  min-width: 0;
   white-space: nowrap;
 }
 

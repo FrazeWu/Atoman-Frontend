@@ -34,6 +34,7 @@ import {
 	hasPlayableAudio,
 	normalizePlaybackSong,
 	playbackItemKey,
+	resolveSongDurationSec,
 	CURRENT_PLAYBACK_STATE_VERSION,
 	isPlaybackStateExpired,
 	isPlaybackProgressStale,
@@ -791,6 +792,12 @@ export const usePlayerStore = defineStore("player", () => {
 				song: compactPlaybackSong(currentSong.value),
 				queue: queue.value.map(compactPlaybackSong),
 				currentTime: audio?.currentTime ?? currentTime.value,
+				duration:
+					audio && Number.isFinite(audio.duration) && audio.duration > 0
+						? audio.duration
+						: duration.value > 0
+							? duration.value
+							: resolveSongDurationSec(currentSong.value),
 				volume: volume.value,
 				isShuffled: isShuffled.value,
 				repeatMode: repeatMode.value,
@@ -858,11 +865,9 @@ export const usePlayerStore = defineStore("player", () => {
 			}
 
 			const songDuration =
-				(typeof (restoredSong as any)?.duration === "number"
-					? (restoredSong as any).duration
-					: 0) ||
-				(typeof (restoredSong as any)?.duration_seconds === "number"
-					? (restoredSong as any).duration_seconds
+				resolveSongDurationSec(restoredSong) ||
+				(typeof state.duration === "number" && Number.isFinite(state.duration) && state.duration > 0
+					? state.duration
 					: 0);
 
 			const isPodcast = restoredSong?.source_type === "podcast_episode";
@@ -1023,7 +1028,7 @@ export const usePlayerStore = defineStore("player", () => {
 			applySongSourceAndPlay();
 		}
 
-		duration.value = normalizedSong.duration || (normalizedSong as any).duration_seconds || 0;
+		duration.value = resolveSongDurationSec(normalizedSong);
 		podcastTracker = null;
 
 		const displayArtist =

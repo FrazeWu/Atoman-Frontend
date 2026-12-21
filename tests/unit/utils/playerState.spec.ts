@@ -5,6 +5,7 @@ import {
   hasPlayableAudio,
   normalizePlaybackSong,
   playbackItemKey,
+  resolveSongDurationSec,
 } from '@/utils/playerState'
 
 const song = (overrides: Record<string, unknown> = {}) => ({
@@ -34,5 +35,13 @@ describe('player state helpers', () => {
     expect(compact).not.toHaveProperty('lyrics')
     expect(compact).not.toHaveProperty('waveform_peaks')
     expect(compact.title).toBe('Track')
+  })
+
+  it('resolves song duration from duration, duration_sec, or duration_seconds', () => {
+    expect(resolveSongDurationSec(song({ duration: 120, duration_sec: 300 }))).toBe(120)
+    expect(resolveSongDurationSec(song({ duration_sec: 392 }))).toBe(392)
+    expect(resolveSongDurationSec(song({ duration_seconds: 215 }))).toBe(215)
+    expect(resolveSongDurationSec(song({ duration: 0, duration_sec: 0 }))).toBe(0)
+    expect(resolveSongDurationSec(null)).toBe(0)
   })
 })

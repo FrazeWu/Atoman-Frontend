@@ -808,4 +808,76 @@ describe("ArtistDrawer.vue", () => {
 		expect(wrapper.text()).toContain("可在上方热门曲目直接播放");
 		wrapper.unmount();
 	});
+
+	it("renders a placeholder duration cell when duration_sec is missing to keep popularity bars aligned", async () => {
+		drawerState.value = { artistId: "artist-dur-1", artistRefreshToken: 0 };
+		getMusicArtist.mockResolvedValue({
+			id: "artist-dur-1",
+			name: "Kendrick Lamar",
+			albums: [],
+			entry_status: "open",
+		});
+		listMusicAlbums.mockResolvedValue({
+			data: [],
+			meta: { page: 1, page_size: 24, total: 0, has_more: false },
+		});
+		listMusicSongs.mockImplementation(async (filters) => {
+			if (filters.sort === "hot") {
+				return {
+					data: [
+						{
+							id: "song-missing-dur",
+							title: "I Am Somebody",
+							play_count: 28,
+							audio_url: "https://cdn.example.com/i-am-somebody.mp3",
+							duration_sec: 0,
+							artists: [{ id: "artist-dur-1", name: "Kendrick Lamar" }],
+						},
+						{
+							id: "song-with-dur",
+							title: "DNA.",
+							play_count: 20,
+							audio_url: "https://cdn.example.com/dna.mp3",
+							duration_sec: 185,
+							album: { id: "alb-damn", title: "DAMN." },
+							artists: [{ id: "artist-dur-1", name: "Kendrick Lamar" }],
+						},
+					],
+					meta: { page: 1, page_size: 10, total: 2, has_more: false },
+				};
+			}
+			return {
+				data: [
+					{
+						id: "song-missing-dur",
+						title: "I Am Somebody",
+						play_count: 28,
+						audio_url: "https://cdn.example.com/i-am-somebody.mp3",
+						duration_sec: 0,
+						artists: [{ id: "artist-dur-1", name: "Kendrick Lamar" }],
+					},
+				],
+				meta: { page: 1, page_size: 24, total: 1, has_more: false },
+			};
+		});
+
+		const wrapper = mount(ArtistDrawer);
+		await flushPromises();
+		await flushPromises();
+
+		const topTimes = wrapper.findAll(".artist-top-track .track-time");
+		expect(topTimes).toHaveLength(2);
+		expect(topTimes[0]?.text()).toBe("--:--");
+		expect(topTimes[0]?.classes()).toContain("track-time--empty");
+		expect(topTimes[1]?.text()).toBe("3:05");
+		expect(topTimes[1]?.classes()).not.toContain("track-time--empty");
+
+		await wrapper.get('[data-testid="artist-release-type-song"]').trigger("click");
+		await flushPromises();
+		const songTimes = wrapper.findAll(".artist-track-list .track-time");
+		expect(songTimes).toHaveLength(1);
+		expect(songTimes[0]?.text()).toBe("--:--");
+		expect(songTimes[0]?.classes()).toContain("track-time--empty");
+		wrapper.unmount();
+	});
 });

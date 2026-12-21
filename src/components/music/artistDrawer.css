@@ -445,6 +445,16 @@
   font-size: 11px;
   white-space: nowrap;
 }
+.track-time {
+  min-width: 2.75rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.track-time--empty {
+  color: var(--a-color-muted);
+  opacity: 0.6;
+}
 .track-unavailable {
   color: var(--a-color-muted);
   font-family: var(--a-font-sans);

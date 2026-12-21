@@ -999,8 +999,11 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
                   size="sm"
                 />
               </div>
-              <span v-if="formatArtistSongDuration(song.duration_sec)" class="track-time">
-                {{ formatArtistSongDuration(song.duration_sec) }}
+              <span
+                class="track-time"
+                :class="{ 'track-time--empty': !formatArtistSongDuration(song.duration_sec) }"
+              >
+                {{ formatArtistSongDuration(song.duration_sec) || '--:--' }}
               </span>
             </div>
           </div>
@@ -1164,8 +1167,11 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
             </div>
             <span class="artist-track-type">{{ song.album ? '专辑曲目' : formatAlbumTypeLabel(song.release_type) }}</span>
             <span class="artist-track-date">{{ formatAlbumReleaseDate(song) }}</span>
-            <span v-if="formatArtistSongDuration(song.duration_sec)" class="track-time">
-              {{ formatArtistSongDuration(song.duration_sec) }}
+            <span
+              class="track-time"
+              :class="{ 'track-time--empty': !formatArtistSongDuration(song.duration_sec) }"
+            >
+              {{ formatArtistSongDuration(song.duration_sec) || '--:--' }}
             </span>
           </div>
         </div>

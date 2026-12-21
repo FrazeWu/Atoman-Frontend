@@ -886,6 +886,32 @@ export const usePlayerStore = defineStore("player", () => {
 			currentAlbum.value = null;
 			isPlaying.value = false;
 			duration.value = songDuration;
+
+			if (restoredSong && songDuration === 0 && !isPodcast && isMusicSong(restoredSong)) {
+				const targetSongId = String(restoredSong.source_id || restoredSong.id);
+				const expectedKey = playbackItemKey(restoredSong);
+				if (targetSongId) {
+					void fetchSongById(targetSongId)
+						.then((fresh) => {
+							if (!fresh) return;
+							const freshDuration = resolveSongDurationSec(fresh);
+							if (freshDuration <= 0) return;
+							const active = currentSong.value;
+							if (!active || playbackItemKey(active) !== expectedKey) return;
+							if (duration.value <= 0) {
+								duration.value = freshDuration;
+							}
+							if (!isPlaying.value) {
+								currentTime.value = sanitizeResumePosition(currentTime.value, freshDuration, false);
+							}
+							if (resolveSongDurationSec(active) <= 0) {
+								currentSong.value = { ...active, duration: freshDuration };
+							}
+							schedulePlaybackStateSave(false);
+						})
+						.catch(() => undefined);
+				}
+			}
 		} catch (error) {
 			reportError(error, "Failed to restore playback state:");
 		}

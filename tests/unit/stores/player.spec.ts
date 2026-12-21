@@ -2119,5 +2119,39 @@ describe("player store", () => {
 		expect(legacyStore.currentTime).toBe(45);
 		expect(legacyStore.duration).toBe(210);
 	});
+
+	it("hydrates missing duration from song detail when restoring stale playbackState", async () => {
+		mocks.getMusicSongDetail.mockResolvedValueOnce({
+			song: {
+				id: "stale-mtg",
+				title: "meet the grahams",
+				audio_url: "https://cdn.example.com/mtg.mp3",
+				audio_status: "ready",
+				duration_sec: 392,
+			},
+		});
+		localStorage.setItem(
+			"playbackState",
+			JSON.stringify({
+				version: 1,
+				savedAt: Date.now(),
+				song: {
+					id: "stale-mtg",
+					title: "meet the grahams",
+					audio_url: "https://cdn.example.com/mtg.mp3",
+					audio_status: "ready",
+					duration_sec: 0,
+				},
+				currentTime: 242,
+			}),
+		);
+		setActivePinia(createPinia());
+		const store = usePlayerStore();
+		await flushPromises();
+
+		expect(mocks.getMusicSongDetail).toHaveBeenCalledWith("stale-mtg");
+		expect(store.duration).toBe(392);
+		expect(store.currentTime).toBe(242);
+	});
 });
 

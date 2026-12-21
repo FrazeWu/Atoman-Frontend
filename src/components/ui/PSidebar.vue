@@ -122,6 +122,10 @@ const { sidebarCollapsed } = useSidebar()
   white-space: nowrap;
 }
 
+:deep(.p-sidebar-item-label:first-child) {
+  grid-column: 1 / -1;
+}
+
 .p-sidebar.is-collapsed :deep(.p-sidebar-item-icon) {
   display: inline-flex;
 }

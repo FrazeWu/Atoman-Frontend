@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { reportError } from '@/utils/logger'
 import { computed, inject, ref, watch } from 'vue'
-import { AlertCircle, Bookmark, Check, Disc, Flag, Play } from 'lucide-vue-next'
+import { AlertCircle, Bookmark, Check, Disc, Flag, Pause, Play } from 'lucide-vue-next'
 import ContentReportDialog from '@/components/shared/ContentReportDialog.vue'
 import { submitContentReport, type SubmitReportReasonInput } from '@/api/reports'
 import PSheet from '@/components/ui/PSheet.vue'
@@ -11,6 +11,7 @@ import PEmpty from '@/components/ui/PEmpty.vue'
 import PaginationBar from '@/components/ui/PaginationBar.vue'
 import PConfirm from '@/components/ui/PConfirm.vue'
 import PlaylistEditSheet from '@/components/music/PlaylistEditSheet.vue'
+import TrackNowPlayingMark from '@/components/music/TrackNowPlayingMark.vue'
 import { ApiErrorResponseError } from '@/api/client'
 import { useMusicDrawers } from '@/composables/useMusicDrawers'
 import { useLoginRedirect } from '@/composables/useLoginRedirect'
@@ -521,8 +522,21 @@ async function playPlaylist() {
   }
 }
 
+function isPlaylistTrackCurrent(track: MusicSongListItem) {
+  const current = player.currentSong
+  return !!current && String(current.source_id || current.id) === String(track.id)
+}
+
+function isPlaylistTrackPlaying(track: MusicSongListItem) {
+  return player.isPlaying && isPlaylistTrackCurrent(track)
+}
+
 function playTrack(track: MusicSongListItem) {
   if (!track.audio_url) return
+  if (isPlaylistTrackCurrent(track)) {
+    player.togglePlay()
+    return
+  }
   const index = playableSongs.value.findIndex((song) => song.id === track.id)
   player.playAlbum(playableSongs.value, index >= 0 ? index : 0)
 }
@@ -726,7 +740,12 @@ watch(
           v-for="(track, index) in playlist.songs"
           :key="track.id"
           class="track-row"
-          :class="{ 'is-disabled': !track.audio_url }"
+          :class="{
+            'is-disabled': !track.audio_url,
+            'is-current': isPlaylistTrackCurrent(track),
+            'is-playing': isPlaylistTrackPlaying(track),
+          }"
+          :aria-current="isPlaylistTrackCurrent(track) ? 'true' : undefined"
         >
           <div class="col-index">
             <button
@@ -734,10 +753,16 @@ watch(
               type="button"
               :disabled="!track.audio_url"
               @click="playTrack(track)"
-              aria-label="播放单曲"
+              :aria-label="`${isPlaylistTrackPlaying(track) ? '暂停' : '播放'} ${track.title}`"
             >
-              <span class="row-num">{{ (playlistSongMeta.page - 1) * playlistSongMeta.page_size + index + 1 }}</span>
-              <Play class="row-play-icon" :size="14" fill="currentColor" />
+              <TrackNowPlayingMark
+                v-if="isPlaylistTrackCurrent(track)"
+                class="row-num"
+                :playing="isPlaylistTrackPlaying(track)"
+              />
+              <span v-else class="row-num">{{ (playlistSongMeta.page - 1) * playlistSongMeta.page_size + index + 1 }}</span>
+              <Pause v-if="isPlaylistTrackPlaying(track)" class="row-play-icon" :size="14" fill="currentColor" />
+              <Play v-else class="row-play-icon" :size="14" fill="currentColor" />
             </button>
           </div>
 

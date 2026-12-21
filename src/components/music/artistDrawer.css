@@ -319,6 +319,22 @@
   border-left-color: var(--a-color-text);
   box-shadow: none;
 }
+.track.is-current {
+  background-color: color-mix(in srgb, var(--a-color-primary, #2563eb) 6%, transparent);
+  border-left-color: var(--a-color-primary, #2563eb);
+}
+.track.is-current:hover,
+.track.is-current:focus-within {
+  background-color: color-mix(in srgb, var(--a-color-primary, #2563eb) 10%, transparent);
+  border-left-color: var(--a-color-primary, #2563eb);
+}
+.track.is-current .artist-track-title {
+  color: var(--a-color-primary, #2563eb);
+  font-weight: 500;
+}
+.track.is-current .track-play-btn {
+  color: var(--a-color-primary, #2563eb);
+}
 .track-play-btn {
   position: relative;
   display: flex;

@@ -581,7 +581,29 @@ describe("AlbumDrawer.vue", () => {
 
 		await flushPromises();
 		const action = wrapper.get('[data-testid="track-play-102"]');
+		const row = action.element.closest(".track")!;
+		expect(row.classList.contains("is-current")).toBe(true);
+		expect(row.classList.contains("is-playing")).toBe(true);
+		expect(row.getAttribute("aria-current")).toBe("true");
+		expect(row.querySelector(".track-now-playing-mark")?.classList.contains("is-playing")).toBe(true);
 		expect(action.attributes("aria-label")).toBe("暂停 Second Song");
+		await action.trigger("click");
+
+		expect(togglePlay).toHaveBeenCalledTimes(1);
+		expect(playAlbum).not.toHaveBeenCalled();
+	});
+
+	it("shows paused mark and resumes when clicking the current paused album track", async () => {
+		currentSong.value = { id: "102" };
+		isPlaying.value = false;
+		const wrapper = mount(AlbumDrawer);
+
+		await flushPromises();
+		const action = wrapper.get('[data-testid="track-play-102"]');
+		const row = action.element.closest(".track")!;
+		expect(row.classList.contains("is-current")).toBe(true);
+		expect(row.classList.contains("is-playing")).toBe(false);
+		expect(row.querySelector(".track-now-playing-mark")?.classList.contains("is-paused")).toBe(true);
 		await action.trigger("click");
 
 		expect(togglePlay).toHaveBeenCalledTimes(1);

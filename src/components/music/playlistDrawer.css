@@ -181,6 +181,26 @@
   box-shadow: none;
 }
 
+.track-row.is-current {
+  background-color: color-mix(in srgb, var(--a-color-primary, #2563eb) 6%, transparent);
+  border-left-color: var(--a-color-primary, #2563eb);
+}
+
+.track-row.is-current:hover,
+.track-row.is-current:focus-within {
+  background-color: color-mix(in srgb, var(--a-color-primary, #2563eb) 10%, transparent);
+  border-left-color: var(--a-color-primary, #2563eb);
+}
+
+.track-row.is-current .track-name {
+  color: var(--a-color-primary, #2563eb);
+}
+
+.track-row.is-current .row-play-btn,
+.track-row.is-current:hover:not(.is-disabled) .row-play-icon {
+  color: var(--a-color-primary, #2563eb);
+}
+
 .track-row:last-child {
   border-bottom: none;
 }

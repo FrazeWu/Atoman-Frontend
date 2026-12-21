@@ -21,6 +21,9 @@ const mocks = vi.hoisted(() => ({
 	createPlaylistBookmark: vi.fn(),
 	deletePlaylistBookmark: vi.fn(),
 	playAlbum: vi.fn(),
+	togglePlay: vi.fn(),
+	currentSong: null as null | { id?: string; source_id?: string },
+	isPlaying: false,
 	closePlaylist: vi.fn(),
 	refreshPlaylists: vi.fn(),
 	openAlbum: vi.fn(),
@@ -71,6 +74,13 @@ vi.mock("@/stores/auth", () => ({
 vi.mock("@/stores/player", () => ({
 	usePlayerStore: () => ({
 		playAlbum: mocks.playAlbum,
+		togglePlay: mocks.togglePlay,
+		get currentSong() {
+			return mocks.currentSong;
+		},
+		get isPlaying() {
+			return mocks.isPlaying;
+		},
 	}),
 }));
 
@@ -89,6 +99,9 @@ describe("PlaylistDrawer", () => {
 		mocks.createPlaylistBookmark.mockReset();
 		mocks.deletePlaylistBookmark.mockReset();
 		mocks.playAlbum.mockReset();
+		mocks.togglePlay.mockReset();
+		mocks.currentSong = null;
+		mocks.isPlaying = false;
 		mocks.closePlaylist.mockReset();
 		mocks.refreshPlaylists.mockReset();
 		mocks.openAlbum.mockReset();
@@ -842,5 +855,61 @@ describe("PlaylistDrawer", () => {
 
 		expect(wrapper.text()).toContain("曲目库为空");
 		expect(wrapper.text()).toContain("尚未添加音频曲目");
+	});
+
+	it("renders now-playing mark and toggles playback for the current playlist track", async () => {
+		mocks.getMusicPlaylist.mockResolvedValue({
+			id: "playlist-playing",
+			user_id: "user-1",
+			name: "播放测试歌单",
+			description: "",
+			cover_url: "",
+			is_public: true,
+			song_count: 1,
+			owner_username: "alice",
+			songs: [
+				{
+					id: "pl-song-1",
+					title: "Not For Sale",
+					audio_url: "https://cdn.example.com/1.mp3",
+					artists: [{ id: "a-1", name: "Kendrick Lamar" }],
+				},
+			],
+		});
+		mocks.listMusicPlaylistSongs.mockResolvedValue({
+			data: [
+				{
+					id: "pl-song-1",
+					title: "Not For Sale",
+					audio_url: "https://cdn.example.com/1.mp3",
+					artists: [{ id: "a-1", name: "Kendrick Lamar" }],
+				},
+			],
+			meta: { page: 1, page_size: 24, total: 1, has_more: false },
+		});
+		mocks.currentSong = { id: "pl-song-1" };
+		mocks.isPlaying = true;
+
+		const wrapper = mount(PlaylistDrawer, {
+			props: {
+				layer: {
+					key: "playlist-playing",
+					kind: "playlist",
+					title: "歌单详情",
+					payload: { playlistId: "playlist-playing" },
+				},
+			},
+		});
+		await flushPromises();
+
+		const row = wrapper.get(".track-row");
+		expect(row.classes()).toContain("is-current");
+		expect(row.classes()).toContain("is-playing");
+		expect(row.attributes("aria-current")).toBe("true");
+		expect(row.get(".track-now-playing-mark").classes()).toContain("is-playing");
+
+		await row.get(".row-play-btn").trigger("click");
+		expect(mocks.togglePlay).toHaveBeenCalledTimes(1);
+		expect(mocks.playAlbum).not.toHaveBeenCalled();
 	});
 });

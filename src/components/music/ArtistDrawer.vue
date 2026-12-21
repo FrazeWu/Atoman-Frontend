@@ -13,6 +13,7 @@ import PSegmentedControl from '@/components/ui/PSegmentedControl.vue'
 import MusicContributorsBlock from '@/components/music/MusicContributorsBlock.vue'
 import MusicDescriptionPreview from '@/components/music/MusicDescriptionPreview.vue'
 import MusicEntryStateControl from '@/components/music/MusicEntryStateControl.vue'
+import TrackNowPlayingMark from '@/components/music/TrackNowPlayingMark.vue'
 import TrackPopularityBars from '@/components/music/TrackPopularityBars.vue'
 import { useMusicDrawers } from '@/composables/useMusicDrawers'
 import { useLoginRedirect } from '@/composables/useLoginRedirect'
@@ -359,13 +360,17 @@ function canPlayTopSong(song: MusicSongListItem) {
   return playableTopSongIds.value.has(String(song.id))
 }
 
-function isArtistSongPlaying(song: MusicSongListItem) {
+function isArtistSongCurrent(song: MusicSongListItem) {
   const current = player.currentSong
-  return player.isPlaying && !!current && String(current.source_id || current.id) === String(song.id)
+  return !!current && String(current.source_id || current.id) === String(song.id)
+}
+
+function isArtistSongPlaying(song: MusicSongListItem) {
+  return player.isPlaying && isArtistSongCurrent(song)
 }
 
 function playSongInQueue(song: MusicSongListItem, queue: Song[]) {
-  if (isArtistSongPlaying(song)) {
+  if (isArtistSongCurrent(song)) {
     player.togglePlay()
     return
   }
@@ -957,6 +962,11 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
             v-for="(song, index) in visibleTopSongs"
             :key="`top-${song.id}`"
             class="track artist-track artist-top-track"
+            :class="{
+              'is-current': isArtistSongCurrent(song),
+              'is-playing': isArtistSongPlaying(song),
+            }"
+            :aria-current="isArtistSongCurrent(song) ? 'true' : undefined"
           >
             <button
               type="button"
@@ -966,7 +976,12 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
               :data-testid="`artist-top-track-play-${song.id}`"
               @click="playTopSong(song)"
             >
-              <span class="track-num">{{ index + 1 }}</span>
+              <TrackNowPlayingMark
+                v-if="isArtistSongCurrent(song)"
+                class="track-num"
+                :playing="isArtistSongPlaying(song)"
+              />
+              <span v-else class="track-num">{{ index + 1 }}</span>
               <Pause v-if="isArtistSongPlaying(song)" class="track-play-icon" :size="14" fill="currentColor" />
               <Play v-else class="track-play-icon" :size="14" fill="currentColor" />
             </button>
@@ -1118,6 +1133,11 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
           v-for="(song, index) in artistSongs"
           :key="song.id"
           class="track artist-track"
+          :class="{
+            'is-current': isArtistSongCurrent(song),
+            'is-playing': isArtistSongPlaying(song),
+          }"
+          :aria-current="isArtistSongCurrent(song) ? 'true' : undefined"
         >
           <button
             type="button"
@@ -1127,7 +1147,12 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
             :data-testid="`artist-track-play-${song.id}`"
             @click="playArtistSong(song)"
           >
-            <span class="track-num">{{ index + 1 }}</span>
+            <TrackNowPlayingMark
+              v-if="isArtistSongCurrent(song)"
+              class="track-num"
+              :playing="isArtistSongPlaying(song)"
+            />
+            <span v-else class="track-num">{{ index + 1 }}</span>
             <Pause v-if="isArtistSongPlaying(song)" class="track-play-icon" :size="14" fill="currentColor" />
             <Play v-else class="track-play-icon" :size="14" fill="currentColor" />
           </button>

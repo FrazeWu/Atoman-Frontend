@@ -880,4 +880,56 @@ describe("ArtistDrawer.vue", () => {
 		expect(songTimes[0]?.classes()).toContain("track-time--empty");
 		wrapper.unmount();
 	});
+
+	it("renders persistent now-playing mark for active and paused songs and resumes on click", async () => {
+		drawerState.value = { artistId: "artist-play-mark", artistRefreshToken: 0 };
+		getMusicArtist.mockResolvedValue({
+			id: "artist-play-mark",
+			name: "Kendrick Lamar",
+			albums: [],
+			entry_status: "open",
+		});
+		listMusicAlbums.mockResolvedValue({
+			data: [],
+			meta: { page: 1, page_size: 24, total: 0, has_more: false },
+		});
+		listMusicSongs.mockResolvedValue({
+			data: [
+				{
+					id: "song-a",
+					title: "Not For Sale",
+					play_count: 10,
+					audio_url: "https://cdn.example.com/a.mp3",
+					duration_sec: 137,
+					artists: [{ id: "artist-play-mark", name: "Kendrick Lamar" }],
+				},
+			],
+			meta: { page: 1, page_size: 10, total: 1, has_more: false },
+		});
+
+		playerMocks.currentSong = { id: "song-a" };
+		playerMocks.isPlaying = true;
+		const playingWrapper = mount(ArtistDrawer);
+		await flushPromises();
+		await flushPromises();
+		const playingRow = playingWrapper.get(".artist-top-track");
+		expect(playingRow.classes()).toContain("is-current");
+		expect(playingRow.classes()).toContain("is-playing");
+		expect(playingRow.attributes("aria-current")).toBe("true");
+		expect(playingRow.get(".track-now-playing-mark").classes()).toContain("is-playing");
+		playingWrapper.unmount();
+
+		playerMocks.isPlaying = false;
+		const pausedWrapper = mount(ArtistDrawer);
+		await flushPromises();
+		await flushPromises();
+		const pausedRow = pausedWrapper.get(".artist-top-track");
+		expect(pausedRow.classes()).toContain("is-current");
+		expect(pausedRow.classes()).not.toContain("is-playing");
+		expect(pausedRow.get(".track-now-playing-mark").classes()).toContain("is-paused");
+		await pausedRow.get('[data-testid="artist-top-track-play-song-a"]').trigger("click");
+		expect(playerMocks.togglePlay).toHaveBeenCalledTimes(1);
+		expect(playerMocks.playAlbum).not.toHaveBeenCalled();
+		pausedWrapper.unmount();
+	});
 });

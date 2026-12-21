@@ -430,6 +430,22 @@
 .track:focus-within {
   background-color: var(--a-color-surface-muted);
 }
+.track.is-current {
+  background-color: color-mix(in srgb, var(--a-color-primary, #2563eb) 6%, transparent);
+  box-shadow: inset 2px 0 0 var(--a-color-primary, #2563eb);
+}
+.track.is-current:hover,
+.track.is-current:focus-within {
+  background-color: color-mix(in srgb, var(--a-color-primary, #2563eb) 10%, transparent);
+  box-shadow: inset 2px 0 0 var(--a-color-primary, #2563eb);
+}
+.track.is-current .track-title {
+  color: var(--a-color-primary, #2563eb);
+  font-weight: 500;
+}
+.track.is-current .track-play-btn {
+  color: var(--a-color-primary, #2563eb);
+}
 .track-play-btn {
   width: 2rem;
   height: 2rem;

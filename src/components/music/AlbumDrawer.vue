@@ -21,6 +21,7 @@ import MusicSongLyricsEditorDrawer from '@/components/music/MusicSongLyricsEdito
 import MusicDescriptionPreview from '@/components/music/MusicDescriptionPreview.vue'
 import MusicTagList from '@/components/music/MusicTagList.vue'
 import SongRatingControl from '@/components/music/SongRatingControl.vue'
+import TrackNowPlayingMark from '@/components/music/TrackNowPlayingMark.vue'
 import TrackPopularityBars from '@/components/music/TrackPopularityBars.vue'
 import { Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, Flag, Heart, History, Merge, MoreHorizontal, Pause, Pencil, Play, Plus, UserRound } from 'lucide-vue-next'
 import ContentReportDialog from '@/components/shared/ContentReportDialog.vue'
@@ -329,14 +330,18 @@ function canPlayTrack(track: AlbumTrack) {
   return playableSongIdSet.value.has(String(track.id))
 }
 
-function isTrackPlaying(track: AlbumTrack) {
+function isTrackCurrent(track: AlbumTrack) {
   const current = player.currentSong
-  return player.isPlaying && !!current && String(current.source_id || current.id) === String(track.id)
+  return !!current && String(current.source_id || current.id) === String(track.id)
+}
+
+function isTrackPlaying(track: AlbumTrack) {
+  return player.isPlaying && isTrackCurrent(track)
 }
 
 function playTrack(track: AlbumTrack) {
   if (!canPlayTrack(track)) return
-  if (isTrackPlaying(track)) {
+  if (isTrackCurrent(track)) {
     player.togglePlay()
     return
   }
@@ -1037,7 +1042,16 @@ watch(
         </h3>
         <PEmpty v-if="!tracks.length" compact title="曲目库为空" description="尚未添加音频曲目" />
         <div v-else class="track-list" data-testid="album-track-list">
-        <div v-for="track in tracks" :key="track.id" class="track">
+        <div
+          v-for="track in tracks"
+          :key="track.id"
+          class="track"
+          :class="{
+            'is-current': isTrackCurrent(track),
+            'is-playing': isTrackPlaying(track),
+          }"
+          :aria-current="isTrackCurrent(track) ? 'true' : undefined"
+        >
           <button
             class="track-play-btn"
             type="button"
@@ -1046,7 +1060,12 @@ watch(
             @click="playTrack(track)"
             :aria-label="`${isTrackPlaying(track) ? '暂停' : '播放'} ${track.title}`"
           >
-            <span class="track-num">{{ formatTrackNumber(track) }}</span>
+            <TrackNowPlayingMark
+              v-if="isTrackCurrent(track)"
+              class="track-num"
+              :playing="isTrackPlaying(track)"
+            />
+            <span v-else class="track-num">{{ formatTrackNumber(track) }}</span>
             <Pause v-if="isTrackPlaying(track)" class="track-play-icon" :size="14" fill="currentColor" />
             <Play v-else class="track-play-icon" :size="14" fill="currentColor" />
           </button>

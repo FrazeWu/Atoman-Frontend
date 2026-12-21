@@ -47,7 +47,7 @@ onMounted(() => {
 
 <style scoped>
 .forum-categories__back-link {
-  display: none; /* desktop unchanged; mobile shell re-enables the action */
+  display: inline-flex;
   align-items: center; justify-content: center;
   min-height: 44px; padding: 0 16px; font-size: 14px;
   color: var(--a-color-text); text-decoration: none;

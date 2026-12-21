@@ -105,11 +105,9 @@
 
                 <!-- 序号或正在播放动态均衡器 -->
                 <div class="q-visual">
-                  <div v-if="isSongActive(song)" class="q-equalizer" aria-label="正在播放">
-                    <span class="eq-bar" />
-                    <span class="eq-bar" />
-                    <span class="eq-bar" />
-                  </div>
+                  <span v-if="isSongActive(song)" class="q-equalizer" :aria-label="player.isPlaying ? '正在播放' : '已暂停'">
+                    <TrackNowPlayingMark :playing="player.isPlaying" />
+                  </span>
                   <span class="q-sequence" :class="{ 'is-active-track': isSongActive(song) }">
                     <span class="q-sequence__text">{{ (index + 1).toString().padStart(2, '0') }}</span>
                     <input
@@ -244,6 +242,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, toRef } from 'vue'
 import PIcon from '@/components/ui/PIcon.vue'
+import TrackNowPlayingMark from '@/components/music/TrackNowPlayingMark.vue'
 import { hasActiveDialog, useDialogFocus } from '@/composables/useDialogFocus'
 import { useVirtualList } from '@/composables/useVirtualList'
 import { usePlayerStore } from '@/stores/player'

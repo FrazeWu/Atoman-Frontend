@@ -81,7 +81,7 @@
         :to="moduleUrl('forum')"
         index="1"
         :icon="MessageSquare"
-        :active="Boolean(route && !$route.query.category_id && !$route.query.tag)"
+        :active="Boolean(route && route.path.replace(/\/+$/, '') === moduleUrl('forum') && !$route.query.category_id && !$route.query.tag)"
         exact
         :is-focused="isSidebarFocused(0)"
       >

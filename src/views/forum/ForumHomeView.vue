@@ -20,6 +20,14 @@
               申请分类
             </PButton>
           </div>
+          <div v-else-if="!authStore.isAuthenticated && canCreateTopic" class="forum-header-actions">
+            <PButton
+              size="sm"
+              @click="router.push('/login?redirect=/forum/new')"
+            >
+              登录发帖
+            </PButton>
+          </div>
         </template>
       </PPageHeader>
 
@@ -56,8 +64,12 @@
         </template>
 
         <!-- Empty state -->
-        <PEmpty v-if="forumStore.topics.length === 0" title="暂无话题" description="暂时没有公开话题，可先浏览讨论分类。">
-          <template #action>
+        <PEmpty
+          v-if="forumStore.topics.length === 0"
+          title="暂无话题"
+          :description="forumStore.categories.length > 0 ? '暂时没有公开话题，可先浏览讨论分类。' : '暂时没有公开话题。'"
+        >
+          <template v-if="forumStore.categories.length > 0" #action>
             <RouterLink class="forum-empty-categories-link" to="/forum/categories">浏览分类</RouterLink>
           </template>
         </PEmpty>

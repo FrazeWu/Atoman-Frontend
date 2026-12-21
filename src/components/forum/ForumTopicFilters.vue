@@ -20,6 +20,7 @@
           <PSelect
             :model-value="selectedCategoryValue"
             :options="categoryOptions"
+            :disabled="categoryOptions.length <= 1"
             size="sm"
             placeholder="全部分类"
             @update:model-value="(value) => $emit('update:selectedCategoryValue', String(value))"

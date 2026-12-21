@@ -6,7 +6,7 @@
           v-if="hasSidebar && !isAuthRoute"
           class="topbar-collapse-btn"
           type="button"
-          aria-label="Toggle sidebar"
+          aria-label="切换侧边栏"
           @click="toggleSidebar"
         >
           <PIcon name="menu" size="md" aria-hidden="true" />

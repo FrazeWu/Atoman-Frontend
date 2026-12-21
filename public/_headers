@@ -4,6 +4,9 @@
 /*
   Cache-Control: public, max-age=0, must-revalidate
 
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
 /.well-known/atoman-release-assets.json
   Cache-Control: no-store
   X-Robots-Tag: noindex, nofollow

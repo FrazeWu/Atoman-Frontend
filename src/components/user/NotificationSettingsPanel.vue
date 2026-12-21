@@ -57,6 +57,78 @@
       </div>
       <p class="notification-settings__note">账号安全和关键权限变化始终通知你，无法关闭。</p>
       <p v-if="savedLabel" class="notification-settings__saved" role="status">{{ savedLabel }}已保存</p>
+
+      <div class="notification-settings__section">
+        <div class="settings-block">
+          <div class="settings-block__copy">
+            <strong>浏览器推送</strong>
+            <small v-if="!pushSupported">当前浏览器不支持推送通知。</small>
+            <small v-else-if="!pushEnabled">浏览器推送当前尚未开放。</small>
+            <small v-else-if="pushPermission === 'denied'">浏览器已禁止通知权限，请在浏览器设置中开启。</small>
+            <small v-else>关闭页面后也可收到新回复、提及与公告提醒。</small>
+          </div>
+          <div class="settings-block__control notification-delivery__controls">
+            <PButton
+              v-if="pushSubscribed && pushEnabled && pushSupported"
+              data-test="notification-push-test"
+              variant="secondary"
+              size="sm"
+              type="button"
+              :disabled="pushBusy"
+              @click="sendTestPush"
+            >
+              发送测试
+            </PButton>
+            <label
+              class="notification-switch"
+              :class="{ 'notification-switch--disabled': pushBusy || !pushSupported || !pushEnabled || pushPermission === 'denied' }"
+            >
+              <input
+                data-test="notification-push-toggle"
+                :checked="pushSubscribed"
+                type="checkbox"
+                class="notification-switch__input"
+                role="switch"
+                :aria-checked="pushSubscribed"
+                :aria-label="pushSubscribed ? '关闭浏览器推送' : '开启浏览器推送'"
+                :disabled="pushBusy || !pushSupported || !pushEnabled || pushPermission === 'denied'"
+                @change="togglePushSubscription"
+              />
+              <span class="notification-switch__track" aria-hidden="true">
+                <span class="notification-switch__thumb" />
+              </span>
+              <span data-test="notification-push-state" class="notification-switch__state">
+                {{ !pushEnabled || !pushSupported ? '不可用' : (pushSubscribed ? '开启' : '关闭') }}
+              </span>
+            </label>
+          </div>
+        </div>
+        <PActionFeedback v-if="pushError" class="notification-settings__error" :message="pushError" />
+        <p v-if="pushNotice" class="notification-settings__saved" role="status">{{ pushNotice }}</p>
+
+        <div class="settings-block">
+          <div class="settings-block__copy">
+            <strong>邮件摘要</strong>
+            <small v-if="digestEmailConfigured">将未读通知与订阅更新汇总发送到账户邮箱。</small>
+            <small v-else>邮件摘要当前尚未开放。</small>
+          </div>
+          <div class="settings-block__control">
+            <select
+              data-test="notification-digest-select"
+              class="notification-digest-select"
+              :value="digestFrequency"
+              aria-label="邮件摘要频率"
+              :disabled="digestSaving || !digestEmailConfigured"
+              @change="onDigestChange"
+            >
+              <option value="off">关闭</option>
+              <option value="daily">每日摘要</option>
+              <option value="weekly">每周摘要</option>
+            </select>
+          </div>
+        </div>
+        <PActionFeedback v-if="digestError" class="notification-settings__error" :message="digestError" />
+      </div>
     </template>
   </section>
 </template>
@@ -105,6 +177,173 @@ const saveErrorKey = ref<PreferenceGroup['key'] | null>(null)
 const savingKey = ref<PreferenceGroup['key'] | null>(null)
 const savedLabel = ref('')
 
+type DigestFrequency = 'off' | 'daily' | 'weekly'
+const pushSupported = ref(typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)
+const pushEnabled = ref(false)
+const pushPublicKey = ref('')
+const pushSubscribed = ref(false)
+const pushPermission = ref<NotificationPermission>(
+  typeof Notification !== 'undefined' ? Notification.permission : 'default',
+)
+const pushBusy = ref(false)
+const pushError = ref('')
+const pushNotice = ref('')
+const digestFrequency = ref<DigestFrequency>('off')
+const digestEmailConfigured = ref(false)
+const digestSaving = ref(false)
+const digestError = ref('')
+
+function urlBase64ToUint8Array(base64Url: string): Uint8Array<ArrayBuffer> {
+  const padding = '='.repeat((4 - (base64Url.length % 4)) % 4)
+  const base64 = (base64Url + padding).replace(/-/g, '+').replace(/_/g, '/')
+  const rawData = window.atob(base64)
+  const buffer = new ArrayBuffer(rawData.length)
+  const output = new Uint8Array(buffer)
+  for (let i = 0; i < rawData.length; i += 1) {
+    output[i] = rawData.charCodeAt(i)
+  }
+  return output
+}
+
+async function loadDeliverySettings() {
+  try {
+    const [pushRes, digestRes] = await Promise.all([
+      apiRequestResult(api.notifications.pushConfig, { headers: authHeaders() }),
+      apiRequestResult(api.notifications.digestPreference, { headers: authHeaders() }),
+    ])
+    if (pushRes.ok && pushRes.data && typeof pushRes.data === 'object') {
+      const payload = (pushRes.data as { data?: { enabled?: boolean; public_key?: string } }).data
+      pushEnabled.value = Boolean(payload?.enabled && payload?.public_key)
+      pushPublicKey.value = payload?.public_key || ''
+      if (pushSupported.value && pushEnabled.value) {
+        const reg = await navigator.serviceWorker.getRegistration('/sw.js')
+        const existing = reg ? await reg.pushManager.getSubscription() : null
+        pushSubscribed.value = Boolean(existing)
+      }
+    }
+    if (digestRes.ok && digestRes.data && typeof digestRes.data === 'object') {
+      const payload = (digestRes.data as { data?: { frequency?: DigestFrequency; email_configured?: boolean } }).data
+      if (payload?.frequency === 'daily' || payload?.frequency === 'weekly' || payload?.frequency === 'off') {
+        digestFrequency.value = payload.frequency
+      }
+      digestEmailConfigured.value = Boolean(payload?.email_configured)
+    }
+  } catch {
+    // Keep core in-app notification preferences usable if optional delivery metadata fails.
+  }
+}
+
+async function togglePushSubscription(event: Event) {
+  const input = event.target as HTMLInputElement
+  const wantEnabled = input.checked
+  pushError.value = ''
+  pushNotice.value = ''
+  if (!pushSupported.value || !pushEnabled.value) {
+    input.checked = pushSubscribed.value
+    return
+  }
+  pushBusy.value = true
+  try {
+    if (wantEnabled) {
+      const permission = await Notification.requestPermission()
+      pushPermission.value = permission
+      if (permission !== 'granted') {
+        input.checked = false
+        pushSubscribed.value = false
+        pushError.value = '未获得浏览器通知权限，请在浏览器设置中允许后再试。'
+        return
+      }
+      const reg = await navigator.serviceWorker.register('/sw.js')
+      await navigator.serviceWorker.ready
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(pushPublicKey.value),
+      })
+      const json = sub.toJSON()
+      const res = await apiRequestResult(api.notifications.pushSubscriptions, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          endpoint: sub.endpoint,
+          keys: {
+            p256dh: json.keys?.p256dh || '',
+            auth: json.keys?.auth || '',
+          },
+          user_agent: navigator.userAgent.slice(0, 240),
+        }),
+      })
+      if (!res.ok) {
+        await sub.unsubscribe().catch(() => undefined)
+        throw new Error('开启浏览器推送失败，请稍后重试')
+      }
+      pushSubscribed.value = true
+      pushNotice.value = '浏览器推送已开启'
+    } else {
+      const reg = await navigator.serviceWorker.getRegistration('/sw.js')
+      const sub = reg ? await reg.pushManager.getSubscription() : null
+      if (sub) {
+        await apiRequestResult(api.notifications.pushSubscriptions, {
+          method: 'DELETE',
+          headers: authHeaders(),
+          body: JSON.stringify({ endpoint: sub.endpoint }),
+        }).catch(() => undefined)
+        await sub.unsubscribe().catch(() => undefined)
+      }
+      pushSubscribed.value = false
+      pushNotice.value = '浏览器推送已关闭'
+    }
+  } catch (cause) {
+    input.checked = pushSubscribed.value
+    pushError.value = errorMessage(cause, '更新浏览器推送设置失败，请稍后重试')
+  } finally {
+    pushBusy.value = false
+  }
+}
+
+async function sendTestPush() {
+  if (pushBusy.value) return
+  pushBusy.value = true
+  pushError.value = ''
+  pushNotice.value = ''
+  try {
+    const res = await apiRequestResult(api.notifications.pushTest, {
+      method: 'POST',
+      headers: authHeaders(),
+    })
+    if (!res.ok) throw new Error('测试推送发送失败，请稍后再试')
+    pushNotice.value = '测试通知已发送'
+  } catch (cause) {
+    pushError.value = errorMessage(cause, '测试推送发送失败，请稍后再试')
+  } finally {
+    pushBusy.value = false
+  }
+}
+
+async function onDigestChange(event: Event) {
+  const select = event.target as HTMLSelectElement
+  const next = select.value as DigestFrequency
+  const prev = digestFrequency.value
+  digestError.value = ''
+  savedLabel.value = ''
+  digestSaving.value = true
+  try {
+    const res = await apiRequestResult(api.notifications.digestPreference, {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: JSON.stringify({ frequency: next }),
+    })
+    if (!res.ok) throw new Error('邮件摘要设置保存失败，请重试')
+    digestFrequency.value = next
+    savedLabel.value = '邮件摘要设置'
+  } catch (cause) {
+    select.value = prev
+    digestFrequency.value = prev
+    digestError.value = errorMessage(cause, '邮件摘要设置保存失败，请重试')
+  } finally {
+    digestSaving.value = false
+  }
+}
+
 function authHeaders() {
   return { Authorization: `Bearer ${authStore.token}`, 'Content-Type': 'application/json' }
 }
@@ -133,6 +372,7 @@ async function load() {
     for (const group of preferenceGroups) {
       preferences[group.key] = group.eventTypes.every((eventType) => byType.get(eventType) !== false)
     }
+    void loadDeliverySettings()
   } catch (cause) {
     loadError.value = errorMessage(cause, '通知偏好加载失败，请重试')
   } finally {
@@ -298,5 +538,34 @@ onMounted(load)
 
 .notification-settings__saved {
   color: var(--a-color-success);
+}
+
+.notification-settings__section {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--a-color-border-soft);
+}
+
+.notification-delivery__controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.notification-digest-select {
+  min-height: 2.25rem;
+  padding: 0 0.65rem;
+  border: 1px solid var(--a-color-border);
+  border-radius: var(--a-radius-control);
+  background: var(--a-color-surface);
+  color: var(--a-color-text);
+  font-size: var(--a-text-sm);
+}
+
+.notification-digest-select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 </style>

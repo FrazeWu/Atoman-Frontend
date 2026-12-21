@@ -346,6 +346,10 @@ export function useApi() {
 			markAllRead: `${apiUrl}/notifications/read-all`,
 			preferences: `${apiUrl}/notifications/preferences`,
 			mutes: `${apiUrl}/notifications/mutes`,
+			pushConfig: `${apiUrl}/notifications/push/config`,
+			pushSubscriptions: `${apiUrl}/notifications/push/subscriptions`,
+			pushTest: `${apiUrl}/notifications/push/test`,
+			digestPreference: `${apiUrl}/notifications/digest-preference`,
 		},
 
 		comments: {

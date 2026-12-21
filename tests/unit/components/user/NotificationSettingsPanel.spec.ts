@@ -23,7 +23,14 @@ describe('NotificationSettingsPanel', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('loads notification preferences and saves one category independently', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.includes('/push/config')) {
+        return new Response(JSON.stringify({ data: { enabled: false, subscription_count: 0 } }), { status: 200 })
+      }
+      if (url.includes('/digest-preference')) {
+        return new Response(JSON.stringify({ data: { frequency: 'off', email_configured: true } }), { status: 200 })
+      }
       if (init?.method === 'PUT') {
         return new Response(JSON.stringify({ data: [] }), { status: 200 })
       }
@@ -37,6 +44,7 @@ describe('NotificationSettingsPanel', () => {
     expect(wrapper.text()).toContain('控制哪些互动事件会出现在通知中心。')
     expect(wrapper.text()).toContain('有人点赞你的评论或话题时通知你。')
     expect(wrapper.text()).toContain('账号安全和关键权限变化始终通知你，无法关闭。')
+    expect(wrapper.get('[data-test="notification-push-state"]').text()).toBe('不可用')
     expect(wrapper.get('[data-test="notification-like-state"]').text()).toBe('开启')
     expect(wrapper.text()).not.toContain('关注、标记和话题状态变化时提醒。')
     expect(wrapper.text()).not.toContain('私信')
@@ -58,12 +66,31 @@ describe('NotificationSettingsPanel', () => {
       body: expect.stringContaining('comment_like'),
     }))
     expect(wrapper.text()).toContain('点赞提醒已保存')
+
+    const digestSelect = wrapper.get('[data-test="notification-digest-select"]')
+    await digestSelect.setValue('weekly')
+    await flushPromises()
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/v1/notifications/digest-preference', expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify({ frequency: 'weekly' }),
+    }))
+    expect(wrapper.text()).toContain('邮件摘要设置已保存')
   })
 
   it('keeps the preference controls visible when saving fails', async () => {
-    vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.includes('/push/config')) {
+        return new Response(JSON.stringify({ data: { enabled: false, subscription_count: 0 } }), { status: 200 })
+      }
+      if (url.includes('/digest-preference')) {
+        return new Response(JSON.stringify({ data: { frequency: 'off', email_configured: false } }), { status: 200 })
+      }
+      if (init?.method === 'PUT') {
+        return new Response(null, { status: 503 })
+      }
+      return new Response(JSON.stringify({ data: [] }), { status: 200 })
+    })
     const wrapper = mount(NotificationSettingsPanel, { global: { stubs: { PButton: PButtonStub } } })
     await flushPromises()
 
@@ -75,9 +102,21 @@ describe('NotificationSettingsPanel', () => {
     expect((wrapper.get('[data-test="notification-like"]').element as HTMLInputElement).checked).toBe(true)
   })
   it('shows a retry action when preferences cannot be loaded', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(new Response(null, { status: 503 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+    let prefCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes('/push/config')) {
+        return new Response(JSON.stringify({ data: { enabled: false, subscription_count: 0 } }), { status: 200 })
+      }
+      if (url.includes('/digest-preference')) {
+        return new Response(JSON.stringify({ data: { frequency: 'off', email_configured: false } }), { status: 200 })
+      }
+      prefCalls += 1
+      if (prefCalls === 1) {
+        return new Response(null, { status: 503 })
+      }
+      return new Response(JSON.stringify({ data: [] }), { status: 200 })
+    })
     const wrapper = mount(NotificationSettingsPanel, { global: { stubs: { PButton: PButtonStub } } })
     await flushPromises()
 
@@ -85,7 +124,7 @@ describe('NotificationSettingsPanel', () => {
     await wrapper.get('[data-test="notification-settings-retry"]').trigger('click')
     await flushPromises()
 
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(prefCalls).toBe(2)
     expect(wrapper.find('[data-test="notification-like"]').exists()).toBe(true)
   })
 })

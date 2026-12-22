@@ -237,13 +237,6 @@ const albumMatchBadge = computed(() => {
   return { provider, status: current.match_user_overridden ? '已编辑' : '已核验' }
 })
 
-function formatTrackNumber(track: AlbumTrack) {
-  const disc = Number(track.disc_number ?? 1)
-  const number = Number(track.track_number ?? 0)
-  if (disc > 1) return `${disc}-${number || '-'}`
-  return String(number || '-')
-}
-
 function trackMatchBadge(track: AlbumTrack) {
   if (!['matched', 'manual'].includes(String(track.match_status ?? '').toLowerCase())) return ''
   const provider = String(track.match_provider ?? '').toLowerCase() === 'discogs' ? 'Discogs' : 'MusicBrainz'
@@ -1043,7 +1036,7 @@ watch(
         <PEmpty v-if="!tracks.length" compact title="曲目库为空" description="尚未添加音频曲目" />
         <div v-else class="track-list" data-testid="album-track-list">
         <div
-          v-for="track in tracks"
+          v-for="(track, index) in tracks"
           :key="track.id"
           class="track"
           :class="{
@@ -1065,7 +1058,7 @@ watch(
               class="track-num"
               :playing="isTrackPlaying(track)"
             />
-            <span v-else class="track-num">{{ formatTrackNumber(track) }}</span>
+            <span v-else class="track-num">{{ index + 1 }}</span>
             <Pause v-if="isTrackPlaying(track)" class="track-play-icon" :size="14" fill="currentColor" />
             <Play v-else class="track-play-icon" :size="14" fill="currentColor" />
           </button>

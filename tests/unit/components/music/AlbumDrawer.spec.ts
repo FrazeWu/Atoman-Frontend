@@ -1247,6 +1247,29 @@ describe("AlbumDrawer.vue", () => {
 		expect(zero.attributes("data-heat-level")).toBe("0");
 	});
 
+	it("renders continuous sequential track numbers across multiple discs", async () => {
+		const songs = Array.from({ length: 9 }, (_, i) => ({
+			id: `d1-${i + 1}`,
+			title: `Disc 1 Track ${i + 1}`,
+			disc_number: 1,
+			track_number: i + 1,
+		}));
+		songs.push(
+			{ id: "d2-1", title: "Disc 2 Track 1", disc_number: 2, track_number: 1 },
+			{ id: "d3-1", title: "Disc 3 Track 1", disc_number: 3, track_number: 1 },
+		);
+		getMusicAlbum.mockResolvedValueOnce({
+			id: "album-multidisc",
+			title: "Multi-disc Album",
+			songs,
+		});
+		const wrapper = mount(AlbumDrawer);
+		await flushPromises();
+
+		const nums = wrapper.findAll('[data-testid="album-track-list"] .track-num').map((el) => el.text());
+		expect(nums).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]);
+	});
+
 	it("keeps desktop .track subgrid free of content-visibility containment", () => {
 		const css = readFileSync(
 			resolve(process.cwd(), "src/components/music/albumDrawer.css"),

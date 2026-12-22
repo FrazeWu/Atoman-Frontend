@@ -140,7 +140,7 @@ const ratingText = computed(() => {
 }
 
 .book-card__author {
-  flex: 1;
+  flex: 0 1 auto;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

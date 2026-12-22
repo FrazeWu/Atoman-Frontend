@@ -297,6 +297,7 @@
     </template>
 
     <PaginationBar
+      v-if="total > 24"
       :meta="{ page, page_size: 24, total, has_more: page * 24 < total }"
       :loading="loading"
       @change="changePage"

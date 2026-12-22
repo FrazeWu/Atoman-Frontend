@@ -3,9 +3,6 @@
     <PPageHeader title="纪年" subtitle="按年代脉络对照列国大事、人物生平与因果演变，空间定位统一联动「地球」。" mb="1rem">
       <template #action>
         <div class="tl-page-actions">
-          <PButton variant="secondary" size="sm" data-testid="open-compare-sheet-btn" @click="compareSheetOpen = true">
-            对比池（{{ compareEvents.length }}）
-          </PButton>
           <PButton variant="secondary" size="sm" @click="openToolsSheet({ tab: 'era' })">
             读史工具
           </PButton>
@@ -48,7 +45,7 @@
             data-testid="chronicle-scope-compare"
             @click="scopeMode = 'compare'"
           >
-            对比池视图（{{ compareEvents.length }}）
+            对比池（{{ compareEvents.length }}）
           </button>
         </div>
 

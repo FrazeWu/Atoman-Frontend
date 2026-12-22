@@ -1,8 +1,8 @@
 <template>
   <main class="a-page-md papers-home">
-    <PPageHeader title="Papers" sub="LaTeX 写作与项目管理" />
+    <PPageHeader title="论文" sub="LaTeX 写作与项目管理" />
     <p v-if="loading" aria-live="polite">正在加载论文项目...</p>
-    <section v-else-if="!auth.isAuthenticated && !allowed && !application && !canApply" class="papers-home__notice" data-testid="papers-guest-landing">
+    <section v-else-if="!auth.isAuthenticated" class="papers-home__notice" data-testid="papers-guest-landing">
       <h2>Atoman Papers</h2>
       <p>面向科研与长文写作的在线 LaTeX 工作区，支持项目管理、模板库与 ZIP/文件夹导入。</p>
       <p>登录后可提交内测使用申请，审核通过即可创建私有论文项目。</p>
@@ -273,6 +273,13 @@ async function load() {
   loading.value = true
   accessError.value = false
   error.value = ''
+  if (!auth.isAuthenticated) {
+    allowed.value = false
+    projects.value = []
+    application.value = null
+    loading.value = false
+    return
+  }
   try {
     allowed.value = (await paperAccess()).allowed
     if (allowed.value) projects.value = await listPaperProjects()

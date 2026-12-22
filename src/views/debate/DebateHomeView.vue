@@ -3,7 +3,6 @@
     <PPageHeader title="辩论" mb="1rem">
       <template #action>
         <div class="debate-header-actions">
-          <PButton to="/debate/rules" variant="secondary" size="sm">规则</PButton>
           <PButton v-if="authStore.isAuthenticated" size="sm" @click="showCreateModal = true">发起辩题</PButton>
         </div>
       </template>
@@ -78,9 +77,9 @@
               >
                 {{ statusLabels[debate.status] }}
               </span>
-              <span v-for="tag in debate.tags" :key="tag" class="debate-tag">#{{ tag }}</span>
+              <span v-for="tag in normalizedTags(debate.tags)" :key="tag" class="debate-tag">#{{ tag }}</span>
               <span class="debate-dot" aria-hidden="true">·</span>
-              <span class="debate-author">由 {{ debate.user?.username || '匿名' }} 发起</span>
+              <span class="debate-author">由 {{ debate.user?.display_name || debate.user?.username || '匿名' }} 发起</span>
               <span class="debate-dot" aria-hidden="true">·</span>
               <span class="debate-time">{{ formatDate(debate.created_at) }}</span>
             </div>
@@ -224,6 +223,16 @@ watch(showCreateModal, (open) => {
   if (open) createError.value = ''
 })
 
+const normalizedTags = (tags?: string[]) =>
+  Array.from(
+    new Set(
+      (tags || [])
+        .flatMap((tag) => String(tag).split(/[,，]/))
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+    ),
+  )
+
 const statusLabels: Record<string, string> = {
   active: '开放',
   archived: '已归档',
@@ -286,7 +295,7 @@ const handleCreate = async () => {
   creating.value = true
   createError.value = ''
   const tags = tagsInput.value
-    .split(',')
+    .split(/[,，]/)
     .map(t => t.trim())
     .filter(Boolean)
 

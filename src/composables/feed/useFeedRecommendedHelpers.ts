@@ -105,8 +105,23 @@ export function toRecommendedSource(item: RecommendationItem): FeedExploreSource
   }
 }
 
+const FEED_CATEGORY_LABELS: Record<string, string> = {
+  blog: '博客',
+  news: '新闻',
+  podcast: '播客',
+  video: '视频',
+  social: '社交',
+  forum: '论坛',
+}
+
+export function feedCategoryLabel(category?: string): string {
+  const key = (category || '').trim().toLowerCase()
+  if (!key) return ''
+  return FEED_CATEGORY_LABELS[key] || category || ''
+}
+
 export function channelMetricLabel(item: RecommendationItem) {
-  return item.source_category ? item.source_category.toUpperCase() : 'RECOMMENDED'
+  return feedCategoryLabel(item.source_category) || '推荐'
 }
 
 export function channelSummaryText(item: RecommendationItem) {

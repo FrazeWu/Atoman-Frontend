@@ -37,11 +37,11 @@
           <h1>{{ debate.title }}</h1>
           <p v-if="debate.description" class="debate-header__description">{{ debate.description }}</p>
           <div class="debate-header__meta">
-            <span v-if="debate.user?.username">由 {{ debate.user.username }} 发起</span>
+            <span v-if="debate.user?.display_name || debate.user?.username">由 {{ debate.user.display_name || debate.user.username }} 发起</span>
             <span>{{ versionText }}</span>
             <span>更新于 {{ formatDate(debate.updated_at) }}</span>
             <span
-              v-for="tag in debate.tags"
+              v-for="tag in normalizedTags(debate.tags)"
               :key="tag"
               class="debate-header__tag"
             >
@@ -1356,6 +1356,17 @@ async function handleContentClick(event: MouseEvent) {
       reconfirmingRelationId.value = ''
     }
   }
+}
+
+function normalizedTags(tags?: string[]) {
+  return Array.from(
+    new Set(
+      (tags || [])
+        .flatMap((tag) => String(tag).split(/[,，]/))
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+    ),
+  )
 }
 
 function formatDate(value: string) {

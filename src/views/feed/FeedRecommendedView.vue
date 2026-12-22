@@ -210,7 +210,7 @@
                   class="feed-type-tag"
                   :class="item.source_type === 'internal' ? 'feed-type-tag--blog' : 'feed-type-tag--rss'"
                 >
-                  {{ item.source_type === 'internal' ? '文章' : (item.source_category || '外部') }}
+                  {{ item.source_type === 'internal' ? '文章' : (feedCategoryLabel(item.source_category) || '外部') }}
                 </span>
               </template>
 
@@ -451,6 +451,7 @@ import {
   channelMetricLabel,
   channelSummaryText,
   channelMetadataText,
+  feedCategoryLabel,
   subscriptionSourceId,
   sourceSubscriptionContext,
   sourceFromRecommendation,

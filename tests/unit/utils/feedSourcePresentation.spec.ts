@@ -4,7 +4,10 @@ import {
   buildSourceAvatarLabel,
   buildSourceColor,
   buildSourceFaviconURL,
+  isMediaUrlFailed,
+  markMediaUrlFailed,
   normalizeSourceUrlForCard,
+  resetFailedMediaUrls,
 } from '@/utils/feedSourcePresentation'
 
 describe('feedSourcePresentation', () => {
@@ -37,10 +40,20 @@ describe('feedSourcePresentation', () => {
     expect(buildSourceFaviconURL('not a URL')).toBe('')
   })
 
-  it('upgrades http source URLs to https so favicons never trigger mixed content', () => {
-    expect(buildSourceFaviconURL('http://feeds.feedburner.com/example-feed')).toBe(
-      'https://feeds.feedburner.com/favicon.ico',
+  it('upgrades http source URLs to https and skips known feed-proxy favicon probes', () => {
+    expect(buildSourceFaviconURL('http://blog.example.com/feed.xml')).toBe(
+      'https://blog.example.com/favicon.ico',
     )
+    expect(buildSourceFaviconURL('http://feeds.feedburner.com/example-feed')).toBe('')
+  })
+
+  it('tracks failed media URLs in memory so broken icons are not retried', () => {
+    resetFailedMediaUrls()
+    expect(isMediaUrlFailed('https://broken.example/logo.png')).toBe(false)
+    markMediaUrlFailed('https://broken.example/logo.png')
+    expect(isMediaUrlFailed('https://broken.example/logo.png')).toBe(true)
+    resetFailedMediaUrls()
+    expect(isMediaUrlFailed('https://broken.example/logo.png')).toBe(false)
   })
 
   it('falls back to the title when no URL is available', () => {

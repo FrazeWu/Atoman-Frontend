@@ -5,7 +5,7 @@ import {
   normalizeRecommendationLanguage,
   type RecommendationLanguage,
 } from '@/utils/recommendationLanguage'
-import { buildSourceFaviconURL } from '@/utils/feedSourcePresentation'
+import { buildSourceFaviconURL, isMediaUrlFailed } from '@/utils/feedSourcePresentation'
 
 export const ALL_CATEGORY = 'all'
 export const ALL_THEME = 'all'
@@ -80,11 +80,14 @@ export function formatDate(dateStr?: string) {
 export function articleAvatarURL(item: RecommendationItem) {
   const candidates = [
     item.source_image_url,
-    buildSourceFaviconURL(item.rss_url),
     item.avatar_url,
     item.image_url,
+    buildSourceFaviconURL(item.rss_url),
   ]
-  return candidates.find((value) => value?.trim())?.trim() || ''
+  return candidates.find((value) => {
+    const trimmed = value?.trim()
+    return Boolean(trimmed) && !isMediaUrlFailed(trimmed)
+  })?.trim() || ''
 }
 
 export function toRecommendedSource(item: RecommendationItem): FeedExploreSource {

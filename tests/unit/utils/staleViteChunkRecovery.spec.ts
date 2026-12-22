@@ -59,7 +59,7 @@ describe('staleViteChunkRecovery', () => {
     expect(replace).not.toHaveBeenCalled()
   })
 
-  it('installs vite:preloadError listener and intercepts events', () => {
+  it('installs vite:preloadError listener and shares the unified recovery attempt key', () => {
     sessionStorage.clear()
     installStaleViteChunkRecovery()
 
@@ -67,6 +67,7 @@ describe('staleViteChunkRecovery', () => {
     window.dispatchEvent(event)
 
     expect(event.defaultPrevented).toBe(true)
+    expect(sessionStorage.getItem('atoman_chunk_load_recovery_attempts')).toBe('1')
     expect(replace).toHaveBeenCalled()
   })
 })

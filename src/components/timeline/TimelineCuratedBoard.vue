@@ -77,29 +77,53 @@
               </div>
             </div>
 
-            <div class="tl-track-cards">
+            <div class="tl-track-cards-wrap">
               <button
-                v-for="item in track.events"
-                :key="`${track.id}-${item.event.id}`"
+                v-if="trackScrollState[track.id]?.left"
                 type="button"
-                class="tl-track-card"
-                :class="{
-                  'is-selected': hoveredEventId === item.event.id,
-                  'is-related': relatedEventIds.has(item.event.id),
-                }"
-                :style="{ borderTopColor: resolveCategoryMeta(item.event.category).color }"
-                @mouseenter="hoveredEventId = item.event.id"
-                @mouseleave="hoveredEventId = null"
-                @click="emit('open-event', item.event)"
+                class="tl-track-arrow tl-track-arrow--left"
+                aria-label="向左滚动"
+                @click="scrollTrack(track.id, -1)"
               >
-                <div class="tl-track-card__top">
-                  <span class="tl-track-card__year">{{ extractEventDisplayDate(item.event) }}</span>
-                  <span v-if="item.age_at_event != null" class="tl-track-card__age">
-                    {{ track.person_name || '时年' }} {{ item.age_at_event }}岁
-                  </span>
-                </div>
-                <div class="tl-track-card__title">{{ item.event.title }}</div>
-                <div v-if="item.curator_note" class="tl-track-card__note">{{ item.curator_note }}</div>
+                <ChevronLeft :size="18" aria-hidden="true" />
+              </button>
+              <div
+                :ref="(el) => setTrackRef(track.id, el)"
+                class="tl-track-cards"
+                @scroll.passive="syncTrackScroll(track.id)"
+              >
+                <button
+                  v-for="item in track.events"
+                  :key="`${track.id}-${item.event.id}`"
+                  type="button"
+                  class="tl-track-card"
+                  :class="{
+                    'is-selected': hoveredEventId === item.event.id,
+                    'is-related': relatedEventIds.has(item.event.id),
+                  }"
+                  :style="{ borderTopColor: resolveCategoryMeta(item.event.category).color }"
+                  @mouseenter="hoveredEventId = item.event.id"
+                  @mouseleave="hoveredEventId = null"
+                  @click="emit('open-event', item.event)"
+                >
+                  <div class="tl-track-card__top">
+                    <span class="tl-track-card__year">{{ extractEventDisplayDate(item.event) }}</span>
+                    <span v-if="item.age_at_event != null" class="tl-track-card__age">
+                      {{ track.person_name || '时年' }} {{ item.age_at_event }}岁
+                    </span>
+                  </div>
+                  <div class="tl-track-card__title">{{ item.event.title }}</div>
+                  <div v-if="item.curator_note" class="tl-track-card__note">{{ item.curator_note }}</div>
+                </button>
+              </div>
+              <button
+                v-if="trackScrollState[track.id]?.right"
+                type="button"
+                class="tl-track-arrow tl-track-arrow--right"
+                aria-label="向右滚动"
+                @click="scrollTrack(track.id, 1)"
+              >
+                <ChevronRight :size="18" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -142,8 +166,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch, type ComponentPublicInstance } from 'vue'
 import { useRoute } from 'vue-router'
+import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
 import PSelect from '@/components/ui/PSelect.vue'
 import { timelineWikiApi } from '@/api/timeline/wiki'
 import type { TimelineCollection, TimelineEvent } from '@/types/timeline'
@@ -188,6 +213,55 @@ const activeCollection = ref<TimelineCollection | null>(null)
 const loadingList = ref(true)
 const loadingDetail = ref(false)
 const hoveredEventId = ref<string | null>(null)
+const trackElements = new Map<string, HTMLElement>()
+const trackScrollState = ref<Record<string, { left: boolean; right: boolean }>>({})
+let trackResizeObserver: ResizeObserver | null = null
+
+function setTrackRef(trackId: string, el: Element | ComponentPublicInstance | null) {
+  if (el instanceof HTMLElement) {
+    trackElements.set(trackId, el)
+  } else {
+    trackElements.delete(trackId)
+  }
+}
+
+function syncTrackScroll(trackId: string) {
+  const el = trackElements.get(trackId)
+  if (!el) return
+  trackScrollState.value = {
+    ...trackScrollState.value,
+    [trackId]: {
+      left: el.scrollLeft > 3,
+      right: el.scrollWidth - el.clientWidth - el.scrollLeft > 3,
+    },
+  }
+}
+
+function syncAllTrackScrolls() {
+  const next: Record<string, { left: boolean; right: boolean }> = {}
+  for (const [trackId, el] of trackElements.entries()) {
+    next[trackId] = {
+      left: el.scrollLeft > 3,
+      right: el.scrollWidth - el.clientWidth - el.scrollLeft > 3,
+    }
+  }
+  trackScrollState.value = next
+}
+
+function observeAllTracks() {
+  if (typeof ResizeObserver === 'undefined') return
+  trackResizeObserver?.disconnect()
+  trackResizeObserver = new ResizeObserver(syncAllTrackScrolls)
+  for (const el of trackElements.values()) {
+    trackResizeObserver.observe(el)
+  }
+}
+
+function scrollTrack(trackId: string, direction: -1 | 1) {
+  const el = trackElements.get(trackId)
+  if (!el) return
+  el.scrollBy({ left: Math.max(220, el.clientWidth * 0.7) * direction, behavior: 'smooth' })
+}
 const localSubMode = ref<'lanes' | 'chronicle' | 'causal'>(
   typeof window !== 'undefined' && window.innerWidth < 768 ? 'chronicle' : 'lanes',
 )
@@ -243,7 +317,18 @@ async function loadSelectedCollection() {
   }
 }
 
+watch(
+  [() => activeCollection.value?.id, () => activeCollection.value?.resolved_tracks?.length, subMode],
+  async () => {
+    await nextTick()
+    observeAllTracks()
+    syncAllTrackScrolls()
+  },
+  { flush: 'post' },
+)
+
 onMounted(async () => {
+  window.addEventListener('resize', syncAllTrackScrolls)
   try {
     const res = await timelineWikiApi.listCollections({ limit: 12 })
     collections.value = res.data || []
@@ -259,7 +344,17 @@ onMounted(async () => {
     emit('collections-loaded', 0)
   } finally {
     loadingList.value = false
+    await nextTick()
+    observeAllTracks()
+    syncAllTrackScrolls()
   }
+})
+
+onBeforeUnmount(() => {
+  trackResizeObserver?.disconnect()
+  trackResizeObserver = null
+  trackElements.clear()
+  window.removeEventListener('resize', syncAllTrackScrolls)
 })
 </script>
 
@@ -402,11 +497,51 @@ onMounted(async () => {
   margin-top: 2px;
 }
 
+.tl-track-cards-wrap {
+  position: relative;
+  min-width: 0;
+}
+
 .tl-track-cards {
   display: flex;
   gap: 0.55rem;
   overflow-x: auto;
   padding-bottom: 0.25rem;
+}
+
+.tl-track-arrow {
+  position: absolute;
+  top: 0;
+  bottom: 0.25rem;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  padding: 0;
+  border: 0;
+  color: var(--a-color-text-secondary);
+  background: var(--a-color-bg);
+  cursor: pointer;
+}
+
+.tl-track-arrow:hover {
+  color: var(--a-color-fg);
+}
+
+.tl-track-arrow--left {
+  left: 0;
+  background: linear-gradient(to right, var(--a-color-bg) 70%, transparent);
+}
+
+.tl-track-arrow--right {
+  right: 0;
+  background: linear-gradient(to left, var(--a-color-bg) 70%, transparent);
+}
+
+.tl-track-arrow:focus-visible {
+  outline: 2px solid var(--a-color-primary);
+  outline-offset: -2px;
 }
 
 .tl-track-card {

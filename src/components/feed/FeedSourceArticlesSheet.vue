@@ -131,6 +131,8 @@ import {
   buildSourceAvatarLabel,
   buildSourceColor,
   buildSourceFaviconURL,
+  isMediaUrlFailed,
+  markMediaUrlFailed,
 } from '@/utils/feedSourcePresentation'
 import { resolveMediaURL } from '@/utils/mediaUrl'
 
@@ -182,7 +184,7 @@ const sourceAvatarImageCandidates = computed(() => {
     props.source?.imageUrl,
     buildSourceFaviconURL(props.source?.rssUrl),
   ].map((value) => value?.trim() || '')
-  return [...new Set(candidates.filter(Boolean))]
+  return [...new Set(candidates.filter((value) => Boolean(value) && !isMediaUrlFailed(value)))]
 })
 const sourceAvatarImageIndex = ref(0)
 const sourceAvatarImageURL = computed(() => {
@@ -191,6 +193,9 @@ const sourceAvatarImageURL = computed(() => {
 })
 
 function advanceSourceAvatarImage() {
+  const failed = sourceAvatarImageCandidates.value[sourceAvatarImageIndex.value]
+  if (failed) markMediaUrlFailed(failed)
+  if (sourceAvatarImageURL.value) markMediaUrlFailed(sourceAvatarImageURL.value)
   sourceAvatarImageIndex.value += 1
 }
 

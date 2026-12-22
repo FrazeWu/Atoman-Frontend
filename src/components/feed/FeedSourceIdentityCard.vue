@@ -83,7 +83,7 @@ import { computed, ref, useAttrs, watch } from 'vue'
 import { Check, Clock, FileText, Plus, Users } from 'lucide-vue-next'
 import PIdentityCard from '@/components/ui/PIdentityCard.vue'
 import type { FeedExploreSource } from '@/types'
-import { buildSourceFaviconURL } from '@/utils/feedSourcePresentation'
+import { buildSourceFaviconURL, isMediaUrlFailed, markMediaUrlFailed } from '@/utils/feedSourcePresentation'
 import { resolveMediaURL } from '@/utils/mediaUrl'
 
 const props = withDefaults(defineProps<{
@@ -132,7 +132,7 @@ const avatarImageCandidates = computed(() => {
     props.source.coverUrl,
     buildSourceFaviconURL(props.source.rssUrl),
   ].map((value) => value?.trim() || '')
-  return [...new Set(candidates.filter(Boolean))]
+  return [...new Set(candidates.filter((value) => Boolean(value) && !isMediaUrlFailed(value)))]
 })
 const avatarImageIndex = ref(0)
 const avatarImageURL = computed(() => {
@@ -141,6 +141,9 @@ const avatarImageURL = computed(() => {
 })
 
 function advanceAvatarImage() {
+  const failed = avatarImageCandidates.value[avatarImageIndex.value]
+  if (failed) markMediaUrlFailed(failed)
+  if (avatarImageURL.value) markMediaUrlFailed(avatarImageURL.value)
   avatarImageIndex.value += 1
 }
 

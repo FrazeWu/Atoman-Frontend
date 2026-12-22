@@ -1,8 +1,13 @@
 import type { Router } from 'vue-router'
 import { reportError } from '@/utils/logger'
 
-const recoveryTimeKey = 'atoman_chunk_load_recovery_time'
-const recoveryAttemptKey = 'atoman_chunk_load_recovery_attempts'
+import {
+  CHUNK_RECOVERY_ATTEMPT_KEY,
+  CHUNK_RECOVERY_TIME_KEY,
+} from '@/utils/staleViteChunkRecovery'
+
+const recoveryTimeKey = CHUNK_RECOVERY_TIME_KEY
+const recoveryAttemptKey = CHUNK_RECOVERY_ATTEMPT_KEY
 const recoveryWindowMs = 30000
 const maxRecoveryAttempts = 1
 let recoveryResetTimer: number | undefined

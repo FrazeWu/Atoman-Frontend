@@ -12,7 +12,7 @@
       :loading="priority ? 'eager' : 'lazy'"
       :fetchpriority="priority ? 'high' : 'auto'"
       decoding="async"
-      @error="imageFailed = true"
+      @error="handleImageError"
     />
     <span v-else class="avatar-fallback">{{ initials }}</span>
   </div>
@@ -21,6 +21,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { resolveMediaImageSrcSet, resolveMediaImageURL } from '@/utils/mediaUrl'
+import { isMediaUrlFailed, markMediaUrlFailed } from '@/utils/feedSourcePresentation'
 
 const props = withDefaults(defineProps<{
   src?: string
@@ -43,10 +44,16 @@ const initials = computed(() => {
 const avatarSize = computed(() => ({ xs: 20, sm: 32, md: 48, lg: 80, xl: 128 })[props.size])
 const avatarSrc = computed(() => props.src ? resolveMediaImageURL(props.src, { width: avatarSize.value }) : '')
 const avatarSrcSet = computed(() => props.src ? resolveMediaImageSrcSet(props.src, [avatarSize.value, avatarSize.value * 2]) : '')
-const imageFailed = ref(false)
+const imageFailed = ref(isMediaUrlFailed(props.src) || isMediaUrlFailed(avatarSrc.value))
 
-watch(avatarSrc, () => {
-  imageFailed.value = false
+function handleImageError() {
+  markMediaUrlFailed(props.src)
+  markMediaUrlFailed(avatarSrc.value)
+  imageFailed.value = true
+}
+
+watch(avatarSrc, (next) => {
+  imageFailed.value = isMediaUrlFailed(props.src) || isMediaUrlFailed(next)
 })
 
 const avatarStyle = computed(() => ({

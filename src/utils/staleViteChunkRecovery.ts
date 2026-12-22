@@ -1,7 +1,8 @@
 import { reportError } from '@/utils/logger'
 
-const staleChunkReloadKey = 'atoman:stale-vite-chunk-reload'
-const staleChunkReloadWindowMs = 15_000
+export const CHUNK_RECOVERY_TIME_KEY = 'atoman_chunk_load_recovery_time'
+export const CHUNK_RECOVERY_ATTEMPT_KEY = 'atoman_chunk_load_recovery_attempts'
+const maxRecoveryAttempts = 1
 
 const staleChunkErrorPattern = new RegExp([
   'failed to fetch dynamically imported module',
@@ -24,11 +25,11 @@ let installed = false
 
 function reloadOnce() {
   const now = Date.now()
-  const previousAttempt = Number(sessionStorage.getItem(staleChunkReloadKey) ?? 0)
+  const attempts = Number.parseInt(sessionStorage.getItem(CHUNK_RECOVERY_ATTEMPT_KEY) ?? '0', 10)
+  if (Number.isFinite(attempts) && attempts >= maxRecoveryAttempts) return false
 
-  if (now - previousAttempt < staleChunkReloadWindowMs) return false
-
-  sessionStorage.setItem(staleChunkReloadKey, String(now))
+  sessionStorage.setItem(CHUNK_RECOVERY_TIME_KEY, String(now))
+  sessionStorage.setItem(CHUNK_RECOVERY_ATTEMPT_KEY, String((Number.isFinite(attempts) ? attempts : 0) + 1))
   try {
     const urlObj = new URL(window.location.href)
     urlObj.searchParams.set('_cc_refresh', String(now))
@@ -53,7 +54,10 @@ export function installStaleViteChunkRecovery() {
 
   window.addEventListener('vite:preloadError', (event) => {
     const payload = event instanceof CustomEvent ? event.payload : event
+    if (reloadOnce()) {
+      event.preventDefault()
+      return
+    }
     reportError(payload, '静态资源加载错误: vite preload')
-    if (reloadOnce()) event.preventDefault()
   })
 }

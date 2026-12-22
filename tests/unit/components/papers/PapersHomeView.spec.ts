@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   exportProject: vi.fn(),
   download: vi.fn(),
   push: vi.fn(),
+  auth: { isAuthenticated: true, user: { role: 'owner' } as { role: string } | null },
 }))
 vi.mock('@/api/papers', () => ({
   paperAccess: mocks.access,
@@ -30,10 +31,25 @@ vi.mock('@/api/papers', () => ({
   listPaperApplications: mocks.listApplications,
   reviewPaperApplication: vi.fn(),
 }))
-vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: { role: 'owner' } }) }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }), RouterLink: defineComponent({template:'<a><slot /></a>'}) }))
 
 describe('Papers home', () => {
+  it('renders guest landing without calling paperAccess when logged out', async () => {
+    mocks.access.mockClear()
+    mocks.auth.isAuthenticated = false
+    mocks.auth.user = null
+    try {
+      const wrapper = mount(PapersHomeView, { global: { stubs: { PPageHeader: true, PButton: true } } })
+      await flushPromises()
+      expect(wrapper.find('[data-testid="papers-guest-landing"]').exists()).toBe(true)
+      expect(mocks.access).not.toHaveBeenCalled()
+      wrapper.unmount()
+    } finally {
+      mocks.auth.isAuthenticated = true
+      mocks.auth.user = { role: 'owner' }
+    }
+  })
   it('keeps even administrator home pages free of review controls', async () => {
     mocks.access.mockResolvedValue({allowed:true})
     mocks.projects.mockResolvedValue([])

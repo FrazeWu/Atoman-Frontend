@@ -58,11 +58,18 @@ describe('Oracle workbench components', () => {
     await fiveXBtn!.trigger('click')
     expect(wrapper.find('.oracle-loupe-badge').text()).toBe('5×')
 
-    // Compare mode shows overlay opacity slider
+    // Compare mode shows overlay opacity slider with accurate percentage label
     const compareTab = wrapper.findAll('button').find((b) => b.text().trim() === '对比')
     expect(compareTab).toBeTruthy()
     await compareTab!.trigger('click')
     expect(wrapper.find('#oracle-facsimile-opacity').exists()).toBe(true)
+    expect(wrapper.find('.oracle-compare-label').text().trim()).toBe('摹本叠印 50%')
+
+    // Facsimile mode updates main image alt text
+    const facsimileTab = wrapper.findAll('button').find((b) => b.text().trim() === '摹本')
+    expect(facsimileTab).toBeTruthy()
+    await facsimileTab!.trigger('click')
+    expect(wrapper.find('.oracle-detail-image').attributes('alt')).toBe('目 摹本字例')
 
     // Invert and contrast toggles update stage classes
     await wrapper.find('[data-testid="oracle-invert-toggle"]').trigger('click')
@@ -218,6 +225,10 @@ describe('Oracle workbench components', () => {
     expect(rects).toHaveLength(2)
     expect(rects[0].classes()).toContain('is-selected')
     expect(rects[1].classes()).toContain('is-linked')
+
+    const chips = wrapper.findAll('.oracle-token-chip')
+    expect(chips[0].attributes('aria-current')).toBe('true')
+    expect(chips[1].attributes('aria-current')).toBeUndefined()
 
     await rects[1].trigger('click')
     expect(pushSpy).toHaveBeenCalledWith({

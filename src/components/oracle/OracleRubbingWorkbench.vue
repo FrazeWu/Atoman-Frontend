@@ -68,7 +68,7 @@
       class="oracle-workbench__compare-ctrl"
     >
       <label class="oracle-compare-label" for="oracle-facsimile-opacity">
-        摹本叠印 {{ Math.round(compareOpacity * 100) }}%
+        摹本叠印 {{ Math.round(compareOpacity) }}%
       </label>
       <input
         id="oracle-facsimile-opacity"
@@ -100,7 +100,7 @@
         <img
           ref="mainImgRef"
           :src="primarySrc"
-          :alt="`${title} 拓片字例`"
+          :alt="`${title} ${kindMode === 'facsimile' ? '摹本字例' : '拓片字例'}`"
           class="oracle-detail-image"
           :class="{ 'is-hidden-error': primaryFailed }"
           draggable="false"

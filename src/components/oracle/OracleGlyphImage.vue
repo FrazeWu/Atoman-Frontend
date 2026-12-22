@@ -62,6 +62,7 @@ const boxStyle = computed(() => {
   justify-content: center;
   overflow: hidden;
   max-width: 100%;
+  max-height: 100%;
   background: var(--a-color-surface-muted, #f8fafc);
   border-radius: 4px;
 }

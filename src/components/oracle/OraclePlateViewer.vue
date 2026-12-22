@@ -28,6 +28,7 @@
           :to="entryTarget(tok.entry_id, tok.sample_ordinal)"
           class="oracle-token-chip"
           :class="{ 'oracle-selected': tok.selected }"
+          :aria-current="tok.selected ? 'true' : undefined"
           :title="tok.reference_candidates?.join(' / ') || '查看对应字形'"
         >
           {{ tokenDisplay(tok) }}

@@ -65,8 +65,8 @@
             <OracleGlyphImage
               :src="oracleImage(item.id)"
               :alt="`${item.display || item.label || '甲骨'} 字形`"
-              width="128"
-              height="128"
+              width="100%"
+              height="100%"
               :fallback-text="item.display || item.label"
             />
           </div>
@@ -281,8 +281,8 @@
           <OracleGlyphImage
             :src="oracleImage(question.id, 0, 'preview', 'medium')"
             alt="请选择此字形的对应现代字"
-            width="240"
-            height="240"
+            width="100%"
+            height="100%"
             loading="eager"
             :fallback-text="question.reference || '字形'"
           />
@@ -291,14 +291,23 @@
           <PButton
             v-for="opt in question.options"
             :key="opt"
-            :variant="answer === opt ? 'primary' : 'secondary'"
+            variant="secondary"
+            :class="{
+              'is-quiz-correct': answer !== null && opt === question.reference,
+              'is-quiz-wrong': answer === opt && opt !== question.reference,
+            }"
             :disabled="answer !== null || !store.ready"
             @click="chooseAnswer(opt)"
           >
             {{ opt }}
           </PButton>
         </div>
-        <p v-if="answer !== null" role="status" class="oracle-quiz__result">
+        <p
+          v-if="answer !== null"
+          role="status"
+          class="oracle-quiz__result"
+          :class="answer === question.reference ? 'is-correct' : 'is-wrong'"
+        >
           {{ answer === question.reference ? '回答正确' : '参考对应字：' + question.reference }}
         </p>
         <div v-if="answer !== null" class="oracle-quiz__next">
@@ -944,7 +953,7 @@ onBeforeUnmount(() => request?.abort())
 <style scoped>
 .oracle-page {
   min-width: 0;
-  padding-bottom: 2.5rem;
+  padding-bottom: calc(var(--a-content-bottom-offset, 0px) + 3.5rem);
 }
 
 .oracle-toolbar {
@@ -1008,6 +1017,8 @@ onBeforeUnmount(() => request?.abort())
   text-decoration: none;
   color: inherit;
   text-align: center;
+  overflow: hidden;
+  box-sizing: border-box;
   transition: border-color var(--a-motion-micro) ease;
 }
 
@@ -1020,8 +1031,12 @@ onBeforeUnmount(() => request?.abort())
   align-items: center;
   justify-content: center;
   width: 100%;
+  min-width: 0;
+  min-height: 0;
   aspect-ratio: 1;
   padding: 0.5rem;
+  overflow: hidden;
+  box-sizing: border-box;
   border: 1px solid var(--a-color-border-soft);
   border-radius: 3px;
   background: #ffffff;
@@ -1223,9 +1238,15 @@ onBeforeUnmount(() => request?.abort())
   justify-content: center;
   width: 240px;
   height: 240px;
-  padding: 1rem;
+  padding: 0.75rem;
+  overflow: hidden;
+  box-sizing: border-box;
   border: 1px solid var(--a-color-border);
   border-radius: var(--a-radius-card);
+  background: #ffffff;
+}
+
+.oracle-quiz__frame :deep(.oracle-glyph-img-wrap) {
   background: #ffffff;
 }
 
@@ -1247,9 +1268,33 @@ onBeforeUnmount(() => request?.abort())
   font-size: 1.3rem;
 }
 
+.oracle-options :deep(.p-button.is-quiz-correct),
+.oracle-options :deep(.p-button.is-quiz-correct:disabled) {
+  border-color: var(--a-color-success);
+  background: color-mix(in srgb, var(--a-color-success) 12%, var(--a-color-bg));
+  color: var(--a-color-success);
+  opacity: 1;
+}
+
+.oracle-options :deep(.p-button.is-quiz-wrong),
+.oracle-options :deep(.p-button.is-quiz-wrong:disabled) {
+  border-color: var(--a-color-danger, #dc2626);
+  background: color-mix(in srgb, var(--a-color-danger, #dc2626) 10%, var(--a-color-bg));
+  color: var(--a-color-danger, #dc2626);
+  opacity: 1;
+}
+
 .oracle-quiz__result {
   margin: 0;
   font-weight: 500;
+}
+
+.oracle-quiz__result.is-correct {
+  color: var(--a-color-success);
+}
+
+.oracle-quiz__result.is-wrong {
+  color: var(--a-color-danger, #dc2626);
 }
 
 .oracle-quiz__next {

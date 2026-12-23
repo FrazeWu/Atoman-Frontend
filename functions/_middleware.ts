@@ -1,5 +1,6 @@
 import { buildStaticPageHtml, isKnownPagePath } from "./_lib/pageSeo";
 import { createSeoApiFetcher, type SeoOriginBinding } from "./_lib/seoOriginFetcher";
+import { shouldServeClientFallbackOnRetryableSeo } from "./_lib/seoClientFallback";
 import { cachedPublicSeoHtml, canStorePublicSeoHtml, publicSeoHtmlKeyForShell,
   queuePublicSeoHtml, runtimeSeoHtmlCache } from "./_lib/publicSeoHtmlEdgeCache";
 import { injectPublicSectionListing, loadPublicSectionListingResult } from "./_lib/sectionContentSeo";
@@ -185,6 +186,12 @@ export async function onRequest(context: MiddlewareContext) {
 		// the new public-read endpoints. Never index or cache an unresolved shell.
 		const movieClientFallback = retryableSeoPage && response.status === 200 &&
 			/^\/movies\/(?:work|person|list)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/?$/i.test(requestUrl.pathname);
+		// Keep strict 503 + Retry-After for crawlers and non-browser probes, but
+		// let browser prefetches and interactive navigations hydrate the SPA
+		// without surfacing a transient 503 error or caching/indexing the shell.
+		const clientRetryableFallback = retryableSeoPage && response.status === 200 &&
+			!movieClientFallback && shouldServeClientFallbackOnRetryableSeo(context.request);
+		const suppressRetryable503 = movieClientFallback || clientRetryableFallback;
 		let completePublicData = !lookup.retryable && (!lookup.matched || Boolean(lookup.content));
 		let missingSeoPage =
 			(lookup.matched && !lookup.content && !lookup.retryable) ||
@@ -194,7 +201,7 @@ export async function onRequest(context: MiddlewareContext) {
 			: lookup.content
 				? buildPublicContentHtml(staticHtml, lookup.content)
 				: lookup.retryable
-					? (movieClientFallback ? buildMissingPublicContentHtml(staticHtml) : buildUnresolvedPublicContentHtml(staticHtml))
+					? (suppressRetryable503 ? buildMissingPublicContentHtml(staticHtml) : buildUnresolvedPublicContentHtml(staticHtml))
 				: missingSeoPage
 					? buildMissingPublicContentHtml(staticHtml)
 					: staticHtml;
@@ -226,7 +233,7 @@ export async function onRequest(context: MiddlewareContext) {
 		// Static shell validators do not describe the transformed public page.
 		headers.delete("etag");
 		headers.delete("last-modified");
-		if (missingSeoPage || movieClientFallback) {
+		if (missingSeoPage || suppressRetryable503) {
 			headers.set("cache-control", "no-store");
 			headers.set("x-robots-tag", "noindex, nofollow");
 		} else if (retryableSeoPage) {
@@ -234,8 +241,8 @@ export async function onRequest(context: MiddlewareContext) {
 			headers.set("retry-after", "60");
 		}
 		const finished = new Response(transformedHtml, {
-			status: missingSeoPage ? 404 : retryableSeoPage && !movieClientFallback ? 503 : response.status,
-			statusText: missingSeoPage ? "Not Found" : retryableSeoPage && !movieClientFallback ? "Service Unavailable" : response.statusText,
+			status: missingSeoPage ? 404 : retryableSeoPage && !suppressRetryable503 ? 503 : response.status,
+			statusText: missingSeoPage ? "Not Found" : retryableSeoPage && !suppressRetryable503 ? "Service Unavailable" : response.statusText,
 			headers,
 		});
 		if (htmlCacheKey && canStorePublicSeoHtml(

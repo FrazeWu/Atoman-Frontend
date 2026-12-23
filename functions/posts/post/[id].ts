@@ -1,4 +1,5 @@
 import { createSeoApiFetcher, type SeoOriginBinding } from "../../_lib/seoOriginFetcher";
+import { shouldServeClientFallbackOnRetryableSeo } from "../../_lib/seoClientFallback";
 import { buildArticleHtml, resolveApiBase, type BlogSeoPost } from '../../_lib/blogSeo'
 
 type ArticleContext = {
@@ -35,18 +36,26 @@ function unavailableArticleResponse() {
   )
 }
 
-async function retryableArticleResponse(shell: Response) {
-  const html = (await shell.text()).replace(
+async function retryableArticleResponse(request: Request, shell: Response) {
+  let html = (await shell.text()).replace(
     /\s*<link(?=[^>]*data-default-meta)(?=[^>]*rel=["']canonical["'])[^>]*>/gi,
     '',
   )
   const headers = new Headers(shell.headers)
   headers.set('content-type', 'text/html; charset=UTF-8')
   headers.set('cache-control', 'no-store')
-  headers.set('retry-after', '60')
   headers.delete('content-length')
   headers.delete('content-encoding')
   headers.delete('etag')
+  headers.delete('last-modified')
+  if (shouldServeClientFallbackOnRetryableSeo(request)) {
+    if (!/<meta[^>]*name=["']robots["']/i.test(html)) {
+      html = html.replace('</head>', '<meta name="robots" content="noindex, nofollow"></head>')
+    }
+    headers.set('x-robots-tag', 'noindex, nofollow')
+    return new Response(html, { status: 200, statusText: 'OK', headers })
+  }
+  headers.set('retry-after', '60')
   return new Response(html, { status: 503, statusText: 'Service Unavailable', headers })
 }
 
@@ -69,7 +78,7 @@ export async function onRequest(context: ArticleContext) {
     })
     if (!response.ok) {
       if ([403, 404, 410].includes(response.status)) return unavailableArticleResponse()
-      return retryableArticleResponse(fallback)
+      return retryableArticleResponse(context.request, fallback)
     }
 
     const payload = await response.json() as { data?: BlogSeoPost }
@@ -82,6 +91,6 @@ export async function onRequest(context: ArticleContext) {
     headers.delete('content-encoding')
     return new Response(html, { status: 200, statusText: 'OK', headers })
   } catch {
-    return retryableArticleResponse(fallback)
+    return retryableArticleResponse(context.request, fallback)
   }
 }

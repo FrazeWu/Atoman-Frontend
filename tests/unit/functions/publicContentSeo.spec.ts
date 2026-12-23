@@ -699,6 +699,55 @@ describe("public content SEO", () => {
 		}
 	});
 
+	it("serves a non-indexable 200 SPA shell for browser prefetch and interactive navigation on retryable SEO failures, while keeping 503 for crawlers", async () => {
+		const url = "https://www.atoman.org/music/song/01a10b46-ceed-7373-8614-31aeae023292";
+		const next = async () => new Response(shell, {
+			headers: { "content-type": "text/html", "cache-control": "public, max-age=60" },
+		});
+		const failingOrigin = {
+			fetch: async () => { throw new Error("upstream timeout"); },
+		};
+
+		for (const headers of [
+			{ "sec-purpose": "prefetch" },
+			{ purpose: "prefetch" },
+			{
+				"user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+				"sec-fetch-mode": "navigate",
+				"sec-fetch-dest": "document",
+			},
+		]) {
+			const response = await pageMiddleware({
+				request: new Request(url, { headers }),
+				env: { SEO_ORIGIN: failingOrigin },
+				next,
+			});
+			expect(response.status).toBe(200);
+			expect(response.headers.get("cache-control")).toBe("no-store");
+			expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+			expect(response.headers.get("retry-after")).toBeNull();
+			const html = await response.text();
+			expect(html).toContain('content="noindex, nofollow"');
+			expect(html).not.toContain('rel="canonical"');
+		}
+
+		const crawlerResponse = await pageMiddleware({
+			request: new Request(url, {
+				headers: {
+					"user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+					"sec-fetch-mode": "navigate",
+					"sec-fetch-dest": "document",
+				},
+			}),
+			env: { SEO_ORIGIN: failingOrigin },
+			next,
+		});
+		expect(crawlerResponse.status).toBe(503);
+		expect(crawlerResponse.headers.get("cache-control")).toBe("no-store");
+		expect(crawlerResponse.headers.get("retry-after")).toBe("60");
+		expect(crawlerResponse.headers.get("x-robots-tag")).toBeNull();
+	});
+
 	it("marks feed item pages as aggregate content through the Pages middleware", async () => {
 		const response = await pageMiddleware({
 			request: new Request(

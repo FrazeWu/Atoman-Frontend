@@ -46,6 +46,52 @@ describe('blog SEO Pages Functions', () => {
     expect(await response.text()).not.toContain('rel="canonical"')
   })
 
+  it('serves a non-indexable 200 SPA shell for article prefetch and browser navigation on upstream failure, keeping 503 for crawlers', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('upstream timeout') }))
+    const defaultShell = shell.replace('</head>', '<link data-default-meta rel="canonical" href="https://www.atoman.org/"></head>')
+
+    for (const headers of [
+      { 'sec-purpose': 'prefetch' },
+      { purpose: 'prefetch' },
+      {
+        'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+        'sec-fetch-mode': 'navigate',
+        'sec-fetch-dest': 'document',
+      },
+    ]) {
+      const response = await articleHandler({
+        request: new Request('https://www.atoman.org/posts/post/post-1', { headers }),
+        env: {},
+        params: { id: 'post-1' },
+        next: async () => new Response(defaultShell, { headers: { 'content-type': 'text/html', 'cache-control': 'public, max-age=60' } }),
+      })
+      expect(response.status).toBe(200)
+      expect(response.headers.get('cache-control')).toBe('no-store')
+      expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow')
+      expect(response.headers.get('retry-after')).toBeNull()
+      const html = await response.text()
+      expect(html).toContain('content="noindex, nofollow"')
+      expect(html).not.toContain('rel="canonical"')
+    }
+
+    const crawlerResponse = await articleHandler({
+      request: new Request('https://www.atoman.org/posts/post/post-1', {
+        headers: {
+          'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+          'sec-fetch-mode': 'navigate',
+          'sec-fetch-dest': 'document',
+        },
+      }),
+      env: {},
+      params: { id: 'post-1' },
+      next: async () => new Response(defaultShell, { headers: { 'content-type': 'text/html' } }),
+    })
+    expect(crawlerResponse.status).toBe(503)
+    expect(crawlerResponse.headers.get('retry-after')).toBe('60')
+    expect(crawlerResponse.headers.get('cache-control')).toBe('no-store')
+    expect(crawlerResponse.headers.get('x-robots-tag')).toBeNull()
+  })
+
   it.each([403, 404, 410])('returns a noindex 404 when the SEO API returns %i', async (status) => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('not found', { status })))
 

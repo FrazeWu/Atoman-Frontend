@@ -141,7 +141,10 @@ describe("BlogPostSheet", () => {
 		expect(wrapper.get('[role="note"]').text()).toContain("最近更新时间：");
 		expect(wrapper.findAll(".academic-paper")).toHaveLength(1);
 		expect(wrapper.get(".academic-paper__header").text()).toContain("Atoman");
-		expect(wrapper.get(".academic-paper__footer").text()).toMatch(/发布.*第 1 页.*更新/);
+		expect(wrapper.get(".academic-paper__masthead").text()).toContain("文章一");
+		expect(wrapper.get(".academic-paper__masthead").text()).toContain("author");
+		expect(wrapper.find('[data-test="blog-post-quick-bookmark"]').exists()).toBe(false);
+		expect(wrapper.get(".academic-paper__footer").text()).toMatch(/发布.*第 1 \/ 1 页.*更新/);
 		expect(wrapper.find(".academic-paper__body").classes()).toContain("prose-blog-academic");
 	});
 
@@ -201,15 +204,17 @@ describe("BlogPostSheet", () => {
 		expect(wrapper.find('[data-test="blog-post-comments-trigger"]').exists()).toBe(true);
 	});
 
-	it("保留详情头部，并将学术正文限制在 A4 纸张内", async () => {
+	it("将标题与作者收进首页纸面，并以无内滚条的双栏 A4 纸张排版", async () => {
 		const source = readFileSync(
 			resolve(__dirname, "../../../../src/components/blog/BlogPostReader.vue"),
 			"utf8",
 		);
 
 		expect(source).toContain("aspect-ratio: 210 / 297;");
-		expect(source).toContain("width: min(100%, 42rem);");
-		expect(source).not.toContain('v-if="index === 0" class="academic-paper__lead"');
+		expect(source).toContain("width: min(100%, 52rem);");
+		expect(source).toContain('class="academic-paper__masthead"');
+		expect(source).toContain("grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);");
+		expect(source).not.toContain("overflow-y: auto; column-count: 2;");
 	});
 
 	it("学术正文不使用段落首行缩进", () => {

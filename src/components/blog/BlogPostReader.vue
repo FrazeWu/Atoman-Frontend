@@ -34,6 +34,11 @@ import { isAdminRole } from '@/utils/roles'
 import { createContentConsumptionTracker, useContentLifecycle } from '@/composables/useContentLifecycle'
 import type { Post } from '@/types'
 import { resolveMediaImageURL, resolveMediaURL } from '@/utils/mediaUrl'
+import {
+  measureAndPaginateAcademicContent,
+  paginateAcademicContentFallback,
+  type AcademicPage,
+} from '@/utils/paginateAcademicPages'
 
 type Presentation = 'page' | 'sheet'
 
@@ -325,36 +330,112 @@ const renderedContent = computed(() => {
   })
 })
 
-const ACADEMIC_PAGE_LENGTH = 1_700
+const ACADEMIC_PAGE_COL_CHARS = 900
+const academicReaderRef = ref<HTMLElement | null>(null)
+const academicMastheadRef = ref<HTMLElement | HTMLElement[] | null>(null)
+const academicPages = ref<AcademicPage[]>([])
+let academicResizeObserver: ResizeObserver | null = null
+let academicMeasureRaf = 0
 
-function paginateAcademicContent(content: string) {
-  if (!content) return []
-  const documentFragment = document.implementation.createHTMLDocument('academic-reader')
-  documentFragment.body.innerHTML = content
-  const root = documentFragment.body
-  const sanitizeRoot = root.querySelector(':scope > [data-atoman-sanitize-root]')
-  const blocks = Array.from((sanitizeRoot ?? root).children)
-  if (!blocks.length) return [content]
-
-  const pages: string[] = []
-  let page = ''
-  let pageLength = 0
-  for (const block of blocks) {
-    const blockHtml = block.outerHTML
-    const blockLength = block.textContent?.trim().length || 0
-    if (page && pageLength + blockLength > ACADEMIC_PAGE_LENGTH) {
-      pages.push(page)
-      page = ''
-      pageLength = 0
-    }
-    page += blockHtml
-    pageLength += blockLength
-  }
-  if (page) pages.push(page)
-  return pages
+function resolveMastheadElement(): HTMLElement | null {
+  const value = academicMastheadRef.value
+  if (Array.isArray(value)) return value[0] ?? null
+  return value
 }
 
-const academicPages = computed(() => paginateAcademicContent(renderedContent.value))
+function recomputeAcademicPages() {
+  if (!isAcademic.value) {
+    academicPages.value = []
+    return
+  }
+  const html = renderedContent.value
+  if (!html) {
+    academicPages.value = []
+    return
+  }
+  const container = academicReaderRef.value
+  if (container) {
+    const mastheadEl = resolveMastheadElement()
+    const mastheadStyle = mastheadEl && typeof window !== 'undefined' ? window.getComputedStyle(mastheadEl) : null
+    const mastheadHeight = mastheadEl
+      ? mastheadEl.getBoundingClientRect().height
+        + (mastheadStyle ? (Number.parseFloat(mastheadStyle.marginTop) || 0) + (Number.parseFloat(mastheadStyle.marginBottom) || 0) : 0)
+      : 0
+    const measured = measureAndPaginateAcademicContent(html, container, mastheadHeight)
+    if (measured) {
+      academicPages.value = measured
+      return
+    }
+  }
+  academicPages.value = paginateAcademicContentFallback(html, ACADEMIC_PAGE_COL_CHARS)
+}
+
+function scheduleRecomputeAcademicPages() {
+  if (!isAcademic.value) return
+  if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
+    recomputeAcademicPages()
+    return
+  }
+  if (academicMeasureRaf) window.cancelAnimationFrame(academicMeasureRaf)
+  academicMeasureRaf = window.requestAnimationFrame(() => {
+    academicMeasureRaf = 0
+    recomputeAcademicPages()
+  })
+}
+
+function bindAcademicObservers() {
+  academicResizeObserver?.disconnect()
+  academicResizeObserver = null
+  const container = academicReaderRef.value
+  if (!container || typeof ResizeObserver === 'undefined') return
+  academicResizeObserver = new ResizeObserver(() => {
+    scheduleRecomputeAcademicPages()
+  })
+  academicResizeObserver.observe(container)
+  container.querySelectorAll('img').forEach((img) => {
+    if (!img.complete) {
+      img.addEventListener('load', scheduleRecomputeAcademicPages, { once: true })
+      img.addEventListener('error', scheduleRecomputeAcademicPages, { once: true })
+    }
+  })
+}
+
+watch(
+  [isAcademic, renderedContent],
+  async ([active]) => {
+    if (!active) {
+      academicPages.value = []
+      academicResizeObserver?.disconnect()
+      academicResizeObserver = null
+      return
+    }
+    if (!academicPages.value.length && renderedContent.value) {
+      academicPages.value = paginateAcademicContentFallback(renderedContent.value, ACADEMIC_PAGE_COL_CHARS)
+    }
+    await nextTick()
+    recomputeAcademicPages()
+    await nextTick()
+    bindAcademicObservers()
+    if (typeof document !== 'undefined' && 'fonts' in document && document.fonts?.ready) {
+      void document.fonts.ready.then(() => scheduleRecomputeAcademicPages())
+    }
+  },
+  { immediate: true },
+)
+
+watch(academicReaderRef, () => {
+  if (isAcademic.value) {
+    recomputeAcademicPages()
+    bindAcademicObservers()
+  }
+})
+
+onUnmounted(() => {
+  academicResizeObserver?.disconnect()
+  if (academicMeasureRaf && typeof window !== 'undefined') {
+    window.cancelAnimationFrame(academicMeasureRaf)
+  }
+})
 
 const readingTime = computed(() => {
   const plainText = (post.value?.content || '')
@@ -989,7 +1070,7 @@ defineExpose({
       <p class="a-muted">请稍后重试，或返回文章列表。</p>
       <div class="post-reader-error__actions"><PButton variant="secondary" size="sm" @click="fetchPost">重试</PButton><RouterLink to="/posts" class="a-link">返回文章</RouterLink></div>
     </div>
-    <div v-else-if="post" class="post-reader-frame">
+    <div v-else-if="post" class="post-reader-frame" :class="{ 'post-reader-frame--academic': isAcademic }">
       <article ref="postContentAnchor" class="post-reader-article" @click="handleRenderedContentClick">
         <div class="post-reader-top-nav">
           <nav class="post-reader-breadcrumbs" aria-label="文章位置导航">
@@ -1043,7 +1124,7 @@ defineExpose({
           <p v-if="appealMessage" class="post-appeal-message" data-test="post-appeal-message" role="status">{{ appealMessage }}</p>
           <p v-if="appealError" class="post-appeal-error" data-test="post-appeal-error" role="alert">{{ appealError }}</p>
         </div>
-        <div class="article-eyebrow post-sheet-byline">
+        <div v-if="!isAcademic" class="article-eyebrow post-sheet-byline">
           <div class="post-sheet-byline-left">
             <RouterLink
               v-if="post.user?.username"
@@ -1093,12 +1174,12 @@ defineExpose({
             </RouterLink>
           </div>
         </div>
-        <h1 class="article-title article-headline">{{ post.title }}</h1>
-        <div class="article-action-strip">
+        <h1 v-if="!isAcademic" class="article-title article-headline">{{ post.title }}</h1>
+        <div class="article-action-strip" :class="{ 'article-action-strip--academic': isAcademic }">
           <div class="article-action-strip__left">
             <PSegmentedControl v-model="readingMode" :options="readingModeOptions" />
           </div>
-          <div class="article-action-strip__right">
+          <div v-if="!isAcademic" class="article-action-strip__right">
             <button
               v-if="outlineHeadings.length && !isAcademic"
               type="button"
@@ -1181,16 +1262,39 @@ defineExpose({
             :video-embeds="videoEmbeds"
           />
         </template>
-        <div v-else class="academic-reader">
+        <div v-else ref="academicReaderRef" class="academic-reader">
           <section v-for="(page, index) in academicPages" :key="index" class="academic-paper">
             <header class="academic-paper__header"><span>Atoman</span><span :title="post.title">{{ post.title }}</span></header>
-            <BlogMediaContent
-              class="academic-paper__body prose-blog prose-blog-academic"
-              :html="page"
-              :music-embeds="musicEmbeds"
-              :video-embeds="videoEmbeds"
-            />
-            <footer class="academic-paper__footer"><span>发布 {{ formatAcademicDate(publicationDate) }}</span><span>第 {{ index + 1 }} 页</span><span>更新 {{ formatAcademicDate(post.updated_at) }}</span></footer>
+            <div class="academic-paper__body prose-blog prose-blog-academic">
+              <div v-if="index === 0" ref="academicMastheadRef" class="academic-paper__masthead">
+                <h1 class="academic-paper__title">{{ post.title }}</h1>
+                <p class="academic-paper__byline">
+                  <span>{{ authorName }}</span>
+                  <template v-if="formattedPublicationDate">
+                    <span aria-hidden="true">·</span>
+                    <span>发布于 {{ formattedPublicationDate }}</span>
+                  </template>
+                  <span aria-hidden="true">·</span>
+                  <span>{{ readingTime }}</span>
+                </p>
+              </div>
+              <div class="academic-paper__columns" :class="{ 'academic-paper__columns--single': !page.rightHtml }">
+                <BlogMediaContent
+                  class="academic-paper__col"
+                  :html="page.leftHtml"
+                  :music-embeds="musicEmbeds"
+                  :video-embeds="videoEmbeds"
+                />
+                <BlogMediaContent
+                  v-if="page.rightHtml"
+                  class="academic-paper__col"
+                  :html="page.rightHtml"
+                  :music-embeds="musicEmbeds"
+                  :video-embeds="videoEmbeds"
+                />
+              </div>
+            </div>
+            <footer class="academic-paper__footer"><span>发布 {{ formatAcademicDate(publicationDate) }}</span><span>第 {{ index + 1 }} / {{ academicPages.length }} 页</span><span>更新 {{ formatAcademicDate(post.updated_at) }}</span></footer>
           </section>
         </div>
 
@@ -1281,18 +1385,27 @@ defineExpose({
 <style scoped>
 @import "./blogPostReader.css";
 
-.academic-reader { display: grid; gap: 1.5rem; margin-top: 1rem; }
-.academic-paper { aspect-ratio: 210 / 297; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(100%, 42rem); min-height: 28rem; margin: 0 auto; padding: 1.25rem 1.5rem 1rem; background: var(--a-color-bg, #ffffff); color: var(--a-color-text); border: 1px solid var(--a-color-border-soft); border-radius: 4px; box-shadow: none !important; }
+.academic-reader { position: relative; display: grid; gap: 1.75rem; margin-top: 1rem; }
+.academic-paper { aspect-ratio: 210 / 297; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(100%, 52rem); min-height: 28rem; margin: 0 auto; padding: 1.5rem 2.25rem 1.25rem; box-sizing: border-box; background: var(--a-color-bg, #ffffff); color: var(--a-color-text); border: 1px solid var(--a-color-border-soft); border-radius: 4px; box-shadow: none !important; }
 .academic-paper__header, .academic-paper__footer { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.75rem; color: var(--a-color-muted); font-family: Georgia, 'Times New Roman', serif; font-size: 0.72rem; line-height: 1.25; }
-.academic-paper__header { min-height: 1.8rem; border-bottom: 1px solid var(--a-color-border-soft); }
+.academic-paper__header { min-height: 1.8rem; margin-bottom: 1rem; border-bottom: 1px solid var(--a-color-border-soft); }
 .academic-paper__header > :last-child { grid-column: 3; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
-.academic-paper__body { min-height: 0; overflow-y: auto; column-count: 2; column-gap: 2rem; column-rule: none; font-family: Georgia, 'Times New Roman', serif; font-size: 0.92rem; line-height: 1.68; text-align: justify; }
-.academic-paper__body :deep(h1), .academic-paper__body :deep(h2), .academic-paper__body :deep(h3), .academic-paper__body :deep(h4), .academic-paper__body :deep(blockquote), .academic-paper__body :deep(pre), .academic-paper__body :deep(table), .academic-paper__body :deep(img) { break-inside: avoid; }
-.academic-paper__body :deep(p) { margin: 0 0 0.9rem; text-indent: 0; }
-.academic-paper__footer { min-height: 2rem; margin-top: 1.25rem; border-top: 1px solid var(--a-color-border-soft); }
+.academic-paper__body { min-height: 0; overflow: visible; font-family: Georgia, 'Times New Roman', serif; font-size: 0.92rem; line-height: 1.68; text-align: justify; }
+.academic-paper__masthead { margin: 0 0 1.35rem; text-align: center; }
+.academic-paper__title { margin: 0 0 0.5rem !important; font-family: Georgia, 'Times New Roman', serif !important; font-size: 1.65rem !important; font-weight: 600 !important; line-height: 1.3 !important; letter-spacing: 0 !important; color: var(--a-color-text); text-wrap: balance; }
+.academic-paper__byline { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; margin: 0 !important; font-family: Georgia, 'Times New Roman', serif !important; font-size: 0.78rem !important; line-height: 1.4 !important; color: var(--a-color-muted); }
+.academic-paper__columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 2rem; align-items: start; }
+.academic-paper__columns--single { grid-template-columns: minmax(0, 1fr); }
+.academic-paper__col { min-width: 0; overflow-wrap: break-word; }
+.academic-paper__col :deep(pre), .academic-paper__col :deep(table) { max-width: 100%; overflow-x: auto; }
+.academic-paper__col :deep(h1), .academic-paper__col :deep(h2), .academic-paper__col :deep(h3), .academic-paper__col :deep(h4), .academic-paper__col :deep(blockquote), .academic-paper__col :deep(pre), .academic-paper__col :deep(table), .academic-paper__col :deep(img) { break-inside: avoid; }
+.academic-paper__col :deep(p) { margin: 0 0 0.9rem; text-indent: 0; }
+.academic-paper__col :deep(> :first-child) { margin-top: 0 !important; }
+.academic-paper__footer { min-height: 2rem; margin-top: 1.1rem; border-top: 1px solid var(--a-color-border-soft); }
 .academic-paper__footer > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.academic-paper__footer > :nth-child(2) { grid-column: 2; text-align: center; white-space: nowrap; }
+.academic-paper__footer > :nth-child(2) { grid-column: 2; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .academic-paper__footer > :last-child { grid-column: 3; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.article-action-strip--academic { margin-bottom: 1rem; padding-bottom: 0.65rem; }
 .prose-blog-academic { font-family: 'Times New Roman', Times, Georgia, 'Liberation Serif', serif !important; font-size: 0.95rem !important; line-height: 1.65 !important; text-align: justify; }
 .prose-blog-academic :deep(h1), .prose-blog-academic :deep(h2), .prose-blog-academic :deep(h3), .prose-blog-academic :deep(h4) { break-inside: avoid; margin-top: 1.5rem !important; margin-bottom: 0.75rem !important; font-weight: 500 !important; letter-spacing: 0; }
 .prose-blog-academic :deep(h2) { border-left: none !important; padding-left: 0 !important; border-bottom: 1px solid currentColor !important; padding-bottom: 0.15rem !important; }
@@ -1301,7 +1414,7 @@ defineExpose({
 @media (max-width: 640px) {
   .post-reader-loading, .post-reader-article { padding: 1.25rem 1rem 5rem; }
   .academic-paper { aspect-ratio: auto; padding: 1rem; }
-  .academic-paper__body { column-count: 1; }
+  .academic-paper__columns { grid-template-columns: minmax(0, 1fr); }
   .academic-paper__footer { grid-template-columns: minmax(0, 1fr) auto; }
   .academic-paper__footer > :last-child { display: none; }
   .post-sheet-byline { flex-wrap: wrap; }

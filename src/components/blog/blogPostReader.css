@@ -517,10 +517,19 @@
   box-sizing: border-box;
 }
 
+.post-reader-frame--academic {
+  max-width: 55rem;
+}
+
 @media (min-width: 1240px) {
   .blog-post-reader--sheet .post-reader-frame {
     margin-left: max(3.5rem, calc(50vw - 21.25rem - var(--a-sidebar-width))) !important;
     margin-right: max(2rem, calc(50vw - 21.25rem)) !important;
+  }
+
+  .blog-post-reader--sheet .post-reader-frame--academic {
+    margin-left: auto !important;
+    margin-right: auto !important;
   }
 }
 

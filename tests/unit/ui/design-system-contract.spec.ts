@@ -108,7 +108,8 @@ describe("modern flat UI design-system contract", () => {
     expect(source).not.toMatch(/box-shadow:\s*-?\d+px\s+-?\d+px\s+0(?:px)?/);
     expect(reader).toContain('class="academic-paper"');
     expect(reader).toContain("aspect-ratio: 210 / 297;");
-    expect(reader).toContain("column-count: 2;");
+    expect(reader).toContain("grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);");
+    expect(reader).not.toContain("column-count: 2;");
   });
 
   it("uses neutral shared field naming and standard form styling", () => {

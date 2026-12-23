@@ -206,6 +206,8 @@ describe("ArtistDrawer.vue", () => {
 		await flushPromises();
 		await flushPromises();
 		expect(wrapper.get('[data-testid="artist-group-works-notice"]').text()).toContain('不代表个人署名');
+		expect(wrapper.get('[data-testid="artist-group-works-notice"]').classes()).toContain('group-works-bar');
+		expect(wrapper.get('[data-testid="artist-group-album-relation"]').classes()).not.toContain('state-line');
 		expect(wrapper.text()).toContain('乐队专辑');
 		expect(wrapper.text()).toContain('交工乐队');
 		expect(listMusicAlbums).toHaveBeenCalledWith(expect.objectContaining({ artist_id: 'band-member-only', artist_relation: 'participating', page: 1, page_size: 24 }));
@@ -235,6 +237,7 @@ describe("ArtistDrawer.vue", () => {
 		await flushPromises();
 		expect(wrapper.text()).toContain('乐队单曲');
 		expect(wrapper.get('[data-testid="artist-group-works-notice"]').exists()).toBe(true);
+		expect(wrapper.get('[data-testid="artist-group-song-relation"]').classes()).not.toContain('state-line');
 		wrapper.unmount();
 	});
 

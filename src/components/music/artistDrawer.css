@@ -301,6 +301,30 @@
 .album-row-img { width: 100%; height: 100%; object-fit: cover; }
 .album-row-info { display: flex; flex-direction: column; justify-content: center; gap: 0.25rem; flex: 1; min-width: 0; }
 .album-row-title { font-family: var(--a-font-sans); font-size: 1.25rem; font-weight: 500; letter-spacing: 0; }
+.album-row-relation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  font-family: var(--a-font-sans);
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--a-color-muted);
+}
+.album-row-relation-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--a-color-text-secondary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.album-row-relation-link:hover {
+  color: var(--a-color-text);
+  text-decoration: underline;
+}
 .album-row-description {
   font-size: 0.8125rem;
   color: var(--a-color-muted);
@@ -546,6 +570,29 @@
 
 .state-line { margin: 0 0 1.5rem; color: var(--a-color-muted); font-family: var(--a-font-sans); font-weight: 500; }
 .state-line--error { color: var(--a-color-danger); }
+
+.group-works-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem 0.85rem;
+  margin: -0.6rem 0 0.85rem;
+}
+.group-works-note {
+  margin: 0;
+  font-family: var(--a-font-sans);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--a-color-muted);
+}
+.artist-track-relation {
+  margin: 0;
+  font-family: var(--a-font-sans);
+  font-size: 0.72rem;
+  line-height: 1.3;
+  color: var(--a-color-muted);
+}
 
 .artist-loading-skeleton,
 .artist-release-loading-skeleton { pointer-events: none; }

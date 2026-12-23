@@ -1046,9 +1046,9 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
         </div>
       </div>
 
-      <div v-if="!loading && releaseType === 'group'" class="state-line" data-testid="artist-group-works-notice">
-        <p>通过所属或曾加入的乐队关联，不代表个人署名或已确认参与录制。</p>
+      <div v-if="!loading && releaseType === 'group'" class="group-works-bar" data-testid="artist-group-works-notice">
         <PSegmentedControl v-model="groupWorkType" :options="groupWorkTypeOptions" aria-label="乐队作品类型" />
+        <p class="group-works-note">通过所属或曾加入的乐队关联，不代表个人署名或已确认参与录制。</p>
       </div>
 
       <div
@@ -1107,9 +1107,9 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
             </div>
             <div class="album-row-info">
               <div class="album-row-title">{{ album.title }}</div>
-              <div v-if="releaseType === 'group'" class="state-line">
-                <button v-for="group in album.artists" :key="group.id" type="button" class="artist-track-album" @click.stop="openArtist(group.id)">{{ group.name }}</button>
-                · 成员关联，参与情况待确认
+              <div v-if="releaseType === 'group'" class="album-row-relation" data-testid="artist-group-album-relation">
+                <button v-for="group in album.artists" :key="group.id" type="button" class="album-row-relation-link" @click.stop="openArtist(group.id)">{{ group.name }}</button>
+                <span>· 成员关联，参与情况待确认</span>
               </div>
               <div v-if="album.description" class="album-row-description">
                 {{ album.description }}
@@ -1167,7 +1167,7 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
               {{ song.title }}
             </button>
             <div class="artist-track-artists">{{ formatSongArtists(song) }}</div>
-            <p v-if="releaseType === 'group'" class="state-line">成员关联，参与情况待确认</p>
+            <p v-if="releaseType === 'group'" class="artist-track-relation" data-testid="artist-group-song-relation">成员关联，参与情况待确认</p>
             <div v-if="song.album" class="artist-track-album-line">
               <span>收录于</span>
               <button

@@ -358,4 +358,65 @@ describe('FeedSourceArticlesSheet', () => {
 
     expect(wrapper.text()).toContain('约每 2 天更新一次')
   })
+
+  it('supports server-driven archive total, load-more, search, and sort events', async () => {
+    const wrapper = mount(FeedSourceArticlesSheet, {
+      props: {
+        show: true,
+        serverMode: true,
+        total: 120,
+        hasMore: true,
+        loadingMore: false,
+        source: {
+          type: 'external_rss',
+          id: 'source-rss-archive',
+          title: 'Archive Blog',
+          rssUrl: 'https://example.com/archive.xml',
+          subscribed: true,
+        },
+        items: [
+          {
+            type: 'feed_item',
+            published_at: '2026-06-15T00:00:00Z',
+            is_read: false,
+            feed_item: {
+              id: 'archive-item-1',
+              feed_source_id: 'source-rss-archive',
+              guid: 'archive-guid-1',
+              title: 'Historical Essay',
+              link: 'https://example.com/historical',
+              summary: 'Older summary',
+              author: 'Author',
+              published_at: '2026-06-15T00:00:00Z',
+              fetched_at: '2026-06-15T00:00:00Z',
+            },
+          },
+        ],
+      },
+      global: {
+        stubs: {
+          PSheet: { template: '<section><slot name="header" /><slot /></section>' },
+          PEmpty: true,
+          PPress: true,
+          PButton: {
+            props: ['label'],
+            emits: ['click'],
+            template: '<button type="button" v-bind="$attrs" @click="$emit(\'click\')">{{ label }}</button>',
+          },
+        },
+      },
+    })
+
+    expect(wrapper.text()).toContain('共 120 篇')
+    await wrapper.get('[data-test="source-search-input"]').setValue('history')
+    expect(wrapper.emitted('search-change')?.at(-1)).toEqual(['history'])
+    // Server mode displays server-provided items directly without client-side filtering.
+    expect(wrapper.findAll('[data-test="source-article-card"]')).toHaveLength(1)
+
+    await wrapper.get('[data-test="source-sort-select"]').setValue('oldest')
+    expect(wrapper.emitted('sort-change')?.at(-1)).toEqual(['oldest'])
+
+    await wrapper.get('[data-test="source-load-more"]').trigger('click')
+    expect(wrapper.emitted('load-more')).toHaveLength(1)
+  })
 })

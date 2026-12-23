@@ -1256,7 +1256,7 @@ describe("FeedView", () => {
         .mocked(globalThis.fetch)
         .mock.calls.some(([input]) =>
           String(input).includes(
-            "/feed/timeline?limit=100&feed_source_id=source-rss-1",
+            "/feed/timeline?page=1&page_size=20&feed_source_id=source-rss-1&sort=newest",
           ),
         ),
     ).toBe(true);

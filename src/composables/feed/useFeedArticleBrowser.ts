@@ -66,8 +66,19 @@ export function useFeedArticleBrowser({
 	});
 	const sourceArticles = ref<TimelineItem[]>([]);
 	const sourceArticlesLoading = ref(false);
+	const sourceArticlesLoadingMore = ref(false);
+	const sourceArticlesPage = ref(1);
+	const sourceArticlesTotal = ref<number | null>(null);
+	const sourceSearchQuery = ref("");
+	const sourceSortMode = ref<"newest" | "oldest" | "title">("newest");
+	const sourceArticlesHasMore = computed(
+		() =>
+			typeof sourceArticlesTotal.value === "number" &&
+			sourceArticles.value.length < sourceArticlesTotal.value,
+	);
 	const sourceSubscribeBusy = ref(false);
 	let sourceArticlesRequestSequence = 0;
+	let sourceSearchTimer: ReturnType<typeof setTimeout> | null = null;
 
 	const markReadOnOpen = (item: TimelineItem) => {
 		if (
@@ -240,20 +251,47 @@ export function useFeedArticleBrowser({
 	const sourceTriggerLabel = (source: FeedArticleSource) =>
 		`查看 ${source.title} 的所有文章`;
 
-	const fetchSourceArticles = async (source: FeedArticleSource) => {
+	const fetchSourceArticles = async (
+		source: FeedArticleSource,
+		options: { append?: boolean } = {},
+	) => {
+		const append = Boolean(options.append);
+		const targetPage = append ? sourceArticlesPage.value + 1 : 1;
 		const requestSequence = ++sourceArticlesRequestSequence;
-		const sourceID = source.subscriptionId || source.id;
+		const usePublicSourceArchive =
+			source.type === "external_rss" && Boolean(source.id);
+		const sourceID = usePublicSourceArchive
+			? source.id
+			: source.subscriptionId || source.id;
 		if (!sourceID) {
-			if (requestSequence === sourceArticlesRequestSequence) {
+			if (requestSequence === sourceArticlesRequestSequence && !append) {
 				sourceArticles.value = [];
+				sourceArticlesTotal.value = 0;
 			}
 			return;
 		}
 
-		sourceArticlesLoading.value = true;
+		if (append) {
+			sourceArticlesLoadingMore.value = true;
+		} else {
+			sourceArticlesLoading.value = true;
+		}
 		try {
-			const params = new URLSearchParams({ limit: "100" });
-			params.set(source.subscriptionId ? "source_id" : "feed_source_id", sourceID);
+			const params = new URLSearchParams({
+				page: String(targetPage),
+				page_size: "20",
+			});
+			if (usePublicSourceArchive) {
+				params.set("feed_source_id", sourceID);
+				params.set("sort", sourceSortMode.value);
+				const q = sourceSearchQuery.value.trim();
+				if (q) params.set("q", q);
+			} else {
+				params.set(
+					source.subscriptionId ? "source_id" : "feed_source_id",
+					sourceID,
+				);
+			}
 			const headers: HeadersInit = authStore.isAuthenticated
 				? { Authorization: `Bearer ${authStore.token}` }
 				: {};
@@ -261,20 +299,67 @@ export function useFeedArticleBrowser({
 				`${apiURL}/feed/timeline?${params}`,
 				{ headers },
 			);
+			if (requestSequence !== sourceArticlesRequestSequence) return;
 			if (response.ok) {
-				if (requestSequence !== sourceArticlesRequestSequence) return;
-				sourceArticles.value = response.data.data || [];
+				const incoming: TimelineItem[] = Array.isArray(response.data?.data)
+					? response.data.data
+					: [];
+				if (append) {
+					const seen = new Set(sourceArticles.value.map(itemKey));
+					sourceArticles.value = [
+						...sourceArticles.value,
+						...incoming.filter((item) => !seen.has(itemKey(item))),
+					];
+				} else {
+					sourceArticles.value = incoming;
+				}
+				sourceArticlesPage.value = targetPage;
+				const total = response.data?.meta?.total ?? response.data?.total;
+				sourceArticlesTotal.value =
+					typeof total === "number" ? total : sourceArticles.value.length;
+			} else if (!append) {
+				sourceArticles.value = [];
+				sourceArticlesTotal.value = 0;
 			}
 		} catch (error) {
 			reportError(error);
-			if (requestSequence === sourceArticlesRequestSequence) {
+			if (requestSequence === sourceArticlesRequestSequence && !append) {
 				sourceArticles.value = [];
+				sourceArticlesTotal.value = 0;
 			}
 		} finally {
 			if (requestSequence === sourceArticlesRequestSequence) {
 				sourceArticlesLoading.value = false;
+				sourceArticlesLoadingMore.value = false;
 			}
 		}
+	};
+
+	const loadMoreSourceArticles = async () => {
+		if (
+			!selectedSource.value ||
+			sourceArticlesLoading.value ||
+			sourceArticlesLoadingMore.value
+		)
+			return;
+		await fetchSourceArticles(selectedSource.value, { append: true });
+	};
+
+	const handleSourceSearchChange = (query: string) => {
+		sourceSearchQuery.value = query;
+		if (sourceSearchTimer) clearTimeout(sourceSearchTimer);
+		const source = selectedSource.value;
+		if (!source || source.type !== "external_rss") return;
+		sourceSearchTimer = setTimeout(() => {
+			void fetchSourceArticles(source);
+		}, 250);
+	};
+
+	const handleSourceSortChange = (mode: "newest" | "oldest" | "title") => {
+		sourceSortMode.value = mode;
+		const source = selectedSource.value;
+		if (!source || source.type !== "external_rss") return;
+		void fetchSourceArticles(source);
 	};
 
 	const openSourceSheet = async (source: FeedArticleSource) => {
@@ -286,6 +371,14 @@ export function useFeedArticleBrowser({
 			});
 			return;
 		}
+		if (sourceSearchTimer) {
+			clearTimeout(sourceSearchTimer);
+			sourceSearchTimer = null;
+		}
+		sourceSearchQuery.value = "";
+		sourceSortMode.value = "newest";
+		sourceArticlesPage.value = 1;
+		sourceArticlesTotal.value = null;
 		selectedSource.value = withSubscriptionState(source);
 		sourceArticles.value = [];
 		showSourceSheet.value = true;
@@ -382,11 +475,17 @@ export function useFeedArticleBrowser({
 		selectedSource,
 		sourceArticles,
 		sourceArticlesLoading,
+		sourceArticlesLoadingMore,
+		sourceArticlesTotal,
+		sourceArticlesHasMore,
 		sourceSubscribeBusy,
 		openArticleSheet,
 		openPreviousArticle,
 		openNextArticle,
 		openSourceArticle,
+		loadMoreSourceArticles,
+		handleSourceSearchChange,
+		handleSourceSortChange,
 		postSource,
 		feedItemSource,
 		sourceTriggerLabel,

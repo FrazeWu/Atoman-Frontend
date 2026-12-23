@@ -130,6 +130,10 @@
       :source="selectedSource"
       :items="sourceArticles"
       :loading="sourceArticlesLoading"
+      :loading-more="sourceArticlesLoadingMore"
+      :has-more="sourceArticlesHasMore"
+      :total="sourceArticlesTotal"
+      :server-mode="selectedSource?.type === 'external_rss'"
       :subscribe-busy="sourceSubscribeBusy"
       :stack-size="showArticleSheet ? 2 : 1"
       :is-shifted="showArticleSheet"
@@ -138,6 +142,9 @@
       @activate="returnToSource"
       @subscribe="subscribeSelectedSource"
       @open-article="openSourceArticle"
+      @load-more="loadMoreSourceArticles"
+      @search-change="handleSourceSearchChange"
+      @sort-change="handleSourceSortChange"
     />
 
     <section class="feed-content">
@@ -709,6 +716,9 @@ const {
   selectedSource,
   sourceArticles,
   sourceArticlesLoading,
+  sourceArticlesLoadingMore,
+  sourceArticlesTotal,
+  sourceArticlesHasMore,
   sourceSubscribeBusy,
   openArticleSheet,
   openPreviousArticle,
@@ -716,6 +726,9 @@ const {
   openSelectedArticleSource,
   subscribeSelectedArticleSource,
   openSourceArticle,
+  loadMoreSourceArticles,
+  handleSourceSearchChange,
+  handleSourceSortChange,
   postSource,
   feedItemSource,
   sourceTriggerLabel,

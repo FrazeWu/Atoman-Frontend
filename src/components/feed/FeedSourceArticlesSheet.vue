@@ -115,6 +115,17 @@
           />
         </template>
       </div>
+
+      <div v-if="hasMore" class="source-sheet-footer">
+        <PButton
+          variant="secondary"
+          label="加载更多"
+          :loading="loadingMore"
+          loading-text="加载中..."
+          data-test="source-load-more"
+          @click="emit('load-more')"
+        />
+      </div>
     </div>
   </PSheet>
 </template>
@@ -141,6 +152,10 @@ const props = withDefaults(defineProps<{
   source: FeedArticleSource | null
   items: TimelineItem[]
   loading?: boolean
+  loadingMore?: boolean
+  hasMore?: boolean
+  total?: number | null
+  serverMode?: boolean
   subscribeBusy?: boolean
   showSubscribe?: boolean
   layerIndex?: number
@@ -149,6 +164,10 @@ const props = withDefaults(defineProps<{
   isTopLayer?: boolean
 }>(), {
   loading: false,
+  loadingMore: false,
+  hasMore: false,
+  total: null,
+  serverMode: false,
   subscribeBusy: false,
   showSubscribe: true,
   layerIndex: 0,
@@ -162,6 +181,9 @@ const emit = defineEmits<{
   (e: 'activate'): void
   (e: 'subscribe'): void
   (e: 'open-article', item: TimelineItem): void
+  (e: 'load-more'): void
+  (e: 'search-change', query: string): void
+  (e: 'sort-change', mode: 'newest' | 'oldest' | 'title'): void
 }>()
 
 const sourceTypeLabel = computed(() => {
@@ -207,6 +229,19 @@ const sourceColor = computed(() => buildSourceColor(props.source?.rssUrl || sour
 const searchQuery = ref('')
 const sortMode = ref<'newest' | 'oldest' | 'title'>('newest')
 
+watch(() => props.source?.id, () => {
+  searchQuery.value = ''
+  sortMode.value = 'newest'
+})
+
+watch(searchQuery, (value) => {
+  if (props.serverMode) emit('search-change', value)
+})
+
+watch(sortMode, (value) => {
+  if (props.serverMode) emit('sort-change', value)
+})
+
 const sourceHealthLabel = computed(() => {
   const status = props.source?.healthStatus
   if (status === 'healthy') return '状态正常'
@@ -222,7 +257,7 @@ const sourceCheckedAtLabel = computed(() => {
 })
 
 const sourceItemCountLabel = computed(() => {
-  const count = props.source?.itemCount
+  const count = typeof props.total === 'number' ? props.total : props.source?.itemCount
   if (typeof count !== 'number') return ''
   return `共 ${count} 篇`
 })
@@ -253,6 +288,7 @@ const sourceCadenceLabel = computed(() => {
 })
 
 const visibleItems = computed(() => {
+  if (props.serverMode) return props.items
   const query = searchQuery.value.trim().toLocaleLowerCase()
   const filteredItems = !query ? props.items : props.items.filter((item) => {
     const haystack = `${itemTitle(item)} ${itemSummary(item)}`.toLocaleLowerCase()
@@ -429,6 +465,12 @@ function compareItems(left: TimelineItem, right: TimelineItem, mode: 'newest' | 
 
 .source-sheet-skeleton {
   height: 5.5rem;
+}
+
+.source-sheet-footer {
+  display: flex;
+  justify-content: center;
+  padding-top: 1rem;
 }
 
 @media (max-width: 720px) {

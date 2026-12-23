@@ -342,11 +342,18 @@
       :source="selectedChannelSource"
       :items="channelArticles"
       :loading="channelArticlesLoading"
+      :loading-more="channelArticlesLoadingMore"
+      :has-more="channelArticlesHasMore"
+      :total="channelArticlesTotal"
+      :server-mode="selectedChannelSource?.type !== 'internal_channel'"
       :subscribe-busy="selectedChannelSubscribeBusy"
       :show-subscribe="true"
       @close="closeChannelSheet"
       @open-article="openChannelArticleFromSheet"
       @subscribe="subscribeSelectedChannel"
+      @load-more="loadMoreChannelArticles"
+      @search-change="handleChannelSearchChange"
+      @sort-change="handleChannelSortChange"
     />
 
     <PToast
@@ -610,6 +617,15 @@ const selectedChannelSource = computed({
 })
 const channelArticles = ref<TimelineItem[]>([])
 const channelArticlesLoading = ref(false)
+const channelArticlesLoadingMore = ref(false)
+const channelArticlesPage = ref(1)
+const channelArticlesTotal = ref<number | null>(null)
+const channelSearchQuery = ref('')
+const channelSortMode = ref<'newest' | 'oldest' | 'title'>('newest')
+let channelSearchTimer: ReturnType<typeof setTimeout> | null = null
+const channelArticlesHasMore = computed(() =>
+  typeof channelArticlesTotal.value === 'number' && channelArticles.value.length < channelArticlesTotal.value,
+)
 const selectedChannelSubscribeBusy = ref(false)
 const channelArticleRequestId = ref(0)
 const showChannelArticleSheet = ref(false)
@@ -1018,6 +1034,8 @@ function openArticle(item: RecommendationItem) {
 }
 
 function openSource(source: FeedArticleSource) {
+  channelSearchQuery.value = ''
+  channelSortMode.value = 'newest'
   selectedChannelSource.value = source
   showChannelSheet.value = true
   void fetchChannelArticles(source)
@@ -1032,11 +1050,15 @@ watch(() => route.query.source_id, async (sourceId, previous, onCleanup) => {
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   try {
-    const response = await apiRequestResult(`${api.url}/feed/timeline?feed_source_id=${encodeURIComponent(sourceId)}&page=1&page_size=20`, { signal: controller.signal })
+    const response = await apiRequestResult(`${api.url}/feed/timeline?feed_source_id=${encodeURIComponent(sourceId)}&page=1&page_size=20&sort=newest`, { signal: controller.signal })
     if (controller.signal.aborted || !response.ok) return
     const items: TimelineItem[] = Array.isArray(response.data?.data) ? response.data.data : []
     const source = items.find(item => item.feed_item?.feed_source)?.feed_item?.feed_source
     if (!source) return
+    channelSearchQuery.value = ''
+    channelSortMode.value = 'newest'
+    channelArticlesPage.value = 1
+    channelArticlesTotal.value = typeof response.data?.meta?.total === 'number' ? response.data.meta.total : items.length
     selectedChannelSource.value = { id: sourceId, title: source.title || 'RSS', type: 'external_rss', rssUrl: source.rss_url, subscribed: feedStore.subscriptions.some(item => item.feed_source_id === sourceId) }
     channelArticles.value = items
     showChannelSheet.value = true
@@ -1053,11 +1075,23 @@ function openRecommendedChannel(item: RecommendationItem) {
   openSource({ ...sourceFromRecommendation(item), ...sourceSubscriptionContext(item) })
 }
 
-async function fetchChannelArticles(source: FeedArticleSource) {
-  channelArticlesLoading.value = true
+function channelArticleKey(item: TimelineItem): string {
+  if (item.type === 'post' && item.post) return `post-${item.post.id}`
+  if ((item.type === 'feed_item' || item.type === 'project_update') && item.feed_item) return `feed-${item.feed_item.id}`
+  return `${item.type}-${item.published_at}`
+}
+
+async function fetchChannelArticles(source: FeedArticleSource, options: { append?: boolean } = {}) {
+  const append = Boolean(options.append)
+  const targetPage = append ? channelArticlesPage.value + 1 : 1
+  if (append) {
+    channelArticlesLoadingMore.value = true
+  } else {
+    channelArticlesLoading.value = true
+  }
   const reqId = ++channelArticleRequestId.value
   try {
-    const params = new URLSearchParams({ page: '1', page_size: '20' })
+    const params = new URLSearchParams({ page: String(targetPage), page_size: '20' })
     let url: string
     if (source.type === 'internal_channel') {
       params.set('view', 'summary')
@@ -1065,37 +1099,88 @@ async function fetchChannelArticles(source: FeedArticleSource) {
       url = `${api.blog.posts}?${params}`
     } else {
       params.set('feed_source_id', source.id)
+      params.set('sort', channelSortMode.value)
+      const q = channelSearchQuery.value.trim()
+      if (q) params.set('q', q)
       url = `${api.url}/feed/timeline?${params}`
     }
     const res = await apiRequestResult(url)
     if (reqId !== channelArticleRequestId.value) return
     const payload = res.data
     if (!res.ok || !Array.isArray(payload?.data)) {
-      channelArticles.value = []
-    } else if (source.type === 'internal_channel') {
-      channelArticles.value = payload.data.map((raw: unknown) => {
-        const post = raw as Post
-        return {
-          type: 'post',
-          post,
-          is_read: false,
-          published_at: post.published_at || post.created_at,
-        } as TimelineItem
-      })
-    } else {
-      channelArticles.value = payload.data
+      if (!append) {
+        channelArticles.value = []
+        channelArticlesTotal.value = 0
+      }
+      return
     }
+    const mapped: TimelineItem[] = source.type === 'internal_channel'
+      ? payload.data.map((raw: unknown) => {
+          const post = raw as Post
+          return {
+            type: 'post',
+            post,
+            is_read: false,
+            published_at: post.published_at || post.created_at,
+          } as TimelineItem
+        })
+      : payload.data
+    if (append) {
+      const seen = new Set(channelArticles.value.map(channelArticleKey))
+      channelArticles.value = [...channelArticles.value, ...mapped.filter((item) => !seen.has(channelArticleKey(item)))]
+    } else {
+      channelArticles.value = mapped
+    }
+    channelArticlesPage.value = targetPage
+    const total = payload?.meta?.total ?? payload?.total
+    channelArticlesTotal.value = typeof total === 'number' ? total : channelArticles.value.length
   } catch {
-    channelArticles.value = []
+    if (!append) {
+      channelArticles.value = []
+      channelArticlesTotal.value = 0
+    }
   } finally {
-    if (reqId === channelArticleRequestId.value) channelArticlesLoading.value = false
+    if (reqId === channelArticleRequestId.value) {
+      channelArticlesLoading.value = false
+      channelArticlesLoadingMore.value = false
+    }
   }
 }
 
+function loadMoreChannelArticles() {
+  if (!selectedChannelSource.value || channelArticlesLoading.value || channelArticlesLoadingMore.value) return
+  void fetchChannelArticles(selectedChannelSource.value, { append: true })
+}
+
+function handleChannelSearchChange(query: string) {
+  channelSearchQuery.value = query
+  if (channelSearchTimer) clearTimeout(channelSearchTimer)
+  const source = selectedChannelSource.value
+  if (!source || source.type === 'internal_channel') return
+  channelSearchTimer = setTimeout(() => {
+    void fetchChannelArticles(source)
+  }, 250)
+}
+
+function handleChannelSortChange(mode: 'newest' | 'oldest' | 'title') {
+  channelSortMode.value = mode
+  const source = selectedChannelSource.value
+  if (!source || source.type === 'internal_channel') return
+  void fetchChannelArticles(source)
+}
+
 function closeChannelSheet() {
+  if (channelSearchTimer) {
+    clearTimeout(channelSearchTimer)
+    channelSearchTimer = null
+  }
   showChannelSheet.value = false
   selectedChannelSource.value = null
   channelArticles.value = []
+  channelArticlesPage.value = 1
+  channelArticlesTotal.value = null
+  channelSearchQuery.value = ''
+  channelSortMode.value = 'newest'
   if (route.query.source_id) {
     const query = { ...route.query }
     delete query.source_id
@@ -1126,6 +1211,8 @@ function toggleChannelArticleReadingList(article: TimelineItem) {
 }
 
 function openDiscoverySearchSource(source: FeedExploreSource) {
+  channelSearchQuery.value = ''
+  channelSortMode.value = 'newest'
   selectedChannelSource.value = {
     id: source.id,
     title: source.title,

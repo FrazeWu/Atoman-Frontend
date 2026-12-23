@@ -500,17 +500,19 @@ describe("ArtistDrawer.vue", () => {
 		expect(musicDrawerMocks.replaceArtist).toHaveBeenCalledWith("artist-target");
 	});
 
-	it("renders current and former members for group artists", async () => {
+	it("renders current and former members as compact chips under the header with group label", async () => {
 		const wrapper = mount(ArtistDrawer);
 
 		await vi.dynamicImportSettled();
 
-		expect(wrapper.text()).toContain("现成员");
-		expect(wrapper.text()).toContain("前成员");
-		expect(wrapper.text()).toContain("Pusha T");
-		expect(wrapper.text()).toContain("2020-01-01 - 至今");
-		expect(wrapper.text()).toContain("Kid Cudi");
-		expect(wrapper.text()).toContain("2018-01-01 - 2022-06-30");
+		const strip = wrapper.get('[data-testid="artist-members-strip"]');
+		expect(wrapper.get('.artist-stats-line').text()).toContain("组合");
+		expect(strip.text()).toContain("现成员");
+		expect(strip.text()).toContain("前成员");
+		expect(strip.text()).toContain("Pusha T");
+		expect(strip.text()).toContain("Kid Cudi");
+		expect(wrapper.get('[data-testid="artist-member-2"]').attributes("title")).toBe("2020-01-01 - 至今");
+		expect(wrapper.get('[data-testid="artist-member-3"]').attributes("title")).toBe("2018-01-01 - 2022-06-30");
 	});
 
 	it("opens the member artist page when clicking a member item", async () => {

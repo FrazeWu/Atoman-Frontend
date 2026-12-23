@@ -175,19 +175,29 @@ const artistAlbumCount = computed(() => {
   return albums.value.length
 })
 
+function formatDisplayPartialDate(value?: string, precision?: string) {
+  if (precision === 'unknown' || !value) return ''
+  const date = value.split('T')[0]
+  const [year = '', month = '', day = ''] = date.split('-')
+  if (precision === 'year' && year) return `${year} 年`
+  if (precision === 'month' && year && month) return `${year} 年 ${Number(month)} 月`
+  return year && month && day ? `${year}-${month}-${day}` : value
+}
+
 const artistStatsLine = computed(() => {
   const current = artist.value
   if (!current) return ''
   const parts: string[] = []
+  if (current.artist_form === 'group') parts.push('组合')
   const origin = [current.nationality?.trim(), current.birth_place?.trim()].filter(Boolean).join(' · ')
   if (origin) parts.push(origin)
-  const birthDate = formatStoredPartialDate(current.birth_date, current.birth_date_precision)
+  const birthDate = formatDisplayPartialDate(current.birth_date, current.birth_date_precision)
   if (birthDate) {
     parts.push(current.artist_form === 'group' ? `成立于 ${birthDate}` : `生于 ${birthDate}`)
   } else if (current.birth_year && current.birth_year > 0) {
     parts.push(current.death_year && current.death_year > 0 ? `${current.birth_year}–${current.death_year}` : `${current.birth_year} 年`)
   } else if (current.artist_form === 'group' && current.active_start_date) {
-    const activeStart = formatStoredPartialDate(current.active_start_date, current.active_start_date_precision)
+    const activeStart = formatDisplayPartialDate(current.active_start_date, current.active_start_date_precision)
     if (activeStart) parts.push(`活跃于 ${activeStart}`)
   }
   if (artistAlbumCount.value > 0) parts.push(`${artistAlbumCount.value} 张专辑`)
@@ -787,6 +797,48 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
               <p v-if="artistStatsLine" class="artist-stats-line">{{ artistStatsLine }}</p>
             </div>
           </div>
+          <div v-if="hasMemberGroups" class="artist-members-strip" data-testid="artist-members-strip">
+            <div v-if="memberGroups.current.length" class="artist-members-group">
+              <span class="artist-members-label">现成员</span>
+              <component
+                :is="member.is_published === false ? 'span' : 'button'"
+                v-for="member in memberGroups.current"
+                :key="`current-${member.artist_id}`"
+                :type="member.is_published === false ? undefined : 'button'"
+                class="artist-member-chip"
+                :class="{ 'artist-member-chip--private': member.is_published === false }"
+                :title="formatMemberPeriod(member.join_date, member.leave_date, member.join_date_precision, member.leave_date_precision) || undefined"
+                :data-testid="`artist-member-${member.artist_id}`"
+                @click="member.is_published !== false && openArtist(String(member.artist_id))"
+              >
+                <img v-if="member.image_url" :src="member.image_url" :alt="member.name" class="artist-member-chip-avatar" />
+                <span v-else class="artist-member-chip-placeholder">
+                  <UserRound :size="12" aria-hidden="true" />
+                </span>
+                <span class="artist-member-chip-name">{{ member.name }}</span>
+              </component>
+            </div>
+            <div v-if="memberGroups.former.length" class="artist-members-group">
+              <span class="artist-members-label">前成员</span>
+              <component
+                :is="member.is_published === false ? 'span' : 'button'"
+                v-for="member in memberGroups.former"
+                :key="`former-${member.artist_id}`"
+                :type="member.is_published === false ? undefined : 'button'"
+                class="artist-member-chip artist-member-chip--former"
+                :class="{ 'artist-member-chip--private': member.is_published === false }"
+                :title="formatMemberPeriod(member.join_date, member.leave_date, member.join_date_precision, member.leave_date_precision) || undefined"
+                :data-testid="`artist-member-${member.artist_id}`"
+                @click="member.is_published !== false && openArtist(String(member.artist_id))"
+              >
+                <img v-if="member.image_url" :src="member.image_url" :alt="member.name" class="artist-member-chip-avatar" />
+                <span v-else class="artist-member-chip-placeholder">
+                  <UserRound :size="12" aria-hidden="true" />
+                </span>
+                <span class="artist-member-chip-name">{{ member.name }}</span>
+              </component>
+            </div>
+          </div>
           <MusicDescriptionPreview
             v-if="artist?.bio?.trim()"
             class="artist-bio-preview"
@@ -888,58 +940,6 @@ watch([releaseType, groupWorkType, albumSortMode], () => {
         <PButton size="sm" variant="ghost" @click="openNestedAction('artist_history', { artistId, name: artist?.name || '' })">
           版本
         </PButton>
-      </div>
-
-      <div v-if="!loading && hasMemberGroups" class="member-sections">
-        <div v-if="memberGroups.current.length" class="member-section">
-          <h3 class="member-section-title">现成员</h3>
-          <component
-            :is="member.is_published === false ? 'div' : 'button'"
-            v-for="member in memberGroups.current"
-            :key="`current-${member.artist_id}`"
-            type="button"
-            class="member-row"
-            :class="{ 'member-row--private': member.is_published === false }"
-            :data-testid="`artist-member-${member.artist_id}`"
-            @click="member.is_published !== false && openArtist(String(member.artist_id))"
-          >
-            <div class="member-avatar">
-              <img v-if="member.image_url" :src="member.image_url" :alt="member.name" class="member-avatar-img" />
-              <div v-else class="member-avatar-placeholder">
-                <UserRound :size="20" aria-hidden="true" />
-              </div>
-            </div>
-            <div class="member-info">
-              <div class="member-name">{{ member.name }}</div>
-			  <div class="member-period">{{ formatMemberPeriod(member.join_date, member.leave_date, member.join_date_precision, member.leave_date_precision) }}</div>
-            </div>
-          </component>
-        </div>
-
-        <div v-if="memberGroups.former.length" class="member-section">
-          <h3 class="member-section-title">前成员</h3>
-          <component
-            :is="member.is_published === false ? 'div' : 'button'"
-            v-for="member in memberGroups.former"
-            :key="`former-${member.artist_id}`"
-            type="button"
-            class="member-row"
-            :class="{ 'member-row--private': member.is_published === false }"
-            :data-testid="`artist-member-${member.artist_id}`"
-            @click="member.is_published !== false && openArtist(String(member.artist_id))"
-          >
-            <div class="member-avatar">
-              <img v-if="member.image_url" :src="member.image_url" :alt="member.name" class="member-avatar-img" />
-              <div v-else class="member-avatar-placeholder">
-                <UserRound :size="20" aria-hidden="true" />
-              </div>
-            </div>
-            <div class="member-info">
-              <div class="member-name">{{ member.name }}</div>
-			  <div class="member-period">{{ formatMemberPeriod(member.join_date, member.leave_date, member.join_date_precision, member.leave_date_precision) }}</div>
-            </div>
-          </component>
-        </div>
       </div>
 
       <section v-if="!loading && artist && topSongs.length" class="artist-top-tracks" data-testid="artist-top-tracks">

@@ -208,12 +208,6 @@ onBeforeUnmount(() => {
     transform var(--a-motion-detail-exit) var(--a-motion-ease-exit);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .app-main {
-    animation: none;
-  }
-}
-
 .module-slide-enter-active,
 .module-slide-leave-active {
   transition:

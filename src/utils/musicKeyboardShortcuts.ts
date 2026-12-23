@@ -9,6 +9,29 @@ export type MusicPlayerShortcut =
   | 'volume-down'
   | 'mute'
 
+const MUSIC_BROWSING_SHEET_SELECTOR =
+  '.artist-drawer, .album-drawer, .playlist-drawer, .song-drawer'
+const NON_BLOCKING_MUSIC_OVERLAY_SELECTOR =
+  `${MUSIC_BROWSING_SHEET_SELECTOR}, .music-lyrics-panel, .audio-player-queue`
+const ALWAYS_BLOCKING_OVERLAY_SELECTOR =
+  '.p-modal[aria-modal="true"], .p-modal-backdrop, .p-image-lightbox, [role="alertdialog"][aria-modal="true"]'
+const SHEET_OVERLAY_SELECTOR =
+  '.p-sheet[aria-modal="true"], .p-sheet-panel, .p-sheet-mobile-page, [role="dialog"][aria-modal="true"]'
+const BLOCKING_FOCUS_CONTAINER_SELECTOR =
+  '[role="dialog"]:not(.artist-drawer):not(.album-drawer):not(.playlist-drawer):not(.song-drawer), .p-modal, .p-sheet, .app-topbar-global-search, .notification-popover, [data-dropdown], [role="menu"]'
+
+function hasBlockingMusicOverlay(): boolean {
+  if (typeof document === 'undefined') return false
+  if (document.querySelector(ALWAYS_BLOCKING_OVERLAY_SELECTOR)) return true
+
+  const overlays = Array.from(document.querySelectorAll(SHEET_OVERLAY_SELECTOR))
+  if (overlays.length > 0) {
+    return overlays.some((el) => !el.matches(NON_BLOCKING_MUSIC_OVERLAY_SELECTOR))
+  }
+
+  return Boolean(document.querySelector('.p-sheet-backdrop, .p-sheet-mobile-backdrop'))
+}
+
 export interface MusicShortcutContextOptions {
   activeElement?: Element | null
   showLyrics?: boolean
@@ -100,12 +123,15 @@ export function isPlayerActiveContext(
     if (insideQueue || onBody) return true
   }
 
-  // 4. 当前处于音乐/播客专属路由页面，且焦点在 body 或非输入/非弹窗区域
+  // 4. 当前处于音乐/播客专属路由页面，且焦点在 body、非输入/非弹窗区域或音乐浏览抽屉内
   if (options.isMusicRoute) {
     if (!active || active === document.body || active === document.documentElement) {
       return true
     }
-    if (!isInputOrIMEActive(undefined, active) && !active.closest?.('[role="dialog"], .p-modal, .p-sheet')) {
+    if (
+      !isInputOrIMEActive(undefined, active)
+      && !active.closest?.(BLOCKING_FOCUS_CONTAINER_SELECTOR)
+    ) {
       return true
     }
   }
@@ -146,19 +172,16 @@ export function resolveMusicPlayerShortcut(
   }
 
   // ─────────────────────────────────────────────────────────────
-  // 2. 模态隔离保护：若页面存在打开的模态框/抽屉，且非播放器自身，则彻底阻断
+  // 2. 模态隔离保护：若存在模态框/编辑抽屉/非音乐浏览弹层，且焦点非播放器自身，则阻断
+  // 艺人/专辑/歌单/歌曲详情抽屉（.artist-drawer/.album-drawer/.playlist-drawer/.song-drawer）
+  // 属于音乐主浏览界面，不阻断播放控制快捷键
   // ─────────────────────────────────────────────────────────────
-  if (typeof document !== 'undefined') {
-    const activeOverlay = document.querySelector(
-      '.p-modal[aria-modal="true"], .p-sheet[aria-modal="true"], .p-modal-backdrop, .p-sheet-backdrop, [role="dialog"][aria-modal="true"], .p-image-lightbox'
+  if (hasBlockingMusicOverlay()) {
+    const activeEl = options.activeElement ?? (typeof document !== 'undefined' ? document.activeElement : null)
+    const isInsidePlayer = Boolean(
+      activeEl?.closest?.('.player, .audio-player, .player-mini, .music-lyrics-panel, .audio-player-queue')
     )
-    if (activeOverlay) {
-      const activeEl = options.activeElement ?? document.activeElement
-      const isInsidePlayer = Boolean(
-        activeEl?.closest?.('.player, .audio-player, .player-mini, .music-lyrics-panel, .audio-player-queue')
-      )
-      if (!isInsidePlayer) return null
-    }
+    if (!isInsidePlayer) return null
   }
 
   // ─────────────────────────────────────────────────────────────

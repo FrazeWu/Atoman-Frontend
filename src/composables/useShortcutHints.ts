@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { getActivePinia } from 'pinia'
+import { resolveSiteContext } from '@/router/siteContext'
 import { usePlayerStore } from '@/stores/player'
 
 export interface ShortcutHint {
@@ -35,17 +36,34 @@ export function useShortcutHints() {
   }
 
   const currentPath = computed(() => route?.path || '')
+  const currentModule = computed(() => {
+    const path = currentPath.value
+    const hostname = typeof window !== 'undefined' ? window.location.hostname : ''
+    const context = resolveSiteContext(hostname, '', path)
+    if (context.type === 'module') return context.module
+    if (path.startsWith('/feed') || path.startsWith('/posts')) return 'blog'
+    if (path.startsWith('/forum')) return 'forum'
+    if (/^\/(music|podcasts|videos)(\/|$)/.test(path)) return path.split('/')[1]
+    return null
+  })
 
   const isMediaModule = computed(() => {
-    return /^\/(music|podcasts|videos)(\/|$)/.test(currentPath.value) || Boolean(player?.showLyrics)
+    return (
+      currentModule.value === 'music'
+      || currentModule.value === 'podcast'
+      || currentModule.value === 'video'
+      || currentModule.value === 'podcasts'
+      || currentModule.value === 'videos'
+      || Boolean(player?.showLyrics)
+    )
   })
 
   const moduleSectionTitle = computed(() => {
     const path = currentPath.value
-    if (path.startsWith('/feed') || path.startsWith('/posts')) {
+    if (currentModule.value === 'feed' || currentModule.value === 'blog' || path.startsWith('/feed') || path.startsWith('/posts')) {
       return '文章与短笺操作'
     }
-    if (path.startsWith('/forum')) {
+    if (currentModule.value === 'forum' || path.startsWith('/forum')) {
       return '论坛操作'
     }
     if (isMediaModule.value) {
@@ -57,13 +75,13 @@ export function useShortcutHints() {
   const moduleShortcutHints = computed<ShortcutHint[]>(() => {
     const path = currentPath.value
     const hints: ShortcutHint[] = []
-    if (path.startsWith('/feed') || path.startsWith('/posts')) {
+    if (currentModule.value === 'feed' || currentModule.value === 'blog' || path.startsWith('/feed') || path.startsWith('/posts')) {
       hints.push(
         { key: 'S', label: '收藏 / 取消收藏', category: 'module' },
         { key: 'M', label: '标记已读 / 未读', category: 'module' },
         { key: 'V', label: '查看原文', category: 'module' },
       )
-    } else if (path.startsWith('/forum')) {
+    } else if (currentModule.value === 'forum' || path.startsWith('/forum')) {
       hints.push(
         { key: 'N', label: '发起新话题', category: 'module' },
       )

@@ -192,6 +192,7 @@ import {
   watch,
 } from "vue";
 import { useRoute } from "vue-router";
+import { resolveSiteContext } from "@/router/siteContext";
 import { ChevronRight } from 'lucide-vue-next';
 import { ApiErrorResponseError } from "@/api/client";
 import { usePlayerStore } from "@/stores/player";
@@ -356,8 +357,12 @@ function cyclePlaybackRate() {
 function handleGlobalKeydown(e: KeyboardEvent) {
   if (!player.currentSong) return;
 
+  const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+  const siteContext = resolveSiteContext(hostname, '', route.path);
   const isMusicRoute = Boolean(
-    route.path.startsWith('/music') || route.path.startsWith('/podcast')
+    (siteContext.type === 'module' && (siteContext.module === 'music' || siteContext.module === 'podcast'))
+    || route.path.startsWith('/music')
+    || route.path.startsWith('/podcast')
   );
 
   const shortcut = resolveMusicPlayerShortcut(e, {

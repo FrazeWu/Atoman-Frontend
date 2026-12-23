@@ -192,6 +192,38 @@ describe('musicKeyboardShortcuts Unit Tests', () => {
       ).toBeNull()
     })
 
+    it('allows music shortcuts when browsing artist/album/playlist/song drawers on a music route', () => {
+      const backdrop = document.createElement('div')
+      backdrop.className = 'p-sheet-backdrop'
+      const drawer = document.createElement('div')
+      drawer.className = 'p-sheet-layer p-sheet-panel artist-drawer'
+      drawer.setAttribute('role', 'dialog')
+      const content = document.createElement('div')
+      drawer.appendChild(content)
+      document.body.append(backdrop, drawer)
+
+      expect(resolveMusicPlayerShortcut(keydown(' '), { activeElement: content, isMusicRoute: true })).toBe('toggle-play')
+      expect(resolveMusicPlayerShortcut(keydown('ArrowLeft'), { activeElement: content, isMusicRoute: true })).toBe('skip-back')
+      expect(resolveMusicPlayerShortcut(keydown('ArrowRight'), { activeElement: content, isMusicRoute: true })).toBe('skip-forward')
+      expect(resolveMusicPlayerShortcut(keydown('m'), { activeElement: content, isMusicRoute: true })).toBe('mute')
+    })
+
+    it('still blocks music shortcuts when an editor drawer or modal is stacked over a browsing drawer', () => {
+      const backdrop = document.createElement('div')
+      backdrop.className = 'p-sheet-backdrop'
+      const artistDrawer = document.createElement('div')
+      artistDrawer.className = 'p-sheet-layer p-sheet-panel artist-drawer'
+      artistDrawer.setAttribute('role', 'dialog')
+      const editorDrawer = document.createElement('div')
+      editorDrawer.className = 'p-sheet-layer p-sheet-panel entity-editor-drawer'
+      editorDrawer.setAttribute('role', 'dialog')
+      const content = document.createElement('div')
+      editorDrawer.appendChild(content)
+      document.body.append(backdrop, artistDrawer, editorDrawer)
+
+      expect(resolveMusicPlayerShortcut(keydown(' '), { activeElement: content, isMusicRoute: true })).toBeNull()
+    })
+
     it('blocks shortcuts when modal dialog is open and focus is outside player', () => {
       const modal = document.createElement('div')
       modal.className = 'p-modal'

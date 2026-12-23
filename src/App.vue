@@ -188,14 +188,30 @@ onBeforeUnmount(() => {
   top: 0.75rem;
 }
 
+@keyframes app-content-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .app-main {
   flex: 1 0 auto;
   background: var(--a-color-bg);
   position: relative;
   padding-bottom: var(--a-content-bottom-offset, 0px);
+  animation: app-content-reveal 260ms var(--a-motion-ease-enter, cubic-bezier(0.22, 1, 0.36, 1)) both;
   transition:
     opacity var(--a-motion-detail-exit) var(--a-motion-ease-exit),
     transform var(--a-motion-detail-exit) var(--a-motion-ease-exit);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-main {
+    animation: none;
+  }
 }
 
 .module-slide-enter-active,

@@ -72,6 +72,11 @@
     <script>
       if (window.location.pathname === "/") {
         document.documentElement.dataset.portalPrerender = "";
+      } else {
+        document.documentElement.dataset.bootShell = "";
+        window.__atomanBootShellTimer = window.setTimeout(function () {
+          delete document.documentElement.dataset.bootShell;
+        }, 6000);
       }
     </script>
     <style>
@@ -203,6 +208,163 @@
         }
         .portal-prerender p {
           font-size: 14px;
+        }
+      }
+
+      /* Non-JS / fallback SEO content styling so it never renders as raw 1995 HTML */
+      [data-seo-fallback] {
+        box-sizing: border-box;
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 40px 20px 64px;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #171717;
+        line-height: 1.75;
+      }
+      html.dark [data-seo-fallback] {
+        color: #e4e4e7;
+      }
+      [data-seo-fallback] h1 {
+        margin: 0 0 16px;
+        font-size: 28px;
+        line-height: 1.3;
+        font-weight: 600;
+      }
+      [data-seo-fallback] h2 {
+        margin: 28px 0 12px;
+        font-size: 16px;
+        font-weight: 600;
+      }
+      [data-seo-fallback] p {
+        margin: 0 0 16px;
+        color: #52525b;
+      }
+      html.dark [data-seo-fallback] p {
+        color: #a1a1aa;
+      }
+      [data-seo-fallback] img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        margin: 20px 0;
+        border-radius: 6px;
+        border: 1px solid #e4e4e7;
+      }
+      html.dark [data-seo-fallback] img {
+        border-color: #27272a;
+      }
+      [data-seo-fallback] ul {
+        margin: 0;
+        padding-left: 18px;
+      }
+      [data-seo-fallback] a {
+        color: #2563eb;
+        text-decoration: none;
+      }
+      [data-seo-fallback] a:hover {
+        text-decoration: underline;
+      }
+
+      /* Instant App Shell skeleton while JS hydrates non-portal routes */
+      html[data-boot-shell] {
+        --boot-bg: #ffffff;
+        --boot-surface: #f4f4f5;
+        --boot-highlight: #e4e4e7;
+        --boot-border: #e8e8e8;
+        background: var(--boot-bg);
+      }
+      html.dark[data-boot-shell] {
+        --boot-bg: #09090b;
+        --boot-surface: #18181b;
+        --boot-highlight: #27272a;
+        --boot-border: #27272a;
+        background: var(--boot-bg);
+      }
+      html[data-boot-shell] body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--boot-bg);
+        overflow: hidden;
+      }
+      html[data-boot-shell] #app > [data-seo-fallback] {
+        position: fixed;
+        inset: 0;
+        opacity: 0;
+        pointer-events: none;
+        overflow: hidden;
+        z-index: -1;
+      }
+      html[data-boot-shell] body::before {
+        content: "";
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 56px;
+        z-index: 1000;
+        background:
+          linear-gradient(var(--boot-surface), var(--boot-surface)) 20px 16px / 96px 24px no-repeat,
+          linear-gradient(var(--boot-surface), var(--boot-surface)) calc(100% - 20px) 14px / 64px 28px no-repeat,
+          var(--boot-bg);
+        border-bottom: 1px solid var(--boot-border);
+      }
+      @keyframes atoman-boot-shimmer {
+        0% { opacity: 0.72; }
+        50% { opacity: 1; }
+        100% { opacity: 0.72; }
+      }
+      html[data-boot-shell] #app::before {
+        content: "";
+        position: fixed;
+        top: 56px;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 999;
+        background:
+          linear-gradient(var(--boot-surface), var(--boot-surface)) center 36px / min(42rem, calc(100vw - 40px)) 36px no-repeat,
+          linear-gradient(var(--boot-surface), var(--boot-surface)) center 92px / min(18rem, calc(100vw - 40px)) 16px no-repeat,
+          linear-gradient(var(--boot-surface), var(--boot-surface)) center 136px / min(42rem, calc(100vw - 40px)) 14px no-repeat,
+          linear-gradient(var(--boot-surface), var(--boot-surface)) center 164px / min(42rem, calc(100vw - 40px)) 14px no-repeat,
+          linear-gradient(var(--boot-surface), var(--boot-surface)) center 192px / min(38rem, calc(100vw - 40px)) 14px no-repeat,
+          linear-gradient(var(--boot-surface), var(--boot-surface)) center 236px / min(42rem, calc(100vw - 40px)) 14px no-repeat,
+          linear-gradient(var(--boot-surface), var(--boot-surface)) center 264px / min(34rem, calc(100vw - 40px)) 14px no-repeat,
+          var(--boot-bg);
+        animation: atoman-boot-shimmer 1.4s ease-in-out infinite;
+      }
+      @media (min-width: 1024px) {
+        html[data-boot-shell] #app::before {
+          left: 220px;
+          border-left: 1px solid var(--boot-border);
+          background:
+            linear-gradient(var(--boot-surface), var(--boot-surface)) center 44px / min(42rem, calc(100vw - 300px)) 36px no-repeat,
+            linear-gradient(var(--boot-surface), var(--boot-surface)) center 102px / min(18rem, calc(100vw - 300px)) 16px no-repeat,
+            linear-gradient(var(--boot-surface), var(--boot-surface)) center 148px / min(42rem, calc(100vw - 300px)) 14px no-repeat,
+            linear-gradient(var(--boot-surface), var(--boot-surface)) center 176px / min(42rem, calc(100vw - 300px)) 14px no-repeat,
+            linear-gradient(var(--boot-surface), var(--boot-surface)) center 204px / min(38rem, calc(100vw - 300px)) 14px no-repeat,
+            linear-gradient(var(--boot-surface), var(--boot-surface)) center 248px / min(42rem, calc(100vw - 300px)) 14px no-repeat,
+            linear-gradient(var(--boot-surface), var(--boot-surface)) center 276px / min(34rem, calc(100vw - 300px)) 14px no-repeat,
+            var(--boot-bg);
+        }
+        html[data-boot-shell] #app::after {
+          content: "";
+          position: fixed;
+          top: 56px;
+          left: 0;
+          width: 220px;
+          bottom: 0;
+          z-index: 999;
+          background:
+            linear-gradient(var(--boot-surface), var(--boot-surface)) 20px 28px / 140px 14px no-repeat,
+            linear-gradient(var(--boot-surface), var(--boot-surface)) 20px 62px / 120px 14px no-repeat,
+            linear-gradient(var(--boot-surface), var(--boot-surface)) 20px 96px / 150px 14px no-repeat,
+            linear-gradient(var(--boot-surface), var(--boot-surface)) 20px 130px / 110px 14px no-repeat,
+            var(--boot-bg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html[data-boot-shell] #app::before {
+          animation: none;
         }
       }
     </style>

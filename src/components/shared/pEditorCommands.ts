@@ -99,6 +99,69 @@ export function sv_insertMath(cmView: EditorView | null) {
   cmInsert(cmView, from, to, markdown, bodyStart, bodyStart + body.length)
 }
 
+export function nextFootnoteNumber(docText: string): number {
+  let max = 0
+  const pattern = /\[\^(\d+)\]|(?:^|\n)[ \t]*\^(\d+):/g
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(docText)) !== null) {
+    const value = Number.parseInt(match[1] || match[2] || '0', 10)
+    if (Number.isFinite(value) && value > max) max = value
+  }
+  return max + 1
+}
+
+export function sv_insertFootnote(
+  cmView: EditorView | null,
+  replaceFrom?: number,
+  replaceTo?: number,
+) {
+  if (!cmView) return
+  const docText = cmView.state.doc.toString()
+  const selection = cmView.state.selection.main
+  const from = replaceFrom ?? selection.from
+  const to = replaceTo ?? selection.to
+  const selectedText = replaceFrom === undefined ? cmView.state.sliceDoc(from, to) : ''
+  const n = nextFootnoteNumber(docText)
+  const placeholder = '参考文献或注释'
+  const refText = `${selectedText}[^${n}]`
+  const definitionPrefix = `[^${n}]: `
+
+  if (to === docText.length) {
+    const combined = `${refText}\n\n${definitionPrefix}${placeholder}`
+    const anchor = from + refText.length + 2 + definitionPrefix.length
+    cmView.dispatch({
+      changes: { from, to, insert: combined },
+      selection: { anchor, head: anchor + placeholder.length },
+      scrollIntoView: true,
+    })
+    cmView.focus()
+    return
+  }
+
+  const endsWithFootnote = /(?:^|\n)[ \t]*\[\^\d+\]:[^\n]*\s*$/.test(docText)
+  const leadingBreaks = docText.length === 0
+    ? ''
+    : endsWithFootnote
+      ? (docText.endsWith('\n') ? '' : '\n')
+      : docText.endsWith('\n\n')
+        ? ''
+        : docText.endsWith('\n')
+          ? '\n'
+          : '\n\n'
+  const defText = `${leadingBreaks}${definitionPrefix}${placeholder}`
+  const anchor = docText.length + (refText.length - (to - from)) + leadingBreaks.length + definitionPrefix.length
+
+  cmView.dispatch({
+    changes: [
+      { from, to, insert: refText },
+      { from: docText.length, to: docText.length, insert: defText },
+    ],
+    selection: { anchor, head: anchor + placeholder.length },
+    scrollIntoView: true,
+  })
+  cmView.focus()
+}
+
 export function sv_undo(cmView: EditorView | null) {
   if (!cmView) return
   undo({ state: cmView.state, dispatch: cmView.dispatch.bind(cmView) })
@@ -145,6 +208,7 @@ export function executeEditorCommand(
     case 'postEmbed': callbacks.insertEmbed('post'); break
     case 'musicEmbed': callbacks.insertEmbed('music'); break
     case 'videoEmbed': callbacks.insertEmbed('video'); break
+    case 'footnote': sv_insertFootnote(cmView); break
     case 'reference': callbacks.insertReference(); break
   }
 }

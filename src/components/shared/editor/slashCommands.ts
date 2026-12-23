@@ -12,11 +12,13 @@ import {
   Sigma,
   Image,
   AtSign,
+  Superscript,
   FileText,
   Music,
   Video,
 } from 'lucide-vue-next'
 import type { Component } from 'vue'
+import { sv_insertFootnote } from '@/components/shared/pEditorCommands'
 
 export interface SlashActionContext {
   cmView: EditorView
@@ -203,6 +205,17 @@ export function getSlashCommands(options: SlashCommandsOptions = {}): SlashMenuI
           selection: { anchor: from + 3 },
         })
         cmView.focus()
+      },
+    },
+    {
+      id: 'footnote',
+      label: '脚注 / 参考文献',
+      hint: '[^1]',
+      icon: Superscript,
+      group: 'insert',
+      keywords: ['footnote', 'jiaozhu', 'cankao', 'wenxian', 'citation', 'ref', '[^'],
+      execute: ({ cmView, from, to }) => {
+        sv_insertFootnote(cmView, from, to)
       },
     },
   ]

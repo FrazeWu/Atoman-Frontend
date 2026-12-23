@@ -1397,6 +1397,9 @@ defineExpose({
 .academic-paper__columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 2rem; align-items: start; }
 .academic-paper__columns--single { grid-template-columns: minmax(0, 1fr); }
 .academic-paper__col { min-width: 0; overflow-wrap: break-word; }
+.academic-paper__col :deep(a) { overflow-wrap: anywhere; }
+.academic-paper__col :deep(a[data-raw-url]) { word-break: break-all; }
+.academic-paper__col :deep(.footnotes), .academic-paper__col :deep(.footnotes li), .academic-paper__col :deep(.footnotes p), .academic-paper__col :deep(p:has(> a[data-raw-url])), .academic-paper__col :deep(li:has(> a[data-raw-url])) { text-align: left; overflow-wrap: anywhere; }
 .academic-paper__col :deep(pre), .academic-paper__col :deep(table) { max-width: 100%; overflow-x: auto; }
 .academic-paper__col :deep(h1), .academic-paper__col :deep(h2), .academic-paper__col :deep(h3), .academic-paper__col :deep(h4), .academic-paper__col :deep(blockquote), .academic-paper__col :deep(pre), .academic-paper__col :deep(table), .academic-paper__col :deep(img) { break-inside: avoid; }
 .academic-paper__col :deep(p) { margin: 0 0 0.9rem; text-indent: 0; }

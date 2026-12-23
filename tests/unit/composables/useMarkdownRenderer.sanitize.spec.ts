@@ -243,4 +243,17 @@ describe("useMarkdownRenderer sanitize", () => {
     expect(html).not.toContain("[<sup>4</sup>]");
     expect(html).not.toContain("b<sup>5</sup>");
   });
+
+  it("marks only bare URL links with data-raw-url for academic wrapping", () => {
+    const { renderMarkdown } = useMarkdownRenderer();
+    const html = renderMarkdown(
+      "[1] https://www.douban.com/group/topic/276606302/?_i=7332950TeTd-M0 [豆瓣](https://www.douban.com/group/topic/1/)",
+    );
+
+    expect(html).toContain(
+      'href="https://www.douban.com/group/topic/276606302/?_i=7332950TeTd-M0" data-raw-url="true" rel="ugc nofollow noreferrer noopener"',
+    );
+    expect(html).not.toMatch(/data-raw-url="true"[^>]*>豆瓣</);
+    expect(html).not.toMatch(/href="https:\/\/www\.douban\.com\/group\/topic\/1\/"[^>]*data-raw-url/);
+  });
 });

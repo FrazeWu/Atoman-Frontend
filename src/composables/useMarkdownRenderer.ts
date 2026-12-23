@@ -845,6 +845,11 @@ function decorateOutboundLinks(html: string, preserveSingleRoot = false): string
   });
   fragment.querySelectorAll<HTMLAnchorElement>("a[href]").forEach((link) => {
     try {
+      const label = (link.textContent || "").trim();
+      if (/^https?:\/\/\S+$/i.test(label)) {
+        link.setAttribute("data-raw-url", "true");
+      }
+
       const href = link.getAttribute("href");
       if (!href) return;
 

@@ -19,12 +19,92 @@ export interface AcademicPaginationOptions {
 
 const HEADING_TAGS = new Set(['H1', 'H2', 'H3', 'H4'])
 
+function unpackFootnoteSection(sectionEl: HTMLElement): string[] | null {
+  const ol = Array.from(sectionEl.children).find((child) => child.tagName === 'OL') as HTMLOListElement | undefined
+  if (!ol) return null
+  const items = Array.from(ol.children).filter((child) => child.tagName === 'LI')
+  if (!items.length) return null
+
+  const headerNodes = Array.from(sectionEl.children).filter((child) => child !== ol)
+  const baseStart = Number.parseInt(ol.getAttribute('start') || '1', 10) || 1
+  const ownerDoc = sectionEl.ownerDocument
+
+  return items.map((li, index) => {
+    const fragment = ownerDoc.createElement('section')
+    for (const attr of Array.from(sectionEl.attributes)) {
+      fragment.setAttribute(attr.name, attr.value)
+    }
+    fragment.classList.add(
+      'footnotes',
+      'footnote-fragment',
+      index === 0 ? 'footnote-fragment--first' : 'footnote-fragment--cont',
+    )
+    if (index === 0) {
+      for (const header of headerNodes) {
+        fragment.appendChild(header.cloneNode(true))
+      }
+    }
+    const singleOl = ownerDoc.createElement('ol')
+    for (const attr of Array.from(ol.attributes)) {
+      if (attr.name !== 'start') singleOl.setAttribute(attr.name, attr.value)
+    }
+    singleOl.setAttribute('start', String(baseStart + index))
+    singleOl.appendChild(li.cloneNode(true))
+    fragment.appendChild(singleOl)
+    return fragment.outerHTML
+  })
+}
+
+function unpackListElement(listEl: HTMLElement): string[] | null {
+  const items = Array.from(listEl.children).filter((child) => child.tagName === 'LI')
+  if (items.length <= 1 || items.length !== listEl.children.length) return null
+
+  const isOrdered = listEl.tagName === 'OL'
+  const baseStart = isOrdered ? Number.parseInt(listEl.getAttribute('start') || '1', 10) || 1 : 1
+  const ownerDoc = listEl.ownerDocument
+
+  return items.map((li, index) => {
+    const singleList = ownerDoc.createElement(listEl.tagName.toLowerCase())
+    for (const attr of Array.from(listEl.attributes)) {
+      if (attr.name !== 'start') singleList.setAttribute(attr.name, attr.value)
+    }
+    if (isOrdered) singleList.setAttribute('start', String(baseStart + index))
+    const posClass = index === 0
+      ? 'academic-list-fragment--first'
+      : index === items.length - 1
+        ? 'academic-list-fragment--last'
+        : 'academic-list-fragment--mid'
+    singleList.classList.add('academic-list-fragment', posClass)
+    singleList.appendChild(li.cloneNode(true))
+    return singleList.outerHTML
+  })
+}
+
 export function extractAcademicBlocks(content: string): string[] {
   if (!content || typeof document === 'undefined') return content ? [content] : []
   const doc = document.implementation.createHTMLDocument('academic-reader')
   doc.body.innerHTML = content
   const root = doc.body.querySelector(':scope > [data-atoman-sanitize-root]') ?? doc.body
-  const blocks = Array.from(root.children).map((el) => el.outerHTML).filter(Boolean)
+  const blocks: string[] = []
+  for (const child of Array.from(root.children)) {
+    const el = child as HTMLElement
+    if (el.tagName === 'HR' && el.hasAttribute('data-footnotes')) continue
+    if (el.tagName === 'SECTION' && (el.classList.contains('footnotes') || el.hasAttribute('data-footnotes'))) {
+      const unpacked = unpackFootnoteSection(el)
+      if (unpacked) {
+        blocks.push(...unpacked)
+        continue
+      }
+    }
+    if (el.tagName === 'OL' || el.tagName === 'UL') {
+      const unpacked = unpackListElement(el)
+      if (unpacked) {
+        blocks.push(...unpacked)
+        continue
+      }
+    }
+    if (el.outerHTML) blocks.push(el.outerHTML)
+  }
   return blocks.length ? blocks : [content]
 }
 

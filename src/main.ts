@@ -7,6 +7,7 @@ import "./style.css";
 import { installProductionErrorReporting } from "./utils/clientErrorReport";
 import { reportError } from "./utils/logger";
 import { waitForInitialPaint } from "./utils/waitForInitialPaint";
+import { clearBootShell } from "./utils/bootShell";
 import {
   installStaleViteChunkRecovery,
   recoverStaleViteChunk,
@@ -39,38 +40,6 @@ window.addEventListener("unhandledrejection", (event) => {
   if (recoverStaleViteChunk(event.reason)) return;
   reportError(event.reason, "未处理 Promise 异常");
 });
-
-const clearBootShell = (immediate = false) => {
-  const remove = () => {
-    const timer = (window as Window & { __atomanBootShellTimer?: number }).__atomanBootShellTimer;
-    if (typeof timer === "number") {
-      window.clearTimeout(timer);
-      delete (window as Window & { __atomanBootShellTimer?: number }).__atomanBootShellTimer;
-    }
-    delete document.documentElement.dataset.bootShell;
-  };
-  if (immediate || typeof document === "undefined") {
-    remove();
-    return;
-  }
-  const pendingStyles = Array.from(
-    document.querySelectorAll<HTMLLinkElement>('link[rel="preload"][as="style"]'),
-  );
-  if (!pendingStyles.length) {
-    remove();
-    return;
-  }
-  let remaining = pendingStyles.length;
-  const done = () => {
-    remaining -= 1;
-    if (remaining <= 0) remove();
-  };
-  for (const link of pendingStyles) {
-    link.addEventListener("load", done, { once: true });
-    link.addEventListener("error", done, { once: true });
-  }
-  window.setTimeout(remove, 800);
-};
 
 const bootstrap = async () => {
   await waitForInitialPaint();

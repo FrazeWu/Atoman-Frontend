@@ -4,12 +4,12 @@ import { reportError } from '@/utils/logger'
 import {
   CHUNK_RECOVERY_ATTEMPT_KEY,
   CHUNK_RECOVERY_TIME_KEY,
+  triggerChunkRecoveryReload,
 } from '@/utils/staleViteChunkRecovery'
 
 const recoveryTimeKey = CHUNK_RECOVERY_TIME_KEY
 const recoveryAttemptKey = CHUNK_RECOVERY_ATTEMPT_KEY
 const recoveryWindowMs = 30000
-const maxRecoveryAttempts = 1
 let recoveryResetTimer: number | undefined
 
 function cancelRecoveryReset() {
@@ -100,19 +100,7 @@ export function cleanupRefreshParam() {
 function triggerRecoveryReload(targetUrl?: string) {
   try {
     cancelRecoveryReset()
-    const attempts = parseInt(sessionStorage.getItem(recoveryAttemptKey) || '0', 10)
-
-    if (attempts >= maxRecoveryAttempts) return
-
-    const currentPath = targetUrl || window.location.href
-
-    const reloadTime = Date.now()
-    sessionStorage.setItem(recoveryTimeKey, String(reloadTime))
-    sessionStorage.setItem(recoveryAttemptKey, String(attempts + 1))
-
-    const urlObj = new URL(currentPath, window.location.origin)
-    urlObj.searchParams.set('_cc_refresh', String(reloadTime))
-    window.location.replace(urlObj.toString())
+    triggerChunkRecoveryReload(targetUrl)
   } catch (e) {
     reportError(e, 'Failed to trigger chunk recovery reload')
     window.location.reload()

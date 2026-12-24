@@ -17,10 +17,12 @@ describe('boot shell and content reveal contract', () => {
   })
 
   it('clears the boot shell on mount and error in both desktop and mobile entrypoints', () => {
+    const helper = readSource('src/utils/bootShell.ts')
+    expect(helper).toContain('delete document.documentElement.dataset.bootShell')
     for (const entry of ['src/main.ts', 'apps/mobile/main.ts']) {
       const source = readSource(entry)
-      expect(source).toContain('delete document.documentElement.dataset.bootShell')
       expect(source).toContain('clearBootShell();')
+      expect(source).toContain('clearBootShell(true);')
     }
   })
 

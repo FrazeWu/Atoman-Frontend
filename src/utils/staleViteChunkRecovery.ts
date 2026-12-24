@@ -23,7 +23,7 @@ const staleChunkErrorPattern = new RegExp([
 
 let installed = false
 
-function reloadOnce() {
+export function triggerChunkRecoveryReload(targetUrl?: string): boolean {
   const now = Date.now()
   const attempts = Number.parseInt(sessionStorage.getItem(CHUNK_RECOVERY_ATTEMPT_KEY) ?? '0', 10)
   if (Number.isFinite(attempts) && attempts >= maxRecoveryAttempts) return false
@@ -31,13 +31,17 @@ function reloadOnce() {
   sessionStorage.setItem(CHUNK_RECOVERY_TIME_KEY, String(now))
   sessionStorage.setItem(CHUNK_RECOVERY_ATTEMPT_KEY, String((Number.isFinite(attempts) ? attempts : 0) + 1))
   try {
-    const urlObj = new URL(window.location.href)
+    const urlObj = new URL(targetUrl || window.location.href, window.location.origin)
     urlObj.searchParams.set('_cc_refresh', String(now))
     window.location.replace(urlObj.toString())
   } catch {
     window.location.reload()
   }
   return true
+}
+
+function reloadOnce() {
+  return triggerChunkRecoveryReload()
 }
 
 export function recoverStaleViteChunk(error: unknown) {

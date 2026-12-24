@@ -218,6 +218,42 @@ describe("notification store", () => {
     expect(store.unreadCount).toBe(1);
   });
 
+  it("replaces an aggregated notification that is pushed again instead of adding a row", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () => new Response(JSON.stringify({ data: [], meta: { total: 0 } }), { status: 200 }),
+    );
+    const store = useNotificationStore();
+    await store.fetchNotifications("reply", 1);
+
+    store.receiveNotification(makeNotification("debate-1", "reply", null, "debate_entry"));
+    expect(store.unreadCount).toBe(1);
+
+    const grown = makeNotification("debate-1", "reply", null, "debate_entry");
+    grown.meta = { count: 3 };
+    store.receiveNotification(grown);
+
+    expect(store.notifications.map(({ id }: Notification) => id)).toEqual(["debate-1"]);
+    expect(store.notifications[0]?.meta.count).toBe(3);
+    expect(store.unreadCount).toBe(1);
+  });
+
+  it("asks the server for counts when an aggregated update is not in the loaded list", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () => new Response(JSON.stringify({ data: { items: { reply: 1 } } }), { status: 200 }),
+    );
+    const store = useNotificationStore();
+    const auth = useAuthStore();
+    auth.token = "token-1";
+    auth.user = { uuid: "user-1" } as never;
+
+    const grown = makeNotification("debate-2", "reply", null, "debate_entry");
+    grown.meta = { count: 4 };
+    store.receiveNotification(grown);
+    await vi.waitFor(() => expect(store.unreadCount).toBe(1));
+
+    expect(fetchMock).toHaveBeenCalledWith("/api/v1/notifications/unread-counts", expect.anything());
+  });
+
   it("uses category when fetching a notification category", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")

@@ -55,6 +55,12 @@ export const useInboxStore = defineStore('inbox', () => {
     if (notification.type.includes('reply')) return `${actor} 回复了你`
     if (notification.type.includes('mention')) return `${actor} 提到了你`
     if (notification.type.includes('like')) return `${actor} 赞了你`
+    if (notification.type === 'debate_entry') {
+      const count = Number(notification.meta.count) || 1
+      return count > 1 ? `${count} 条新论点` : `${actor} 提交了新论点`
+    }
+    if (notification.type === 'debate_challenge') return `${actor} 质询了你的证据`
+    if (notification.type === 'debate_conclusion') return '辩题结论有变化'
     return '新通知'
   }
 

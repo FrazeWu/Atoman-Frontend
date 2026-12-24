@@ -51,6 +51,12 @@ export interface Notification {
 		source_label?: string;
 		topic_id?: string;
 		topic_title?: string;
+		debate_id?: string;
+		debate_title?: string;
+		count?: number;
+		direction?: string;
+		reason_code?: string;
+		entries?: { id: string; entry_type: string; snippet: string }[];
 		reply_excerpt?: string;
 		actor_count?: number;
 		recent_actors?: string[];

@@ -157,9 +157,9 @@ type PreferenceGroup = {
 
 const preferenceGroups: PreferenceGroup[] = [
   { key: 'like', label: '点赞提醒', description: '有人点赞你的评论或话题时通知你。', category: 'like', eventTypes: ['comment_like', 'forum_like'] },
-  { key: 'interaction', label: '互动提醒', description: '订阅、标记或话题状态发生变化时通知你。', category: 'interaction', eventTypes: ['comment_marked', 'forum_follow', 'forum_solved'] },
+  { key: 'interaction', label: '互动提醒', description: '订阅、标记、话题状态或辩题结论变化，以及你的证据被质询时通知你。', category: 'interaction', eventTypes: ['comment_marked', 'forum_follow', 'forum_solved', 'debate_challenge', 'debate_conclusion'] },
   { key: 'mention', label: '提及提醒', description: '有人在评论或话题中提到你时通知你。', category: 'mention', eventTypes: ['comment_mention'] },
-  { key: 'reply', label: '回复提醒', description: '有人回复你的评论或话题时通知你。', category: 'reply', eventTypes: ['comment_reply', 'forum_reply', 'forum_topic_comment'] },
+  { key: 'reply', label: '回复提醒', description: '有人回复你的评论或话题，或你关注的辩题有新论点时通知你。', category: 'reply', eventTypes: ['comment_reply', 'forum_reply', 'forum_topic_comment', 'debate_entry'] },
   { key: 'collaboration', label: '协作提醒', description: '收到协作邀请或任务变更时通知你。', category: 'collaboration', eventTypes: ['collaboration.required'] },
 ]
 

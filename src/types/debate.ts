@@ -154,6 +154,11 @@ export interface DebateRevisionDiff {
 	changes: Record<string, DebateRevisionFieldDiff>;
 }
 
+export interface DebateFollowState {
+	following: boolean;
+	follower_count: number;
+}
+
 export interface DebateVoteSummary {
 	yes_votes: number;
 	no_votes: number;

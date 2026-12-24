@@ -623,4 +623,68 @@ describe('debate store', () => {
     expect(store.entries).toEqual([])
     expect(store.challenges).toEqual([])
   })
+
+  it('follows, unfollows and keeps the follower count from the server', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(response({ data: { following: false, follower_count: 3 } }))
+      .mockResolvedValueOnce(response({ data: { following: true, follower_count: 4 } }))
+      .mockResolvedValueOnce(response({ data: { following: false, follower_count: 3 } }))
+    const store = useDebateStore()
+
+    await store.fetchFollowState('topic-1')
+    expect(fetch).toHaveBeenNthCalledWith(1, '/api/v1/debate/topics/topic-1/follow', { credentials: 'include', headers: {} })
+    expect(store.followState).toEqual({ debateId: 'topic-1', following: false, follower_count: 3 })
+
+    expect(await store.followDebate('topic-1')).toBe(true)
+    expect(vi.mocked(fetch).mock.calls[1]?.[1]).toMatchObject({ method: 'PUT' })
+    expect(store.followState).toEqual({ debateId: 'topic-1', following: true, follower_count: 4 })
+
+    expect(await store.unfollowDebate('topic-1')).toBe(true)
+    expect(vi.mocked(fetch).mock.calls[2]?.[1]).toMatchObject({ method: 'DELETE' })
+    expect(store.followState?.following).toBe(false)
+    expect(store.followPending).toBe(false)
+  })
+
+  it('keeps the previous follow state and reports an error when the follow request fails', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(response({ data: { following: false, follower_count: 1 } }))
+      .mockResolvedValueOnce(response({ error: { message: 'boom' } }, 500))
+    const store = useDebateStore()
+
+    await store.fetchFollowState('topic-1')
+    expect(await store.followDebate('topic-1')).toBe(false)
+    expect(store.followState?.following).toBe(false)
+    expect(store.error).toBe('关注失败，请重试')
+    expect(store.followPending).toBe(false)
+  })
+
+  it('ignores a stale follow response after the store resets', async () => {
+    const pending = deferred<Response>()
+    vi.mocked(fetch).mockReturnValueOnce(pending.promise)
+    const store = useDebateStore()
+
+    const request = store.followDebate('topic-1')
+    store.resetStore()
+    pending.resolve(response({ data: { following: true, follower_count: 9 } }))
+    await request
+
+    expect(store.followState).toBeNull()
+  })
+
+  it('loads followed debates with pagination and clears them on reset', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(response({ data: [{ id: 'a' }], meta: { page: 1, page_size: 1, total: 2, has_more: true } }))
+      .mockResolvedValueOnce(response({ data: [{ id: 'b' }], meta: { page: 2, page_size: 1, total: 2, has_more: false } }))
+    const store = useDebateStore()
+
+    await store.fetchFollowedDebates({ page: 1, pageSize: 1 })
+    await store.fetchFollowedDebates({ page: 2, pageSize: 1 })
+
+    expect(fetch).toHaveBeenNthCalledWith(1, '/api/v1/debate/follows?page=1&page_size=1', { credentials: 'include', headers: {} })
+    expect(store.followedDebates.map(({ id }) => id)).toEqual(['a', 'b'])
+    expect(store.followedMeta.has_more).toBe(false)
+
+    store.resetStore()
+    expect(store.followedDebates).toEqual([])
+  })
 })

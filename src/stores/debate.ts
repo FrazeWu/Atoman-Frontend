@@ -12,6 +12,7 @@ import type {
   DebateConclusionEvent,
   DebateEntry,
   DebateEvidenceRating,
+  DebateFollowState,
   DebateGraph,
   DebateRevision,
   DebateRevisionDiff,
@@ -78,6 +79,11 @@ export const useDebateStore = defineStore("debate", () => {
   const debatesMeta = ref<DebateListMeta>({ page: 1, page_size: 20, total: 0, has_more: false });
   const currentDebate = ref<Debate | null>(null);
   const voteSummary = ref<DebateVoteSummary | null>(null);
+  const followState = ref<(DebateFollowState & { debateId: string }) | null>(null);
+  const followPending = ref(false);
+  const followedDebates = ref<Debate[]>([]);
+  const followedMeta = ref<DebateListMeta>({ page: 1, page_size: 20, total: 0, has_more: false });
+  const followedLoading = ref(false);
   const revisions = ref<DebateRevision[]>([]);
 	const relationGraph = ref<DebateGraph | null>(null);
 	const relationLoading = ref(false);
@@ -96,6 +102,8 @@ export const useDebateStore = defineStore("debate", () => {
   const currentDebateRequest: OwnedRequest = { sequence: 0, ownerID: null };
   const revisionsRequest: OwnedRequest = { sequence: 0, ownerID: null };
   const votesRequest: OwnedRequest = { sequence: 0, ownerID: null };
+  const followRequest: OwnedRequest = { sequence: 0, ownerID: null };
+  let followedRequestSequence = 0;
   const relationGraphRequest: OwnedRequest = { sequence: 0, ownerID: null };
   const entriesRequest: OwnedRequest = { sequence: 0, ownerID: null };
   const challengesRequest: OwnedRequest = { sequence: 0, ownerID: null };
@@ -118,6 +126,84 @@ export const useDebateStore = defineStore("debate", () => {
         return true;
       },
     };
+  };
+
+  const applyFollowState = (debateId: string, payload: DebateFollowState) => {
+    followState.value = {
+      debateId,
+      following: Boolean(payload.following),
+      follower_count: Number(payload.follower_count) || 0,
+    };
+  };
+
+  const fetchFollowState = async (id: string) => {
+    const requestSequence = beginOwnedRequest(followRequest, id);
+    try {
+      const res = await apiRequestResult(`${api.url}/debate/topics/${id}/follow`, { headers: authHeaders() });
+      if (!ownsRequest(followRequest, id, requestSequence) || !res.ok) return;
+      applyFollowState(id, res.data.data as DebateFollowState);
+    } catch (e) {
+      reportError(e, "Failed to fetch debate follow state");
+    }
+  };
+
+  const changeFollow = async (id: string, method: "PUT" | "DELETE") => {
+    if (followPending.value) return false;
+    const requestSequence = beginOwnedRequest(followRequest, id);
+    followPending.value = true;
+    error.value = null;
+    try {
+      const res = await apiRequestResult(`${api.url}/debate/topics/${id}/follow`, {
+        method,
+        headers: authHeaders(),
+      });
+      if (!ownsRequest(followRequest, id, requestSequence)) return false;
+      if (!res.ok) {
+        error.value = method === "PUT" ? "关注失败，请重试" : "取消关注失败，请重试";
+        return false;
+      }
+      applyFollowState(id, res.data.data as DebateFollowState);
+      return true;
+    } catch (e) {
+      if (ownsRequest(followRequest, id, requestSequence)) {
+        error.value = method === "PUT" ? "关注失败，请重试" : "取消关注失败，请重试";
+      }
+      reportError(e, "Failed to change debate follow");
+      return false;
+    } finally {
+      followPending.value = false;
+    }
+  };
+
+  const followDebate = (id: string) => changeFollow(id, "PUT");
+  const unfollowDebate = (id: string) => changeFollow(id, "DELETE");
+
+  const fetchFollowedDebates = async (params: { page?: number; pageSize?: number } = {}) => {
+    const requestSequence = ++followedRequestSequence;
+    followedLoading.value = true;
+    try {
+      const query = new URLSearchParams();
+      if (params.page) query.set("page", String(params.page));
+      if (params.pageSize) query.set("page_size", String(params.pageSize));
+      const res = await apiRequestResult(`${api.url}/debate/follows?${query}`, { headers: authHeaders() });
+      if (requestSequence !== followedRequestSequence) return false;
+      if (!res.ok) throw new Error(`Failed to fetch followed debates (${res.status})`);
+      const rows = (res.data.data || []) as Debate[];
+      followedDebates.value = (params.page || 1) > 1 ? [...followedDebates.value, ...rows] : rows;
+      followedMeta.value = {
+        page: res.data.meta?.page ?? params.page ?? 1,
+        page_size: res.data.meta?.page_size ?? params.pageSize ?? 20,
+        total: res.data.meta?.total ?? rows.length,
+        has_more: Boolean(res.data.meta?.has_more),
+      };
+      return true;
+    } catch (e) {
+      if (requestSequence !== followedRequestSequence) return false;
+      reportError(e, "Failed to fetch followed debates");
+      return false;
+    } finally {
+      if (requestSequence === followedRequestSequence) followedLoading.value = false;
+    }
   };
 
   const fetchDebates = async (
@@ -861,6 +947,13 @@ export const useDebateStore = defineStore("debate", () => {
     debatesTotal.value = 0;
     debatesMeta.value = { page: 1, page_size: 20, total: 0, has_more: false };
     currentDebate.value = null;
+    invalidateOwnedRequest(followRequest);
+    followedRequestSequence += 1;
+    followState.value = null;
+    followPending.value = false;
+    followedDebates.value = [];
+    followedMeta.value = { page: 1, page_size: 20, total: 0, has_more: false };
+    followedLoading.value = false;
 		voteSummary.value = null;
 		revisions.value = [];
 		relationGraph.value = null;
@@ -884,6 +977,11 @@ export const useDebateStore = defineStore("debate", () => {
     debatesTotal,
 		debatesMeta,
     currentDebate,
+    followState,
+    followPending,
+    followedDebates,
+    followedMeta,
+    followedLoading,
 		voteSummary,
 		revisions,
 		relationGraph,
@@ -899,6 +997,10 @@ export const useDebateStore = defineStore("debate", () => {
     error,
     fetchDebates,
     fetchDebate,
+    fetchFollowState,
+    followDebate,
+    unfollowDebate,
+    fetchFollowedDebates,
 		saveWiki,
 		fetchRevisions,
 		fetchRevision,

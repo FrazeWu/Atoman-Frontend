@@ -155,6 +155,11 @@ function buildStore() {
     removeVote: vi.fn().mockResolvedValue(votes),
     fetchRelationGraph: vi.fn().mockResolvedValue(graph),
     fetchRevisions: vi.fn().mockResolvedValue([]),
+    followState: null as { debateId: string; following: boolean; follower_count: number } | null,
+    followPending: false,
+    fetchFollowState: vi.fn().mockResolvedValue(undefined),
+    followDebate: vi.fn().mockResolvedValue(true),
+    unfollowDebate: vi.fn().mockResolvedValue(true),
     reconfirmReference: vi.fn().mockResolvedValue(root),
   })
 }
@@ -210,7 +215,7 @@ describe('DebateTopicView relation experience', () => {
     store = buildStore()
   })
 
-  it('使用正文、辩论树、关系图和质询四个主标签，且只保留三个页面动作', async () => {
+  it('使用正文、辩论树、关系图和质询四个主标签，且只保留四个页面动作', async () => {
     const wrapper = mountView()
     await flushPromises()
 
@@ -221,6 +226,7 @@ describe('DebateTopicView relation experience', () => {
       '编辑',
       '版本',
       '讨论',
+      '关注',
     ])
     expect(wrapper.text()).not.toContain('结题')
     expect(wrapper.text()).not.toContain('重开')
@@ -228,6 +234,45 @@ describe('DebateTopicView relation experience', () => {
     expect(store.fetchDebate).toHaveBeenCalledWith('root')
     expect(store.fetchVotes).toHaveBeenCalledWith('root')
     expect(store.fetchRelationGraph).not.toHaveBeenCalled()
+  })
+
+  it('登录后加载关注状态，显示关注人数并可关注与取消关注', async () => {
+    store.followState = { debateId: 'root', following: false, follower_count: 3 }
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(store.fetchFollowState).toHaveBeenCalledWith('root')
+    expect(wrapper.get('[data-test="debate-follower-count"]').text()).toBe('3 人关注')
+    const button = wrapper.get('[data-test="topic-action-follow"]')
+    expect(button.text()).toBe('关注')
+
+    await button.trigger('click')
+    expect(store.followDebate).toHaveBeenCalledWith('root')
+    expect(store.unfollowDebate).not.toHaveBeenCalled()
+
+    store.followState = { debateId: 'root', following: true, follower_count: 4 }
+    await nextTick()
+    expect(wrapper.get('[data-test="topic-action-follow"]').text()).toBe('已关注')
+    await wrapper.get('[data-test="topic-action-follow"]').trigger('click')
+    expect(store.unfollowDebate).toHaveBeenCalledWith('root')
+  })
+
+  it('其他辩题的关注状态不会显示在当前辩题上', async () => {
+    store.followState = { debateId: 'other', following: true, follower_count: 8 }
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="debate-follower-count"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="topic-action-follow"]').text()).toBe('关注')
+  })
+
+  it('未登录时不请求也不显示关注', async () => {
+    useAuthStore().isAuthenticated = false
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(store.fetchFollowState).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-test="topic-action-follow"]').exists()).toBe(false)
   })
 
   it('切换关系视图时使用对应深度', async () => {

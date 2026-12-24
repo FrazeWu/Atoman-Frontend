@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
-import { BookOpen, Scale, Settings } from 'lucide-vue-next'
+import { Bell, BookOpen, Scale, Settings } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 import { useDebateStore } from '@/stores/debate'
 import PEmpty from '@/components/ui/PEmpty.vue'
@@ -12,12 +12,16 @@ const myDebates = computed(() => store.debates.filter((debate) => debate.user?.u
 
 const links = computed<HubLink[]>(() => [
   { label: '我发起的辩题', to: '/debate/me', icon: Scale },
+  { label: '关注的辩题', to: '/debate/me', icon: Bell },
   { label: '辩论规则', to: '/debate/rules', icon: BookOpen },
   { label: '账号设置', to: `/users/${authStore.user?.username}/settings`, icon: Settings },
 ])
 
 onMounted(() => {
-  if (authStore.isAuthenticated) void store.fetchDebates({ page: 1, pageSize: 50 })
+  if (authStore.isAuthenticated) {
+    void store.fetchDebates({ page: 1, pageSize: 50 })
+    void store.fetchFollowedDebates({ page: 1, pageSize: 50 })
+  }
 })
 </script>
 
@@ -38,10 +42,22 @@ onMounted(() => {
         </RouterLink>
       </div>
     </section>
+    <section class="debate-my__list" data-test="debate-my-followed">
+      <h2 class="debate-my__section-title">关注的辩题</h2>
+      <PEmpty v-if="!store.followedDebates.length" title="暂无关注的辩题" description="在辩题页点击关注后会显示在这里。" />
+      <div v-else class="debate-my__items">
+        <RouterLink v-for="debate in store.followedDebates" :key="debate.id" :to="`/debate/${debate.id}`" class="debate-my__item">
+          {{ debate.title }}
+        </RouterLink>
+      </div>
+    </section>
   </PModulePersonalHub>
 </template>
 
 <style scoped>
+.debate-my__list + .debate-my__list {
+  margin-top: 1.5rem;
+}
 .debate-my__section-title {
   margin: 0 0 0.75rem;
   font-size: 1rem;

@@ -40,6 +40,7 @@
             <span v-if="debate.user?.display_name || debate.user?.username">由 {{ debate.user.display_name || debate.user.username }} 发起</span>
             <span>{{ versionText }}</span>
             <span>更新于 {{ formatDate(debate.updated_at) }}</span>
+            <span v-if="followInfo" data-test="debate-follower-count">{{ followInfo.follower_count }} 人关注</span>
             <span
               v-for="tag in normalizedTags(debate.tags)"
               :key="tag"
@@ -68,6 +69,19 @@
           <PButton data-test="topic-action-discussion" variant="secondary" size="sm" @click="openDetailSheet('discussion')">
             <MessageSquare :size="15" aria-hidden="true" />
             讨论
+          </PButton>
+          <PButton
+            v-if="canFollow"
+            data-test="topic-action-follow"
+            variant="secondary"
+            size="sm"
+            :disabled="debateStore.followPending"
+            :title="isFollowing ? '取消关注' : '关注后有新论点会通知你'"
+            @click="toggleFollow"
+          >
+            <BellOff v-if="isFollowing" :size="15" aria-hidden="true" />
+            <Bell v-else :size="15" aria-hidden="true" />
+            {{ isFollowing ? '已关注' : '关注' }}
           </PButton>
           <PButton
             v-if="canReportDebate"
@@ -353,7 +367,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ChevronLeft, Flag, History, MessageSquare, Pencil, Shield } from 'lucide-vue-next'
+import { Bell, BellOff, ChevronLeft, Flag, History, MessageSquare, Pencil, Shield } from 'lucide-vue-next'
 
 import { apiRequestResult } from '@/api/client'
 import { submitContentReport, type SubmitReportReasonInput } from '@/api/reports'
@@ -557,6 +571,20 @@ const canReportDebate = computed(() => Boolean(
 ))
 const reportDialogOpen = ref(false)
 const reportFeedback = ref('')
+const canFollow = computed(() => Boolean(authStore.isAuthenticated && debate.value))
+const followInfo = computed(() => {
+  const state = debateStore.followState
+  return state && state.debateId === routeDebateID.value ? state : null
+})
+const isFollowing = computed(() => Boolean(followInfo.value?.following))
+async function toggleFollow() {
+  const id = routeDebateID.value
+  if (!id || debateStore.followPending) return
+  await (isFollowing.value ? debateStore.unfollowDebate(id) : debateStore.followDebate(id))
+}
+watch(() => authStore.isAuthenticated, (authenticated) => {
+  if (authenticated && routeDebateID.value) void debateStore.fetchFollowState?.(routeDebateID.value)
+})
 
 async function submitDebateReport(input: SubmitReportReasonInput) {
   if (!debate.value) return
@@ -780,6 +808,7 @@ watch(() => String(route.params.id || ''), (id) => {
   void loadRouteVotes(id)
   void loadRouteEntries(id)
   void loadRouteChallenges(id)
+  if (authStore.isAuthenticated) void debateStore.fetchFollowState?.(id)
   void debateStore.fetchConclusions?.(id)?.then((result) => {
     if (routeDebateID.value === id && result) conclusions.value = result
   })

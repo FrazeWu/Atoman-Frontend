@@ -86,16 +86,17 @@ const makeTopic = (id = 'topic-1'): ForumTopic => ({
   updated_at: '2026-07-07T00:00:00Z',
 })
 
-async function mountTopicView() {
+async function mountTopicView(options: { userId?: string; authenticated?: boolean } = {}) {
   const pinia = createPinia()
   setActivePinia(pinia)
 
   const authStore = useAuthStore()
-  authStore.isAuthenticated = true
+  authStore.isAuthenticated = options.authenticated ?? true
   authStore.token = 'token-1'
-  authStore.user = { uuid: 'user-2', username: 'reader', email: 'reader@example.com' }
+  authStore.user = { uuid: options.userId ?? 'user-2', username: 'reader', email: 'reader@example.com' }
 
   const forumStore = useForumStore()
+  vi.spyOn(forumStore, 'fetchFollows').mockResolvedValue(undefined)
   forumStore.loading = false
   forumStore.currentTopic = makeTopic()
   const fetchTopicSpy = vi.spyOn(forumStore, 'fetchTopic').mockImplementation(async (id: string) => {
@@ -131,7 +132,7 @@ async function mountTopicView() {
     },
   })
   await flushPromises()
-  return { wrapper, router, fetchTopicSpy }
+  return { wrapper, router, fetchTopicSpy, forumStore }
 }
 
 function deferred<T>() {
@@ -172,6 +173,36 @@ describe('ForumTopicView shared interactions', () => {
     expect(section.props('markLabel')).toBe('最佳回答')
     expect(section.props('readonly')).toBe(false)
     expect(wrapper.find('[data-test="legacy-reply-node"]').exists()).toBe(false)
+  })
+
+  it('非作者可关注话题，再次点击取消关注', async () => {
+    const { wrapper, forumStore } = await mountTopicView()
+    const toggleSpy = vi.spyOn(forumStore, 'toggleFollow').mockResolvedValue(undefined)
+
+    const button = wrapper.find('[data-testid="forum-topic-follow"]')
+    expect(button.exists()).toBe(true)
+    expect(button.text()).toContain('关注')
+    expect(button.text()).not.toContain('已关注')
+
+    await button.trigger('click')
+    expect(toggleSpy).toHaveBeenCalledWith('topic', 'topic-1')
+
+    forumStore.follows = [
+      { id: 'f1', user_id: 'user-2', target_type: 'topic', target_key: 'topic-1', created_at: '', updated_at: '' },
+    ]
+    forumStore.followsOwnerID = 'user-2'
+    await flushPromises()
+    expect(wrapper.find('[data-testid="forum-topic-follow"]').text()).toContain('已关注')
+  })
+
+  it('作者本人看不到关注按钮', async () => {
+    const { wrapper } = await mountTopicView({ userId: 'user-1' })
+    expect(wrapper.find('[data-testid="forum-topic-follow"]').exists()).toBe(false)
+  })
+
+  it('未登录时不显示关注按钮', async () => {
+    const { wrapper } = await mountTopicView({ authenticated: false })
+    expect(wrapper.find('[data-testid="forum-topic-follow"]').exists()).toBe(false)
   })
 
   it('路由 topic id 变化时更新统一评论目标，并重新拉取话题', async () => {

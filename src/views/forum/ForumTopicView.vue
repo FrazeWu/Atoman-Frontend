@@ -140,6 +140,21 @@
               <Bookmark v-else :size="14" aria-hidden="true" />
               {{ forumStore.currentTopic.is_bookmarked ? '已收藏' : '收藏' }}
             </PButton>
+            <PButton
+              v-if="canFollowTopic"
+              variant="secondary"
+              size="sm"
+              class="topic-follow-btn"
+              data-testid="forum-topic-follow"
+              :class="{ 'topic-action-btn-active': topicFollowing }"
+              :disabled="followPending"
+              :title="topicFollowing ? '取消关注' : '关注后有新回复会通知你'"
+              @click="toggleTopicFollow"
+            >
+              <BellOff v-if="topicFollowing" :size="14" aria-hidden="true" />
+              <Bell v-else :size="14" aria-hidden="true" />
+              {{ topicFollowing ? '已关注' : '关注' }}
+            </PButton>
           </div>
         </div>
       </header>
@@ -245,7 +260,7 @@
 <script setup lang="ts">
 import { apiRequestResult } from '@/api/client'
 import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
-import { Bookmark, Check } from 'lucide-vue-next'
+import { Bell, BellOff, Bookmark, Check } from 'lucide-vue-next'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { useForumStore } from '@/stores/forum'
 import { useAuthStore } from '@/stores/auth'
@@ -311,6 +326,29 @@ const canEditTopic = computed(() => Boolean(forumStore.currentTopic?.permissions
 const canPinTopic = computed(() => Boolean(forumStore.currentTopic?.permissions?.pin ?? forumStore.currentTopic?.can_pin_topic))
 const canLockTopic = computed(() => Boolean(forumStore.currentTopic?.permissions?.lock ?? forumStore.currentTopic?.can_lock_topic))
 const moderationPending = ref(false)
+const followPending = ref(false)
+const canFollowTopic = computed(() => {
+  const topic = forumStore.currentTopic
+  return Boolean(
+    authStore.isAuthenticated &&
+    topic &&
+    authStore.user?.uuid !== topic.user_id,
+  )
+})
+const topicFollowing = computed(() => {
+  const topic = forumStore.currentTopic
+  return topic ? forumStore.isFollowing('topic', String(topic.id)) : false
+})
+const toggleTopicFollow = async () => {
+  const topic = forumStore.currentTopic
+  if (!topic || followPending.value) return
+  followPending.value = true
+  try {
+    await forumStore.toggleFollow('topic', String(topic.id))
+  } finally {
+    followPending.value = false
+  }
+}
 const deletePending = ref<string | null>(null)
 const deletingTopic = ref(false)
 const topicState = computed(() => {
@@ -404,6 +442,7 @@ watch(topicId, () => {
 })
 
 onMounted(async () => {
+  if (authStore.isAuthenticated) void forumStore.fetchFollows()
   await loadTopic()
   window.addEventListener('scroll', onScroll)
 })

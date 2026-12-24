@@ -3,12 +3,17 @@ import { computed, onMounted } from 'vue'
 import { Bookmark, MessageSquare, UserRound } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 import { useForumStore } from '@/stores/forum'
+import type { ForumFollow } from '@/types'
 import PEmpty from '@/components/ui/PEmpty.vue'
 import PModulePersonalHub, { type HubLink } from '@/components/ui/PModulePersonalHub.vue'
 
 const authStore = useAuthStore()
 const forumStore = useForumStore()
 const follows = computed(() => forumStore.follows)
+const followLink = (follow: ForumFollow) =>
+  follow.target_type === 'topic'
+    ? `/forum/topic/${encodeURIComponent(follow.target_key)}`
+    : `/forum?${follow.target_type}=${encodeURIComponent(follow.target_key)}`
 
 const links: HubLink[] = [
   { label: '我的发起', to: '/forum?mine=topics', icon: MessageSquare },
@@ -36,8 +41,8 @@ onMounted(() => {
       <PEmpty v-if="!follows.length" title="暂无关注对象" description="在话题、分类或标签页面选择关注后会显示在这里。" />
       <ul v-else class="forum-my__following-list">
         <li v-for="follow in follows" :key="follow.id">
-          <RouterLink :to="`/forum?${follow.target_type === 'topic' ? `topic=${follow.target_key}` : `${follow.target_type}=${encodeURIComponent(follow.target_key)}`}`">
-            {{ follow.target_type === 'topic' ? '话题' : follow.target_type === 'category' ? '分类' : '标签' }} · {{ follow.target_key }}
+          <RouterLink :to="followLink(follow)">
+            {{ follow.target_type === 'topic' ? '已关注的话题' : `${follow.target_type === 'category' ? '分类' : '标签'} · ${follow.target_key}` }}
           </RouterLink>
         </li>
       </ul>

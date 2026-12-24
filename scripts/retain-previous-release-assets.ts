@@ -190,15 +190,20 @@ async function main() {
   // future manifests bounded to one generation instead of growing forever.
   const deployment = process.env.CF_PAGES_URL || publicSite;
   const fresh = validateManifest({version: 1, deployment, assets: await captureFreshAssets(dir)});
-  const releases = [await bootstrapRelease()];
+  const releases: Release[] = [];
   try {
     const last = await latestPublishedRelease();
-    if (last) releases.push(last);
+    if (last) {
+      releases.push(last);
+    } else {
+      releases.push(await bootstrapRelease());
+    }
   } catch (error) {
     // A published Pages production build must not silently skip the active
     // release. Local builds can still use the pinned, verified baseline.
     if (process.env.CF_PAGES === "1" && process.env.CF_PAGES_BRANCH === "main") throw error;
     console.warn("[release] Active manifest unavailable; retaining pinned baseline:", (error as Error).message);
+    releases.push(await bootstrapRelease());
   }
   const stats = await retainAssets(dir, resolve("node_modules/.cache/atoman-retained-assets"), releases);
   await mkdir(resolve("dist/.well-known"), {recursive: true});

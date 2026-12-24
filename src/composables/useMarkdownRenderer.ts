@@ -873,7 +873,32 @@ function decorateOutboundLinks(html: string, preserveSingleRoot = false): string
 
   const container = document.createElement("div");
   container.append(fragment);
+  collapseDuplicateFootnoteBackrefs(container);
   return container.innerHTML;
+}
+
+const MAX_INLINE_FOOTNOTE_BACKREFS = 3;
+
+function collapseDuplicateFootnoteBackrefs(root: HTMLElement): void {
+  root.querySelectorAll<HTMLLIElement>("section.footnotes li[id]").forEach((li) => {
+    const backrefs = Array.from(li.querySelectorAll<HTMLAnchorElement>("a[data-footnote-backref]"));
+    if (backrefs.length <= MAX_INLINE_FOOTNOTE_BACKREFS) return;
+
+    const details = document.createElement("details");
+    details.className = "footnote-backrefs-more";
+    const summary = document.createElement("summary");
+    summary.className = "footnote-backrefs-summary";
+    summary.textContent = `共 ${backrefs.length} 处`;
+    details.appendChild(summary);
+
+    const list = document.createElement("span");
+    list.className = "footnote-backrefs-list";
+    for (const link of backrefs.slice(1)) {
+      list.appendChild(link);
+    }
+    details.appendChild(list);
+    li.appendChild(details);
+  });
 }
 
 export function useMarkdownRenderer() {

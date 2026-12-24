@@ -256,4 +256,16 @@ describe("useMarkdownRenderer sanitize", () => {
     expect(html).not.toMatch(/data-raw-url="true"[^>]*>豆瓣</);
     expect(html).not.toMatch(/href="https:\/\/www\.douban\.com\/group\/topic\/1\/"[^>]*data-raw-url/);
   });
+
+  it("collapses repeated footnote back-references beyond 3 into an inline details summary", () => {
+    const { renderMarkdown } = useMarkdownRenderer();
+    const html = renderMarkdown(
+      "A[^1] B[^1] C[^1] D[^1] E[^1]\n\n[^1]: 高频引用来源",
+    );
+
+    expect(html).toContain('<details class="footnote-backrefs-more">');
+    expect(html).toContain('<summary class="footnote-backrefs-summary">共 5 处</summary>');
+    expect(html).toContain('href="#footnote-ref-1"');
+    expect(html).toContain('<span class="footnote-backrefs-list"><a href="#footnote-ref-1-2"');
+  });
 });

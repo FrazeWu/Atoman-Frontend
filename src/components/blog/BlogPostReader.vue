@@ -1002,6 +1002,8 @@ function closeComments() {
   commentSheetMode.value = 'partial'
 }
 
+const lastClickedFootnoteRef = new Map<string, string>()
+
 function handleRenderedContentClick(event: MouseEvent) {
   const target = event.target as HTMLElement | null
 
@@ -1009,12 +1011,20 @@ function handleRenderedContentClick(event: MouseEvent) {
   if (footnoteLink) {
     const href = footnoteLink.getAttribute('href')
     if (href && href.startsWith('#')) {
-      const id = href.slice(1)
+      const rawId = href.slice(1)
+      let id = rawId
+      if (footnoteLink.hasAttribute('data-footnote-ref') && footnoteLink.id) {
+        lastClickedFootnoteRef.set(rawId, footnoteLink.id)
+      } else if (footnoteLink.hasAttribute('data-footnote-backref') && !footnoteLink.closest('.footnote-backrefs-list')) {
+        const footnoteItem = footnoteLink.closest<HTMLLIElement>('li[id]')
+        const recorded = footnoteItem?.id ? lastClickedFootnoteRef.get(footnoteItem.id) : undefined
+        if (recorded) id = recorded
+      }
       const scope = event.currentTarget instanceof Element ? event.currentTarget : document
       const findById = (value: string) => scope instanceof Document
         ? scope.getElementById(value)
         : scope.querySelector<HTMLElement>(`#${CSS.escape(value)}`)
-      const targetEl = findById(id) || findById(decodeURIComponent(id))
+      const targetEl = findById(id) || findById(decodeURIComponent(id)) || findById(rawId)
       if (targetEl) {
         event.preventDefault()
         targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -1034,7 +1044,7 @@ function handleRenderedContentClick(event: MouseEvent) {
   void router.push(href)
 }
 
-watch(() => props.postId, () => { void fetchPost() }, { immediate: true })
+watch(() => props.postId, () => { lastClickedFootnoteRef.clear(); void fetchPost() }, { immediate: true })
 
 watch(academicPages, () => {
   nextTick(() => {

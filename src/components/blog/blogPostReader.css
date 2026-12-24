@@ -515,6 +515,46 @@
   text-decoration: underline;
 }
 
+.prose-blog :deep(.footnote-backrefs-more) {
+  display: inline;
+  margin-left: 0.35rem;
+}
+
+.prose-blog :deep(.footnote-backrefs-more[open]) {
+  display: block;
+  margin: 0.25rem 0 0;
+}
+
+.prose-blog :deep(.footnote-backrefs-summary) {
+  display: inline;
+  list-style: none;
+  cursor: pointer;
+  font-size: 0.8em;
+  color: var(--a-color-muted);
+  user-select: none;
+}
+
+.prose-blog :deep(.footnote-backrefs-summary::-webkit-details-marker) {
+  display: none;
+}
+
+.prose-blog :deep(.footnote-backrefs-summary:hover) {
+  color: var(--a-color-primary, #2563eb);
+  text-decoration: underline;
+}
+
+.prose-blog :deep(.footnote-backrefs-list) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.3rem;
+  margin-top: 0.2rem;
+}
+
+.prose-blog :deep(.footnote-backrefs-list a[data-footnote-backref]) {
+  margin-left: 0;
+  white-space: nowrap;
+}
+
 .prose-blog :deep(hr[data-footnotes]) {
   display: none;
 }

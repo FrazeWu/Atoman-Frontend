@@ -228,7 +228,22 @@ export const useNotificationStore = defineStore('notification', () => {
   }
 
   const receiveNotification = (notification: Notification) => {
-    unreadCounts.value[notification.category] = (unreadCounts.value[notification.category] || 0) + 1
+    // An aggregated notification (for example new debate entries) is pushed again each time it
+    // grows. Replace the row that is already loaded instead of adding a second one.
+    const existing = notifications.value.find((item) => item.id === notification.id)
+    if (existing) {
+      notifications.value = [notification, ...notifications.value.filter((item) => item.id !== notification.id)]
+      if (existing.read_at && !notification.read_at) {
+        unreadCounts.value[notification.category] = (unreadCounts.value[notification.category] || 0) + 1
+      }
+      return
+    }
+    if (Number(notification.meta?.count) > 1) {
+      // The row may be an update of one that is not loaded here, so let the server count.
+      void fetchUnreadCounts()
+    } else {
+      unreadCounts.value[notification.category] = (unreadCounts.value[notification.category] || 0) + 1
+    }
     if (currentTypes.value.includes(notification.type) || (!currentTypes.value.length && currentCategory.value === notification.category)) {
       notifications.value = [notification, ...notifications.value]
       total.value += 1

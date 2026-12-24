@@ -15,6 +15,9 @@ export function notificationActionType(
   const category = notification.category || ''
   const sourceType = notification.source_type || ''
 
+  if (type.startsWith('debate_')) {
+    return 'forum'
+  }
   if (category === 'like' || type.includes('like')) {
     return 'like'
   }
@@ -46,13 +49,21 @@ export function notificationActionType(
 }
 
 export function notificationSourceLabel(notification: Notification): string {
-  return notification.meta?.source_label || notification.meta?.topic_title || ''
+  return notification.meta?.source_label || notification.meta?.topic_title || notification.meta?.debate_title || ''
 }
 
 export function formatNotificationTitle(notification: Notification): string {
   const actor = notification.actor?.display_name || notification.actor?.username || '有人'
   if (notification.type === 'forum_topic_comment') return '新评论'
   if (notification.type === 'forum_follow') return '新帖子'
+  if (notification.type === 'debate_entry') {
+    const count = Number(notification.meta?.count) || 1
+    return count > 1 ? `${count} 条新论点` : `${actor} 提交了新论点`
+  }
+  if (notification.type === 'debate_challenge') return `${actor} 质询了你的证据`
+  if (notification.type === 'debate_conclusion') {
+    return notification.meta?.direction === 'no' ? '辩题结论变为反对' : '辩题结论变为支持'
+  }
   if (notification.meta?.title) return notification.meta.title
   switch (notification.type) {
     case 'forum_reply':
@@ -88,6 +99,13 @@ export function formatNotificationBody(notification: Notification): string {
   if (notification.type === 'forum_topic_comment' || notification.type === 'forum_follow') {
     return notification.meta?.topic_title || notification.meta?.title || '查看帖子'
   }
+  if (notification.type === 'debate_entry') {
+    const entries = notification.meta?.entries
+    const latest = Array.isArray(entries) ? entries[entries.length - 1] : null
+    return latest?.snippet || '查看新论点'
+  }
+  if (notification.type === 'debate_challenge') return '查看质询'
+  if (notification.type === 'debate_conclusion') return '查看结论'
   if (notification.type === 'comment_reply') return '查看回复'
   if (notification.type === 'comment_mention') return '查看提及'
   if (notification.type === 'content_mention') return '查看提及'
@@ -140,6 +158,10 @@ export function notificationTargetPath(notification: Notification): RouteLocatio
   if (notification.type === 'content_published') {
     const loc = contentPublishedLocation(notification)
     if (loc) return loc
+  }
+  if (notification.type.startsWith('debate_')) {
+    const debateId = notification.meta?.debate_id
+    if (typeof debateId === 'string' && /^[0-9a-f-]{36}$/i.test(debateId)) return `/debate/${debateId}`
   }
   if (notification.type === 'forum_follow') {
     const loc = forumNotificationLocation(notification)

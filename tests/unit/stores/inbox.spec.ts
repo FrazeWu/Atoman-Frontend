@@ -254,4 +254,30 @@ describe('inbox store', () => {
     inbox.dismissToast(inbox.toastItems[0].id)
     expect(inbox.toastItems).toEqual([])
   })
+
+  it('shows a readable toast title for a debate entry notification', async () => {
+    const auth = useAuthStore()
+    auth.token = 'cookie-session'
+    auth.isAuthenticated = true
+    const inbox = useInboxStore()
+
+    await inbox.connect()
+    await FakeWebSocket.instances[0].onmessage?.({
+      data: JSON.stringify({
+        event: 'notification',
+        data: {
+          id: 'debate-1',
+          type: 'debate_entry',
+          category: 'reply',
+          source_type: 'debate',
+          source_id: 'debate-source',
+          meta: { debate_id: 'debate-source' },
+          read_at: null,
+          created_at: '2026-12-25T00:00:00Z',
+        },
+      }),
+    } as MessageEvent)
+
+    expect(inbox.toastItems[0]).toEqual(expect.objectContaining({ title: '有人 提交了新论点', href: '/inbox?tab=reply' }))
+  })
 })

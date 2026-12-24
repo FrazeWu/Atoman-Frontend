@@ -226,4 +226,26 @@ describe('PEditorEmbedCommands', () => {
     const modal = wrapper.findComponent(MediaPickerModal)
     expect(modal.props('open')).toBe(false)
   })
+
+  it('imports BibTeX bibliography entries and links in-text citation keys', async () => {
+    const wrapper = await mountEditor({ modelValue: '见 \\cite{einstein1905}。\n' })
+    ;(wrapper.vm as any).executeCommand('bibliography')
+    await nextTick()
+
+    const textarea = document.querySelector<HTMLTextAreaElement>('.p-editor-bib-textarea')
+    expect(textarea).not.toBeNull()
+    textarea!.value = '@article{einstein1905, author={Einstein, Albert}, title={Relativity}, journal={Ann. Phys.}, year={1905}}'
+    textarea!.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+
+    expect(document.querySelector('.p-editor-bib-preview')?.textContent).toContain('已匹配正文 1 处引用')
+    document.querySelector('.p-editor-bib-form')!.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }))
+    await nextTick()
+
+    const view = EditorView.findFromDOM(
+      wrapper.get('.cm-content').element as HTMLElement
+    )!
+    expect(view.state.doc.toString()).toContain('见 [^1]。')
+    expect(view.state.doc.toString()).toContain('[^1]: Albert Einstein. Relativity[J]. Ann. Phys., 1905.')
+  })
 })

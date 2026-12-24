@@ -22,4 +22,5 @@ export type PostEditorCommand =
 	| "musicEmbed"
 	| "videoEmbed"
 	| "footnote"
+	| "bibliography"
 	| "reference";

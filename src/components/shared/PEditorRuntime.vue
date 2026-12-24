@@ -168,6 +168,64 @@
         </div>
       </form>
     </PModal>
+
+    <PModal
+      :show="bibliographyModalOpen"
+      title="导入参考文献"
+      size="md"
+      above-player
+      @close="closeBibliographyModal"
+    >
+      <form class="p-editor-embed-form p-editor-bib-form" @submit.prevent="submitBibliography">
+        <div class="p-editor-bib-controls">
+          <label class="p-editor-bib-field">
+            <span>输入格式</span>
+            <select v-model="bibliographyInputFormat" class="p-editor-bib-select">
+              <option value="auto">自动识别</option>
+              <option value="bibtex">BibTeX</option>
+              <option value="gbt7714">GB/T 7714 / 编号列表</option>
+            </select>
+          </label>
+          <label class="p-editor-bib-field">
+            <span>输出样式</span>
+            <select v-model="bibliographyStyle" class="p-editor-bib-select">
+              <option value="gbt7714">GB/T 7714</option>
+              <option value="apa">APA</option>
+            </select>
+          </label>
+        </div>
+        <label class="p-editor-bib-field">
+          <span>文献内容</span>
+          <textarea
+            v-model="bibliographyRawInput"
+            class="p-editor-bib-textarea"
+            rows="7"
+            placeholder="粘贴 BibTeX（@article{...}）或 GB/T 7714 条目"
+            autofocus
+          />
+        </label>
+        <label class="p-editor-bib-checkbox">
+          <input v-model="bibliographyInsertMarkers" type="checkbox" />
+          <span>在光标处插入未关联条目的 [^n] 标记</span>
+        </label>
+        <div v-if="bibliographyPreview.items.length" class="p-editor-bib-preview" aria-live="polite">
+          <div class="p-editor-bib-preview__head">
+            <span>将添加 {{ bibliographyPreview.items.length }} 条</span>
+            <span v-if="bibliographyPreview.replacedTotal">已匹配正文 {{ bibliographyPreview.replacedTotal }} 处引用</span>
+          </div>
+          <ol class="p-editor-bib-preview__list">
+            <li v-for="item in bibliographyPreview.items" :key="item.number">
+              {{ item.definitionLine }}
+            </li>
+          </ol>
+        </div>
+        <p v-else-if="bibliographyRawInput.trim()" class="p-editor-bib-empty">未识别到有效文献条目</p>
+        <div class="p-editor-embed-actions">
+          <PButton type="button" variant="secondary" size="sm" @click="closeBibliographyModal">取消</PButton>
+          <PButton type="submit" size="sm" :disabled="!bibliographyPreview.items.length">插入</PButton>
+        </div>
+      </form>
+    </PModal>
   </div>
 </template>
 
@@ -211,6 +269,11 @@ import type { PostEditorCommand } from '@/components/blog/postEditorCommands'
 import { createLivePreviewExtensions, clearLivePreviewRenderCache } from './pEditorLivePreview'
 import * as pEditorCommands from './pEditorCommands'
 import { executeEditorCommand } from './pEditorCommands'
+import {
+  buildBibliographyInsertPlan,
+  type BibliographyInputFormat,
+  type BibliographyStyle,
+} from '@/utils/bibliography'
 import PEditorBubbleMenu from './editor/PEditorBubbleMenu.vue'
 import PEditorSlashMenu from './editor/PEditorSlashMenu.vue'
 import {
@@ -803,6 +866,64 @@ const pickerState = ref<{ open: boolean; type: MediaPickerType }>({
 
 const postEmbedModalOpen = ref(false)
 const postEmbedId = ref('')
+const bibliographyModalOpen = ref(false)
+const bibliographyRawInput = ref('')
+const bibliographyInputFormat = ref<BibliographyInputFormat>('auto')
+const bibliographyStyle = ref<BibliographyStyle>('gbt7714')
+const bibliographyInsertMarkers = ref(false)
+const bibliographySnapshotDoc = ref('')
+const bibliographySnapshotFrom = ref(0)
+const bibliographySnapshotTo = ref(0)
+
+const bibliographyPreview = computed(() => {
+  const docText = cmView ? cmView.state.doc.toString() : bibliographySnapshotDoc.value
+  const from = cmView ? cmView.state.selection.main.from : bibliographySnapshotFrom.value
+  const to = cmView ? cmView.state.selection.main.to : bibliographySnapshotTo.value
+  return buildBibliographyInsertPlan(docText, bibliographyRawInput.value, {
+    inputFormat: bibliographyInputFormat.value,
+    style: bibliographyStyle.value,
+    cursorFrom: from,
+    cursorTo: to,
+    insertMarkersAtCursor: bibliographyInsertMarkers.value,
+  })
+})
+
+function insertBibliography() {
+  if (cmView) {
+    bibliographySnapshotDoc.value = cmView.state.doc.toString()
+    bibliographySnapshotFrom.value = cmView.state.selection.main.from
+    bibliographySnapshotTo.value = cmView.state.selection.main.to
+  }
+  bibliographyRawInput.value = ''
+  bibliographyInsertMarkers.value = false
+  bibliographyModalOpen.value = true
+}
+
+function closeBibliographyModal() {
+  bibliographyModalOpen.value = false
+  bibliographyRawInput.value = ''
+}
+
+function submitBibliography() {
+  if (!cmView) return
+  const docText = cmView.state.doc.toString()
+  const { from, to } = cmView.state.selection.main
+  const plan = buildBibliographyInsertPlan(docText, bibliographyRawInput.value, {
+    inputFormat: bibliographyInputFormat.value,
+    style: bibliographyStyle.value,
+    cursorFrom: from,
+    cursorTo: to,
+    insertMarkersAtCursor: bibliographyInsertMarkers.value,
+  })
+  if (!plan.items.length) return
+  cmView.dispatch({
+    changes: plan.changes,
+    selection: { anchor: plan.selectionAnchor },
+    scrollIntoView: true,
+  })
+  cmView.focus()
+  closeBibliographyModal()
+}
 
 function closePostEmbedModal() {
   postEmbedModalOpen.value = false
@@ -842,6 +963,7 @@ function executeCommand(command: PostEditorCommand) {
     triggerImageUpload,
     insertEmbed,
     insertReference,
+    insertBibliography,
   })
 }
 
@@ -1116,6 +1238,7 @@ function applySlashCommand(item: SlashMenuItem) {
     triggerImageUpload,
     insertEmbed,
     insertReference,
+    insertBibliography,
   })
 }
 

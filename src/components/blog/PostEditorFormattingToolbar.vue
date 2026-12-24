@@ -44,7 +44,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtSign, Bold, BookOpen, Code2, Headphones, Hash, Image, Italic, Link, List, ListOrdered, ListTree, Minus, Quote, Redo2, Sigma, Strikethrough, Superscript, Table, Undo2, Video, type LucideIcon } from 'lucide-vue-next'
+import { AtSign, Bold, BookMarked, BookOpen, Code2, Headphones, Hash, Image, Italic, Link, List, ListOrdered, ListTree, Minus, Quote, Redo2, Sigma, Strikethrough, Superscript, Table, Undo2, Video, type LucideIcon } from 'lucide-vue-next'
 
 import type { PostEditorCommand } from './postEditorCommands'
 
@@ -98,6 +98,7 @@ const tools: Tool[] = [
   { command: 'musicEmbed', label: '音乐嵌入', icon: Headphones },
   { command: 'videoEmbed', label: '视频嵌入', icon: Video },
   { command: 'footnote', label: '插入脚注', icon: Superscript },
+  { command: 'bibliography', label: '导入参考文献', icon: BookMarked },
   { command: 'reference', label: '添加引用', icon: AtSign },
 ]
 </script>

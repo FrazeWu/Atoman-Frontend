@@ -4,7 +4,7 @@ import { reportError } from '@/utils/logger'
 import { apiRequestResult } from '@/api/client'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { Bookmark, Check, Clock, Pencil, MessageSquare, ListTree, Share2 } from 'lucide-vue-next'
+import { ArrowDownToLine, ArrowUpToLine, Bookmark, Check, Clock, Pencil, MessageSquare, ListTree, Share2 } from 'lucide-vue-next'
 
 import PButton from '@/components/ui/PButton.vue'
 import PDropdown from '@/components/ui/PDropdown.vue'
@@ -213,6 +213,35 @@ function updateActiveHeadingOnScroll() {
   }
 }
 
+const readerCanScroll = ref(false)
+const readerAtTop = ref(true)
+const readerAtBottom = ref(false)
+
+function updateReaderScrollState() {
+  if (typeof window === 'undefined') return
+  const target = getScrollTarget()
+  const isElement = target instanceof HTMLElement
+  const scrollTop = isElement ? target.scrollTop : window.scrollY
+  const clientHeight = isElement ? target.clientHeight : window.innerHeight
+  const scrollHeight = isElement ? target.scrollHeight : document.documentElement.scrollHeight
+  const maxScroll = Math.max(0, scrollHeight - clientHeight)
+  readerCanScroll.value = maxScroll > 80
+  readerAtTop.value = scrollTop <= 40
+  readerAtBottom.value = scrollTop >= maxScroll - 40
+}
+
+function scrollReaderToEdge(edge: 'top' | 'bottom') {
+  if (typeof window === 'undefined') return
+  const target = getScrollTarget()
+  if (target instanceof HTMLElement) {
+    const maxTop = Math.max(0, target.scrollHeight - target.clientHeight)
+    target.scrollTo({ top: edge === 'top' ? 0 : maxTop, behavior: 'smooth' })
+    return
+  }
+  const maxTop = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+  window.scrollTo({ top: edge === 'top' ? 0 : maxTop, behavior: 'smooth' })
+}
+
 let attachedScrollTarget: HTMLElement | Window | null = null
 
 function attachScrollListener() {
@@ -220,14 +249,19 @@ function attachScrollListener() {
   const target = getScrollTarget()
   attachedScrollTarget = target
   target.addEventListener('scroll', updateActiveHeadingOnScroll, { passive: true })
+  target.addEventListener('scroll', updateReaderScrollState, { passive: true })
+  window.addEventListener('resize', updateReaderScrollState, { passive: true })
   if (!isSheet.value && target === window) {
     window.addEventListener('scroll', trackReadingProgress, { passive: true })
   }
+  updateReaderScrollState()
 }
 
 function detachScrollListener() {
   if (attachedScrollTarget) {
     attachedScrollTarget.removeEventListener('scroll', updateActiveHeadingOnScroll)
+    attachedScrollTarget.removeEventListener('scroll', updateReaderScrollState)
+    window.removeEventListener('resize', updateReaderScrollState)
     if (attachedScrollTarget === window) {
       window.removeEventListener('scroll', trackReadingProgress)
     }
@@ -1002,11 +1036,18 @@ function handleRenderedContentClick(event: MouseEvent) {
 
 watch(() => props.postId, () => { void fetchPost() }, { immediate: true })
 
+watch(academicPages, () => {
+  nextTick(() => {
+    updateReaderScrollState()
+  })
+})
+
 watch(renderedContent, () => {
   nextTick(() => {
     attachScrollListener()
     setupHeadingObserver()
     updateActiveHeadingOnScroll()
+    updateReaderScrollState()
   })
 })
 
@@ -1015,6 +1056,7 @@ onMounted(() => {
     attachScrollListener()
     setupHeadingObserver()
     updateActiveHeadingOnScroll()
+    updateReaderScrollState()
   })
 })
 
@@ -1375,6 +1417,35 @@ defineExpose({
         />
       </aside>
     </div>
+    <div
+      v-if="post && !loading && readerCanScroll && !commentsOpen"
+      class="post-reader-scroll-controls"
+      :class="{ 'post-reader-scroll-controls--with-fab': isActiveSheet }"
+      role="group"
+      aria-label="页面跳转"
+      data-testid="post-scroll-controls"
+    >
+      <button
+        type="button"
+        class="post-reader-scroll-btn"
+        :disabled="readerAtTop"
+        aria-label="回到顶部"
+        title="回到顶部"
+        @click="scrollReaderToEdge('top')"
+      >
+        <ArrowUpToLine :size="15" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        class="post-reader-scroll-btn"
+        :disabled="readerAtBottom"
+        aria-label="跳到底部"
+        title="跳到底部"
+        @click="scrollReaderToEdge('bottom')"
+      >
+        <ArrowDownToLine :size="15" aria-hidden="true" />
+      </button>
+    </div>
     <div data-test="blog-post-comments-trigger" style="display: contents;">
       <PDiscussionFAB v-if="post && isActiveSheet && !commentsOpen" :count="activeCommentCount" @click="openComments" />
     </div>
@@ -1448,4 +1519,52 @@ defineExpose({
 .post-appeal-message, .post-appeal-error { margin: 0; font-size: var(--a-text-sm); }
 .post-appeal-message { color: var(--a-color-text-secondary); }
 .post-appeal-error { color: var(--a-color-danger); }
+.post-reader-scroll-controls {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(2rem + var(--a-content-bottom-offset, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  z-index: var(--a-z-navigation);
+}
+.post-reader-scroll-controls--with-fab {
+  right: 0.5rem;
+  bottom: calc(10.5rem + var(--a-content-bottom-offset, 0px));
+}
+.post-reader-scroll-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: 4px;
+  background: var(--a-color-bg, #ffffff);
+  color: var(--a-color-muted);
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+.post-reader-scroll-btn:hover:not(:disabled) {
+  background: var(--a-color-surface-muted);
+  border-color: var(--a-color-text);
+  color: var(--a-color-text);
+}
+.post-reader-scroll-btn:focus-visible {
+  outline: 2px solid var(--a-color-primary);
+  outline-offset: 2px;
+}
+.post-reader-scroll-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+@media (max-width: 767px) {
+  .post-reader-scroll-controls,
+  .post-reader-scroll-controls--with-fab {
+    right: 0.75rem;
+    bottom: calc(1rem + var(--a-content-bottom-offset, 0px) + env(safe-area-inset-bottom));
+  }
+}
 </style>

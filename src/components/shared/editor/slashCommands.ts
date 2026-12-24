@@ -13,6 +13,7 @@ import {
   Image,
   AtSign,
   Superscript,
+  BookMarked,
   FileText,
   Music,
   Video,
@@ -27,6 +28,7 @@ export interface SlashActionContext {
   triggerImageUpload: () => void
   insertEmbed: (kind: 'post' | 'music' | 'video') => void
   insertReference: () => void
+  insertBibliography?: () => void
 }
 
 export interface SlashMenuItem {
@@ -216,6 +218,18 @@ export function getSlashCommands(options: SlashCommandsOptions = {}): SlashMenuI
       keywords: ['footnote', 'jiaozhu', 'cankao', 'wenxian', 'citation', 'ref', '[^'],
       execute: ({ cmView, from, to }) => {
         sv_insertFootnote(cmView, from, to)
+      },
+    },
+    {
+      id: 'bibliography',
+      label: '导入参考文献',
+      hint: 'bib',
+      icon: BookMarked,
+      group: 'insert',
+      keywords: ['bib', 'bibtex', 'gbt', '7714', 'apa', 'bibliography', 'wenxian', 'cankao'],
+      execute: ({ cmView, from, to, insertBibliography }) => {
+        cmView.dispatch({ changes: { from, to, insert: '' } })
+        insertBibliography?.()
       },
     },
   ]

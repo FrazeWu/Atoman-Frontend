@@ -1,6 +1,9 @@
 import type { EditorView } from '@codemirror/view'
 import { undo, redo } from '@codemirror/commands'
 import type { PostEditorCommand } from '@/components/blog/postEditorCommands'
+import { nextFootnoteNumber } from '@/utils/bibliography'
+
+export { nextFootnoteNumber }
 
 export function getCmSelection(cmView: EditorView | null): { from: number; to: number; selectedText: string } {
   if (!cmView) return { from: 0, to: 0, selectedText: '' }
@@ -99,17 +102,6 @@ export function sv_insertMath(cmView: EditorView | null) {
   cmInsert(cmView, from, to, markdown, bodyStart, bodyStart + body.length)
 }
 
-export function nextFootnoteNumber(docText: string): number {
-  let max = 0
-  const pattern = /\[\^(\d+)\]|(?:^|\n)[ \t]*\^(\d+):/g
-  let match: RegExpExecArray | null
-  while ((match = pattern.exec(docText)) !== null) {
-    const value = Number.parseInt(match[1] || match[2] || '0', 10)
-    if (Number.isFinite(value) && value > max) max = value
-  }
-  return max + 1
-}
-
 export function sv_insertFootnote(
   cmView: EditorView | null,
   replaceFrom?: number,
@@ -178,6 +170,7 @@ export interface PEditorCommandCallbacks {
   triggerImageUpload: () => void
   insertEmbed: (kind: 'post' | 'music' | 'video') => void
   insertReference: () => void
+  insertBibliography?: () => void
 }
 
 export function executeEditorCommand(
@@ -209,6 +202,7 @@ export function executeEditorCommand(
     case 'musicEmbed': callbacks.insertEmbed('music'); break
     case 'videoEmbed': callbacks.insertEmbed('video'); break
     case 'footnote': sv_insertFootnote(cmView); break
+    case 'bibliography': callbacks.insertBibliography?.(); break
     case 'reference': callbacks.insertReference(); break
   }
 }

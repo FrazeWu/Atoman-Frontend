@@ -21,6 +21,7 @@ describe('slashCommands', () => {
     expect(ids).toContain('table')
     expect(ids).toContain('math')
     expect(ids).toContain('footnote')
+    expect(ids).toContain('bibliography')
     expect(ids).toContain('image')
     expect(ids).toContain('reference')
     expect(ids).toContain('postEmbed')
@@ -58,6 +59,7 @@ describe('slashCommands', () => {
     expect(filterSlashCommands(commands, 'math')[0].id).toBe('math')
     expect(filterSlashCommands(commands, 'footnote')[0].id).toBe('footnote')
     expect(filterSlashCommands(commands, 'wenxian')[0].id).toBe('footnote')
+    expect(filterSlashCommands(commands, 'bibtex')[0].id).toBe('bibliography')
   })
 
   it('executes heading1 by dispatching markdown heading prefix', () => {

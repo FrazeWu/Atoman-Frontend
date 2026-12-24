@@ -1404,6 +1404,7 @@ defineExpose({
 .academic-paper__col :deep(h1), .academic-paper__col :deep(h2), .academic-paper__col :deep(h3), .academic-paper__col :deep(h4), .academic-paper__col :deep(blockquote), .academic-paper__col :deep(pre), .academic-paper__col :deep(table), .academic-paper__col :deep(img) { break-inside: avoid; }
 .academic-paper__col :deep(p) { margin: 0 0 0.9rem; text-indent: 0; }
 .academic-paper__col :deep(.footnote-fragment--first) { margin-top: 1.5rem !important; padding-top: 0.75rem !important; margin-bottom: 0 !important; }
+.academic-paper__col :deep(.footnote-fragment--first #footnote-label) { margin: 0 0 0.45rem !important; padding-bottom: 0 !important; border-bottom: none !important; font-family: Georgia, 'Times New Roman', serif !important; font-size: 0.78rem !important; font-weight: 600 !important; line-height: 1.4 !important; letter-spacing: 0.04em !important; color: var(--a-color-muted); }
 .academic-paper__col :deep(.footnote-fragment--cont) { margin-top: 0 !important; padding-top: 0 !important; border-top: none !important; margin-bottom: 0 !important; }
 .academic-paper__col :deep(.footnote-fragment ol) { margin-top: 0 !important; margin-bottom: 0 !important; }
 .academic-paper__col :deep(.footnote-fragment li) { margin: 0.35rem 0 !important; }

@@ -6,15 +6,28 @@
         :options="tabOptions"
         aria-label="字库视图"
       />
-      <PButton
-        variant="secondary"
-        size="sm"
-        data-testid="oracle-catalog-random"
-        @click="openRandomGlyph"
-      >
-        随机一字
-      </PButton>
+      <div class="oracle-catalog__top-actions">
+        <PButton
+          variant="secondary"
+          size="sm"
+          data-testid="oracle-catalog-export"
+          @click="exportModalOpen = true"
+        >
+          <Download :size="13" aria-hidden="true" />
+          <span>下载全库</span>
+        </PButton>
+        <PButton
+          variant="secondary"
+          size="sm"
+          data-testid="oracle-catalog-random"
+          @click="openRandomGlyph"
+        >
+          随机一字
+        </PButton>
+      </div>
     </div>
+
+    <OracleExportModal v-model="exportModalOpen" />
 
     <template v-if="activeTab === 'glyphs'">
       <p v-if="stats" class="oracle-catalog__stats">
@@ -274,6 +287,8 @@ import PSelect from '@/components/ui/PSelect.vue'
 import PaginationBar from '@/components/ui/PaginationBar.vue'
 import OracleGlyphImage from '@/components/oracle/OracleGlyphImage.vue'
 import OracleLoupeSurface from '@/components/oracle/OracleLoupeSurface.vue'
+import OracleExportModal from '@/components/oracle/OracleExportModal.vue'
+import { useAuthStore } from '@/stores/auth'
 import {
   oracleGet,
   oracleImage,
@@ -302,6 +317,8 @@ const props = defineProps<{
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
+const exportModalOpen = ref(false)
 
 const tabOptions = [
   { label: '字形', value: 'glyphs' as CatalogTab, testid: 'oracle-catalog-tab-glyphs' },
@@ -415,7 +432,15 @@ async function downloadFromUrl(url: string, filename: string, label: string) {
   }
 }
 
+function requireDownloadAuth(): boolean {
+  if (auth.isAuthenticated) return true
+  flashNotice('请登录后下载')
+  exportModalOpen.value = true
+  return false
+}
+
 function downloadGlyph(item: OracleEntry, seq: number) {
+  if (!requireDownloadAuth()) return
   const kind = item.origin === 'obimd' ? 'rubbing' : 'preview'
   const url = oracleImage(item.id, 0, kind, 'large')
   const name = safeFilename(`${String(seq).padStart(3, '0')}-${item.display || item.label}`)
@@ -423,6 +448,7 @@ function downloadGlyph(item: OracleEntry, seq: number) {
 }
 
 function downloadPlateImage(plate: PlateCard, kind: 'rubbing' | 'facsimile') {
+  if (!requireDownloadAuth()) return
   const url = oracleImage(plate.entryId, plate.ordinal, kind, 'full', true)
   const kindLabel = kind === 'facsimile' ? '摹本' : '拓片'
   const filename = safeFilename(`${plate.rubbingName}-${kindLabel}`) + '.jpg'
@@ -430,6 +456,7 @@ function downloadPlateImage(plate: PlateCard, kind: 'rubbing' | 'facsimile') {
 }
 
 function downloadPlateGloss(plate: PlateCard) {
+  if (!requireDownloadAuth()) return
   const text = [
     `著录号：${plate.rubbingName}`,
     plate.inscription.group_category ? `分组：${plate.inscription.group_category}` : '',
@@ -729,6 +756,13 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+.oracle-catalog__top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
 }
 
 .oracle-catalog__stats {

@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import OracleCatalogView from '@/views/oracle/OracleCatalogView.vue'
+import { useAuthStore } from '@/stores/auth'
 import { clearOracleStageCache } from '@/views/oracle/oracleStageCache'
 
 const mockOracleGet = vi.fn()
@@ -110,37 +111,64 @@ describe('OracleCatalogView', () => {
       routes: [
         { path: '/oracle/catalog', component: OracleCatalogView },
         { path: '/oracle/entry', component: { template: '<div />' } },
+        { path: '/login', component: { template: '<div />' } },
       ],
     })
     await router.push('/oracle/catalog')
     await router.isReady()
 
+    const pinia = createPinia()
+    setActivePinia(pinia)
     const wrapper = mount(OracleCatalogView, {
+      attachTo: document.body,
       props: { stats: { entries: 37976, samples: 260391, categories: {}, verified_novel_decipherments: 0 } },
-      global: { plugins: [router, createPinia()] },
+      global: { plugins: [router, pinia] },
     })
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="oracle-catalog-tab-glyphs"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="oracle-catalog-tab-plates"]').exists()).toBe(true)
-    expect(wrapper.find('.oracle-glyph-card__seq').text()).toBe('#1')
-    expect(wrapper.find('.oracle-glyph-card__gloss').text()).toBe('释：日')
-    expect(wrapper.find('[data-testid="oracle-glyph-download"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="oracle-catalog-export"]').exists()).toBe(true)
+    // Guest clicking full-corpus export sees login prompt and NO direct download link
+    await wrapper.find('[data-testid="oracle-catalog-export"]').trigger('click')
+    await flushPromises()
+    expect(document.body.querySelector('[data-testid="oracle-export-login-btn"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-testid="oracle-export-download-metadata"]')).toBeNull()
 
-    await wrapper.find('[data-testid="oracle-catalog-tab-plates"]').trigger('click')
+    // Once authenticated, direct export download links appear
+    const auth = useAuthStore()
+    auth.$patch({ user: { id: 'u1', uuid: 'u1', username: 'alice', role: 'user' } as any, isAuthenticated: true })
+    await flushPromises()
+    expect(document.body.querySelector('[data-testid="oracle-export-download-metadata"]')).not.toBeNull()
+    await wrapper.find('[data-testid="oracle-catalog-export"]').trigger('click')
+    await flushPromises()
+    wrapper.unmount()
+    document.body.innerHTML = ''
+
+    const wrapper2 = mount(OracleCatalogView, {
+      props: { stats: { entries: 37976, samples: 260391, categories: {}, verified_novel_decipherments: 0 } },
+      global: { plugins: [router, pinia] },
+    })
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="oracle-plate-grid"]').exists()).toBe(true)
-    expect(wrapper.find('.oracle-plate-card__seq').text()).toBe('#1')
-    expect(wrapper.find('.oracle-plate-card__gloss').text()).toContain('？ 日')
-    expect(wrapper.find('[data-testid="oracle-plate-card-download"]').exists()).toBe(true)
+    expect(wrapper2.find('[data-testid="oracle-catalog-tab-glyphs"]').exists()).toBe(true)
+    expect(wrapper2.find('[data-testid="oracle-catalog-tab-plates"]').exists()).toBe(true)
+    expect(wrapper2.find('.oracle-glyph-card__seq').text()).toBe('#1')
+    expect(wrapper2.find('.oracle-glyph-card__gloss').text()).toBe('释：日')
+    expect(wrapper2.find('[data-testid="oracle-glyph-download"]').exists()).toBe(true)
 
-    await wrapper.find('.oracle-plate-card').trigger('click')
+    await wrapper2.find('[data-testid="oracle-catalog-tab-plates"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-testid="oracle-plate-detail"]').exists()).toBe(true)
-    expect(wrapper.findAll('[data-testid="oracle-loupe-surface"]')).toHaveLength(2)
-    expect(wrapper.find('[data-testid="oracle-plate-download-gloss"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="oracle-plate-download-rubbing"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="oracle-plate-download-facsimile"]').exists()).toBe(true)
+
+    expect(wrapper2.find('[data-testid="oracle-plate-grid"]').exists()).toBe(true)
+    expect(wrapper2.find('.oracle-plate-card__seq').text()).toBe('#1')
+    expect(wrapper2.find('.oracle-plate-card__gloss').text()).toContain('？ 日')
+    expect(wrapper2.find('[data-testid="oracle-plate-card-download"]').exists()).toBe(true)
+
+    await wrapper2.find('.oracle-plate-card').trigger('click')
+    await flushPromises()
+    expect(wrapper2.find('[data-testid="oracle-plate-detail"]').exists()).toBe(true)
+    expect(wrapper2.findAll('[data-testid="oracle-loupe-surface"]')).toHaveLength(2)
+    expect(wrapper2.find('[data-testid="oracle-plate-download-gloss"]').exists()).toBe(true)
+    expect(wrapper2.find('[data-testid="oracle-plate-download-rubbing"]').exists()).toBe(true)
+    expect(wrapper2.find('[data-testid="oracle-plate-download-facsimile"]').exists()).toBe(true)
   })
 })

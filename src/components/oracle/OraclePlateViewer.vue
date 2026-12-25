@@ -147,8 +147,9 @@
 
 <script setup lang="ts">
 import { computed, ref, type CSSProperties } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Contrast, Download, SlidersHorizontal } from 'lucide-vue-next'
+import { useAuthStore } from '@/stores/auth'
 import PSegmentedControl from '@/components/ui/PSegmentedControl.vue'
 import {
   oracleEntryLink,
@@ -164,6 +165,8 @@ const props = defineProps<{
   inscription: OracleInscription | null
 }>()
 
+const auth = useAuthStore()
+const route = useRoute()
 const router = useRouter()
 const plateKind = ref<'rubbing' | 'facsimile'>('rubbing')
 const plateZoom = ref<1 | 2>(1)
@@ -244,6 +247,10 @@ function onBoxClick(tok: OracleToken) {
 }
 
 function downloadGloss() {
+  if (!auth.isAuthenticated) {
+    void router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
   if (!props.inscription) return
   const name = props.rubbingName || props.inscription.document_id
   const line = props.inscription.tokens.map((t) => tokenDisplay(t)).join(' ')
@@ -260,6 +267,10 @@ function downloadGloss() {
 }
 
 async function downloadPlate() {
+  if (!auth.isAuthenticated) {
+    void router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
   try {
     const url = oracleImage(props.entryId, props.sampleOrdinal, plateKind.value, 'full', true)
     const res = await fetch(url)

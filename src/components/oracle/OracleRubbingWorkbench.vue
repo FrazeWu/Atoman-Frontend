@@ -161,6 +161,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } 
 import { Contrast, Download, SlidersHorizontal } from 'lucide-vue-next'
 import PSegmentedControl from '@/components/ui/PSegmentedControl.vue'
 import OracleLoupeSurface from '@/components/oracle/OracleLoupeSurface.vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import { oracleImage } from '@/api/oracle'
 
 const props = defineProps<{
@@ -173,6 +175,10 @@ const props = defineProps<{
 
 const LENS_SIZE = 188
 const ZOOM = 3
+
+const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
 
 const kindMode = ref<'rubbing' | 'facsimile' | 'compare'>('rubbing')
 const modeOptions = [
@@ -267,6 +273,10 @@ const compareLensImgStyle = computed<CSSProperties>(() => {
 })
 
 async function downloadCurrent() {
+  if (!auth.isAuthenticated) {
+    void router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
   try {
     const res = await fetch(primarySrc.value)
     if (!res.ok) return

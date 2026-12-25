@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
+import { createPinia } from 'pinia'
 import OracleRubbingWorkbench from '@/components/oracle/OracleRubbingWorkbench.vue'
 import OracleEvolutionStrip from '@/components/oracle/OracleEvolutionStrip.vue'
 import OraclePlateViewer from '@/components/oracle/OraclePlateViewer.vue'
@@ -20,8 +21,18 @@ describe('Oracle workbench components', () => {
   })
 
   it('activates fixed 3x circular loupe on pointerdown, keeps mode on sample change, and scopes filters', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/oracle/entry', component: { template: '<div />' } },
+        { path: '/login', component: { template: '<div />' } },
+      ],
+    })
+    await router.push('/oracle/entry?id=o:47ioadp9wd&n=0')
+    await router.isReady()
     const wrapper = mount(OracleRubbingWorkbench, {
       attachTo: document.body,
+      global: { plugins: [router, createPinia()] },
       props: {
         entryId: 'o:47ioadp9wd',
         origin: 'obimd',
@@ -223,7 +234,7 @@ describe('Oracle workbench components', () => {
         rubbingName: 'H20332',
         inscription,
       },
-      global: { plugins: [router] },
+      global: { plugins: [router, createPinia()] },
     })
 
     const svg = wrapper.find('.oracle-plate__overlay')

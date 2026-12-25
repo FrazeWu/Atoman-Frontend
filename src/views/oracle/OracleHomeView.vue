@@ -276,166 +276,9 @@
 
     <OracleStudyView v-else-if="mode === 'practice'" />
 
-    <template v-else-if="mode === 'research'">
-      <p class="oracle-muted">
-        收录 30 个待核查字例样本与同版上下文对照，供对比邻近字境与形体异同。
-      </p>
-      <PSearchInput v-model="researchQuery" placeholder="按参考标签关键词筛选" :show-action-button="false" />
-      <div class="oracle-research-grid">
-        <article v-for="c in filteredCandidates.slice(0, researchLimit)" :key="c.id" class="oracle-record">
-          <RouterLink :to="oracleEntryLink(c.id)" class="oracle-candidate-title">
-            <OracleGlyphImage :src="oracleImage(c.id)" width="76" height="76" alt="待核查字形" :fallback-text="c.label" />
-            <div>
-              <strong>#{{ c.rank }} · {{ c.label }}</strong>
-              <small>待核查</small>
-            </div>
-          </RouterLink>
-          <p>{{ c.documents }} 块甲片 · {{ c.occurrences }} 字例 · {{ c.sentences }} 条文例</p>
-          <p class="oracle-muted">入框图像 {{ c.in_bounds }}/{{ c.sampled }} · 对照样本 {{ c.comparison_count }}</p>
-          <details v-if="c.pairs?.length">
-            <summary>{{ c.pairs.length }} 组上下文对照</summary>
-            <div v-for="p in c.pairs" :key="p.comparison_token" class="oracle-record">
-              <p>{{ p.references?.join('、') || '暂无参考对应字' }} · {{ p.patterns }} 组同境</p>
-              <RouterLink :to="oracleEntryLink(c.id, p.target_ordinal)">目标字例 #{{ p.target_ordinal + 1 }}</RouterLink>
-              <span> · </span>
-              <RouterLink :to="oracleEntryLink(p.comparison_id, p.comparison_ordinal)">
-                对照字例 #{{ p.comparison_ordinal + 1 }}
-              </RouterLink>
-            </div>
-          </details>
-        </article>
-      </div>
-      <PButton v-if="researchLimit < filteredCandidates.length" variant="secondary" @click="researchLimit += 12">
-        加载更多
-      </PButton>
-      <PEmpty v-if="!loading && !filteredCandidates.length && !error" title="没有匹配候选" />
-    </template>
+    <OracleResearchView v-else-if="mode === 'research'" />
 
-    <template v-else>
-      <div class="oracle-profile-bar">
-        <span class="oracle-muted">
-          {{ auth.isAuthenticated ? '已同步至当前账号' : '访客本地保存' }}
-        </span>
-        <div class="oracle-profile-bar__actions">
-          <PButton v-if="!auth.isAuthenticated" size="sm" :to="{ path: '/login', query: { redirect: '/oracle/profile' } }">
-            登录同步
-          </PButton>
-          <PButton v-else :disabled="!store.ready" size="sm" variant="secondary" @click="importGuest">合并访客</PButton>
-          <PButton :disabled="!store.ready" size="sm" variant="secondary" @click="exportProfile">导出备份</PButton>
-          <PButton :disabled="!store.ready" size="sm" variant="secondary" @click="fileInput?.click()">导入备份</PButton>
-          <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile" />
-        </div>
-      </div>
-      <PActionFeedback :message="feedback" />
-
-      <div class="oracle-profile-stats" role="group" aria-label="记录类别">
-        <button
-          v-for="tile in profileStatTiles"
-          :key="tile.value"
-          type="button"
-          class="oracle-stat-chip"
-          :class="{ 'is-active': profileFilter === tile.value }"
-          :aria-pressed="profileFilter === tile.value"
-          :data-testid="`oracle-profile-tile-${tile.value}`"
-          @click="profileFilter = tile.value"
-        >
-          <span>{{ tile.label }}</span>
-          <strong>{{ tile.count }}</strong>
-        </button>
-      </div>
-
-      <div v-if="profileFilter === 'favorites'" class="oracle-profile-fav-switch">
-        <PSegmentedControl
-          v-model="profileFavKind"
-          :options="profileFavKindOptions"
-          aria-label="收藏分类"
-        />
-      </div>
-
-      <div class="oracle-profile-controls">
-        <PSearchInput
-          v-model="profileQuery"
-          :placeholder="profileFilter === 'favorites' ? '按编号、片号、释字或收藏日期查询（如 H2 / 2026-12-25）' : '搜索编号、释字或笔记内容'"
-          :show-action-button="false"
-        />
-        <PSelect
-          v-if="profileFilter === 'favorites'"
-          v-model="profileFavSort"
-          :options="profileFavSortOptions"
-          label="排序"
-        />
-      </div>
-
-      <template v-if="profileFilter === 'favorites' && profileFavKind === 'plates'">
-        <div class="oracle-research-grid" data-testid="oracle-favorite-plates-grid">
-          <article v-for="pl in favoritePlatesFiltered.slice(0, personalLimit)" :key="pl.document_id" class="oracle-record oracle-fav-card">
-            <RouterLink
-              :to="{ path: '/oracle/catalog', query: { tab: 'plates', pq: pl.rubbing_name } }"
-              class="oracle-candidate-title"
-            >
-              <OracleGlyphImage
-                :src="pl.entry_id ? oracleImage(pl.entry_id, pl.sample_ordinal ?? 0, 'rubbing', 'thumb', true) : ''"
-                width="72"
-                height="72"
-                :alt="`${pl.rubbing_name} 甲片`"
-                :fallback-text="pl.rubbing_name"
-              />
-              <div>
-                <strong>{{ pl.rubbing_name }}</strong>
-                <small class="oracle-fav-meta">{{ formatFavoriteTime(pl.favorited_at) }}</small>
-                <small v-if="pl.preview_gloss" class="oracle-fav-meta">{{ pl.preview_gloss }}</small>
-              </div>
-            </RouterLink>
-            <div class="oracle-fav-card__foot">
-              <span class="oracle-fav-id">{{ pl.document_id }}</span>
-              <PButton size="sm" variant="ghost" @click="unfavoritePlate(pl.document_id)">取消收藏</PButton>
-            </div>
-          </article>
-        </div>
-        <PButton v-if="personalLimit < favoritePlatesFiltered.length" variant="secondary" @click="personalLimit += 24">
-          加载更多
-        </PButton>
-        <PEmpty v-if="!favoritePlatesFiltered.length" title="暂无收藏甲片" />
-      </template>
-
-      <template v-else>
-        <div class="oracle-research-grid" data-testid="oracle-profile-records-grid">
-          <article v-for="id in personalIds.slice(0, personalLimit)" :key="id" class="oracle-record oracle-fav-card">
-            <RouterLink :to="{ path: '/oracle/entry', query: { id, n: '0', from: 'profile' } }" class="oracle-candidate-title">
-              <OracleGlyphImage
-                :src="oracleImage(id)"
-                width="72"
-                height="72"
-                alt="字形记录"
-                :fallback-text="store.profile.meta[id]?.display || '字'"
-              />
-              <div>
-                <strong>{{ store.profile.meta[id]?.display || store.profile.reviews[id]?.question.reference || '未注字形' }}</strong>
-                <small>{{ profileRecordSummary(id) }}</small>
-                <small v-if="profileFilter === 'favorites'" class="oracle-fav-meta">
-                  {{ formatFavoriteTime(store.profile.favorited_at?.[id]) }}
-                </small>
-              </div>
-            </RouterLink>
-            <p v-if="store.profile.notes[id]">{{ store.profile.notes[id] }}</p>
-            <p v-if="store.profile.dossiers[id]">
-              {{ store.profile.dossiers[id].claim }} · {{ store.profile.dossiers[id].evidence.length }} 条证据
-            </p>
-            <p v-if="store.profile.reviews[id]" class="oracle-muted">
-              已练 {{ store.profile.reviews[id].attempts }} 次 · 错 {{ store.profile.reviews[id].errors }} 次
-            </p>
-            <div v-if="profileFilter === 'favorites'" class="oracle-fav-card__foot">
-              <span class="oracle-fav-id">{{ id }}</span>
-              <PButton size="sm" variant="ghost" @click="unfavoriteEntry(id)">取消收藏</PButton>
-            </div>
-          </article>
-        </div>
-        <PButton v-if="personalLimit < personalIds.length" variant="secondary" @click="personalLimit += 24">
-          加载更多
-        </PButton>
-        <PEmpty v-if="!personalIds.length" title="暂无记录" />
-      </template>
-    </template>
+    <OracleProfileView v-else />
 
     <footer class="oracle-attribution">
       拓片与摹本语料来源：HUST-OBC、OBIMD。古文字与演变矢量参考自
@@ -446,52 +289,44 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useOracleStore } from '@/stores/oracle'
+import PActionFeedback from '@/components/ui/PActionFeedback.vue'
+import PBadge from '@/components/ui/PBadge.vue'
+import PButton from '@/components/ui/PButton.vue'
+import PEmpty from '@/components/ui/PEmpty.vue'
 import PPageHeader from '@/components/ui/PPageHeader.vue'
 import PSectionHeader from '@/components/ui/PSectionHeader.vue'
-import PButton from '@/components/ui/PButton.vue'
-import PBadge from '@/components/ui/PBadge.vue'
-import PSearchInput from '@/components/ui/PSearchInput.vue'
-import PSelect from '@/components/ui/PSelect.vue'
 import PSegmentedControl from '@/components/ui/PSegmentedControl.vue'
+import PSelect from '@/components/ui/PSelect.vue'
 import PTextarea from '@/components/ui/PTextarea.vue'
-import PEmpty from '@/components/ui/PEmpty.vue'
-import PActionFeedback from '@/components/ui/PActionFeedback.vue'
 import PaginationBar from '@/components/ui/PaginationBar.vue'
-import OracleGlyphImage from '@/components/oracle/OracleGlyphImage.vue'
-import OracleRubbingWorkbench from '@/components/oracle/OracleRubbingWorkbench.vue'
 import OracleEvolutionStrip from '@/components/oracle/OracleEvolutionStrip.vue'
 import OraclePlateViewer from '@/components/oracle/OraclePlateViewer.vue'
-import OracleLearnView from '@/views/oracle/OracleLearnView.vue'
+import OracleRubbingWorkbench from '@/components/oracle/OracleRubbingWorkbench.vue'
 import OracleCatalogView from '@/views/oracle/OracleCatalogView.vue'
+import OracleLearnView from '@/views/oracle/OracleLearnView.vue'
+import OracleProfileView from '@/views/oracle/OracleProfileView.vue'
+import OracleResearchView from '@/views/oracle/OracleResearchView.vue'
 import OracleStudyView from '@/views/oracle/OracleStudyView.vue'
 import {
+  oracleEntryLink,
   oracleGet,
   oracleGlossSourceLabel,
   oracleImage,
-  oracleEntryLink,
   oracleLabels,
-  type OracleEntry,
-  type OraclePage,
-  type OracleStats,
-  type OracleSample,
-  type OracleInscription,
-  type OracleQuestion,
-  type OracleCandidate,
   type OracleDossier,
+  type OracleEntry,
   type OracleEvidence,
+  type OracleInscription,
+  type OraclePage,
+  type OracleSample,
+  type OracleStats,
 } from '@/api/oracle'
 import { evolutionBaseUrl } from '@/utils/oracleEvolution'
-import {
-  formatFavoriteTime,
-  nextReview,
-  parsePlateNumber,
-  toggleFavoriteEntry,
-  toggleFavoritePlate,
-} from './profileData'
+import { toggleFavoriteEntry } from './profileData'
 
 const route = useRoute()
 const router = useRouter()
@@ -519,43 +354,7 @@ const title = computed(() => titles[mode.value] || titles.learn)
 const subtitle = computed(() => subtitles[mode.value] ?? '')
 const evolutionNoticeUrl = computed(() => `${evolutionBaseUrl()}/NOTICE.txt`)
 
-const stages = [
-  { value: 'intro', label: '入门字 · 13' },
-  { value: 'essential', label: '核心字 · 120' },
-  { value: 'frequent', label: '常用字 · 500' },
-  { value: 'all', label: '全部字形' },
-]
-const statusOptions = [
-  { value: 'all', label: '全部状态' },
-  ...Object.entries(oracleLabels).map(([value, label]) => ({ value, label })),
-]
-const originOptions = [
-  { value: 'all', label: '全部来源' },
-  { value: 'obimd', label: 'OBIMD' },
-  { value: 'hust', label: 'HUST-OBC' },
-  { value: 'unlabeled', label: '其他未标' },
-]
-const sortOptions = [
-  { value: 'popular', label: '出现频度' },
-  { value: 'rare', label: '低频优先' },
-  { value: 'alpha', label: '释文字序' },
-]
-
-const query = ref('')
-const status = ref('all')
-const origin = ref('all')
-const sort = ref('popular')
-const page = ref(1)
-const total = ref(0)
-const limit = 24
-const items = ref<OracleEntry[]>([])
 const stats = ref<OracleStats | null>(null)
-const pageMeta = computed(() => ({
-  page: page.value,
-  page_size: limit,
-  total: total.value,
-  has_more: page.value * limit < total.value,
-}))
 const entryBackTarget = computed(() => {
   if (route.query.from === 'learn') {
     const s = String(route.query.stage || 'intro')
@@ -575,7 +374,6 @@ const entryBackLabel = computed(() => {
 
 const loading = ref(false)
 const error = ref('')
-const feedback = ref('')
 
 const entry = ref<OracleEntry | null>(null)
 const samples = ref<OracleSample[]>([])
@@ -607,6 +405,7 @@ const glossCreditLine = computed(() => {
   }
   return Array.from(labels).join(' · ')
 })
+
 const entryLowerTab = ref<'plate' | 'inscriptions' | 'research'>('plate')
 const insList = ref<Array<{
   sentence_id: string
@@ -697,140 +496,6 @@ const evidenceKinds = [
   { value: 'counter', label: '可能反证' },
 ]
 
-const quizStage = ref('intro')
-const questions = ref<OracleQuestion[]>([])
-const questionIndex = ref(0)
-const answer = ref<string | null>(null)
-const correct = ref(0)
-const quizMode = ref<'normal' | 'due' | 'wrong'>('normal')
-const question = computed(() => questions.value[questionIndex.value])
-const reviewRows = computed(() => Object.values(store.profile.reviews))
-const dueCount = computed(() => reviewRows.value.filter((r) => r.due <= Date.now()).length)
-const wrongCount = computed(() => reviewRows.value.filter((r) => r.errors > 0).length)
-const attempts = computed(() => reviewRows.value.reduce((n, r) => n + r.attempts, 0))
-const errors = computed(() => reviewRows.value.reduce((n, r) => n + r.errors, 0))
-
-const candidates = ref<OracleCandidate[]>([])
-const researchQuery = ref('')
-const researchLimit = ref(12)
-const filteredCandidates = computed(() =>
-  candidates.value.filter((c) => c.label.toLowerCase().includes(researchQuery.value.trim().toLowerCase())),
-)
-
-const fileInput = ref<HTMLInputElement | null>(null)
-const profileFilter = ref('favorites')
-const profileFavKind = ref<'glyphs' | 'plates'>('glyphs')
-const profileFavSort = ref<'time_desc' | 'time_asc' | 'id_asc' | 'id_desc'>('time_desc')
-const profileQuery = ref('')
-const personalLimit = ref(24)
-const profileFavKindOptions = [
-  { value: 'glyphs' as const, label: '字形', testid: 'oracle-profile-fav-glyphs' },
-  { value: 'plates' as const, label: '甲片', testid: 'oracle-profile-fav-plates' },
-]
-const profileFavSortOptions = [
-  { value: 'time_desc', label: '收藏时间新到旧' },
-  { value: 'time_asc', label: '收藏时间旧到新' },
-  { value: 'id_asc', label: '编号正序' },
-  { value: 'id_desc', label: '编号倒序' },
-]
-const profileStatTiles = computed(() => [
-  { value: 'favorites', label: '收藏', count: store.profile.favorites.length + (store.profile.favorite_plates?.length || 0) },
-  { value: 'learned', label: '已学', count: store.profile.learned.length },
-  { value: 'notes', label: '笔记', count: Object.keys(store.profile.notes).length },
-  { value: 'wrong', label: '错题', count: wrongCount.value },
-  { value: 'due', label: '待复习', count: dueCount.value },
-  { value: 'research', label: '研究', count: Object.keys(store.profile.dossiers).length },
-])
-
-const favoritePlatesFiltered = computed(() => {
-  const q = profileQuery.value.trim().toLowerCase()
-  const list = [...(store.profile.favorite_plates || [])].filter((pl) => {
-    if (!q) return true
-    return [pl.document_id, pl.rubbing_name, pl.preview_gloss, formatFavoriteTime(pl.favorited_at)]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase()
-      .includes(q)
-  })
-  list.sort((a, b) => {
-    if (profileFavSort.value === 'id_asc') {
-      const diff = parsePlateNumber(a.rubbing_name) - parsePlateNumber(b.rubbing_name)
-      return diff !== 0 ? diff : a.rubbing_name.localeCompare(b.rubbing_name)
-    }
-    if (profileFavSort.value === 'id_desc') {
-      const diff = parsePlateNumber(b.rubbing_name) - parsePlateNumber(a.rubbing_name)
-      return diff !== 0 ? diff : b.rubbing_name.localeCompare(a.rubbing_name)
-    }
-    const ta = a.favorited_at || 0
-    const tb = b.favorited_at || 0
-    if (profileFavSort.value === 'time_asc') {
-      if (!ta && !tb) return a.rubbing_name.localeCompare(b.rubbing_name)
-      if (!ta) return 1
-      if (!tb) return -1
-      return ta - tb
-    }
-    if (!ta && !tb) return a.rubbing_name.localeCompare(b.rubbing_name)
-    if (!ta) return 1
-    if (!tb) return -1
-    return tb - ta
-  })
-  return list
-})
-
-const personalIds = computed(() => {
-  const p = store.profile
-  const f = profileFilter.value
-  const ids =
-    f === 'favorites'
-      ? [...p.favorites]
-      : f === 'learned'
-        ? p.learned
-        : f === 'notes'
-          ? Object.keys(p.notes)
-          : f === 'research'
-            ? Object.keys(p.dossiers)
-            : Object.keys(p.reviews).filter((id) =>
-                f === 'wrong' ? p.reviews[id].errors > 0 : p.reviews[id].due <= Date.now(),
-              )
-  const q = profileQuery.value.trim().toLowerCase()
-  const filtered = ids.filter((id) => {
-    if (!q) return true
-    const favTime = f === 'favorites' ? formatFavoriteTime(p.favorited_at?.[id]) : ''
-    return [id, p.meta[id]?.display, p.notes[id], p.dossiers[id]?.claim, p.reviews[id]?.question.reference, favTime]
-      .join(' ')
-      .toLowerCase()
-      .includes(q)
-  })
-  if (f === 'favorites') {
-    filtered.sort((a, b) => {
-      if (profileFavSort.value === 'id_asc') return a.localeCompare(b)
-      if (profileFavSort.value === 'id_desc') return b.localeCompare(a)
-      const ta = p.favorited_at?.[a] || 0
-      const tb = p.favorited_at?.[b] || 0
-      if (profileFavSort.value === 'time_asc') {
-        if (!ta && !tb) return a.localeCompare(b)
-        if (!ta) return 1
-        if (!tb) return -1
-        return ta - tb
-      }
-      if (!ta && !tb) return a.localeCompare(b)
-      if (!ta) return 1
-      if (!tb) return -1
-      return tb - ta
-    })
-  }
-  return filtered
-})
-
-function profileRecordSummary(id: string): string {
-  const tags: string[] = []
-  if (store.profile.favorites.includes(id)) tags.push('已收藏')
-  if (store.profile.learned.includes(id)) tags.push('已学')
-  if (store.profile.notes[id]) tags.push('笔记')
-  if (store.profile.dossiers[id]) tags.push('研究')
-  return tags.join(' · ') || '学习记录'
-}
-
 let request: AbortController | undefined
 function errText(e: unknown) {
   return e instanceof Error ? e.message : '请求失败，请重试'
@@ -879,38 +544,6 @@ watch(
   },
 )
 
-async function loadList() {
-  await run(async (signal) => {
-    const data = await oracleGet<OraclePage<OracleEntry>>(
-      '/entries',
-      {
-        q: query.value,
-        stage: 'all',
-        origin: origin.value,
-        status: status.value,
-        sort: sort.value,
-        page: page.value,
-        limit,
-      },
-      signal,
-    )
-    if (signal.aborted) return
-    items.value = data.items
-    total.value = data.total
-  })
-}
-
-function search() {
-  page.value = 1
-  void loadList()
-}
-function resetList() {
-  search()
-}
-function changePage(p: number) {
-  page.value = p
-  void loadList()
-}
 function selectSample(n: number) {
   if (entry.value && n >= 0 && n < entry.value.image_count) {
     void router.replace(oracleEntryLink(entry.value.id, n))
@@ -981,18 +614,6 @@ function toggle(key: 'favorites' | 'learned') {
   })
 }
 
-function unfavoriteEntry(id: string) {
-  store.edit((p) => {
-    toggleFavoriteEntry(p, { id, display: p.meta[id]?.display || '' })
-  })
-}
-
-function unfavoritePlate(documentId: string) {
-  store.edit((p) => {
-    toggleFavoritePlate(p, { document_id: documentId, rubbing_name: documentId })
-  })
-}
-
 function saveNote() {
   const e = entry.value
   if (!e) return
@@ -1029,57 +650,6 @@ function saveDossier(pin: boolean) {
   })
 }
 
-function shuffle<T>(arr: T[]) {
-  const a = [...arr]
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[a[i], a[j]] = [a[j], a[i]]
-  }
-  return a
-}
-
-async function startQuiz(m: 'normal' | 'due' | 'wrong') {
-  quizMode.value = m
-  questions.value = []
-  questionIndex.value = 0
-  answer.value = null
-  correct.value = 0
-  if (m !== 'normal') {
-    questions.value = reviewRows.value
-      .filter((r) => (m === 'due' ? r.due <= Date.now() : r.errors > 0))
-      .sort((a, b) => a.due - b.due)
-      .slice(0, 8)
-      .map((r) => ({ ...r.question, options: shuffle(r.question.options) }))
-    if (!questions.value.length) error.value = '暂无符合条件的复习题'
-    return
-  }
-  await run(async (signal) => {
-    const data = await oracleGet<{ items: OracleQuestion[] }>(
-      '/quiz',
-      { stage: quizStage.value, count: 8 },
-      signal,
-    )
-    if (!signal.aborted) questions.value = data.items
-  })
-}
-
-function chooseAnswer(opt: string) {
-  const q = question.value
-  if (!q || answer.value !== null || !store.ready) return
-  answer.value = opt
-  const ok = opt === q.reference
-  if (ok) correct.value++
-  store.edit((p) => {
-    p.reviews[q.id] = nextReview(q, p.reviews[q.id], ok)
-    p.meta[q.id] = { display: q.reference }
-  })
-}
-
-function advanceQuiz() {
-  questionIndex.value++
-  answer.value = null
-}
-
 function exportProfile() {
   const blob = new Blob([JSON.stringify(store.profile, null, 2)], { type: 'application/json' })
   const u = URL.createObjectURL(blob)
@@ -1090,63 +660,13 @@ function exportProfile() {
   setTimeout(() => URL.revokeObjectURL(u), 1000)
 }
 
-function importGuest() {
-  try {
-    store.importGuest()
-    feedback.value = '访客档案已合并'
-  } catch (e) {
-    feedback.value = errText(e)
-  }
-}
-
-async function importFile(e: Event) {
-  const input = e.target as HTMLInputElement
-  const f = input.files?.[0]
-  if (!f) return
-  try {
-    if (f.size > 4 * 1024 * 1024) throw Error('备份超过 4 MB')
-    store.importBackup(JSON.parse(await f.text()))
-    feedback.value = '已合并备份，保留已有冲突记录'
-  } catch (e) {
-    feedback.value = errText(e)
-  } finally {
-    input.value = ''
-  }
-}
-
-watch([researchQuery], () => (researchLimit.value = 12))
-watch([profileQuery, profileFilter, profileFavKind, profileFavSort], () => (personalLimit.value = 24))
 watch(
-  () => [route.fullPath, store.ready] as const,
-  ([path, ready], prev) => {
-    if (prev && prev[0] === path) {
-      if (ready && mode.value === 'practice' && route.query.mode === 'due' && !questions.value.length && dueCount.value > 0) {
-        void startQuiz('due')
-      }
-      return
-    }
+  () => route.fullPath,
+  () => {
     request?.abort()
     error.value = ''
-    if (mode.value === 'catalog') {
-      query.value = String(route.query.q || '')
-      status.value = String(route.query.status || 'all')
-      page.value = 1
-      void loadList()
-    } else if (mode.value === 'entry') {
+    if (mode.value === 'entry') {
       void loadEntry()
-    } else if (mode.value === 'research') {
-      void run(async (signal) => {
-        const result = await oracleGet<OracleCandidate[]>('/research', {}, signal)
-        if (!signal.aborted) candidates.value = result
-      })
-    } else if (mode.value === 'practice') {
-      quizStage.value = String(route.query.stage || 'intro')
-      questions.value = []
-      questionIndex.value = 0
-      answer.value = null
-      if (ready && route.query.mode === 'due' && dueCount.value > 0) {
-        void startQuiz('due')
-      }
     }
   },
   { immediate: true },
@@ -1488,137 +1008,18 @@ onBeforeUnmount(() => {
   gap: 0.75rem;
 }
 
-.oracle-quiz {
-  display: grid;
-  justify-items: center;
-  gap: 1rem;
-  margin: 1.5rem auto;
-  max-width: 34rem;
-  text-align: center;
-}
-
-.oracle-quiz__progress {
-  margin: 0;
-  font-size: 0.9rem;
-  color: var(--a-color-text-secondary);
-}
-
-.oracle-quiz__frame {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 240px;
-  height: 240px;
-  padding: 0.75rem;
-  overflow: hidden;
-  box-sizing: border-box;
+.oracle-record {
   border: 1px solid var(--a-color-border);
   border-radius: var(--a-radius-card);
-  background: #ffffff;
-}
-
-.oracle-quiz__frame :deep(.oracle-glyph-img-wrap) {
-  background: #ffffff;
-}
-
-.oracle-quiz__frame :deep(img) {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-}
-
-.oracle-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(5rem, 1fr));
-  gap: 0.75rem;
-  width: 100%;
-}
-
-.oracle-options :deep(.p-button) {
-  min-height: 44px;
-  font-size: 1.3rem;
-}
-
-.oracle-options :deep(.p-button.is-quiz-correct),
-.oracle-options :deep(.p-button.is-quiz-correct:disabled) {
-  border-color: var(--a-color-success);
-  background: color-mix(in srgb, var(--a-color-success) 12%, var(--a-color-bg));
-  color: var(--a-color-success);
-  opacity: 1;
-}
-
-.oracle-options :deep(.p-button.is-quiz-wrong),
-.oracle-options :deep(.p-button.is-quiz-wrong:disabled) {
-  border-color: var(--a-color-danger, #dc2626);
-  background: color-mix(in srgb, var(--a-color-danger, #dc2626) 10%, var(--a-color-bg));
-  color: var(--a-color-danger, #dc2626);
-  opacity: 1;
-}
-
-.oracle-quiz__result {
-  margin: 0;
-  font-weight: 500;
-}
-
-.oracle-quiz__result.is-correct {
-  color: var(--a-color-success);
-}
-
-.oracle-quiz__result.is-wrong {
-  color: var(--a-color-danger, #dc2626);
-}
-
-.oracle-quiz__next {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.oracle-research-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-  gap: 0.75rem;
-  margin: 1rem 0;
-}
-
-.oracle-candidate-title {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  color: inherit;
-  text-decoration: none;
-}
-
-.oracle-candidate-title img {
-  flex-shrink: 0;
+  padding: 0.75rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: var(--a-color-bg);
 }
 
 .oracle-record p {
   white-space: pre-wrap;
   margin: 0.5rem 0;
-}
-
-.oracle-record details {
-  font-size: 0.85rem;
-}
-
-.oracle-record summary {
-  cursor: pointer;
-}
-
-.oracle-profile-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-}
-
-.oracle-profile-bar__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
 }
 
 .oracle-ins-list {
@@ -1683,45 +1084,6 @@ onBeforeUnmount(() => {
   margin-top: 0.75rem;
 }
 
-.oracle-profile-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-  gap: 0.6rem;
-  margin: 0.75rem 0 1rem;
-}
-
-.oracle-stat-chip {
-  display: grid;
-  justify-items: start;
-  gap: 0.2rem;
-  padding: 0.7rem 0.8rem;
-  border: 1px solid var(--a-color-border);
-  border-radius: var(--a-radius-card);
-  background: var(--a-color-surface);
-  cursor: pointer;
-  text-align: left;
-  transition: border-color var(--a-motion-micro, 0.15s) ease;
-}
-
-.oracle-stat-chip:hover {
-  border-color: var(--a-color-fg);
-}
-
-.oracle-stat-chip.is-active {
-  border-color: var(--a-color-fg);
-  background: var(--a-color-bg);
-}
-
-.oracle-stat-chip span {
-  font-size: 0.75rem;
-  color: var(--a-color-muted);
-}
-
-.oracle-stat-chip strong {
-  font-size: 1.25rem;
-  font-weight: 500;
-  color: var(--a-color-text);
-}
 
 .oracle-attribution {
   margin-top: 2rem;
@@ -1795,50 +1157,4 @@ onBeforeUnmount(() => {
   }
 }
 
-.oracle-profile-fav-switch {
-  display: flex;
-  align-items: center;
-}
-
-.oracle-profile-controls {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.65rem;
-  align-items: end;
-}
-
-.oracle-fav-card {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.oracle-fav-meta {
-  display: block;
-  font-size: 0.75rem;
-  color: var(--a-color-muted);
-}
-
-.oracle-fav-card__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding-top: 0.35rem;
-  border-top: 1px solid var(--a-color-border-soft);
-}
-
-.oracle-fav-id {
-  font-size: 0.72rem;
-  color: var(--a-color-muted);
-  font-variant-numeric: tabular-nums;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-@media (max-width: 640px) {
-  .oracle-profile-controls {
-    grid-template-columns: 1fr;
-  }
-}
 </style>

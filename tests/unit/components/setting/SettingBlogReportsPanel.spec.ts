@@ -82,4 +82,27 @@ describe('SettingBlogReportsPanel', () => {
     await wrapper.get('[data-test="blog-report-filter-all"]').trigger('click')
     expect(wrapper.text()).toContain('旧举报')
   })
+  it('loads the next page when the first page is full', async () => {
+    const row = (n: number) => ({ id: `rep-${n}`, content_id: `post-${n}`, reporter_id: 'u', reason: 'spam', status: 'pending', created_at: '2026-12-16T08:00:00Z' })
+    const first = Array.from({ length: 100 }, (_, n) => row(n))
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      const data = url.includes('page=2') ? [row(100)] : first
+      return new Response(JSON.stringify({ data }), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const wrapper = mount(SettingBlogReportsPanel, {
+      global: { stubs: { PButton: PButtonStub, RouterLink: { template: '<a><slot /></a>' } } },
+    })
+    await flushPromises()
+    expect(wrapper.findAll('[data-test^="blog-report-item-"]')).toHaveLength(100)
+
+    await wrapper.get('[data-test="blog-report-load-more"]').trigger('click')
+    await flushPromises()
+
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain('page=2')
+    expect(wrapper.findAll('[data-test^="blog-report-item-"]')).toHaveLength(101)
+    expect(wrapper.find('[data-test="blog-report-load-more"]').exists()).toBe(false)
+  })
 })

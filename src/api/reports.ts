@@ -7,6 +7,7 @@ import { useApiUrl } from '@/composables/useApi'
 
 export type ContentReportTargetType =
   | 'debate_topic'
+  | 'debate_entry'
   | 'video'
   | 'podcast_episode'
   | 'music_album'
@@ -99,6 +100,7 @@ export const CONTENT_REPORT_REASON_LABELS: Record<ContentReportReason, string> =
 
 export const CONTENT_REPORT_TARGET_LABELS: Record<ContentReportTargetType, string> = {
   debate_topic: '辩题',
+  debate_entry: '论点',
   video: '视频',
   podcast_episode: '播客单集',
   music_album: '专辑',

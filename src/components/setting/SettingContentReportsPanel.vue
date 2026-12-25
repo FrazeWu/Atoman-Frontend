@@ -155,6 +155,7 @@ const statusFilters: Array<{ value: FilterStatus; label: string }> = [
 const targetTypeOptions: Array<{ value: ContentReportTargetType | ''; label: string }> = [
   { value: '', label: '全部类型' },
   { value: 'debate_topic', label: '辩题' },
+  { value: 'debate_entry', label: '论点' },
   { value: 'video', label: '视频' },
   { value: 'podcast_episode', label: '播客单集' },
   { value: 'music_album', label: '专辑' },

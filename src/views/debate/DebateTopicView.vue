@@ -215,6 +215,7 @@
               @update="handleUpdateEntry"
               @delete="handleDeleteEntry"
               @challenge="openChallengeModal($event)"
+              @report="openEntryReport"
             />
           </div>
 
@@ -359,6 +360,11 @@
         v-model="reportDialogOpen"
         title="举报辩题"
         :on-submit="submitDebateReport"
+      />
+      <ContentReportDialog
+        v-model="entryReportOpen"
+        title="举报论点"
+        :on-submit="submitEntryReport"
       />
     </template>
   </section>
@@ -585,6 +591,27 @@ async function toggleFollow() {
 watch(() => authStore.isAuthenticated, (authenticated) => {
   if (authenticated && routeDebateID.value) void debateStore.fetchFollowState?.(routeDebateID.value)
 })
+
+const entryReportOpen = ref(false)
+const reportingEntryId = ref('')
+function openEntryReport(entryId: string) {
+  reportingEntryId.value = entryId
+  entryReportOpen.value = true
+}
+async function submitEntryReport(input: SubmitReportReasonInput) {
+  if (!reportingEntryId.value) return
+  reportFeedback.value = ''
+  await submitContentReport(
+    {
+      target_type: 'debate_entry',
+      target_id: reportingEntryId.value,
+      reason: input.reason,
+      note: input.note,
+    },
+    authStore.token ?? undefined,
+  )
+  reportFeedback.value = '已提交举报'
+}
 
 async function submitDebateReport(input: SubmitReportReasonInput) {
   if (!debate.value) return

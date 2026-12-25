@@ -224,6 +224,15 @@
             反驳论点
           </button>
           <button
+            v-if="canReportEntry(claim)"
+            type="button"
+            class="entry-action-link"
+            :data-test="`report-entry-${claim.id}`"
+            @click="emit('report', claim.id)"
+          >
+            举报
+          </button>
+          <button
             v-if="canEditEntry(claim)"
             type="button"
             class="entry-action-link"
@@ -353,6 +362,15 @@
                 质询引用
               </button>
               <button
+                v-if="canReportEntry(child)"
+                type="button"
+                class="entry-action-link"
+                :data-test="`report-entry-${child.id}`"
+                @click="emit('report', child.id)"
+              >
+                举报
+              </button>
+              <button
                 v-if="canEditEntry(child)"
                 type="button"
                 class="entry-action-link"
@@ -441,6 +459,15 @@
 
                 <div v-if="!archived && editingEntryId !== grandchild.id" class="entry-card__actions">
                   <button
+                    v-if="canReportEntry(grandchild)"
+                    type="button"
+                    class="entry-action-link"
+                    :data-test="`report-entry-${grandchild.id}`"
+                    @click="emit('report', grandchild.id)"
+                  >
+                    举报
+                  </button>
+                  <button
                     v-if="canEditEntry(grandchild)"
                     type="button"
                     class="entry-action-link"
@@ -528,6 +555,15 @@
             质询引用
           </button>
           <button
+            v-if="canReportEntry(ev)"
+            type="button"
+            class="entry-action-link"
+            :data-test="`report-entry-${ev.id}`"
+            @click="emit('report', ev.id)"
+          >
+            举报
+          </button>
+          <button
             v-if="canEditEntry(ev)"
             type="button"
             class="entry-action-link"
@@ -605,6 +641,15 @@
             </template>
 
             <div v-if="!archived && editingEntryId !== reply.id" class="entry-card__actions">
+              <button
+                v-if="canReportEntry(reply)"
+                type="button"
+                class="entry-action-link"
+                :data-test="`report-entry-${reply.id}`"
+                @click="emit('report', reply.id)"
+              >
+                举报
+              </button>
               <button
                 v-if="canEditEntry(reply)"
                 type="button"
@@ -696,6 +741,7 @@ const emit = defineEmits<{
   update: [entryId: string, input: UpdateDebateEntryInput]
   delete: [entryId: string]
   challenge: [payload: { targetType: 'entry'; targetId: string; targetLabel: string }]
+  report: [entryId: string]
 }>()
 
 const authStore = useAuthStore()
@@ -912,6 +958,10 @@ function childrenOf(parentId: string) {
 function canEditEntry(entry: DebateEntry) {
   if (entry.status === 'rejected') return false
   return Boolean(props.canModerate || (props.currentUserId && entry.user_id === props.currentUserId))
+}
+
+function canReportEntry(entry: DebateEntry) {
+  return Boolean(props.currentUserId && entry.user_id !== props.currentUserId && entry.status === 'active')
 }
 
 function canDeleteEntry(entry: DebateEntry) {

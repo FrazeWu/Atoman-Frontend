@@ -135,6 +135,24 @@ describe('DebateStructuredPanel', () => {
     expect(wrapper.get('[data-test="entry-card-ev-rejected"]').text()).toContain('已驳回')
   })
 
+  it('登录用户可举报他人的论点，不能举报自己的和已驳回的', async () => {
+    const authStore = useAuthStore()
+    authStore.isAuthenticated = true
+
+    const wrapper = mount(DebateStructuredPanel, {
+      props: { debateId: 'debate-1', entries: sampleEntries, currentUserId: 'user-2' },
+      global: { stubs: { teleport: true } },
+    })
+
+    expect(wrapper.find('[data-test="report-entry-ev-1"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="report-entry-ev-rejected"]').exists()).toBe(false)
+    await wrapper.get('[data-test="report-entry-claim-1"]').trigger('click')
+    expect(wrapper.emitted('report')?.[0]).toEqual(['claim-1'])
+
+    await wrapper.setProps({ currentUserId: '' })
+    expect(wrapper.find('[data-test="report-entry-claim-1"]').exists()).toBe(false)
+  })
+
   it('创建证据时强制校验至少包含一条站内资源引用', async () => {
     vi.useFakeTimers()
     const authStore = useAuthStore()

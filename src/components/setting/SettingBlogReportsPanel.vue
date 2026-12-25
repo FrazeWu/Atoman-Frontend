@@ -19,7 +19,7 @@
             {{ option.label }}
           </button>
         </div>
-        <PButton variant="secondary" size="sm" :loading="loading" @click="loadReports">刷新</PButton>
+        <PButton variant="secondary" size="sm" :loading="loading" @click="loadReports()">刷新</PButton>
       </div>
     </div>
 
@@ -77,6 +77,9 @@
         </div>
       </article>
     </div>
+    <PButton v-if="hasMore" variant="secondary" size="sm" data-test="blog-report-load-more" :loading="loading" @click="loadReports(true)">
+      加载更多
+    </PButton>
   </section>
 </template>
 
@@ -112,6 +115,9 @@ const loading = ref(false)
 const error = ref('')
 const feedback = ref('')
 const pendingId = ref('')
+const page = ref(1)
+const hasMore = ref(false)
+const PAGE_SIZE = 100
 let requestSequence = 0
 
 const statusOptions: Array<{ value: StatusFilter; label: string }> = [
@@ -173,15 +179,17 @@ function formatTime(value: string) {
   return new Date(value).toLocaleString('zh-CN')
 }
 
-async function loadReports() {
+async function loadReports(append = false) {
   const sequence = ++requestSequence
+  const nextPage = append ? page.value + 1 : 1
   loading.value = true
   error.value = ''
   feedback.value = ''
   try {
-    const res = await apiRequestResult<{ data?: BlogPostReportItem[] } | BlogPostReportItem[]>(api.blog.adminPostReports, {
-      headers: headers(),
-    })
+    const res = await apiRequestResult<{ data?: BlogPostReportItem[] } | BlogPostReportItem[]>(
+      nextPage > 1 ? `${api.blog.adminPostReports}?page=${nextPage}` : api.blog.adminPostReports,
+      { headers: headers() },
+    )
     if (sequence !== requestSequence) return
     if (!res.ok) {
       error.value = res.error?.message || '加载博客举报失败，请重试'
@@ -189,7 +197,10 @@ async function loadReports() {
     }
     const payload = res.data
     const items = Array.isArray(payload) ? payload : payload?.data
-    reports.value = Array.isArray(items) ? items : []
+    const list = Array.isArray(items) ? items : []
+    reports.value = append ? [...reports.value, ...list] : list
+    page.value = nextPage
+    hasMore.value = list.length >= PAGE_SIZE
   } catch {
     if (sequence === requestSequence) error.value = '加载博客举报失败，请重试'
   } finally {

@@ -22,6 +22,8 @@ export const MODERATION_KIND_LABELS: Record<string, string> = {
   book: '书籍',
   dm: '私信',
   content: '内容',
+  short_note: '短话',
+  movie_review: '影评',
 }
 
 export const MODERATION_ACTION_LABELS: Record<ModerationAction, string> = {
@@ -40,6 +42,8 @@ const KIND_ACTIONS: Record<string, ModerationAction[]> = {
   book: ['uphold', 'reject'],
   dm: ['uphold', 'reject'],
   content: ['uphold', 'reject'],
+  short_note: ['uphold', 'reject', 'hide'],
+  movie_review: ['uphold', 'reject'],
 }
 
 export function actionsForKind(kind: string): ModerationAction[] {

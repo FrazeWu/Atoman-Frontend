@@ -23,3 +23,10 @@ describe('moderationQueue', () => {
     expect(shouldIgnoreShortcut(document.createElement('div'))).toBe(false)
   })
 })
+
+describe('moderationQueue new kinds', () => {
+  it('supports short notes with hide and movie reviews with uphold or reject', () => {
+    expect(actionsForKind('short_note')).toEqual(['uphold', 'reject', 'hide'])
+    expect(actionsForKind('movie_review')).toEqual(['uphold', 'reject'])
+  })
+})

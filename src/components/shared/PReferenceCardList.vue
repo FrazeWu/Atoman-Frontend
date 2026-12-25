@@ -67,7 +67,9 @@
             >来源结论已变化</span>
           </div>
           <p v-if="card.label" class="p-ref-card__title p-ref-card__title--muted">{{ card.label }}</p>
-          <p class="p-ref-card__unavailable-note">该引用来源已删除或不可访问</p>
+          <p v-if="card.excerpt" class="p-ref-card__excerpt">{{ card.excerpt }}</p>
+          <p class="p-ref-card__unavailable-note" data-test="reference-card-status">{{ card.unavailableNote }}</p>
+          <p v-if="card.citedText" class="p-ref-card__meta">引用于 {{ card.citedText }}</p>
         </div>
 
         <div v-if="$slots['item-extra']" class="p-ref-card__extra">
@@ -146,8 +148,16 @@ interface ReferenceCardItem {
   dateText: string
   href: string
   available: boolean
+  unavailableNote: string
+  citedText: string
   relation?: DebateReferenceRelation
   challenge?: ContentReference['challenge']
+}
+
+const unavailableNotes: Record<string, string> = {
+  deleted: '原内容已删除',
+  hidden: '原内容不可见',
+  forbidden: '没有权限查看原内容',
 }
 
 function isContentReference(item: ReferenceItem): item is ContentReference {
@@ -183,6 +193,8 @@ const cards = computed<ReferenceCardItem[]>(() => {
     let relation: DebateReferenceRelation | undefined
     let referenceId: string | undefined
     let challenge: ContentReference['challenge'] | undefined
+    let status: string | undefined
+    let citedAt: string | undefined
 
     if (isContentReference(item)) {
       referenceId = item.id
@@ -199,6 +211,8 @@ const cards = computed<ReferenceCardItem[]>(() => {
       publishedAt = item.target.published_at
       relation = item.relation
       challenge = item.challenge
+      status = item.target.status
+      citedAt = item.target.cited_at
     } else {
       targetType = item.target_type
       isUser = item.kind === 'user' || item.target_type === 'user'
@@ -211,6 +225,8 @@ const cards = computed<ReferenceCardItem[]>(() => {
       subtitle = item.subtitle?.trim() || ''
       sourceName = item.source_name?.trim() || subtitle
       publishedAt = item.published_at
+      status = item.status
+      citedAt = item.cited_at
     }
 
     if (props.excludeUsers && isUser) continue
@@ -240,6 +256,8 @@ const cards = computed<ReferenceCardItem[]>(() => {
       dateText: formatCardDate(publishedAt),
       href,
       available,
+      unavailableNote: unavailableNotes[status || ''] || '原内容不可见',
+      citedText: available ? '' : formatCardDate(citedAt),
       relation,
       challenge,
     })

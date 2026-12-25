@@ -162,6 +162,7 @@ const props = defineProps<{
   entryId: string
   sampleOrdinal: number
   rubbingName?: string
+  selectedDisplay?: string
   inscription: OracleInscription | null
 }>()
 
@@ -228,6 +229,7 @@ function togglePlateZoom() {
 }
 
 function tokenDisplay(tok: OracleToken): string {
+  if (tok.selected && props.selectedDisplay) return props.selectedDisplay
   return tok.reference_candidates?.[0] || '？'
 }
 

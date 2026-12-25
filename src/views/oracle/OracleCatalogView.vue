@@ -104,12 +104,15 @@
           @search="searchPlates"
           @clear="resetPlates"
         />
-        <PSelect v-model="plateSort" :options="plateSortOptions" label="排序" />
+        <PSelect v-model="plateSort" :options="plateSortOptions" label="排序" @update:model-value="searchPlates" />
       </div>
 
+      <p v-if="plateTotal > 0" class="oracle-catalog__stats">
+        共 {{ plateTotal.toLocaleString() }} 块甲片
+      </p>
       <p v-if="downloadNotice" role="status" class="oracle-catalog__notice">{{ downloadNotice }}</p>
       <p v-if="plateError" class="oracle-catalog__error" role="alert">{{ plateError }}</p>
-      <p v-else-if="plateLoading && !sortedPlates.length" role="status" class="oracle-catalog__status">
+      <p v-else-if="plateLoading && !plates.length" role="status" class="oracle-catalog__status">
         正在加载甲片…
       </p>
 
@@ -117,10 +120,10 @@
         <div class="oracle-plate-preview__head">
           <div>
             <h3 class="oracle-plate-preview__title">
-              {{ selectedPlate.rubbingName }}
+              {{ selectedPlate.rubbing_name }}
             </h3>
             <p class="oracle-plate-preview__meta">
-              {{ [selectedPlate.inscription.group_category, `${selectedPlate.inscription.token_count} 字`].filter(Boolean).join(' · ') }}
+              {{ [selectedPlate.sentences[0]?.group_category, `${selectedPlate.sentences.length} 条卜辞`, `${selectedPlateTokenCount} 字`].filter(Boolean).join(' · ') }}
             </p>
           </div>
           <div class="oracle-plate-preview__actions">
@@ -134,9 +137,10 @@
               <span>下载释文</span>
             </PButton>
             <PButton
+              v-if="selectedPlate.entry_id"
               variant="secondary"
               size="sm"
-              :to="entryLink(selectedPlate.entryId, selectedPlate.ordinal)"
+              :to="entryLink(selectedPlate.entry_id, selectedPlate.sample_ordinal)"
             >
               查看首字档案
             </PButton>
@@ -146,30 +150,33 @@
           </div>
         </div>
 
-        <div class="oracle-plate-preview__gloss">
+        <div v-if="selectedPlate.sentences.length" class="oracle-plate-preview__gloss">
           <span class="oracle-plate-preview__gloss-label">释文</span>
-          <div class="oracle-plate-preview__tokens">
-            <template v-for="tok in selectedPlate.inscription.tokens" :key="tok.token_id">
-              <RouterLink
-                v-if="tok.entry_id"
-                :to="entryLink(tok.entry_id, tok.sample_ordinal ?? 0)"
-                class="oracle-token-chip"
-                :title="tok.reference_candidates?.join(' / ') || '查看字形'"
-              >
-                {{ tok.reference_candidates?.[0] || '？' }}
-              </RouterLink>
-              <span v-else class="oracle-token-chip is-static">
-                {{ tok.reference_candidates?.[0] || '？' }}
-              </span>
-            </template>
+          <div class="oracle-plate-preview__sentences">
+            <div v-for="sent in selectedPlate.sentences" :key="sent.sentence_id" class="oracle-plate-preview__tokens">
+              <template v-for="tok in sent.tokens" :key="tok.token_id">
+                <RouterLink
+                  v-if="tok.entry_id"
+                  :to="entryLink(tok.entry_id, tok.sample_ordinal ?? 0)"
+                  class="oracle-token-chip"
+                  :title="tok.reference_candidates?.join(' / ') || '查看字形'"
+                >
+                  {{ tok.reference_candidates?.[0] || '？' }}
+                </RouterLink>
+                <span v-else class="oracle-token-chip is-static">
+                  {{ tok.reference_candidates?.[0] || '？' }}
+                </span>
+              </template>
+            </div>
           </div>
         </div>
 
-        <div class="oracle-plate-preview__images">
+        <div class="oracle-plate-preview__images" :class="{ 'is-single': !selectedPlate.has_facsimile }">
           <div class="oracle-plate-preview__pane">
             <div class="oracle-plate-preview__pane-head">
               <span class="oracle-plate-preview__pane-label">整版拓片（按住 3× 放大）</span>
               <PButton
+                v-if="selectedPlate.entry_id"
                 variant="ghost"
                 size="sm"
                 data-testid="oracle-plate-download-rubbing"
@@ -181,19 +188,20 @@
             </div>
             <div class="oracle-plate-preview__frame">
               <OracleLoupeSurface
-                :src="oracleImage(selectedPlate.entryId, selectedPlate.ordinal, 'rubbing', 'large', true)"
-                :zoom-src="oracleImage(selectedPlate.entryId, selectedPlate.ordinal, 'rubbing', 'full', true)"
-                :alt="`${selectedPlate.rubbingName} 整版拓片`"
+                :src="oracleImage(selectedPlate.entry_id, selectedPlate.sample_ordinal, 'rubbing', 'large', true)"
+                :zoom-src="oracleImage(selectedPlate.entry_id, selectedPlate.sample_ordinal, 'rubbing', 'full', true)"
+                :alt="`${selectedPlate.rubbing_name} 整版拓片`"
                 :zoom="3"
-                :fallback-text="selectedPlate.rubbingName"
+                :fallback-text="selectedPlate.rubbing_name"
               />
             </div>
           </div>
 
-          <div class="oracle-plate-preview__pane">
+          <div v-if="selectedPlate.has_facsimile" class="oracle-plate-preview__pane">
             <div class="oracle-plate-preview__pane-head">
               <span class="oracle-plate-preview__pane-label">整版摹本（按住 3× 放大）</span>
               <PButton
+                v-if="selectedPlate.entry_id"
                 variant="ghost"
                 size="sm"
                 data-testid="oracle-plate-download-facsimile"
@@ -205,57 +213,58 @@
             </div>
             <div class="oracle-plate-preview__frame">
               <OracleLoupeSurface
-                :src="oracleImage(selectedPlate.entryId, selectedPlate.ordinal, 'facsimile', 'large', true)"
-                :zoom-src="oracleImage(selectedPlate.entryId, selectedPlate.ordinal, 'facsimile', 'full', true)"
-                :alt="`${selectedPlate.rubbingName} 整版摹本`"
+                :src="oracleImage(selectedPlate.entry_id, selectedPlate.sample_ordinal, 'facsimile', 'large', true)"
+                :zoom-src="oracleImage(selectedPlate.entry_id, selectedPlate.sample_ordinal, 'facsimile', 'full', true)"
+                :alt="`${selectedPlate.rubbing_name} 整版摹本`"
                 :zoom="3"
-                :fallback-text="selectedPlate.rubbingName"
+                :fallback-text="selectedPlate.rubbing_name"
               />
             </div>
           </div>
         </div>
       </section>
 
-      <div v-if="sortedPlates.length" class="oracle-plate-grid" data-testid="oracle-plate-grid">
+      <div v-if="plates.length" class="oracle-plate-grid" data-testid="oracle-plate-grid">
         <article
-          v-for="(plate, idx) in sortedPlates"
-          :key="plate.documentId"
+          v-for="(plate, idx) in plates"
+          :key="plate.document_id"
           class="oracle-plate-card"
-          :class="{ 'is-active': selectedPlate?.documentId === plate.documentId }"
+          :class="{ 'is-active': selectedPlate?.document_id === plate.document_id }"
           role="button"
           tabindex="0"
-          @click="selectedPlate = plate"
-          @keydown.enter.prevent="selectedPlate = plate"
-          @keydown.space.prevent="selectedPlate = plate"
+          @click="openPlateDetail(plate)"
+          @keydown.enter.prevent="openPlateDetail(plate)"
+          @keydown.space.prevent="openPlateDetail(plate)"
         >
           <div class="oracle-plate-card__thumb">
             <OracleGlyphImage
-              :src="oracleImage(plate.entryId, plate.ordinal, 'rubbing', 'medium', true)"
-              :alt="`${plate.rubbingName} 整版拓片`"
+              :src="plate.entry_id ? oracleImage(plate.entry_id, plate.sample_ordinal, 'rubbing', 'thumb', true) : ''"
+              :alt="`${plate.rubbing_name} 整版拓片`"
               width="100%"
               height="100%"
-              :fallback-text="plate.rubbingName"
+              :fallback-text="plate.rubbing_name"
             />
           </div>
           <div class="oracle-plate-card__body">
             <div class="oracle-plate-card__head">
               <strong>
-                <span class="oracle-plate-card__seq">#{{ idx + 1 }}</span>
-                {{ plate.rubbingName }}
+                <span class="oracle-plate-card__seq">#{{ (platePage - 1) * plateLimit + idx + 1 }}</span>
+                {{ plate.rubbing_name }}
               </strong>
-              <small>{{ plate.inscription.token_count }} 字</small>
+              <small>{{ plate.token_count }} 字</small>
             </div>
             <p class="oracle-plate-card__gloss">
-              释文：{{ plateGlossLine(plate.inscription) }}
+              释文：{{ plate.preview_gloss || '暂无释文' }}
             </p>
             <div class="oracle-plate-card__foot">
               <small class="oracle-plate-card__cat">
-                {{ plate.inscription.group_category || '' }}
+                {{ [plate.group_category, plate.has_facsimile ? '含摹本' : ''].filter(Boolean).join(' · ') }}
               </small>
               <button
+                v-if="plate.entry_id"
                 type="button"
                 class="oracle-download-icon"
-                :aria-label="`下载 ${plate.rubbingName} 拓片`"
+                :aria-label="`下载 ${plate.rubbing_name} 拓片`"
                 title="下载拓片"
                 data-testid="oracle-plate-card-download"
                 @click.stop="downloadPlateImage(plate, 'rubbing')"
@@ -269,7 +278,13 @@
       <PEmpty
         v-else-if="!plateLoading && !plateError"
         title="未找到甲片"
-        description="请输入如 H10038 的著录号检索。"
+        description="试试更换甲片著录号。"
+      />
+      <PaginationBar
+        v-if="plateTotal > plateLimit"
+        :meta="platePageMeta"
+        :loading="plateLoading"
+        @change="changePlatePage"
       />
     </template>
   </div>
@@ -294,21 +309,45 @@ import {
   oracleImage,
   oracleLabels,
   type OracleEntry,
-  type OracleInscription,
   type OraclePage,
-  type OracleSample,
   type OracleStats,
+  type OracleToken,
 } from '@/api/oracle'
 import { fetchOracleStageEntries } from '@/views/oracle/oracleStageCache'
 
 type CatalogTab = 'glyphs' | 'plates'
 
-interface PlateCard {
-  documentId: string
-  rubbingName: string
-  entryId: string
-  ordinal: number
-  inscription: OracleInscription
+interface PlateSummary {
+  document_id: string
+  rubbing_name: string
+  has_facsimile: boolean
+  sentence_count: number
+  token_count: number
+  group_category: string
+  preview_gloss: string
+  entry_id: string
+  sample_ordinal: number
+}
+
+interface PlateSentence {
+  sentence_id: string
+  document_id: string
+  rubbing_name: string
+  group_category: string
+  token_count: number
+  sample_ordinal: number
+  tokens: OracleToken[]
+}
+
+interface PlateDetail {
+  document_id: string
+  rubbing_name: string
+  has_facsimile: boolean
+  document_width: number
+  document_height: number
+  entry_id: string
+  sample_ordinal: number
+  sentences: PlateSentence[]
 }
 
 const props = defineProps<{
@@ -327,6 +366,7 @@ const tabOptions = [
 
 const statusOptions = [
   { value: 'all', label: '全部状态' },
+  { value: 'has_reference', label: '有参考释文' },
   ...Object.entries(oracleLabels).map(([value, label]) => ({ value, label })),
 ]
 const originOptions = [
@@ -363,10 +403,17 @@ const items = ref<OracleEntry[]>([])
 const loading = ref(false)
 const error = ref('')
 
-const plateQuery = ref('')
-const plateSort = ref<'num_asc' | 'num_desc' | 'tokens_desc'>('num_asc')
-const plates = ref<PlateCard[]>([])
-const selectedPlate = ref<PlateCard | null>(null)
+const plateQuery = ref(String(route.query.pq || ''))
+const plateSort = ref<'num_asc' | 'num_desc' | 'tokens_desc'>(
+  route.query.psort === 'num_desc' || route.query.psort === 'tokens_desc'
+    ? route.query.psort
+    : 'num_asc',
+)
+const platePage = ref(Math.max(1, Number(route.query.ppage) || 1))
+const plateLimit = 24
+const plateTotal = ref(0)
+const plates = ref<PlateSummary[]>([])
+const selectedPlate = ref<PlateDetail | null>(null)
 const plateLoading = ref(false)
 const plateError = ref('')
 const downloadNotice = ref('')
@@ -374,27 +421,20 @@ let noticeTimer: ReturnType<typeof setTimeout> | null = null
 
 let listController: AbortController | null = null
 let plateController: AbortController | null = null
-let cachedFeaturedPlates: PlateCard[] | null = null
+let plateDetailController: AbortController | null = null
 
-function parsePlateKey(name: string): { prefix: string; num: number } {
-  const m = name.trim().toUpperCase().match(/^([A-Z]+)\s*0*(\d+)/)
-  if (!m) return { prefix: name.toUpperCase(), num: Number.MAX_SAFE_INTEGER }
-  return { prefix: m[1], num: Number(m[2]) }
-}
+const platePageMeta = computed(() => ({
+  page: platePage.value,
+  page_size: plateLimit,
+  total: plateTotal.value,
+  has_more: platePage.value * plateLimit < plateTotal.value,
+}))
 
-const sortedPlates = computed(() => {
-  const list = [...plates.value]
-  if (plateSort.value === 'tokens_desc') {
-    return list.sort((a, b) => b.inscription.token_count - a.inscription.token_count)
-  }
-  const dir = plateSort.value === 'num_desc' ? -1 : 1
-  return list.sort((a, b) => {
-    const ka = parsePlateKey(a.rubbingName)
-    const kb = parsePlateKey(b.rubbingName)
-    if (ka.prefix !== kb.prefix) return ka.prefix.localeCompare(kb.prefix) * dir
-    return (ka.num - kb.num) * dir
-  })
-})
+const selectedPlateTokenCount = computed(() =>
+  selectedPlate.value
+    ? selectedPlate.value.sentences.reduce((sum, s) => sum + (s.token_count || s.tokens.length), 0)
+    : 0,
+)
 
 function flashNotice(message: string) {
   downloadNotice.value = message
@@ -447,27 +487,30 @@ function downloadGlyph(item: OracleEntry, seq: number) {
   void downloadFromUrl(url, `${name}.jpg`, `${item.display || item.label}`)
 }
 
-function downloadPlateImage(plate: PlateCard, kind: 'rubbing' | 'facsimile') {
+function downloadPlateImage(plate: { entry_id: string; sample_ordinal: number; rubbing_name: string }, kind: 'rubbing' | 'facsimile') {
   if (!requireDownloadAuth()) return
-  const url = oracleImage(plate.entryId, plate.ordinal, kind, 'full', true)
+  const url = oracleImage(plate.entry_id, plate.sample_ordinal, kind, 'full', true)
   const kindLabel = kind === 'facsimile' ? '摹本' : '拓片'
-  const filename = safeFilename(`${plate.rubbingName}-${kindLabel}`) + '.jpg'
-  void downloadFromUrl(url, filename, `${plate.rubbingName} ${kindLabel}`)
+  const filename = safeFilename(`${plate.rubbing_name}-${kindLabel}`) + '.jpg'
+  void downloadFromUrl(url, filename, `${plate.rubbing_name} ${kindLabel}`)
 }
 
-function downloadPlateGloss(plate: PlateCard) {
+function downloadPlateGloss(plate: PlateDetail) {
   if (!requireDownloadAuth()) return
+  const lines = plate.sentences.map((s) =>
+    s.tokens.map((t) => t.reference_candidates?.[0] || '？').join(' '),
+  )
   const text = [
-    `著录号：${plate.rubbingName}`,
-    plate.inscription.group_category ? `分组：${plate.inscription.group_category}` : '',
-    `字数：${plate.inscription.token_count}`,
-    `释文：${plateGlossLine(plate.inscription)}`,
+    `著录号：${plate.rubbing_name}`,
+    plate.sentences[0]?.group_category ? `分组：${plate.sentences[0].group_category}` : '',
+    `字数：${selectedPlateTokenCount.value}`,
+    `释文：\n${lines.join('\n')}`,
   ]
     .filter(Boolean)
     .join('\n')
   const blob = new Blob([text + '\n'], { type: 'text/plain;charset=utf-8' })
-  void triggerBlobDownload(blob, `${safeFilename(plate.rubbingName)}-释文.txt`)
-  flashNotice(`已开始下载：${plate.rubbingName} 释文`)
+  void triggerBlobDownload(blob, `${safeFilename(plate.rubbing_name)}-释文.txt`)
+  flashNotice(`已开始下载：${plate.rubbing_name} 释文`)
 }
 
 const pageMeta = computed(() => ({
@@ -492,13 +535,6 @@ function glossText(item: OracleEntry): string {
     return raw
   }
   return ''
-}
-
-function plateGlossLine(inscription: OracleInscription): string {
-  if (!inscription.tokens?.length) return '暂无释文'
-  return inscription.tokens
-    .map((tok) => tok.reference_candidates?.[0] || '？')
-    .join(' ')
 }
 
 function entryLink(id: string, ordinal = 0) {
@@ -553,129 +589,29 @@ function changePage(next: number) {
   void loadGlyphs()
 }
 
-async function resolvePlateCard(
-  entryId: string,
-  ordinal: number,
-  fallbackRubbing: string,
-  signal: AbortSignal,
-): Promise<PlateCard | null> {
-  try {
-    const inscription = await oracleGet<OracleInscription>(
-      '/inscription',
-      { id: entryId, n: ordinal },
-      signal,
-    )
-    const rubbingName = fallbackRubbing || inscription.document_id.replace(/^OBIMD:/, '')
-    return {
-      documentId: inscription.document_id,
-      rubbingName,
-      entryId,
-      ordinal,
-      inscription,
-    }
-  } catch {
-    return null
-  }
-}
-
-async function loadFeaturedPlates() {
-  if (cachedFeaturedPlates) {
-    plates.value = cachedFeaturedPlates
-    return
-  }
+async function loadPlates() {
   plateController?.abort()
   const controller = new AbortController()
   plateController = controller
   plateLoading.value = true
   plateError.value = ''
   try {
-    const intro = await fetchOracleStageEntries('intro', controller.signal)
-    const obimdEntries = intro.filter((e) => e.origin === 'obimd').slice(0, 12)
-    const found: PlateCard[] = []
-    const seen = new Set<string>()
-    for (let i = 0; i < obimdEntries.length; i += 3) {
-      const batch = obimdEntries.slice(i, i + 3)
-      const results = await Promise.all(
-        batch.map(async (entry) => {
-          try {
-            const sp = await oracleGet<OraclePage<OracleSample>>(
-              '/samples',
-              { id: entry.id, page: 1, limit: 1 },
-              controller.signal,
-            )
-            const first = sp.items[0]
-            if (!first) return null
-            return await resolvePlateCard(entry.id, first.ordinal, first.rubbing_name, controller.signal)
-          } catch {
-            return null
-          }
-        }),
-      )
-      for (const card of results) {
-        if (card && !seen.has(card.documentId)) {
-          seen.add(card.documentId)
-          found.push(card)
-        }
-      }
-    }
-    if (controller.signal.aborted) return
-    cachedFeaturedPlates = found
-    plates.value = found
-  } catch (err) {
-    if (!controller.signal.aborted) {
-      plateError.value = err instanceof Error ? err.message : '加载失败，请重试'
-    }
-  } finally {
-    if (plateController === controller) {
-      plateLoading.value = false
-      plateController = null
-    }
-  }
-}
-
-async function searchPlates() {
-  const q = plateQuery.value.trim().toUpperCase().replace(/\s+/g, '')
-  if (!q) {
-    selectedPlate.value = null
-    void loadFeaturedPlates()
-    return
-  }
-  const normalized = q.startsWith('H') ? q : `H${q}`
-  plateController?.abort()
-  const controller = new AbortController()
-  plateController = controller
-  plateLoading.value = true
-  plateError.value = ''
-  selectedPlate.value = null
-  try {
-    const res = await oracleGet<OraclePage<OracleEntry>>(
-      '/entries',
-      { q: normalized, origin: 'obimd', page: 1, limit: 12 },
+    const res = await oracleGet<OraclePage<PlateSummary>>(
+      '/plates',
+      {
+        q: plateQuery.value.trim(),
+        sort: plateSort.value,
+        page: platePage.value,
+        limit: plateLimit,
+      },
       controller.signal,
     )
-    const found: PlateCard[] = []
-    const seen = new Set<string>()
-    for (const entry of res.items) {
-      const sp = await oracleGet<OraclePage<OracleSample>>(
-        '/samples',
-        { id: entry.id, page: 1, limit: 12 },
-        controller.signal,
-      )
-      const hit = sp.items.find((s) => s.rubbing_name.toUpperCase() === normalized) || sp.items[0]
-      if (!hit) continue
-      const card = await resolvePlateCard(entry.id, hit.ordinal, hit.rubbing_name, controller.signal)
-      if (card && !seen.has(card.documentId)) {
-        seen.add(card.documentId)
-        found.push(card)
-        break
-      }
-    }
     if (controller.signal.aborted) return
-    plates.value = found
-    if (found[0]) selectedPlate.value = found[0]
+    plates.value = res.items
+    plateTotal.value = res.total
   } catch (err) {
     if (!controller.signal.aborted) {
-      plateError.value = err instanceof Error ? err.message : '检索甲片失败，请重试'
+      plateError.value = err instanceof Error ? err.message : '加载甲片失败，请重试'
     }
   } finally {
     if (plateController === controller) {
@@ -683,12 +619,56 @@ async function searchPlates() {
       plateController = null
     }
   }
+}
+
+async function openPlateDetail(plate: PlateSummary) {
+  plateDetailController?.abort()
+  const controller = new AbortController()
+  plateDetailController = controller
+  try {
+    const detail = await oracleGet<PlateDetail>(
+      '/plate',
+      { document_id: plate.document_id },
+      controller.signal,
+    )
+    if (!controller.signal.aborted) {
+      selectedPlate.value = detail
+    }
+  } catch {
+    if (!controller.signal.aborted) {
+      flashNotice('甲片详情加载失败，请重试')
+    }
+  }
+}
+
+function syncPlateQuery() {
+  const nextQuery: Record<string, string> = { tab: 'plates' }
+  if (plateQuery.value.trim()) nextQuery.pq = plateQuery.value.trim()
+  if (plateSort.value !== 'num_asc') nextQuery.psort = plateSort.value
+  if (platePage.value > 1) nextQuery.ppage = String(platePage.value)
+  void router.replace({ path: route.path, query: nextQuery })
+}
+
+function searchPlates() {
+  platePage.value = 1
+  selectedPlate.value = null
+  syncPlateQuery()
+  void loadPlates()
+}
+
+function changePlatePage(next: number) {
+  platePage.value = Math.max(1, next)
+  selectedPlate.value = null
+  syncPlateQuery()
+  void loadPlates()
 }
 
 function resetPlates() {
   plateQuery.value = ''
+  platePage.value = 1
   selectedPlate.value = null
-  void loadFeaturedPlates()
+  syncPlateQuery()
+  void loadPlates()
 }
 
 async function openRandomGlyph() {
@@ -704,16 +684,15 @@ async function openRandomGlyph() {
 }
 
 watch(activeTab, (tab) => {
+  if (tab === 'plates') {
+    syncPlateQuery()
+    if (!plates.value.length) void loadPlates()
+    return
+  }
   const nextQuery: Record<string, string> = {}
-  if (tab === 'plates') nextQuery.tab = 'plates'
-  else {
-    if (query.value) nextQuery.q = query.value
-    if (status.value !== 'all') nextQuery.status = status.value
-  }
+  if (query.value) nextQuery.q = query.value
+  if (status.value !== 'all') nextQuery.status = status.value
   void router.replace({ path: route.path, query: nextQuery })
-  if (tab === 'plates' && !plates.value.length) {
-    void loadFeaturedPlates()
-  }
 })
 
 watch(
@@ -731,7 +710,7 @@ watch(
         void loadGlyphs()
       }
     } else if (!plates.value.length) {
-      void loadFeaturedPlates()
+      void loadPlates()
     }
   },
   { immediate: true },
@@ -740,6 +719,7 @@ watch(
 onBeforeUnmount(() => {
   listController?.abort()
   plateController?.abort()
+  plateDetailController?.abort()
   if (noticeTimer !== null) clearTimeout(noticeTimer)
 })
 </script>
@@ -1030,10 +1010,20 @@ onBeforeUnmount(() => {
   color: var(--a-color-primary);
 }
 
+.oracle-plate-preview__sentences {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
 .oracle-plate-preview__images {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
+}
+
+.oracle-plate-preview__images.is-single {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .oracle-plate-preview__pane {

@@ -175,8 +175,50 @@
             :entry-id="entry.id"
             :sample-ordinal="ordinal"
             :rubbing-name="sample?.rubbing_name"
+            :selected-display="entry.display"
             :inscription="inscription"
           />
+
+          <div v-else-if="entryLowerTab === 'inscriptions'" class="oracle-ins-list" data-testid="oracle-entry-inscriptions">
+            <p v-if="insListLoading" role="status" class="oracle-muted">正在加载卜辞…</p>
+            <template v-else-if="insList.length">
+              <article v-for="sent in insList" :key="sent.sentence_id" class="oracle-ins-item">
+                <div class="oracle-ins-item__head">
+                  <RouterLink
+                    :to="{ path: '/oracle/catalog', query: { tab: 'plates', pq: sent.rubbing_name } }"
+                    class="oracle-ins-item__plate"
+                  >
+                    {{ sent.rubbing_name || sent.document_id }}
+                  </RouterLink>
+                  <span class="oracle-muted">
+                    {{ [sent.group_category, `${sent.token_count} 字`].filter(Boolean).join(' · ') }}
+                  </span>
+                </div>
+                <div class="oracle-ins-item__tokens">
+                  <template v-for="tok in sent.tokens" :key="tok.token_id">
+                    <RouterLink
+                      v-if="tok.entry_id"
+                      :to="oracleEntryLink(tok.entry_id, tok.sample_ordinal ?? 0)"
+                      class="oracle-ins-chip"
+                      :class="{ 'is-current': tok.selected }"
+                    >
+                      {{ tok.selected ? (entry.display || tok.reference_candidates?.[0] || '？') : (tok.reference_candidates?.[0] || '？') }}
+                    </RouterLink>
+                    <span v-else class="oracle-ins-chip is-static">
+                      {{ tok.reference_candidates?.[0] || '？' }}
+                    </span>
+                  </template>
+                </div>
+              </article>
+              <PaginationBar
+                v-if="insListTotal > 12"
+                :meta="insListMeta"
+                :loading="insListLoading"
+                @change="changeInsPage"
+              />
+            </template>
+            <PEmpty v-else title="暂无关联卜辞" />
+          </div>
 
           <div v-else-if="entryLowerTab === 'research' && uncertain" class="oracle-research-panel">
             <PSectionHeader title="个人研究档案" />
@@ -460,16 +502,73 @@ const cleanEntryNote = computed(() => {
   if (!raw || raw.includes('编辑性映射') || raw.includes('未逐字独立考释')) return ''
   return raw
 })
-const entryLowerTab = ref<'plate' | 'research'>('plate')
+const entryLowerTab = ref<'plate' | 'inscriptions' | 'research'>('plate')
+const insList = ref<Array<{
+  sentence_id: string
+  document_id: string
+  rubbing_name: string
+  group_category: string
+  token_count: number
+  sample_ordinal: number
+  tokens: Array<{
+    token_id: string
+    reference_candidates: string[]
+    selected: boolean
+    entry_id?: string
+    sample_ordinal?: number
+  }>
+}>>([])
+const insListTotal = ref(0)
+const insListPage = ref(1)
+const insListLoading = ref(false)
+const insListLoadedFor = ref('')
+const insListMeta = computed(() => ({
+  page: insListPage.value,
+  page_size: 12,
+  total: insListTotal.value,
+  has_more: insListPage.value * 12 < insListTotal.value,
+}))
+
+async function loadEntryInscriptions(targetPage = 1) {
+  const id = entry.value?.id
+  if (!id) return
+  insListLoading.value = true
+  try {
+    const res = await oracleGet<OraclePage<(typeof insList.value)[number]>>(
+      '/entry/inscriptions',
+      { id, page: targetPage, limit: 12 },
+    )
+    insList.value = res.items
+    insListTotal.value = res.total
+    insListPage.value = res.page
+    insListLoadedFor.value = id
+  } catch {
+    insList.value = []
+    insListTotal.value = 0
+  } finally {
+    insListLoading.value = false
+  }
+}
+
+function changeInsPage(next: number) {
+  void loadEntryInscriptions(next)
+}
+
 const entryTabs = computed(() => {
-  const tabs: Array<{ label: string; value: 'plate' | 'research' }> = []
+  const tabs: Array<{ label: string; value: 'plate' | 'inscriptions' | 'research' }> = []
   if (entry.value && entry.value.origin !== 'hust') {
     tabs.push({ label: '整版文例', value: 'plate' })
+    tabs.push({ label: '全部卜辞', value: 'inscriptions' })
   }
   if (uncertain.value) {
     tabs.push({ label: '个人研究', value: 'research' })
   }
   return tabs
+})
+watch([entryLowerTab, () => entry.value?.id], ([tab, id]) => {
+  if (tab === 'inscriptions' && id && insListLoadedFor.value !== id) {
+    void loadEntryInscriptions(1)
+  }
 })
 watch(entryTabs, (list) => {
   if (list.length && !list.some((t) => t.value === entryLowerTab.value)) {
@@ -1262,6 +1361,62 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
+}
+
+.oracle-ins-list {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 0.75rem;
+}
+
+.oracle-ins-item {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--a-color-border);
+  border-radius: var(--a-radius-card);
+  background: var(--a-color-bg);
+}
+
+.oracle-ins-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.oracle-ins-item__plate {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--a-color-primary);
+  text-decoration: none;
+}
+
+.oracle-ins-item__tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.oracle-ins-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.9rem;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control);
+  background: var(--a-color-surface);
+  color: var(--a-color-text);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.oracle-ins-chip.is-current {
+  border-color: var(--a-color-primary);
+  color: var(--a-color-primary);
+  font-weight: 600;
 }
 
 .oracle-research-panel {

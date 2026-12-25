@@ -71,35 +71,48 @@ describe('OracleCatalogView', () => {
           limit: 24,
         })
       }
-      if (path === '/samples') {
+      if (path === '/plates') {
         return Promise.resolve({
           items: [
             {
+              document_id: 'OBIMD:H2',
+              rubbing_name: 'H2',
+              has_facsimile: true,
+              sentence_count: 1,
+              token_count: 2,
+              group_category: 'InscriptionSentence2',
+              preview_gloss: '？ 日',
               entry_id: 'o:ri',
-              ordinal: 0,
-              member: '',
-              token_id: 't1',
-              document_id: 'OBIMD:H10038',
-              bbox: '10,10,20,20',
-              rubbing_name: 'H10038',
-              sentence_id: 's1',
-              source_prefix: '',
+              sample_ordinal: 0,
             },
           ],
-          total: 1,
+          total: 10077,
           page: 1,
-          limit: 12,
+          limit: 24,
         })
       }
-      if (path === '/inscription') {
+      if (path === '/plate') {
         return Promise.resolve({
-          sentence_id: 's1',
-          document_id: 'OBIMD:H10038',
-          group_category: 'InscriptionSentence2',
-          token_count: 2,
-          tokens: [
-            { token_id: 't0', label: '', reference_candidates: [], selected: false },
-            { token_id: 't1', label: 'ri', reference_candidates: ['日'], selected: true, entry_id: 'o:ri', sample_ordinal: 0 },
+          document_id: 'OBIMD:H2',
+          rubbing_name: 'H2',
+          has_facsimile: true,
+          document_width: 400,
+          document_height: 800,
+          entry_id: 'o:ri',
+          sample_ordinal: 0,
+          sentences: [
+            {
+              sentence_id: 's1',
+              document_id: 'OBIMD:H2',
+              rubbing_name: 'H2',
+              group_category: 'InscriptionSentence2',
+              token_count: 2,
+              sample_ordinal: 0,
+              tokens: [
+                { token_id: 't0', label: '', reference_candidates: [], selected: false },
+                { token_id: 't1', label: 'ri', reference_candidates: ['日'], selected: true, entry_id: 'o:ri', sample_ordinal: 0 },
+              ],
+            },
           ],
         })
       }

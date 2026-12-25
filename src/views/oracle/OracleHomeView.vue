@@ -137,6 +137,26 @@
               <p v-if="entry.references.length" class="oracle-hero-refs">
                 参考对应字：<strong>{{ entry.references.join('、') }}</strong>
               </p>
+              <div v-if="entryGlossList.length" class="oracle-gloss-list" data-testid="oracle-entry-glosses">
+                <div v-for="g in entryGlossList" :key="g.char" class="oracle-gloss-row">
+                  <div class="oracle-gloss-row__head">
+                    <strong class="oracle-gloss-row__char">{{ g.char }}</strong>
+                    <span v-if="g.pinyin" class="oracle-gloss-row__py">{{ g.pinyin }}</span>
+                    <span v-if="g.fanqie" class="oracle-gloss-row__meta">{{ g.fanqie }}</span>
+                    <span v-if="g.radical" class="oracle-gloss-row__meta">{{ g.radical }}部</span>
+                    <span v-if="g.volume" class="oracle-gloss-row__meta">卷{{ g.volume }}</span>
+                    <span v-if="g.variant_of" class="oracle-gloss-row__meta">见「{{ g.variant_of }}」</span>
+                    <span class="oracle-gloss-row__src">{{ oracleGlossSourceLabel(g.source) }}</span>
+                  </div>
+                  <p class="oracle-gloss-row__body">{{ g.full_text || g.gloss }}</p>
+                  <p v-if="g.middle_chinese || g.phonology_pos || g.old_chinese" class="oracle-gloss-row__phon">
+                    <span v-if="g.middle_chinese">中古 {{ g.middle_chinese }}</span>
+                    <span v-if="g.phonology_pos">{{ g.phonology_pos }}</span>
+                    <span v-if="g.old_chinese">上古 {{ g.old_chinese }}</span>
+                  </p>
+                </div>
+                <p class="oracle-gloss-credit">释义来源：{{ glossCreditLine }}</p>
+              </div>
               <p v-if="cleanEntryNote" class="oracle-hero-note">{{ cleanEntryNote }}</p>
             </header>
 
@@ -389,6 +409,7 @@ import OracleCatalogView from '@/views/oracle/OracleCatalogView.vue'
 import OracleStudyView from '@/views/oracle/OracleStudyView.vue'
 import {
   oracleGet,
+  oracleGlossSourceLabel,
   oracleImage,
   oracleEntryLink,
   oracleLabels,
@@ -501,6 +522,23 @@ const cleanEntryNote = computed(() => {
   const raw = entry.value?.note?.trim() || ''
   if (!raw || raw.includes('编辑性映射') || raw.includes('未逐字独立考释')) return ''
   return raw
+})
+const entryGlossList = computed(() => {
+  const e = entry.value
+  if (!e) return []
+  if (e.glosses?.length) return e.glosses
+  return e.gloss ? [e.gloss] : []
+})
+const glossCreditLine = computed(() => {
+  const labels = new Set<string>()
+  for (const g of entryGlossList.value) {
+    if (g.source === 'shuowen') labels.add('《说文解字》(shuowen.org, Apache-2.0)')
+    else if (g.source === 'kangxi') labels.add('《康熙字典》(CC0-1.0)')
+    else if (g.source === 'unihan') labels.add('Unihan (Unicode-3.0)')
+    if (g.middle_chinese || g.phonology_pos) labels.add('PHONO-ML (CC BY 4.0)')
+    if (g.old_chinese) labels.add('Baxter-Sagart (CC BY 4.0)')
+  }
+  return Array.from(labels).join(' · ')
 })
 const entryLowerTab = ref<'plate' | 'inscriptions' | 'research'>('plate')
 const insList = ref<Array<{
@@ -1154,6 +1192,75 @@ onBeforeUnmount(() => {
 .oracle-hero-note {
   margin: 0;
   font-size: 0.82rem;
+  color: var(--a-color-muted);
+}
+
+.oracle-gloss-list {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 0.25rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--a-color-border-soft);
+}
+
+.oracle-gloss-row {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.oracle-gloss-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+
+.oracle-gloss-row__char {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--a-color-text);
+}
+
+.oracle-gloss-row__py {
+  font-size: 0.82rem;
+  color: var(--a-color-text-secondary);
+}
+
+.oracle-gloss-row__meta {
+  font-size: 0.78rem;
+  color: var(--a-color-muted);
+}
+
+.oracle-gloss-row__src {
+  padding: 0.05rem 0.3rem;
+  border: 1px solid var(--a-color-border);
+  border-radius: 3px;
+  font-size: 0.68rem;
+  color: var(--a-color-text-secondary);
+}
+
+.oracle-gloss-row__body {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--a-color-text);
+  max-height: 7.5rem;
+  overflow-y: auto;
+  white-space: pre-line;
+}
+
+.oracle-gloss-row__phon {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.76rem;
+  color: var(--a-color-muted);
+}
+
+.oracle-gloss-credit {
+  margin: 0;
+  font-size: 0.72rem;
   color: var(--a-color-muted);
 }
 

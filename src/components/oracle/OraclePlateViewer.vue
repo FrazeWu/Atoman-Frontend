@@ -13,10 +13,51 @@
         <button
           type="button"
           class="oracle-plate-btn"
+          :class="{ 'is-active': inverted }"
+          :aria-pressed="inverted"
+          data-testid="oracle-plate-invert"
+          @click="inverted = !inverted"
+        >
+          <Contrast :size="14" aria-hidden="true" />
+          <span>反色</span>
+        </button>
+        <button
+          type="button"
+          class="oracle-plate-btn"
+          :class="{ 'is-active': highContrast }"
+          :aria-pressed="highContrast"
+          data-testid="oracle-plate-contrast"
+          @click="highContrast = !highContrast"
+        >
+          <SlidersHorizontal :size="14" aria-hidden="true" />
+          <span>增强</span>
+        </button>
+        <button
+          type="button"
+          class="oracle-plate-btn"
           :class="{ 'is-active': plateZoom > 1 }"
           @click="togglePlateZoom"
         >
           {{ plateZoom > 1 ? '还原整版' : '放大整版' }}
+        </button>
+        <button
+          v-if="inscription?.tokens?.length"
+          type="button"
+          class="oracle-plate-btn"
+          data-testid="oracle-plate-download-gloss"
+          @click="downloadGloss"
+        >
+          <Download :size="14" aria-hidden="true" />
+          <span>释文</span>
+        </button>
+        <button
+          type="button"
+          class="oracle-plate-btn"
+          data-testid="oracle-plate-download-img"
+          @click="downloadPlate"
+        >
+          <Download :size="14" aria-hidden="true" />
+          <span>下载</span>
         </button>
       </div>
     </div>
@@ -27,16 +68,26 @@
           v-if="tok.entry_id"
           :to="entryTarget(tok.entry_id, tok.sample_ordinal)"
           class="oracle-token-chip"
-          :class="{ 'oracle-selected': tok.selected }"
+          :class="{
+            'oracle-selected': tok.selected,
+            'is-hovered': hoveredTokenId === tok.token_id,
+          }"
           :aria-current="tok.selected ? 'true' : undefined"
           :title="tok.reference_candidates?.join(' / ') || '查看对应字形'"
+          @mouseenter="hoveredTokenId = tok.token_id"
+          @mouseleave="hoveredTokenId = ''"
         >
           {{ tokenDisplay(tok) }}
         </RouterLink>
         <span
           v-else
           class="oracle-token-chip is-static"
-          :class="{ 'oracle-selected': tok.selected }"
+          :class="{
+            'oracle-selected': tok.selected,
+            'is-hovered': hoveredTokenId === tok.token_id,
+          }"
+          @mouseenter="hoveredTokenId = tok.token_id"
+          @mouseleave="hoveredTokenId = ''"
         >
           {{ tokenDisplay(tok) }}
         </span>
@@ -52,6 +103,7 @@
           :src="plateSrc"
           :alt="`${rubbingName || inscription?.document_id || '甲骨'} ${plateKind === 'facsimile' ? '整版摹本' : '整版拓片'}`"
           class="oracle-context"
+          :style="plateFilterStyle"
           loading="lazy"
         />
 
@@ -73,8 +125,11 @@
                 {
                   'is-selected': box.token.selected,
                   'is-linked': !box.token.selected && !!box.token.entry_id,
+                  'is-hovered': hoveredTokenId === box.token.token_id,
                 },
               ]"
+              @mouseenter="hoveredTokenId = box.token.token_id"
+              @mouseleave="hoveredTokenId = ''"
               @click="onBoxClick(box.token)"
             >
               <title>{{ tokenTitle(box.token) }}</title>
@@ -91,8 +146,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, type CSSProperties } from 'vue'
 import { useRouter } from 'vue-router'
+import { Contrast, Download, SlidersHorizontal } from 'lucide-vue-next'
 import PSegmentedControl from '@/components/ui/PSegmentedControl.vue'
 import {
   oracleEntryLink,
@@ -111,6 +167,16 @@ const props = defineProps<{
 const router = useRouter()
 const plateKind = ref<'rubbing' | 'facsimile'>('rubbing')
 const plateZoom = ref<1 | 2>(1)
+const inverted = ref(false)
+const highContrast = ref(false)
+const hoveredTokenId = ref('')
+
+const plateFilterStyle = computed<CSSProperties | undefined>(() => {
+  const filters: string[] = []
+  if (inverted.value) filters.push('invert(1)')
+  if (highContrast.value) filters.push('contrast(1.38) brightness(1.03)')
+  return filters.length ? { filter: filters.join(' ') } : undefined
+})
 
 const plateKindOptions = [
   { label: '整版拓片', value: 'rubbing' as const },
@@ -176,6 +242,43 @@ function onBoxClick(tok: OracleToken) {
     void router.push(entryTarget(tok.entry_id, tok.sample_ordinal))
   }
 }
+
+function downloadGloss() {
+  if (!props.inscription) return
+  const name = props.rubbingName || props.inscription.document_id
+  const line = props.inscription.tokens.map((t) => tokenDisplay(t)).join(' ')
+  const text = [`著录号：${name}`, props.inscription.group_category ? `分组：${props.inscription.group_category}` : '', `字数：${props.inscription.token_count}`, `释文：${line}`].filter(Boolean).join('\n')
+  const blob = new Blob([text + '\n'], { type: 'text/plain;charset=utf-8' })
+  const href = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = href
+  a.download = `${name}-释文.txt`.replace(/[\\/:*?"<>|\s]+/g, '-')
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(href), 1000)
+}
+
+async function downloadPlate() {
+  try {
+    const url = oracleImage(props.entryId, props.sampleOrdinal, plateKind.value, 'full', true)
+    const res = await fetch(url)
+    if (!res.ok) return
+    const blob = await res.blob()
+    const href = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    const name = props.rubbingName || props.inscription?.document_id || props.entryId
+    const label = plateKind.value === 'facsimile' ? '摹本' : '拓片'
+    a.href = href
+    a.download = `${name}-${label}.jpg`.replace(/[\\/:*?"<>|\s]+/g, '-')
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(href), 1000)
+  } catch {
+    /* ignore transient download error */
+  }
+}
 </script>
 
 <style scoped>
@@ -213,6 +316,9 @@ function onBoxClick(tok: OracleToken) {
 }
 
 .oracle-plate-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   min-height: 32px;
   padding: 0.25rem 0.7rem;
   border: 1px solid var(--a-color-border);
@@ -255,7 +361,8 @@ function onBoxClick(tok: OracleToken) {
   color: var(--a-color-primary);
 }
 
-.oracle-token-chip.oracle-selected {
+.oracle-token-chip.oracle-selected,
+.oracle-token-chip.is-hovered {
   border-color: var(--a-color-primary);
   background: var(--a-color-surface);
   color: var(--a-color-primary);
@@ -303,7 +410,8 @@ function onBoxClick(tok: OracleToken) {
   stroke: rgba(13, 148, 136, 0.65);
 }
 
-.oracle-plate__box.is-linked:hover {
+.oracle-plate__box.is-linked:hover,
+.oracle-plate__box.is-hovered {
   fill: rgba(37, 99, 235, 0.14);
   stroke: var(--a-color-primary);
   stroke-width: 5;

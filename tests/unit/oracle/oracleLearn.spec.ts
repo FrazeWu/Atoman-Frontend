@@ -144,8 +144,9 @@ describe('Oracle 3-item sidebar and learn view', () => {
 
     expect(wrapper.findAll('.oracle-glyph')).toHaveLength(13)
     expect(wrapper.find('[data-testid="oracle-learn-progress-text"]').text().trim()).toBe('已学 2 / 13')
-    expect(wrapper.find('[data-testid="oracle-learn-due"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="oracle-learn-due"]').text()).toContain('到期复习 (1)')
+    expect(wrapper.find('[data-testid="oracle-stage-crack"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="oracle-stage-crack"]').text().trim()).toBe('待释破解')
+    expect(wrapper.find('[data-testid="oracle-learn-practice"]').text().trim()).toBe('开始学习')
     expect(wrapper.findAll('.oracle-learn-card__badge')).toHaveLength(2)
     expect(wrapper.text()).not.toContain('OBIMD 参考释文')
     expect(wrapper.find('input[type="search"]').exists()).toBe(false)
@@ -169,5 +170,41 @@ describe('Oracle 3-item sidebar and learn view', () => {
     await wrapper.find('[data-testid="oracle-stage-intro"]').trigger('click')
     await flushPromises()
     expect(mockOracleGet.mock.calls.length).toBe(callsAfterEssential)
+
+    // Switch to crack stage after 常用
+    mockOracleGet.mockImplementationOnce(() =>
+      Promise.resolve([
+        {
+          id: 'u:cand1',
+          label: '未释1',
+          rank: 1,
+          occurrences: 12,
+          documents: 8,
+          sentences: 5,
+          comparison_count: 1,
+          sampled: 10,
+          in_bounds: 10,
+          pairs: [
+            {
+              comparison_id: 'o:other',
+              references: ['日'],
+              patterns: 2,
+              target_token: 't1',
+              target_ordinal: 0,
+              comparison_token: 't2',
+              comparison_ordinal: 1,
+            },
+          ],
+          identity_verified: false,
+          decipherment_verified: false,
+          snapshot_date: '2026-12-01',
+        },
+      ]),
+    )
+    await wrapper.find('[data-testid="oracle-stage-crack"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="oracle-crack-tab-candidates"]').exists()).toBe(true)
+    expect(wrapper.find('.oracle-crack-card').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="oracle-learn-practice"]').exists()).toBe(false)
   })
 })

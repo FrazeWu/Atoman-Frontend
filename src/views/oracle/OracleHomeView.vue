@@ -1,6 +1,6 @@
 <template>
   <section class="oracle-page">
-    <PPageHeader :title="title" :sub="subtitle" />
+    <PPageHeader v-if="mode !== 'practice'" :title="title" :sub="subtitle" />
     <PActionFeedback :message="store.error || error" />
 
     <p v-if="!store.ready" class="oracle-muted">
@@ -16,54 +16,7 @@
 
     <OracleLearnView v-if="mode === 'learn'" />
 
-    <template v-else-if="mode === 'catalog'">
-      <p v-if="stats" class="oracle-muted oracle-stats-line">
-        收录 {{ stats.entries.toLocaleString() }} 条字形 · {{ stats.samples.toLocaleString() }} 个拓片字例
-      </p>
-
-      <PSearchInput
-        v-model="query"
-        placeholder="输入汉字或甲片著录号（如 H20332）"
-        :loading="loading"
-        @search="search"
-        @clear="search"
-      />
-
-      <div class="oracle-toolbar">
-        <PSelect v-model="status" :options="statusOptions" label="标注状态" @update:model-value="resetList" />
-        <PSelect v-model="origin" :options="originOptions" label="来源" @update:model-value="resetList" />
-        <PSelect v-model="sort" :options="sortOptions" label="排序" @update:model-value="resetList" />
-      </div>
-
-      <p v-if="loading" role="status" class="oracle-muted">正在检索字形…</p>
-
-      <div v-if="items.length" class="oracle-grid">
-        <RouterLink
-          v-for="item in items"
-          :key="item.id"
-          class="oracle-glyph"
-          :to="oracleEntryLink(item.id)"
-        >
-          <div class="oracle-glyph__frame">
-            <OracleGlyphImage
-              :src="oracleImage(item.id)"
-              :alt="`${item.display || item.label || '甲骨'} 字形`"
-              width="100%"
-              height="100%"
-              :fallback-text="item.display || item.label"
-            />
-          </div>
-          <strong class="oracle-glyph__char">{{ item.display || item.label }}</strong>
-          <small>{{ oracleLabels[item.status] || item.status }}</small>
-          <small>
-            {{ item.occurrence_count }} 字例
-            <span v-if="store.profile.learned.includes(item.id)" class="oracle-glyph__learned">· 已学</span>
-          </small>
-        </RouterLink>
-      </div>
-      <PEmpty v-else-if="!loading && !error" title="未找到字形" description="试试更换现代汉字或甲片著录号。" />
-      <PaginationBar :meta="pageMeta" :loading="loading" @change="changePage" />
-    </template>
+    <OracleCatalogView v-else-if="mode === 'catalog'" :stats="stats" />
 
     <template v-else-if="mode === 'entry'">
       <div class="oracle-entry-nav">
@@ -91,6 +44,15 @@
                   <template v-if="sample?.rubbing_name"> · {{ sample.rubbing_name }}</template>
                 </span>
                 <div class="oracle-sample-step-btns">
+                  <PButton
+                    v-if="entry.image_count > 12"
+                    size="sm"
+                    variant="ghost"
+                    :disabled="ordinal < 12"
+                    @click="selectSample(Math.max(0, ordinal - 12))"
+                  >
+                    上批
+                  </PButton>
                   <PButton size="sm" variant="secondary" :disabled="ordinal <= 0" @click="selectSample(ordinal - 1)">
                     上一字例
                   </PButton>
@@ -101,6 +63,15 @@
                     @click="selectSample(ordinal + 1)"
                   >
                     下一字例
+                  </PButton>
+                  <PButton
+                    v-if="entry.image_count > 12"
+                    size="sm"
+                    variant="ghost"
+                    :disabled="Math.floor(ordinal / 12) >= Math.floor((entry.image_count - 1) / 12)"
+                    @click="selectSample(Math.min(entry.image_count - 1, ordinal + 12))"
+                  >
+                    下批
                   </PButton>
                 </div>
               </div>
@@ -166,7 +137,7 @@
               <p v-if="entry.references.length" class="oracle-hero-refs">
                 参考对应字：<strong>{{ entry.references.join('、') }}</strong>
               </p>
-              <p v-if="entry.note" class="oracle-hero-note">{{ entry.note }}</p>
+              <p v-if="cleanEntryNote" class="oracle-hero-note">{{ cleanEntryNote }}</p>
             </header>
 
             <OracleEvolutionStrip
@@ -191,120 +162,57 @@
           </div>
         </div>
 
-        <div v-if="entry.origin !== 'hust'" class="oracle-section">
+        <div v-if="entryTabs.length" class="oracle-section">
+          <PSegmentedControl
+            v-if="entryTabs.length > 1"
+            v-model="entryLowerTab"
+            :options="entryTabs"
+            aria-label="字形延伸信息"
+          />
+
           <OraclePlateViewer
+            v-if="entryLowerTab === 'plate' && entry.origin !== 'hust'"
             :entry-id="entry.id"
             :sample-ordinal="ordinal"
             :rubbing-name="sample?.rubbing_name"
             :inscription="inscription"
           />
-        </div>
 
-        <div v-if="uncertain" class="oracle-section">
-          <PSectionHeader title="个人研究档案" />
-          <p class="oracle-muted">
-            个人研究草案与例证只保存在本人档案中，不改变公开参考标注。
-          </p>
-          <PSelect v-model="dossierState" label="研究进度" :options="dossierStates" />
-          <PTextarea v-model="claim" label="候选假设 / 待验证问题" maxlength="1500" />
-          <div>
-            <PButton :disabled="!store.ready" @click="saveDossier(false)">保存草案</PButton>
-          </div>
-          <PTextarea v-model="evidenceNote" label="当前字例的观察或反证理由" maxlength="1000" />
-          <div class="oracle-toolbar">
-            <PSelect v-model="evidenceKind" label="证据类型" :options="evidenceKinds" />
-            <PButton
-              :disabled="!store.ready || !sample || !evidenceNote.trim()"
-              @click="saveDossier(true)"
+          <div v-else-if="entryLowerTab === 'research' && uncertain" class="oracle-research-panel">
+            <PSectionHeader title="个人研究档案" />
+            <p class="oracle-muted">
+              个人研究草案与例证只保存在本人档案中，不改变公开参考标注。
+            </p>
+            <PSelect v-model="dossierState" label="研究进度" :options="dossierStates" />
+            <PTextarea v-model="claim" label="候选假设 / 待验证问题" maxlength="1500" />
+            <div>
+              <PButton :disabled="!store.ready" @click="saveDossier(false)">保存草案</PButton>
+            </div>
+            <PTextarea v-model="evidenceNote" label="当前字例的观察或反证理由" maxlength="1000" />
+            <div class="oracle-toolbar">
+              <PSelect v-model="evidenceKind" label="证据类型" :options="evidenceKinds" />
+              <PButton
+                :disabled="!store.ready || !sample || !evidenceNote.trim()"
+                @click="saveDossier(true)"
+              >
+                保存当前字例证据
+              </PButton>
+            </div>
+            <article
+              v-for="(ev, i) in store.profile.dossiers[entry.id]?.evidence || []"
+              :key="i"
+              class="oracle-record"
             >
-              保存当前字例证据
-            </PButton>
+              <strong>{{ evidenceKinds.find((x) => x.value === ev.kind)?.label }}</strong>
+              <p>{{ ev.note }}</p>
+              <RouterLink :to="oracleEntryLink(ev.id, ev.n)">{{ ev.source || '查看字例' }}</RouterLink>
+            </article>
           </div>
-          <article
-            v-for="(ev, i) in store.profile.dossiers[entry.id]?.evidence || []"
-            :key="i"
-            class="oracle-record"
-          >
-            <strong>{{ evidenceKinds.find((x) => x.value === ev.kind)?.label }}</strong>
-            <p>{{ ev.note }}</p>
-            <RouterLink :to="oracleEntryLink(ev.id, ev.n)">{{ ev.source || '查看字例' }}</RouterLink>
-          </article>
         </div>
       </template>
     </template>
 
-    <template v-else-if="mode === 'practice'">
-      <div class="oracle-toolbar">
-        <PSelect v-model="quizStage" label="练习范围" :options="stages" />
-        <PButton :disabled="!store.ready || loading" @click="startQuiz('normal')">开始练习</PButton>
-        <PButton
-          variant="secondary"
-          :disabled="!store.ready || !dueCount || loading"
-          @click="startQuiz('due')"
-        >
-          到期复习 ({{ dueCount }})
-        </PButton>
-        <PButton
-          variant="secondary"
-          :disabled="!store.ready || !wrongCount || loading"
-          @click="startQuiz('wrong')"
-        >
-          错题专项 ({{ wrongCount }})
-        </PButton>
-      </div>
-      <p class="oracle-muted">
-        依据参考标注字表随机出题；答错 10 分钟后复测，答对逐步拉长复习间隔。
-      </p>
-
-      <div v-if="question" class="oracle-quiz">
-        <p class="oracle-quiz__progress">
-          第 {{ questionIndex + 1 }} / {{ questions.length }} 题 · 已答对 {{ correct }}
-        </p>
-        <div class="oracle-quiz__frame">
-          <OracleGlyphImage
-            :src="oracleImage(question.id, 0, 'preview', 'medium')"
-            alt="请选择此字形的对应现代字"
-            width="100%"
-            height="100%"
-            loading="eager"
-            :fallback-text="question.reference || '字形'"
-          />
-        </div>
-        <div class="oracle-options">
-          <PButton
-            v-for="opt in question.options"
-            :key="opt"
-            variant="secondary"
-            :class="{
-              'is-quiz-correct': answer !== null && opt === question.reference,
-              'is-quiz-wrong': answer === opt && opt !== question.reference,
-            }"
-            :disabled="answer !== null || !store.ready"
-            @click="chooseAnswer(opt)"
-          >
-            {{ opt }}
-          </PButton>
-        </div>
-        <p
-          v-if="answer !== null"
-          role="status"
-          class="oracle-quiz__result"
-          :class="answer === question.reference ? 'is-correct' : 'is-wrong'"
-        >
-          {{ answer === question.reference ? '回答正确' : '参考对应字：' + question.reference }}
-        </p>
-        <div v-if="answer !== null" class="oracle-quiz__next">
-          <PButton @click="advanceQuiz">{{ questionIndex + 1 === questions.length ? '完成' : '下一题' }}</PButton>
-          <PButton variant="ghost" size="sm" :to="oracleEntryLink(question.id)">查看字形档案</PButton>
-        </div>
-      </div>
-      <div v-else-if="questions.length" class="oracle-quiz">
-        <h2>完成练习</h2>
-        <p>本轮答对 {{ correct }} / {{ questions.length }} 题</p>
-        <PButton @click="startQuiz(quizMode)">再来一轮</PButton>
-      </div>
-      <PEmpty v-else-if="!loading" title="选择范围开始练习" />
-    </template>
+    <OracleStudyView v-else-if="mode === 'practice'" />
 
     <template v-else-if="mode === 'research'">
       <p class="oracle-muted">
@@ -342,52 +250,43 @@
     </template>
 
     <template v-else>
-      <p class="oracle-muted">
-        {{ auth.isAuthenticated ? '学习档案已同步至当前账号。' : '当前为访客状态，档案保存在本地浏览器。' }}
-      </p>
-      <div class="oracle-toolbar">
-        <PButton v-if="!auth.isAuthenticated" :to="{ path: '/login', query: { redirect: '/oracle/profile' } }">
-          登录同步
-        </PButton>
-        <PButton v-else :disabled="!store.ready" variant="secondary" @click="importGuest">合并访客记录</PButton>
-        <PButton :disabled="!store.ready" variant="secondary" @click="exportProfile">导出备份</PButton>
-        <PButton :disabled="!store.ready" variant="secondary" @click="fileInput?.click()">导入备份</PButton>
-        <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile" />
+      <div class="oracle-profile-bar">
+        <span class="oracle-muted">
+          {{ auth.isAuthenticated ? '已同步至当前账号' : '访客本地保存' }}
+        </span>
+        <div class="oracle-profile-bar__actions">
+          <PButton v-if="!auth.isAuthenticated" size="sm" :to="{ path: '/login', query: { redirect: '/oracle/profile' } }">
+            登录同步
+          </PButton>
+          <PButton v-else :disabled="!store.ready" size="sm" variant="secondary" @click="importGuest">合并访客</PButton>
+          <PButton :disabled="!store.ready" size="sm" variant="secondary" @click="exportProfile">导出备份</PButton>
+          <PButton :disabled="!store.ready" size="sm" variant="secondary" @click="fileInput?.click()">导入备份</PButton>
+          <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile" />
+        </div>
       </div>
-      <p class="oracle-muted">支持导入 JSON 备份；合并时优先保留已有笔记。</p>
       <PActionFeedback :message="feedback" />
 
-      <div class="oracle-profile-stats">
-        <div class="oracle-stat-chip">
-          <span>已学</span>
-          <strong>{{ store.profile.learned.length }}</strong>
-        </div>
-        <div class="oracle-stat-chip">
-          <span>收藏</span>
-          <strong>{{ store.profile.favorites.length }}</strong>
-        </div>
-        <div class="oracle-stat-chip">
-          <span>笔记</span>
-          <strong>{{ Object.keys(store.profile.notes).length }}</strong>
-        </div>
-        <div class="oracle-stat-chip">
-          <span>答题正确率</span>
-          <strong>{{ attempts ? Math.round(((attempts - errors) * 100) / attempts) + '%' : '—' }}</strong>
-        </div>
-        <div class="oracle-stat-chip">
-          <span>待复习</span>
-          <strong>{{ dueCount }}</strong>
-        </div>
+      <div class="oracle-profile-stats" role="group" aria-label="记录类别">
+        <button
+          v-for="tile in profileStatTiles"
+          :key="tile.value"
+          type="button"
+          class="oracle-stat-chip"
+          :class="{ 'is-active': profileFilter === tile.value }"
+          :aria-pressed="profileFilter === tile.value"
+          :data-testid="`oracle-profile-tile-${tile.value}`"
+          @click="profileFilter = tile.value"
+        >
+          <span>{{ tile.label }}</span>
+          <strong>{{ tile.count }}</strong>
+        </button>
       </div>
 
-      <div class="oracle-toolbar">
-        <PSelect v-model="profileFilter" :options="profileOptions" label="档案类别" />
-        <PSearchInput v-model="profileQuery" placeholder="搜索释字或笔记内容" :show-action-button="false" />
-      </div>
+      <PSearchInput v-model="profileQuery" placeholder="搜索释字或笔记内容" :show-action-button="false" />
 
       <div class="oracle-research-grid">
         <article v-for="id in personalIds.slice(0, personalLimit)" :key="id" class="oracle-record">
-          <RouterLink :to="oracleEntryLink(id)" class="oracle-candidate-title">
+          <RouterLink :to="{ path: '/oracle/entry', query: { id, n: '0', from: 'profile' } }" class="oracle-candidate-title">
             <OracleGlyphImage
               :src="oracleImage(id)"
               width="72"
@@ -424,7 +323,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useOracleStore } from '@/stores/oracle'
@@ -434,6 +333,7 @@ import PButton from '@/components/ui/PButton.vue'
 import PBadge from '@/components/ui/PBadge.vue'
 import PSearchInput from '@/components/ui/PSearchInput.vue'
 import PSelect from '@/components/ui/PSelect.vue'
+import PSegmentedControl from '@/components/ui/PSegmentedControl.vue'
 import PTextarea from '@/components/ui/PTextarea.vue'
 import PEmpty from '@/components/ui/PEmpty.vue'
 import PActionFeedback from '@/components/ui/PActionFeedback.vue'
@@ -443,6 +343,8 @@ import OracleRubbingWorkbench from '@/components/oracle/OracleRubbingWorkbench.v
 import OracleEvolutionStrip from '@/components/oracle/OracleEvolutionStrip.vue'
 import OraclePlateViewer from '@/components/oracle/OraclePlateViewer.vue'
 import OracleLearnView from '@/views/oracle/OracleLearnView.vue'
+import OracleCatalogView from '@/views/oracle/OracleCatalogView.vue'
+import OracleStudyView from '@/views/oracle/OracleStudyView.vue'
 import {
   oracleGet,
   oracleImage,
@@ -471,17 +373,17 @@ const titles: Record<string, string> = {
   learn: '分阶学习',
   catalog: '甲骨字库',
   entry: '字形档案',
-  practice: '识字练习',
+  practice: '认读学习',
   research: '待核查字形',
   profile: '我的收藏',
 }
 const subtitles: Record<string, string> = {
   learn: '',
-  catalog: '检索现代对应字、字形分类与甲片著录',
+  catalog: '',
   entry: '',
-  practice: '看拓片识现代字，按间隔安排复习',
+  practice: '',
   research: '待核查字形样本与同版上下文对照',
-  profile: '个人收藏、笔记、错题与研究记录',
+  profile: '',
 }
 const title = computed(() => titles[mode.value] || titles.learn)
 const subtitle = computed(() => subtitles[mode.value] ?? '')
@@ -527,7 +429,7 @@ const pageMeta = computed(() => ({
 const entryBackTarget = computed(() => {
   if (route.query.from === 'learn') {
     const s = String(route.query.stage || 'intro')
-    const validStage = s === 'essential' || s === 'frequent' ? s : 'intro'
+    const validStage = s === 'essential' || s === 'frequent' || s === 'crack' ? s : 'intro'
     return { path: '/oracle', query: { stage: validStage } }
   }
   if (route.query.from === 'profile') {
@@ -553,6 +455,27 @@ const sample = computed(() => samples.value.find((x) => x.ordinal === ordinal.va
 const uncertain = computed(
   () => entry.value && !['editorial_reference', 'dataset_reference'].includes(entry.value.status),
 )
+const cleanEntryNote = computed(() => {
+  const raw = entry.value?.note?.trim() || ''
+  if (!raw || raw.includes('编辑性映射') || raw.includes('未逐字独立考释')) return ''
+  return raw
+})
+const entryLowerTab = ref<'plate' | 'research'>('plate')
+const entryTabs = computed(() => {
+  const tabs: Array<{ label: string; value: 'plate' | 'research' }> = []
+  if (entry.value && entry.value.origin !== 'hust') {
+    tabs.push({ label: '整版文例', value: 'plate' })
+  }
+  if (uncertain.value) {
+    tabs.push({ label: '个人研究', value: 'research' })
+  }
+  return tabs
+})
+watch(entryTabs, (list) => {
+  if (list.length && !list.some((t) => t.value === entryLowerTab.value)) {
+    entryLowerTab.value = list[0].value
+  }
+}, { immediate: true })
 
 const note = ref('')
 const claim = ref('')
@@ -594,14 +517,14 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const profileFilter = ref('favorites')
 const profileQuery = ref('')
 const personalLimit = ref(24)
-const profileOptions = [
-  { value: 'favorites', label: '收藏' },
-  { value: 'learned', label: '已学' },
-  { value: 'notes', label: '笔记' },
-  { value: 'wrong', label: '错题本' },
-  { value: 'due', label: '到期复习' },
-  { value: 'research', label: '研究档案' },
-]
+const profileStatTiles = computed(() => [
+  { value: 'favorites', label: '收藏', count: store.profile.favorites.length },
+  { value: 'learned', label: '已学', count: store.profile.learned.length },
+  { value: 'notes', label: '笔记', count: Object.keys(store.profile.notes).length },
+  { value: 'wrong', label: '错题', count: wrongCount.value },
+  { value: 'due', label: '待复习', count: dueCount.value },
+  { value: 'research', label: '研究', count: Object.keys(store.profile.dossiers).length },
+])
 
 const personalIds = computed(() => {
   const p = store.profile
@@ -726,24 +649,29 @@ async function loadEntry() {
   const id = String(route.query.id || '')
   const n = Number(route.query.n || 0)
   const old = entry.value?.id
-  if (old !== id) {
+  const sameEntry = old === id && entry.value !== null
+  if (!sameEntry) {
     entry.value = null
+    samples.value = []
   }
   inscription.value = null
-  samples.value = []
+  const prevBatch = Math.floor(ordinal.value / 12) + 1
   await run(async (signal) => {
-    const e = await oracleGet<OracleEntry>('/entry', { id }, signal)
+    const e = sameEntry && entry.value ? entry.value : await oracleGet<OracleEntry>('/entry', { id }, signal)
     const o = Number.isSafeInteger(n) ? Math.max(0, Math.min(e.image_count - 1, n)) : 0
-    const data = await oracleGet<OraclePage<OracleSample>>(
-      '/samples',
-      { id, page: Math.floor(o / 12) + 1, limit: 12 },
-      signal,
-    )
+    const nextBatch = Math.floor(o / 12) + 1
+    if (!sameEntry || nextBatch !== prevBatch || !samples.value.length) {
+      const data = await oracleGet<OraclePage<OracleSample>>(
+        '/samples',
+        { id, page: nextBatch, limit: 12 },
+        signal,
+      )
+      if (!signal.aborted) samples.value = data.items
+    }
     if (signal.aborted) return
     entry.value = e
     ordinal.value = o
-    samples.value = data.items
-    if (old !== id) syncDraft()
+    if (!sameEntry) syncDraft()
     if (e.origin !== 'hust') {
       try {
         const r = await oracleGet<OracleInscription>('/inscription', { id, n: o }, signal)
@@ -753,6 +681,19 @@ async function loadEntry() {
       }
     }
   })
+}
+
+function handleEntryKey(event: KeyboardEvent) {
+  if (mode.value !== 'entry' || !entry.value) return
+  const target = event.target as HTMLElement | null
+  if (target && ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(target.tagName)) return
+  if (event.key === 'ArrowLeft' && ordinal.value > 0) {
+    event.preventDefault()
+    selectSample(ordinal.value - 1)
+  } else if (event.key === 'ArrowRight' && ordinal.value < entry.value.image_count - 1) {
+    event.preventDefault()
+    selectSample(ordinal.value + 1)
+  }
 }
 
 function toggle(key: 'favorites' | 'learned') {
@@ -927,7 +868,11 @@ void oracleGet<OracleStats>('/stats')
   .then((v) => (stats.value = v))
   .catch(() => {})
 
-onBeforeUnmount(() => request?.abort())
+onMounted(() => window.addEventListener('keydown', handleEntryKey))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleEntryKey)
+  request?.abort()
+})
 </script>
 
 <style scoped>
@@ -1304,20 +1249,54 @@ onBeforeUnmount(() => request?.abort())
   cursor: pointer;
 }
 
+.oracle-profile-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.oracle-profile-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.oracle-research-panel {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
 .oracle-profile-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
   gap: 0.6rem;
-  margin: 1rem 0;
+  margin: 0.75rem 0 1rem;
 }
 
 .oracle-stat-chip {
   display: grid;
+  justify-items: start;
   gap: 0.2rem;
-  padding: 0.75rem;
+  padding: 0.7rem 0.8rem;
   border: 1px solid var(--a-color-border);
   border-radius: var(--a-radius-card);
   background: var(--a-color-surface);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color var(--a-motion-micro, 0.15s) ease;
+}
+
+.oracle-stat-chip:hover {
+  border-color: var(--a-color-fg);
+}
+
+.oracle-stat-chip.is-active {
+  border-color: var(--a-color-fg);
+  background: var(--a-color-bg);
 }
 
 .oracle-stat-chip span {
@@ -1335,6 +1314,7 @@ onBeforeUnmount(() => request?.abort())
   margin-top: 2rem;
   border-top: 1px solid var(--a-color-border);
   padding-top: 1rem;
+  padding-right: 4rem;
 }
 
 .oracle-attribution a {

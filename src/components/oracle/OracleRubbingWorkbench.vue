@@ -12,34 +12,6 @@
         <button
           type="button"
           class="oracle-tool-btn"
-          :class="{ 'is-active': loupeActive }"
-          :aria-pressed="loupeActive"
-          data-testid="oracle-loupe-toggle"
-          @click="toggleLoupe"
-        >
-          <Search :size="14" aria-hidden="true" />
-          <span>{{ loupeActive ? '退出放大' : '放大镜' }}</span>
-        </button>
-
-        <template v-if="loupeActive">
-          <div class="oracle-zoom-group" role="group" aria-label="放大倍率">
-            <button
-              v-for="z in zoomLevels"
-              :key="z"
-              type="button"
-              class="oracle-zoom-btn"
-              :class="{ 'is-active': zoom === z }"
-              :aria-pressed="zoom === z"
-              @click="zoom = z"
-            >
-              {{ z }}×
-            </button>
-          </div>
-        </template>
-
-        <button
-          type="button"
-          class="oracle-tool-btn"
           :class="{ 'is-active': inverted }"
           :aria-pressed="inverted"
           data-testid="oracle-invert-toggle"
@@ -60,119 +32,135 @@
           <SlidersHorizontal :size="14" aria-hidden="true" />
           <span>增强</span>
         </button>
+
+        <button
+          type="button"
+          class="oracle-tool-btn"
+          data-testid="oracle-workbench-download"
+          @click="downloadCurrent"
+        >
+          <Download :size="14" aria-hidden="true" />
+          <span>下载</span>
+        </button>
       </div>
     </div>
 
     <div
-      v-if="origin === 'obimd' && kindMode === 'compare'"
-      class="oracle-workbench__compare-ctrl"
-    >
-      <label class="oracle-compare-label" for="oracle-facsimile-opacity">
-        摹本叠印 {{ Math.round(compareOpacity) }}%
-      </label>
-      <input
-        id="oracle-facsimile-opacity"
-        v-model.number="compareOpacity"
-        type="range"
-        min="0"
-        max="100"
-        step="5"
-        class="oracle-compare-range"
-      />
-    </div>
-
-    <div
-      ref="stageRef"
       class="oracle-workbench__stage"
       :class="{
-        'is-loupe': loupeActive,
         'is-inverted': inverted,
         'is-boosted': highContrast,
       }"
-      :style="stageFilterStyle"
       data-testid="oracle-rubbing-stage"
-      @click="handleStageClick"
-      @pointermove="handlePointerMove"
-      @wheel="handleWheel"
-      @keydown.esc="closeLoupe"
     >
-      <div ref="frameRef" class="oracle-workbench__frame">
-        <img
-          ref="mainImgRef"
+      <div class="oracle-workbench__frame">
+        <OracleLoupeSurface
+          v-if="!(origin === 'obimd' && kindMode === 'compare')"
           :src="primarySrc"
           :alt="`${title} ${kindMode === 'facsimile' ? '摹本字例' : '拓片字例'}`"
-          class="oracle-detail-image"
-          :class="{ 'is-hidden-error': primaryFailed }"
-          draggable="false"
-          @load="onMainImageLoad"
-          @error="primaryFailed = true"
-        />
-        <img
-          v-if="origin === 'obimd' && kindMode === 'compare' && !primaryFailed"
-          :src="facsimileSrc"
-          :alt="`${title} 摹本叠印`"
-          class="oracle-workbench__compare-layer"
-          :style="{ opacity: compareOpacity / 100 }"
-          draggable="false"
-        />
-
-        <div v-if="primaryFailed" class="oracle-workbench__empty">
-          <span>该字例图像暂未就绪</span>
-        </div>
-
-        <span
-          v-if="loupeActive && boxRect.width > 0"
-          class="oracle-reticle-dot"
-          :style="dotStyle"
-          aria-hidden="true"
+          :zoom="3"
+          :filter-style="imageFilterStyle"
+          fallback-text="该字例图像暂未就绪"
         />
 
         <div
-          v-if="loupeActive && !primaryFailed && boxRect.width > 0"
-          class="oracle-loupe-lens"
-          :style="lensContainerStyle"
-          data-testid="oracle-loupe-lens"
-          role="region"
-          :aria-label="`拓片 ${zoom} 倍放大镜`"
-          @click.stop
+          v-else
+          ref="compareRef"
+          class="oracle-compare-surface"
+          :class="{ 'is-holding': compareLoupe }"
+          tabindex="0"
+          role="img"
+          :aria-label="`${title} 拓片摹本对比，按住 3 倍放大`"
+          data-testid="oracle-loupe-surface"
+          @pointerdown="onCompareDown"
+          @pointermove="onCompareMove"
+          @pointerup="closeCompareLoupe"
+          @pointercancel="closeCompareLoupe"
+          @blur="closeCompareLoupe"
         >
-          <div class="oracle-loupe-canvas" :style="lensImageWrapperStyle">
-            <img
-              :src="primaryZoomSrc"
-              alt=""
-              class="oracle-loupe-img"
-              draggable="false"
-            />
-            <img
-              v-if="origin === 'obimd' && kindMode === 'compare'"
-              :src="facsimileZoomSrc"
-              alt=""
-              class="oracle-loupe-img is-overlay"
-              :style="{ opacity: compareOpacity / 100 }"
-              draggable="false"
-            />
-          </div>
-          <span class="oracle-loupe-crosshair-h" aria-hidden="true" />
-          <span class="oracle-loupe-crosshair-v" aria-hidden="true" />
-          <span class="oracle-loupe-badge">{{ zoom }}×</span>
+          <img
+            ref="compareImgRef"
+            :src="primarySrc"
+            :alt="`${title} 拓片字例`"
+            class="oracle-detail-image"
+            :style="imageFilterStyle"
+            draggable="false"
+            @error="compareFailed = true"
+          />
+          <img
+            v-if="!compareFailed"
+            :src="facsimileSrc"
+            :alt="`${title} 摹本叠印`"
+            class="oracle-workbench__compare-layer"
+            :style="{ ...imageFilterStyle, opacity: String(compareOpacity / 100) }"
+            draggable="false"
+          />
+
+          <Teleport to="body">
+            <div
+              v-if="compareLoupe && !compareFailed"
+              class="oracle-loupe-ring"
+              :style="compareLensStyle"
+              data-testid="oracle-loupe-lens"
+              aria-hidden="true"
+            >
+              <img
+                :src="primarySrc"
+                alt=""
+                class="oracle-loupe-ring__img"
+                :style="compareLensImgStyle"
+                draggable="false"
+              />
+              <img
+                :src="facsimileSrc"
+                alt=""
+                class="oracle-loupe-ring__img"
+                :style="{ ...compareLensImgStyle, opacity: String(compareOpacity / 100) }"
+                draggable="false"
+              />
+              <span class="oracle-loupe-tick is-top" />
+              <span class="oracle-loupe-tick is-bottom" />
+              <span class="oracle-loupe-tick is-left" />
+              <span class="oracle-loupe-tick is-right" />
+              <span class="oracle-loupe-ring__badge">3×</span>
+            </div>
+          </Teleport>
         </div>
       </div>
     </div>
 
-    <div class="oracle-workbench__foot">
-      <span v-if="rubbingName">著录片号：{{ rubbingName }}</span>
-      <span v-else>单字切片</span>
-      <span class="oracle-workbench__hint">
-        {{ loupeActive ? (loupeLocked ? '已锁定位置 · 点击画布关闭放大' : '移动指针检视 · 点击可锁定 · 滚轮调节倍率') : '点击图像开启放大镜' }}
-      </span>
+    <div class="oracle-workbench__compare-slot">
+      <div
+        v-if="origin === 'obimd' && kindMode === 'compare'"
+        class="oracle-workbench__compare-ctrl"
+      >
+        <label class="oracle-compare-label" for="oracle-facsimile-opacity">
+          摹本叠印 {{ Math.round(compareOpacity) }}%
+        </label>
+        <input
+          id="oracle-facsimile-opacity"
+          v-model.number="compareOpacity"
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          class="oracle-compare-range"
+        />
+      </div>
+      <div v-else class="oracle-workbench__foot">
+        <span v-if="rubbingName">著录片号：{{ rubbingName }}</span>
+        <span v-else>单字切片</span>
+        <span class="oracle-workbench__hint">按住图片 3× 放大，松开关闭</span>
+      </div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Contrast, Search, SlidersHorizontal } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
+import { Contrast, Download, SlidersHorizontal } from 'lucide-vue-next'
 import PSegmentedControl from '@/components/ui/PSegmentedControl.vue'
+import OracleLoupeSurface from '@/components/oracle/OracleLoupeSurface.vue'
 import { oracleImage } from '@/api/oracle'
 
 const props = defineProps<{
@@ -183,6 +171,9 @@ const props = defineProps<{
   title: string
 }>()
 
+const LENS_SIZE = 188
+const ZOOM = 3
+
 const kindMode = ref<'rubbing' | 'facsimile' | 'compare'>('rubbing')
 const modeOptions = [
   { label: '拓片', value: 'rubbing' as const },
@@ -190,22 +181,19 @@ const modeOptions = [
   { label: '对比', value: 'compare' as const },
 ]
 
-const zoomLevels = [2, 3, 5] as const
-const zoom = ref<2 | 3 | 5>(3)
 const compareOpacity = ref(50)
-const loupeActive = ref(false)
-const loupeLocked = ref(false)
 const inverted = ref(false)
 const highContrast = ref(false)
-const primaryFailed = ref(false)
+const compareFailed = ref(false)
 
-const normX = ref(0.5)
-const normY = ref(0.5)
-const boxRect = ref({ width: 0, height: 0 })
-
-const stageRef = ref<HTMLElement | null>(null)
-const frameRef = ref<HTMLElement | null>(null)
-const mainImgRef = ref<HTMLImageElement | null>(null)
+const compareRef = ref<HTMLElement | null>(null)
+const compareImgRef = ref<HTMLImageElement | null>(null)
+const compareLoupe = ref(false)
+const cPointerX = ref(0)
+const cPointerY = ref(0)
+const cNormX = ref(0.5)
+const cNormY = ref(0.5)
+const cRect = ref({ left: 0, top: 0, width: 0, height: 0 })
 
 const primaryKind = computed<'rubbing' | 'facsimile' | 'preview'>(() => {
   if (props.origin !== 'obimd') return 'preview'
@@ -215,156 +203,115 @@ const primaryKind = computed<'rubbing' | 'facsimile' | 'preview'>(() => {
 const primarySrc = computed(() =>
   oracleImage(props.entryId, props.sampleIndex, primaryKind.value, 'large'),
 )
-const primaryZoomSrc = primarySrc
 const facsimileSrc = computed(() =>
   oracleImage(props.entryId, props.sampleIndex, 'facsimile', 'large'),
 )
-const facsimileZoomSrc = facsimileSrc
 
-const stageFilterStyle = computed(() => {
+const imageFilterStyle = computed<CSSProperties | undefined>(() => {
   const filters: string[] = []
   if (inverted.value) filters.push('invert(1)')
   if (highContrast.value) filters.push('contrast(1.38) brightness(1.03)')
   return filters.length ? { filter: filters.join(' ') } : undefined
 })
 
-const LENS_SIZE = 168
-
-const dotStyle = computed(() => ({
-  left: `${normX.value * 100}%`,
-  top: `${normY.value * 100}%`,
-}))
-
-const lensContainerStyle = computed(() => {
-  const { width, height } = boxRect.value
-  const cx = normX.value * width
-  const cy = normY.value * height
-  let left = cx - LENS_SIZE / 2
-  let top = cy - LENS_SIZE / 2
-  const maxLeft = Math.max(0, width - LENS_SIZE + 12)
-  const maxTop = Math.max(0, height - LENS_SIZE + 12)
-  left = Math.max(-12, Math.min(maxLeft, left))
-  top = Math.max(-12, Math.min(maxTop, top))
-  return {
-    width: `${LENS_SIZE}px`,
-    height: `${LENS_SIZE}px`,
-    left: `${left}px`,
-    top: `${top}px`,
-  }
-})
-
-const lensImageWrapperStyle = computed(() => {
-  const { width, height } = boxRect.value
-  const scaledW = width * zoom.value
-  const scaledH = height * zoom.value
-  const tx = LENS_SIZE / 2 - normX.value * scaledW
-  const ty = LENS_SIZE / 2 - normY.value * scaledH
-  return {
-    width: `${scaledW}px`,
-    height: `${scaledH}px`,
-    transform: `translate(${tx}px, ${ty}px)`,
-  }
-})
-
-function measureFrame() {
-  const el = mainImgRef.value
-  if (!el) return
-  const r = el.getBoundingClientRect()
-  if (r.width > 0 && r.height > 0) {
-    boxRect.value = { width: r.width, height: r.height }
-  }
-}
-
-function updatePointFromEvent(event: { clientX: number; clientY: number }) {
-  const el = mainImgRef.value
+function updateComparePoint(clientX: number, clientY: number) {
+  const el = compareImgRef.value
   if (!el) return
   const r = el.getBoundingClientRect()
   if (r.width <= 0 || r.height <= 0) return
-  boxRect.value = { width: r.width, height: r.height }
-  normX.value = Math.max(0, Math.min(1, (event.clientX - r.left) / r.width))
-  normY.value = Math.max(0, Math.min(1, (event.clientY - r.top) / r.height))
+  cRect.value = { left: r.left, top: r.top, width: r.width, height: r.height }
+  cPointerX.value = clientX
+  cPointerY.value = clientY
+  cNormX.value = Math.max(0, Math.min(1, (clientX - r.left) / r.width))
+  cNormY.value = Math.max(0, Math.min(1, (clientY - r.top) / r.height))
 }
 
-function toggleLoupe() {
-  if (loupeActive.value) {
-    closeLoupe()
-  } else {
-    measureFrame()
-    loupeActive.value = true
-    loupeLocked.value = false
-  }
-}
-
-function closeLoupe() {
-  loupeActive.value = false
-  loupeLocked.value = false
-}
-
-function handleStageClick(event: MouseEvent) {
-  if (primaryFailed.value) return
-  updatePointFromEvent(event)
-  if (!loupeActive.value) {
-    loupeActive.value = true
-    loupeLocked.value = false
-    return
-  }
-  if (!loupeLocked.value) {
-    loupeLocked.value = true
-    return
-  }
-  closeLoupe()
-}
-
-function handlePointerMove(event: PointerEvent) {
-  if (!loupeActive.value || loupeLocked.value) return
-  updatePointFromEvent(event)
-}
-
-function handleWheel(event: WheelEvent) {
-  if (!loupeActive.value) return
+function onCompareDown(event: PointerEvent) {
+  if (compareFailed.value || (event.pointerType === 'mouse' && event.button !== 0)) return
   event.preventDefault()
-  const idx = zoomLevels.indexOf(zoom.value)
-  if (event.deltaY < 0 && idx < zoomLevels.length - 1) {
-    zoom.value = zoomLevels[idx + 1]
-  } else if (event.deltaY > 0 && idx > 0) {
-    zoom.value = zoomLevels[idx - 1]
+  updateComparePoint(event.clientX, event.clientY)
+  compareLoupe.value = true
+  try {
+    compareRef.value?.setPointerCapture?.(event.pointerId)
+  } catch {
+    /* ignore synthetic test events */
   }
 }
 
-function onMainImageLoad() {
-  primaryFailed.value = false
-  void nextTick(measureFrame)
+function onCompareMove(event: PointerEvent) {
+  if (!compareLoupe.value) return
+  updateComparePoint(event.clientX, event.clientY)
 }
 
-function handleGlobalKey(event: KeyboardEvent) {
-  if (event.key === 'Escape' && loupeActive.value) {
-    closeLoupe()
+function closeCompareLoupe() {
+  compareLoupe.value = false
+}
+
+const compareLensStyle = computed<CSSProperties>(() => ({
+  width: `${LENS_SIZE}px`,
+  height: `${LENS_SIZE}px`,
+  left: `${cPointerX.value - LENS_SIZE / 2}px`,
+  top: `${cPointerY.value - LENS_SIZE / 2}px`,
+}))
+
+const compareLensImgStyle = computed<CSSProperties>(() => {
+  const scaledW = cRect.value.width * ZOOM
+  const scaledH = cRect.value.height * ZOOM
+  return {
+    ...(imageFilterStyle.value || {}),
+    width: `${scaledW}px`,
+    height: `${scaledH}px`,
+    left: `${LENS_SIZE / 2 - cNormX.value * scaledW}px`,
+    top: `${LENS_SIZE / 2 - cNormY.value * scaledH}px`,
+  }
+})
+
+async function downloadCurrent() {
+  try {
+    const res = await fetch(primarySrc.value)
+    if (!res.ok) return
+    const blob = await res.blob()
+    const href = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    const kindLabel = primaryKind.value === 'facsimile' ? '摹本' : '拓片'
+    const base = props.rubbingName ? `${props.title}-${props.rubbingName}` : `${props.title}-${props.sampleIndex + 1}`
+    a.href = href
+    a.download = `${base}-${kindLabel}.jpg`.replace(/[\\/:*?"<>|\s]+/g, '-')
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(href), 1000)
+  } catch {
+    /* ignore transient download error */
   }
 }
 
-let resizeObs: ResizeObserver | null = null
+// Reset mode only when switching entry or origin — keep mode/filters when stepping samples.
+watch(
+  () => [props.entryId, props.origin],
+  () => {
+    kindMode.value = 'rubbing'
+    compareFailed.value = false
+    closeCompareLoupe()
+  },
+)
+
+watch(
+  () => props.sampleIndex,
+  () => {
+    compareFailed.value = false
+    closeCompareLoupe()
+  },
+)
 
 onMounted(() => {
-  window.addEventListener('keydown', handleGlobalKey)
-  if (typeof ResizeObserver !== 'undefined' && mainImgRef.value) {
-    resizeObs = new ResizeObserver(() => measureFrame())
-    resizeObs.observe(mainImgRef.value)
-  }
+  window.addEventListener('blur', closeCompareLoupe)
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', handleGlobalKey)
-  resizeObs?.disconnect()
+  window.removeEventListener('blur', closeCompareLoupe)
+  closeCompareLoupe()
 })
-
-watch(
-  () => [props.entryId, props.sampleIndex, props.origin],
-  () => {
-    primaryFailed.value = false
-    kindMode.value = 'rubbing'
-    loupeLocked.value = false
-  },
-)
 </script>
 
 <style scoped>
@@ -398,8 +345,7 @@ watch(
   gap: 0.35rem;
 }
 
-.oracle-tool-btn,
-.oracle-zoom-btn {
+.oracle-tool-btn {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
@@ -414,33 +360,81 @@ watch(
   cursor: pointer;
 }
 
-.oracle-tool-btn:hover,
-.oracle-zoom-btn:hover {
+.oracle-tool-btn:hover {
   border-color: var(--a-color-text);
 }
 
-.oracle-tool-btn.is-active,
-.oracle-zoom-btn.is-active {
+.oracle-tool-btn.is-active {
   background: var(--a-color-fg);
   border-color: var(--a-color-fg);
   color: var(--a-color-bg);
 }
 
-.oracle-zoom-group {
-  display: inline-flex;
-  gap: 2px;
+.oracle-workbench__stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  border: 1px solid var(--a-color-border);
+  border-radius: var(--a-radius-card);
+  background: var(--a-color-surface);
+  user-select: none;
 }
 
-.oracle-zoom-btn {
-  min-height: 30px;
-  padding: 0.25rem 0.45rem;
+.oracle-workbench__frame {
+  width: min(340px, 100%);
+  aspect-ratio: 1;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: 3px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.oracle-compare-surface {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  cursor: zoom-in;
+  background: #ffffff;
+}
+
+.oracle-compare-surface.is-holding {
+  cursor: none;
+  touch-action: none;
+}
+
+.oracle-detail-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.oracle-workbench__compare-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.oracle-workbench__compare-slot {
+  min-height: 2.25rem;
+  display: flex;
+  align-items: center;
 }
 
 .oracle-workbench__compare-ctrl {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.4rem 0.65rem;
+  width: 100%;
+  padding: 0.35rem 0.65rem;
   border: 1px solid var(--a-color-border-soft);
   border-radius: var(--a-radius-control);
   background: var(--a-color-surface);
@@ -458,150 +452,13 @@ watch(
   accent-color: var(--a-color-primary);
 }
 
-.oracle-workbench__stage {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 300px;
-  max-height: 440px;
-  padding: 1.5rem;
-  border: 1px solid var(--a-color-border);
-  border-radius: var(--a-radius-card);
-  background: var(--a-color-surface);
-  cursor: zoom-in;
-  overflow: visible;
-  user-select: none;
-}
-
-.oracle-workbench__stage.is-loupe {
-  cursor: crosshair;
-  touch-action: none;
-}
-
-.oracle-workbench__frame {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  max-width: 100%;
-  max-height: 380px;
-}
-
-.oracle-detail-image {
-  display: block;
-  width: min(260px, 100%);
-  height: auto;
-  min-width: 160px;
-  min-height: 140px;
-  max-width: 100%;
-  max-height: 360px;
-  object-fit: contain;
-  background: #ffffff;
-  border-radius: 2px;
-}
-
-.oracle-detail-image.is-hidden-error {
-  display: none;
-}
-
-.oracle-workbench__compare-layer {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  pointer-events: none;
-  border-radius: 2px;
-}
-
-.oracle-workbench__empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 180px;
-  color: var(--a-color-muted);
-  font-size: 0.85rem;
-}
-
-.oracle-reticle-dot {
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  margin: -4px 0 0 -4px;
-  border: 1px solid var(--a-color-primary);
-  border-radius: 50%;
-  background: rgba(37, 99, 235, 0.25);
-  pointer-events: none;
-}
-
-.oracle-loupe-lens {
-  position: absolute;
-  z-index: 12;
-  border: 2px solid var(--a-color-fg);
-  border-radius: var(--a-radius-card);
-  background: #ffffff;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.oracle-loupe-canvas {
-  position: relative;
-  transform-origin: top left;
-}
-
-.oracle-loupe-img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  background: #ffffff;
-}
-
-.oracle-loupe-img.is-overlay {
-  position: absolute;
-  inset: 0;
-}
-
-.oracle-loupe-crosshair-h {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 1px;
-  background: rgba(37, 99, 235, 0.35);
-  pointer-events: none;
-}
-
-.oracle-loupe-crosshair-v {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 1px;
-  background: rgba(37, 99, 235, 0.35);
-  pointer-events: none;
-}
-
-.oracle-loupe-badge {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  padding: 1px 6px;
-  border: 1px solid var(--a-color-border);
-  border-radius: 3px;
-  background: #ffffff;
-  color: var(--a-color-text);
-  font-size: 0.72rem;
-  font-weight: 500;
-}
-
 .oracle-workbench__foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+  width: 100%;
   font-size: 0.78rem;
   color: var(--a-color-muted-soft);
 }
@@ -612,16 +469,11 @@ watch(
 
 @media (max-width: 640px) {
   .oracle-workbench__stage {
-    min-height: 230px;
-    max-height: 320px;
-    padding: 0.9rem;
+    padding: 0.75rem;
   }
 
-  .oracle-detail-image {
-    width: min(220px, 100%);
-    min-width: 120px;
-    min-height: 112px;
-    max-height: 260px;
+  .oracle-workbench__frame {
+    width: min(260px, 100%);
   }
 }
 </style>

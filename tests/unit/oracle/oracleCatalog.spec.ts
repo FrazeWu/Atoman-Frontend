@@ -1,0 +1,146 @@
+import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { createRouter, createMemoryHistory } from 'vue-router'
+import { createPinia, setActivePinia } from 'pinia'
+import OracleCatalogView from '@/views/oracle/OracleCatalogView.vue'
+import { clearOracleStageCache } from '@/views/oracle/oracleStageCache'
+
+const mockOracleGet = vi.fn()
+
+vi.mock('@/api/oracle', async () => {
+  const actual = await vi.importActual<typeof import('@/api/oracle')>('@/api/oracle')
+  return {
+    ...actual,
+    oracleGet: (...args: unknown[]) => mockOracleGet(...args),
+  }
+})
+
+describe('OracleCatalogView', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    clearOracleStageCache()
+    mockOracleGet.mockReset()
+  })
+
+  it('shows glyphs with gloss text and switches to plates view with inscription gloss', async () => {
+    mockOracleGet.mockImplementation((path: string, params: Record<string, unknown>) => {
+      if (path === '/entries' && params.stage === 'intro') {
+        return Promise.resolve({
+          items: [
+            {
+              id: 'o:ri',
+              origin: 'obimd',
+              partition: 'main',
+              status: 'editorial_reference',
+              label: 'ri',
+              display: '日',
+              references: ['日'],
+              image_count: 2,
+              occurrence_count: 100,
+              document_count: 80,
+              note: 'OBIMD 参考释文仅为编辑性映射，未逐字独立考释。',
+              course_order: 1,
+            },
+          ],
+          total: 1,
+          page: 1,
+          limit: 60,
+        })
+      }
+      if (path === '/entries') {
+        return Promise.resolve({
+          items: [
+            {
+              id: 'o:ri',
+              origin: 'obimd',
+              partition: 'main',
+              status: 'editorial_reference',
+              label: 'ri',
+              display: '日',
+              references: ['日'],
+              image_count: 2,
+              occurrence_count: 100,
+              document_count: 80,
+              note: 'OBIMD 参考释文仅为编辑性映射，未逐字独立考释。',
+              course_order: 1,
+            },
+          ],
+          total: 1,
+          page: 1,
+          limit: 24,
+        })
+      }
+      if (path === '/samples') {
+        return Promise.resolve({
+          items: [
+            {
+              entry_id: 'o:ri',
+              ordinal: 0,
+              member: '',
+              token_id: 't1',
+              document_id: 'OBIMD:H10038',
+              bbox: '10,10,20,20',
+              rubbing_name: 'H10038',
+              sentence_id: 's1',
+              source_prefix: '',
+            },
+          ],
+          total: 1,
+          page: 1,
+          limit: 12,
+        })
+      }
+      if (path === '/inscription') {
+        return Promise.resolve({
+          sentence_id: 's1',
+          document_id: 'OBIMD:H10038',
+          group_category: 'InscriptionSentence2',
+          token_count: 2,
+          tokens: [
+            { token_id: 't0', label: '', reference_candidates: [], selected: false },
+            { token_id: 't1', label: 'ri', reference_candidates: ['日'], selected: true, entry_id: 'o:ri', sample_ordinal: 0 },
+          ],
+        })
+      }
+      return Promise.resolve({})
+    })
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/oracle/catalog', component: OracleCatalogView },
+        { path: '/oracle/entry', component: { template: '<div />' } },
+      ],
+    })
+    await router.push('/oracle/catalog')
+    await router.isReady()
+
+    const wrapper = mount(OracleCatalogView, {
+      props: { stats: { entries: 37976, samples: 260391, categories: {}, verified_novel_decipherments: 0 } },
+      global: { plugins: [router, createPinia()] },
+    })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="oracle-catalog-tab-glyphs"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="oracle-catalog-tab-plates"]').exists()).toBe(true)
+    expect(wrapper.find('.oracle-glyph-card__seq').text()).toBe('#1')
+    expect(wrapper.find('.oracle-glyph-card__gloss').text()).toBe('释：日')
+    expect(wrapper.find('[data-testid="oracle-glyph-download"]').exists()).toBe(true)
+
+    await wrapper.find('[data-testid="oracle-catalog-tab-plates"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="oracle-plate-grid"]').exists()).toBe(true)
+    expect(wrapper.find('.oracle-plate-card__seq').text()).toBe('#1')
+    expect(wrapper.find('.oracle-plate-card__gloss').text()).toContain('？ 日')
+    expect(wrapper.find('[data-testid="oracle-plate-card-download"]').exists()).toBe(true)
+
+    await wrapper.find('.oracle-plate-card').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="oracle-plate-detail"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-testid="oracle-loupe-surface"]')).toHaveLength(2)
+    expect(wrapper.find('[data-testid="oracle-plate-download-gloss"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="oracle-plate-download-rubbing"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="oracle-plate-download-facsimile"]').exists()).toBe(true)
+  })
+})

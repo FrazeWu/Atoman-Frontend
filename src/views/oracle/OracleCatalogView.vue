@@ -85,16 +85,31 @@
             <small class="oracle-glyph-card__meta">
               {{ item.occurrence_count }} 字例<template v-if="item.document_count > 0"> · {{ item.document_count }} 版</template>
             </small>
-            <button
-              type="button"
-              class="oracle-download-icon"
-              :aria-label="`下载 ${item.display || item.label} 图片`"
-              title="下载"
-              data-testid="oracle-glyph-download"
-              @click.prevent.stop="downloadGlyph(item, (page - 1) * limit + idx + 1)"
-            >
-              <Download :size="13" aria-hidden="true" />
-            </button>
+            <div class="oracle-card-actions">
+              <button
+                type="button"
+                class="oracle-download-icon oracle-fav-icon"
+                :class="{ 'is-active': isGlyphFavorited(item.id) }"
+                :aria-label="`${isGlyphFavorited(item.id) ? '取消收藏' : '收藏'} ${item.display || item.label}`"
+                :aria-pressed="isGlyphFavorited(item.id)"
+                :title="isGlyphFavorited(item.id) ? '取消收藏' : '收藏'"
+                :disabled="!oracleStore.ready"
+                data-testid="oracle-glyph-fav"
+                @click.prevent.stop="toggleGlyphFav(item)"
+              >
+                <Bookmark :size="13" :fill="isGlyphFavorited(item.id) ? 'currentColor' : 'none'" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="oracle-download-icon"
+                :aria-label="`下载 ${item.display || item.label} 图片`"
+                title="下载"
+                data-testid="oracle-glyph-download"
+                @click.prevent.stop="downloadGlyph(item, (page - 1) * limit + idx + 1)"
+              >
+                <Download :size="13" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </RouterLink>
       </div>
@@ -134,6 +149,16 @@
             </p>
           </div>
           <div class="oracle-plate-preview__actions">
+            <PButton
+              :variant="isPlateFavorited(selectedPlate.document_id) ? 'primary' : 'secondary'"
+              size="sm"
+              :disabled="!oracleStore.ready"
+              data-testid="oracle-plate-detail-fav"
+              @click="togglePlateFav(selectedPlate)"
+            >
+              <Bookmark :size="13" :fill="isPlateFavorited(selectedPlate.document_id) ? 'currentColor' : 'none'" aria-hidden="true" />
+              <span>{{ isPlateFavorited(selectedPlate.document_id) ? '已收藏' : '收藏' }}</span>
+            </PButton>
             <PButton
               variant="secondary"
               size="sm"
@@ -267,17 +292,32 @@
               <small class="oracle-plate-card__cat">
                 {{ [plate.group_category, plate.has_facsimile ? '含摹本' : ''].filter(Boolean).join(' · ') }}
               </small>
-              <button
-                v-if="plate.entry_id"
-                type="button"
-                class="oracle-download-icon"
-                :aria-label="`下载 ${plate.rubbing_name} 拓片`"
-                title="下载拓片"
-                data-testid="oracle-plate-card-download"
-                @click.stop="downloadPlateImage(plate, 'rubbing')"
-              >
-                <Download :size="13" aria-hidden="true" />
-              </button>
+              <div class="oracle-card-actions">
+                <button
+                  type="button"
+                  class="oracle-download-icon oracle-fav-icon"
+                  :class="{ 'is-active': isPlateFavorited(plate.document_id) }"
+                  :aria-label="`${isPlateFavorited(plate.document_id) ? '取消收藏' : '收藏'} ${plate.rubbing_name}`"
+                  :aria-pressed="isPlateFavorited(plate.document_id)"
+                  :title="isPlateFavorited(plate.document_id) ? '取消收藏' : '收藏'"
+                  :disabled="!oracleStore.ready"
+                  data-testid="oracle-plate-card-fav"
+                  @click.stop="togglePlateFav(plate)"
+                >
+                  <Bookmark :size="13" :fill="isPlateFavorited(plate.document_id) ? 'currentColor' : 'none'" aria-hidden="true" />
+                </button>
+                <button
+                  v-if="plate.entry_id"
+                  type="button"
+                  class="oracle-download-icon"
+                  :aria-label="`下载 ${plate.rubbing_name} 拓片`"
+                  title="下载拓片"
+                  data-testid="oracle-plate-card-download"
+                  @click.stop="downloadPlateImage(plate, 'rubbing')"
+                >
+                  <Download :size="13" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
         </article>
@@ -300,7 +340,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Download } from 'lucide-vue-next'
+import { Bookmark, Download } from 'lucide-vue-next'
 import PButton from '@/components/ui/PButton.vue'
 import PEmpty from '@/components/ui/PEmpty.vue'
 import PSearchInput from '@/components/ui/PSearchInput.vue'
@@ -311,6 +351,8 @@ import OracleGlyphImage from '@/components/oracle/OracleGlyphImage.vue'
 import OracleLoupeSurface from '@/components/oracle/OracleLoupeSurface.vue'
 import OracleExportModal from '@/components/oracle/OracleExportModal.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useOracleStore } from '@/stores/oracle'
+import { toggleFavoriteEntry, toggleFavoritePlate } from '@/views/oracle/profileData'
 import {
   oracleGet,
   oracleGlossSourceLabel,
@@ -365,7 +407,57 @@ const props = defineProps<{
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const oracleStore = useOracleStore()
 const exportModalOpen = ref(false)
+watch(
+  () => auth.user?.uuid || '',
+  (uid) => {
+    void oracleStore.load(uid)
+  },
+  { immediate: true },
+)
+
+const favGlyphSet = computed(() => new Set(oracleStore.profile.favorites))
+const favPlateSet = computed(() => new Set((oracleStore.profile.favorite_plates || []).map((p) => p.document_id)))
+const isGlyphFavorited = (id: string) => favGlyphSet.value.has(id)
+const isPlateFavorited = (docId: string) => favPlateSet.value.has(docId)
+
+function toggleGlyphFav(item: OracleEntry) {
+  if (!oracleStore.ready) return
+  let added = false
+  oracleStore.edit((p) => {
+    added = toggleFavoriteEntry(p, { id: item.id, display: item.display || item.label })
+  })
+  flashNotice(added ? `已收藏：${item.display || item.label}` : `已取消收藏：${item.display || item.label}`)
+}
+
+function togglePlateFav(plate: {
+  document_id: string
+  rubbing_name: string
+  entry_id?: string
+  sample_ordinal?: number
+  preview_gloss?: string
+  sentences?: PlateSentence[]
+}) {
+  if (!oracleStore.ready) return
+  const preview =
+    plate.preview_gloss ||
+    plate.sentences?.[0]?.tokens
+      .map((t) => t.reference_candidates?.[0] || '？')
+      .join(' ') ||
+    ''
+  let added = false
+  oracleStore.edit((p) => {
+    added = toggleFavoritePlate(p, {
+      document_id: plate.document_id,
+      rubbing_name: plate.rubbing_name,
+      entry_id: plate.entry_id,
+      sample_ordinal: plate.sample_ordinal,
+      preview_gloss: preview,
+    })
+  })
+  flashNotice(added ? `已收藏甲片：${plate.rubbing_name}` : `已取消收藏甲片：${plate.rubbing_name}`)
+}
 
 const tabOptions = [
   { label: '字形', value: 'glyphs' as CatalogTab, testid: 'oracle-catalog-tab-glyphs' },
@@ -890,6 +982,18 @@ onBeforeUnmount(() => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.oracle-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-shrink: 0;
+}
+
+.oracle-fav-icon.is-active {
+  border-color: var(--a-color-accent, #2563eb);
+  color: var(--a-color-accent, #2563eb);
 }
 
 .oracle-download-icon {

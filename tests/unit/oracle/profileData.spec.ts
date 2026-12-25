@@ -1,5 +1,14 @@
 import {describe,it,expect} from 'vitest'
-import {emptyProfile,parseProfile,mergeProfile,nextReview} from '@/views/oracle/profileData'
+import {
+  emptyProfile,
+  formatFavoriteTime,
+  parseProfile,
+  parsePlateNumber,
+  mergeProfile,
+  nextReview,
+  toggleFavoriteEntry,
+  toggleFavoritePlate,
+} from '@/views/oracle/profileData'
 import {buildAppRoutes} from '@/router/buildAppRoutes'
 import {createRouter,createMemoryHistory} from 'vue-router'
 import {moduleNavOrder,topbarNavOrder} from '@/config/moduleRooms'
@@ -28,5 +37,21 @@ describe('native OracleGraph migration',()=>{
  })
  it('advances review intervals and resets streak after wrong answer',()=>{
   const now=Date.now(),a=nextReview(question,undefined,true,now),b=nextReview(question,a,true,now);expect(a.due-now).toBe(86400000);expect(b.due-now).toBe(3*86400000);const wrong=nextReview(question,b,false,now);expect(wrong.streak).toBe(0);expect(wrong.due-now).toBe(600000)
+ })
+ it('tracks entry and plate favorites with timestamps and numeric plate sorting',()=>{
+  const now=Date.UTC(2026,11,25,6,30),p=emptyProfile()
+  expect(toggleFavoriteEntry(p,{id,display:'人'},now)).toBe(true)
+  expect(p.favorites).toEqual([id]);expect(p.favorited_at?.[id]).toBe(now)
+  expect(toggleFavoritePlate(p,{document_id:'OBIMD:H10',rubbing_name:'H10',entry_id:id,sample_ordinal:0,preview_gloss:'日'},now)).toBe(true)
+  expect(toggleFavoritePlate(p,{document_id:'OBIMD:H2',rubbing_name:'H2'},now+1000)).toBe(true)
+  const parsed=parseProfile(p)
+  expect(parsed.favorite_plates).toHaveLength(2)
+  expect(parsed.favorited_at?.[id]).toBe(now)
+  expect(formatFavoriteTime(now)).toMatch(/^2026-12-25 /)
+  expect(parsePlateNumber('H2')).toBeLessThan(parsePlateNumber('H10'))
+  expect(toggleFavoriteEntry(parsed,{id,display:'人'},now+2000)).toBe(false)
+  expect(parsed.favorites).toEqual([]);expect(parsed.favorited_at?.[id]).toBeUndefined()
+  expect(toggleFavoritePlate(parsed,{document_id:'OBIMD:H10',rubbing_name:'H10'},now+2000)).toBe(false)
+  expect(parsed.favorite_plates).toHaveLength(1)
  })
 })

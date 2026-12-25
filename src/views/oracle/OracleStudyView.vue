@@ -254,6 +254,7 @@ import {
   normalizeLearnStage,
   type OracleLearnStage,
 } from '@/views/oracle/oracleStageCache'
+import { toggleFavoriteEntry } from '@/views/oracle/profileData'
 
 const route = useRoute()
 const store = useOracleStore()
@@ -400,10 +401,7 @@ function toggleFavorite() {
   const e = currentEntry.value
   if (!e || !store.ready) return
   store.edit((p) => {
-    p.favorites = p.favorites.includes(e.id)
-      ? p.favorites.filter((id) => id !== e.id)
-      : [...p.favorites, e.id]
-    p.meta[e.id] = { display: e.display }
+    toggleFavoriteEntry(p, { id: e.id, display: e.display })
   })
 }
 

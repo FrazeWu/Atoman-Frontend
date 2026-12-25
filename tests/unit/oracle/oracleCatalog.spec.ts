@@ -4,6 +4,7 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import OracleCatalogView from '@/views/oracle/OracleCatalogView.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useOracleStore } from '@/stores/oracle'
 import { clearOracleStageCache } from '@/views/oracle/oracleStageCache'
 
 const mockOracleGet = vi.fn()
@@ -175,6 +176,13 @@ describe('OracleCatalogView', () => {
     expect(wrapper2.find('.oracle-glyph-card__gloss').text()).toBe('释：日')
     expect(wrapper2.find('.oracle-glyph-card__dict').text()).toBe('實也。太陽之精不虧。')
     expect(wrapper2.find('[data-testid="oracle-glyph-download"]').exists()).toBe(true)
+    expect(wrapper2.find('[data-testid="oracle-glyph-fav"]').exists()).toBe(true)
+    const oStore = useOracleStore()
+    oStore.ready = true
+    await flushPromises()
+    await wrapper2.find('[data-testid="oracle-glyph-fav"]').trigger('click')
+    expect(oStore.profile.favorites).toContain('o:ri')
+    expect(oStore.profile.favorited_at?.['o:ri']).toBeGreaterThan(0)
 
     await wrapper2.find('[data-testid="oracle-catalog-tab-plates"]').trigger('click')
     await flushPromises()
@@ -183,10 +191,13 @@ describe('OracleCatalogView', () => {
     expect(wrapper2.find('.oracle-plate-card__seq').text()).toBe('#1')
     expect(wrapper2.find('.oracle-plate-card__gloss').text()).toContain('？ 日')
     expect(wrapper2.find('[data-testid="oracle-plate-card-download"]').exists()).toBe(true)
+    await wrapper2.find('[data-testid="oracle-plate-card-fav"]').trigger('click')
+    expect(oStore.profile.favorite_plates?.some((p) => p.document_id === 'OBIMD:H2')).toBe(true)
 
     await wrapper2.find('.oracle-plate-card').trigger('click')
     await flushPromises()
     expect(wrapper2.find('[data-testid="oracle-plate-detail"]').exists()).toBe(true)
+    expect(wrapper2.find('[data-testid="oracle-plate-detail-fav"]').text()).toContain('已收藏')
     expect(wrapper2.findAll('[data-testid="oracle-loupe-surface"]')).toHaveLength(2)
     expect(wrapper2.find('[data-testid="oracle-plate-download-gloss"]').exists()).toBe(true)
     expect(wrapper2.find('[data-testid="oracle-plate-download-rubbing"]').exists()).toBe(true)

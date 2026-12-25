@@ -10,7 +10,8 @@ export interface OracleQuestion {id:string;reference:string;options:string[];ori
 export interface OracleReview {question:OracleQuestion;attempts:number;errors:number;streak:number;last:number;due:number}
 export interface OracleEvidence {id:string;n:number;source:string;kind:'neutral'|'support'|'counter';note:string}
 export interface OracleDossier {state:'pending'|'investigating'|'rejected';claim:string;evidence:OracleEvidence[]}
-export interface OracleProfile {format:'oraclegraph-study-v2';learned:string[];favorites:string[];notes:Record<string,string>;reviews:Record<string,OracleReview>;dossiers:Record<string,OracleDossier>;meta:Record<string,{display:string}>}
+export interface OracleFavoritePlate {document_id:string;rubbing_name:string;entry_id?:string;sample_ordinal?:number;preview_gloss?:string;favorited_at:number}
+export interface OracleProfile {format:'oraclegraph-study-v2';learned:string[];favorites:string[];favorite_plates?:OracleFavoritePlate[];favorited_at?:Record<string,number>;notes:Record<string,string>;reviews:Record<string,OracleReview>;dossiers:Record<string,OracleDossier>;meta:Record<string,{display:string}>}
 export interface OracleProfileVersion {revision:number;payload:OracleProfile}
 export interface OracleParallel {comparison_id:string;references:string[];patterns:number;target_token:string;target_ordinal:number;comparison_token:string;comparison_ordinal:number}
 export interface OracleCandidate {id:string;label:string;rank:number;occurrences:number;documents:number;sentences:number;comparison_count:number;sampled:number;in_bounds:number;pairs:OracleParallel[];identity_verified:boolean;decipherment_verified:boolean;snapshot_date:string}

@@ -878,7 +878,7 @@ onBeforeUnmount(() => {
 
 .oracle-catalog__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 0.75rem;
 }
 
@@ -974,9 +974,13 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 0.4rem;
   width: 100%;
+  min-width: 0;
 }
 
 .oracle-glyph-card__meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
   font-size: 0.72rem;
   color: var(--a-color-muted);
   white-space: nowrap;

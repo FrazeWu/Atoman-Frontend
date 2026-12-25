@@ -553,7 +553,7 @@ describe("BlogPostSheet", () => {
 		expect(wrapper.text()).not.toContain("文章一");
 	});
 
-	it("shows updated date in byline when updated after publish day while keeping <12w notice hidden", async () => {
+	it("shows updated date in byline and always renders update notice in days under one week", async () => {
 		const now = new Date("2026-12-25T12:00:00Z");
 		vi.useFakeTimers();
 		vi.setSystemTime(now);
@@ -592,7 +592,9 @@ describe("BlogPostSheet", () => {
 
 			expect(wrapper.text()).toContain("发布于 2026/11/1");
 			expect(wrapper.get('[data-test="blog-post-updated-at"]').text()).toBe("更新于 2026/12/20");
-			expect(wrapper.find(".post-update-notice").exists()).toBe(false);
+			expect(wrapper.get(".post-update-notice").text()).toContain(
+				"距今已过去 5 天，请注意信息有效性。",
+			);
 
 			// Same-day update or earlier updated_at must not render redundant/stale "更新于" in byline.
 			vi.stubGlobal(

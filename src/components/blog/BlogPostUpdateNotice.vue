@@ -16,15 +16,20 @@ const props = withDefaults(defineProps<{
 }>(), {
   label: '最近更新时间：',
   variant: 'default',
-  minElapsedWeeks: 12,
+  minElapsedWeeks: 0,
 })
 
-const elapsedWeeks = computed(() => {
+const elapsedDays = computed(() => {
   if (!props.updatedAt) return null
   const updatedAt = Date.parse(props.updatedAt)
   if (!Number.isFinite(updatedAt)) return null
-  const weekInMilliseconds = 7 * 24 * 60 * 60 * 1000
-  return Math.floor(Math.max(0, Date.now() - updatedAt) / weekInMilliseconds)
+  const dayInMilliseconds = 24 * 60 * 60 * 1000
+  return Math.floor(Math.max(0, Date.now() - updatedAt) / dayInMilliseconds)
+})
+
+const elapsedWeeks = computed(() => {
+  if (elapsedDays.value === null) return null
+  return Math.floor(elapsedDays.value / 7)
 })
 
 const shouldShowNotice = computed(() => {
@@ -41,8 +46,11 @@ function formatDate(value: string) {
 }
 
 const freshnessMessage = computed(() => {
-  if (elapsedWeeks.value === null) {
-    return '距今已过去 0 周，请注意信息有效性。'
+  if (elapsedDays.value === null || elapsedDays.value === 0) {
+    return '今日更新，请注意信息有效性。'
+  }
+  if (elapsedDays.value < 7) {
+    return `距今已过去 ${elapsedDays.value} 天，请注意信息有效性。`
   }
   return `距今已过去 ${elapsedWeeks.value} 周，请注意信息有效性。`
 })

@@ -123,3 +123,41 @@ export interface UserSettings {
 export type DMPermission = "anyone" | "following_only" | "one_before_reply";
 
 // ===== Debate Types =====
+
+export interface WeeklyTopicActivity {
+  topic_id: string
+  title: string
+  new_replies: number
+  last_active_at: string
+}
+
+export interface WeeklyDebateActivity {
+  debate_id: string
+  title: string
+  new_entries: number
+  new_challenges: number
+  conclusion_changed: boolean
+  conclusion?: string
+}
+
+export interface WeeklyCitedContent {
+  target_type: string
+  target_id: string
+  title: string
+  count: number
+  last_cited_at: string
+}
+
+export interface WeeklySummary {
+  week: string
+  start: string
+  end: string
+  complete: boolean
+  prev_week?: string
+  next_week?: string
+  topics: WeeklyTopicActivity[]
+  debates: WeeklyDebateActivity[]
+  mentions: { count: number; items: Notification[] }
+  citations: { count: number; items: WeeklyCitedContent[] }
+  empty: boolean
+}

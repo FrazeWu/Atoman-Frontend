@@ -174,7 +174,7 @@ describe('OracleCatalogView', () => {
     expect(wrapper2.find('[data-testid="oracle-catalog-tab-plates"]').exists()).toBe(true)
     expect(wrapper2.find('.oracle-glyph-card__seq').text()).toBe('#1')
     expect(wrapper2.find('.oracle-glyph-card__gloss').text()).toBe('释：日')
-    expect(wrapper2.find('.oracle-glyph-card__dict').text()).toBe('實也。太陽之精不虧。')
+    expect(wrapper2.find('.oracle-glyph-card__dict').text()).toBe('说文：實也。太陽之精不虧。')
     expect(wrapper2.find('[data-testid="oracle-glyph-download"]').exists()).toBe(true)
     expect(wrapper2.find('[data-testid="oracle-glyph-fav"]').exists()).toBe(true)
     const oStore = useOracleStore()

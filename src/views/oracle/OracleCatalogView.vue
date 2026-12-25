@@ -79,7 +79,7 @@
             class="oracle-glyph-card__dict"
             :title="`${item.gloss.pinyin ? item.gloss.pinyin + ' · ' : ''}${item.gloss.gloss}（${oracleGlossSourceLabel(item.gloss.source)}）`"
           >
-            {{ item.gloss.gloss }}
+            {{ oracleGlossSourceLabel(item.gloss.source) }}：{{ item.gloss.gloss }}
           </span>
           <div class="oracle-glyph-card__foot">
             <small class="oracle-glyph-card__meta">

@@ -225,6 +225,13 @@
             />
           </div>
           <strong class="oracle-learn-card__char">{{ item.display || item.label }}</strong>
+          <span
+            v-if="item.gloss"
+            class="oracle-learn-card__dict"
+            :title="`${item.gloss.pinyin ? item.gloss.pinyin + ' · ' : ''}${item.gloss.gloss}`"
+          >
+            {{ oracleGlossSourceLabel(item.gloss.source) }}：{{ item.gloss.gloss }}
+          </span>
         </RouterLink>
       </div>
 
@@ -299,6 +306,7 @@ import PaginationBar from '@/components/ui/PaginationBar.vue'
 import OracleGlyphImage from '@/components/oracle/OracleGlyphImage.vue'
 import {
   oracleGet,
+  oracleGlossSourceLabel,
   oracleImage,
   type OracleCandidate,
   type OracleEntry,
@@ -797,6 +805,15 @@ onBeforeUnmount(() => {
   font-weight: 500;
   line-height: 1.2;
   color: var(--a-color-text);
+}
+
+.oracle-learn-card__dict {
+  font-size: 0.72rem;
+  color: var(--a-color-muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .oracle-crack-grid {

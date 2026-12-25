@@ -146,7 +146,9 @@
                     <span v-if="g.radical" class="oracle-gloss-row__meta">{{ g.radical }}部</span>
                     <span v-if="g.volume" class="oracle-gloss-row__meta">卷{{ g.volume }}</span>
                     <span v-if="g.variant_of" class="oracle-gloss-row__meta">见「{{ g.variant_of }}」</span>
-                    <span class="oracle-gloss-row__src">{{ oracleGlossSourceLabel(g.source) }}</span>
+                    <span class="oracle-gloss-row__src">
+                      {{ g.source === 'shuowen' && g.license === 'CC0-1.0' ? '说文（康熙引）' : oracleGlossSourceLabel(g.source) }}
+                    </span>
                   </div>
                   <p class="oracle-gloss-row__body">{{ g.full_text || g.gloss }}</p>
                   <p v-if="g.middle_chinese || g.phonology_pos || g.old_chinese" class="oracle-gloss-row__phon">
@@ -397,7 +399,8 @@ const entryGlossList = computed(() => {
 const glossCreditLine = computed(() => {
   const labels = new Set<string>()
   for (const g of entryGlossList.value) {
-    if (g.source === 'shuowen') labels.add('《说文解字》(shuowen.org, Apache-2.0)')
+    if (g.source === 'shuowen' && g.license === 'CC0-1.0') labels.add('《说文解字》（据《康熙字典》引, CC0-1.0）')
+    else if (g.source === 'shuowen') labels.add('《说文解字》(shuowen.org, Apache-2.0)')
     else if (g.source === 'kangxi') labels.add('《康熙字典》(CC0-1.0)')
     else if (g.source === 'unihan') labels.add('Unihan (Unicode-3.0)')
     if (g.middle_chinese || g.phonology_pos) labels.add('PHONO-ML (CC BY 4.0)')

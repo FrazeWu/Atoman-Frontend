@@ -84,7 +84,54 @@ describe('PReferenceCardList', () => {
     expect(wrapper.find('[data-test="reference-card"]').exists()).toBe(false)
     const unavailable = wrapper.get('[data-test="reference-card-unavailable"]')
     expect(unavailable.text()).toContain('文章')
-    expect(unavailable.text()).toContain('该引用来源已删除或不可访问')
+    expect(unavailable.text()).toContain('原内容不可见')
+  })
+
+  it('按状态显示已删除、不可见、无权限，并保留引用时的标题与摘录', () => {
+    const make = (status: ResolvedReference['status'], extra: Partial<ResolvedReference> = {}): ResolvedReference => ({
+      kind: 'resource',
+      target_type: 'post',
+      target_id: `post-${status}`,
+      start: 0,
+      end: 10,
+      available: false,
+      status,
+      ...extra,
+    })
+    const wrapper = mount(PReferenceCardList, {
+      props: {
+        references: [
+          make('deleted', { label: '被删的书摘', excerpt: '当时的摘录内容', cited_at: '2027-01-05T08:00:00Z' }),
+          make('hidden', { label: '被隐藏的文章' }),
+          make('forbidden', { label: '私有文章' }),
+          make('deleted', { target_id: 'post-deleted-bare' }),
+        ],
+      },
+    })
+    const cards = wrapper.findAll('[data-test="reference-card-unavailable"]')
+    expect(cards).toHaveLength(4)
+    expect(wrapper.find('[data-test="reference-card"]').exists()).toBe(false)
+    expect(cards[0].text()).toContain('被删的书摘')
+    expect(cards[0].text()).toContain('当时的摘录内容')
+    expect(cards[0].get('[data-test="reference-card-status"]').text()).toBe('原内容已删除')
+    expect(cards[0].text()).toContain('引用于 2027/01/05')
+    expect(cards[1].get('[data-test="reference-card-status"]').text()).toBe('原内容不可见')
+    expect(cards[2].get('[data-test="reference-card-status"]').text()).toBe('没有权限查看原内容')
+    expect(cards[3].text()).toContain('原内容已删除')
+    expect(cards[3].text()).not.toContain('引用于')
+  })
+
+  it('可用的引用保持可点击，不显示状态说明', () => {
+    const wrapper = mount(PReferenceCardList, {
+      props: {
+        references: [{
+          kind: 'resource', target_type: 'post', target_id: 'p1', start: 0, end: 5,
+          label: '正常文章', module: 'blog', path: '/post/p1', available: true, status: 'ok',
+        } as ResolvedReference],
+      },
+    })
+    expect(wrapper.find('[data-test="reference-card"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="reference-card-status"]').exists()).toBe(false)
   })
 
   it('兼容 ContentReference 与辩论关系徽章及 stale 状态', () => {

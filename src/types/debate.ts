@@ -49,6 +49,8 @@ export interface ContentReferenceTarget {
 	module?: string;
 	path?: string;
 	available: boolean;
+	status?: "ok" | "deleted" | "hidden" | "forbidden";
+	cited_at?: string;
 }
 
 export interface DebateReferenceRelation {

@@ -22,6 +22,8 @@ export interface ReferenceTarget {
   available: boolean
 }
 
+export type ReferenceStatus = 'ok' | 'deleted' | 'hidden' | 'forbidden'
+
 export interface ResolvedReference {
   kind: 'user' | 'resource'
   target_type: ReferenceTargetType
@@ -37,6 +39,8 @@ export interface ResolvedReference {
   module?: string
   path?: string
   available: boolean
+  status?: ReferenceStatus
+  cited_at?: string
 }
 
 const base = () => `${useApiUrl()}/references`

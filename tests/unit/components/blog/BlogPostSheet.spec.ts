@@ -138,7 +138,7 @@ describe("BlogPostSheet", () => {
 		await wrapper.get('[data-test="post-reading-double"]').trigger("click");
 
 		expect(wrapper.find(".academic-reader").exists()).toBe(true);
-		expect(wrapper.get('[role="note"]').text()).toContain("最近更新时间：");
+		expect(wrapper.find('[role="note"]').exists()).toBe(false);
 		expect(wrapper.findAll(".academic-paper")).toHaveLength(1);
 		expect(wrapper.get(".academic-paper__header").text()).toContain("Atoman");
 		expect(wrapper.get(".academic-paper__masthead").text()).toContain("文章一");

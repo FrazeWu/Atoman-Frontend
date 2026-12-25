@@ -1324,9 +1324,8 @@ defineExpose({
         </div>
         <p v-if="publicTagError" class="post-public-tag-error" role="alert">{{ publicTagError }}</p>
 
-        <BlogPostUpdateNotice :variant="isSheet ? 'compact' : 'default'" :updated-at="post.updated_at" />
-
         <template v-if="!isAcademic">
+          <BlogPostUpdateNotice :variant="isSheet ? 'compact' : 'default'" :updated-at="post.updated_at" />
           <BlogMediaContent
             class="prose-blog post-sheet-content"
             :html="renderedContent"

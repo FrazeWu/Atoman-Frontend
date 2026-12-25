@@ -54,6 +54,9 @@ export function notificationSourceLabel(notification: Notification): string {
 
 export function formatNotificationTitle(notification: Notification): string {
   const actor = notification.actor?.display_name || notification.actor?.username || '有人'
+  if (notification.type === 'moderation_appeal_result') {
+    return notification.meta?.decision === 'approved' ? '申诉已通过' : '申诉未通过'
+  }
   if (notification.type === 'forum_topic_comment') return '新评论'
   if (notification.type === 'forum_follow') return '新帖子'
   if (notification.type === 'debate_entry') {
@@ -96,6 +99,9 @@ export function formatNotificationTitle(notification: Notification): string {
 
 export function formatNotificationBody(notification: Notification): string {
   if (notification.type === 'mail_followup') return notification.meta?.body || '你设置的一封邮件已到跟进时间。'
+  if (notification.type === 'moderation_appeal_result') {
+    return String(notification.meta?.note || notification.meta?.title || '查看详情')
+  }
   if (notification.type === 'forum_topic_comment' || notification.type === 'forum_follow') {
     return notification.meta?.topic_title || notification.meta?.title || '查看帖子'
   }
@@ -144,6 +150,7 @@ export function notificationTargetPath(notification: Notification): RouteLocatio
     }
     return null
   }
+  if (notification.type === 'moderation_appeal_result') return '/inbox/moderated'
   if (notification.type === 'site_announcement' || notification.type === 'feed_source_health') {
     const path = notification.meta?.path
     if (typeof path === 'string' && path.startsWith('/') && !path.startsWith('//')) return path

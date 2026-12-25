@@ -5,7 +5,10 @@
         <h1 class="a-title">通知</h1>
         <p class="a-muted">查看互动与协作提醒。</p>
       </div>
-      <RouterLink to="/inbox/weekly" class="inbox-weekly-link" data-test="inbox-weekly-link">每周汇总</RouterLink>
+      <div class="inbox-header-links">
+        <RouterLink to="/inbox/moderated" class="inbox-weekly-link" data-test="inbox-moderated-link">被处置内容</RouterLink>
+        <RouterLink to="/inbox/weekly" class="inbox-weekly-link" data-test="inbox-weekly-link">每周汇总</RouterLink>
+      </div>
     </div>
 
     <div class="inbox-shell">

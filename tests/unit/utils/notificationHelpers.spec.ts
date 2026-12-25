@@ -199,3 +199,22 @@ describe('notificationHelpers', () => {
     })
   })
 })
+
+describe('moderation appeal result notification', () => {
+  const approved: Notification = {
+    ...baseNotification,
+    type: 'moderation_appeal_result',
+    category: 'system',
+    meta: { decision: 'approved', title: '短话', note: '复核通过' },
+  }
+
+  it('states the decision instead of the content title', () => {
+    expect(formatNotificationTitle(approved)).toBe('申诉已通过')
+    expect(formatNotificationTitle({ ...approved, meta: { ...approved.meta, decision: 'rejected' } })).toBe('申诉未通过')
+    expect(formatNotificationBody(approved)).toBe('复核通过')
+  })
+
+  it('opens the moderated content page', () => {
+    expect(notificationTargetPath(approved)).toBe('/inbox/moderated')
+  })
+})

@@ -73,3 +73,51 @@ export function shouldIgnoreShortcut(target: EventTarget | null): boolean {
   if (!el || !el.tagName) return false
   return ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable
 }
+
+export type AppealDecision = 'approved' | 'rejected'
+
+export interface ModerationAppealItem {
+  kind: string
+  appeal_id: string
+  target_type: string
+  target_id: string
+  target_title: string
+  target_excerpt: string
+  appellant_id: string
+  body: string
+  status: string
+  created_at: string
+}
+
+export interface ModerationAppealRecord {
+  id: string
+  status: 'pending' | 'approved' | 'rejected' | string
+  body: string
+  review_note?: string
+}
+
+export interface ModeratedItem {
+  kind: string
+  target_type: string
+  target_id: string
+  title: string
+  excerpt: string
+  appeal?: ModerationAppealRecord | null
+}
+
+export const APPEAL_DECISION_LABELS: Record<AppealDecision, string> = {
+  approved: '恢复内容',
+  rejected: '维持处置',
+}
+
+export function appealStatusLabel(status?: string | null): string {
+  if (status === 'pending') return '申诉处理中'
+  if (status === 'approved') return '申诉已通过'
+  if (status === 'rejected') return '申诉未通过'
+  return ''
+}
+
+// A new appeal is allowed unless one is still pending.
+export function canAppeal(item: Pick<ModeratedItem, 'appeal'>): boolean {
+  return !item.appeal || item.appeal.status !== 'pending'
+}

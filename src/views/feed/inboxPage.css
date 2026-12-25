@@ -325,3 +325,5 @@
   text-decoration: none;
   white-space: nowrap;
 }
+
+.inbox-header-links { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }

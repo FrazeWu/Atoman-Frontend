@@ -247,6 +247,11 @@ export function useApi() {
 			siteAccess: `${apiUrl}/settings/site-access`,
 		},
 
+		moderation: {
+			appeals: `${apiUrl}/moderation/appeals`,
+			moderated: `${apiUrl}/moderation/appeals/moderated`,
+		},
+
 		admin: {
 			siteAccess: `${apiUrl}/admin/site-access`,
 			announcements: `${apiUrl}/admin/announcements`,
@@ -262,6 +267,10 @@ export function useApi() {
 					return `${apiUrl}/admin/moderation/queue${text ? `?${text}` : ''}`
 				},
 				counts: `${apiUrl}/admin/moderation/counts`,
+				appeals: (kind = '') => `${apiUrl}/admin/moderation/appeals${kind ? `?kind=${encodeURIComponent(kind)}` : ''}`,
+				appealCounts: `${apiUrl}/admin/moderation/appeals/counts`,
+				resolveAppeal: (kind: string, appealId: string) =>
+					`${apiUrl}/admin/moderation/appeals/${encodeURIComponent(kind)}/${encodeURIComponent(appealId)}/resolve`,
 				resolve: (kind: string, reportId: string) =>
 					`${apiUrl}/admin/moderation/queue/${encodeURIComponent(kind)}/${encodeURIComponent(reportId)}/resolve`,
 			},

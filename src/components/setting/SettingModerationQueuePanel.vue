@@ -5,6 +5,16 @@
       <PButton variant="secondary" size="sm" :loading="loading" @click="reload">刷新</PButton>
     </div>
 
+    <div class="mod-queue__filters" role="group" aria-label="切换列表">
+      <button type="button" class="mod-queue__filter" :class="{ 'is-active': mode === 'reports' }" data-test="mod-mode-reports" @click="mode = 'reports'">举报</button>
+      <button type="button" class="mod-queue__filter" :class="{ 'is-active': mode === 'appeals' }" data-test="mod-mode-appeals" @click="mode = 'appeals'">
+        申诉<span class="mod-queue__count">{{ appealTotal }}</span>
+      </button>
+    </div>
+
+    <SettingModerationAppealsPanel v-if="mode === 'appeals'" @changed="loadAppealCounts" />
+
+    <template v-else>
     <div class="mod-queue__filters" role="group" aria-label="按类型筛选">
       <button
         v-for="f in filters"
@@ -59,6 +69,7 @@
 
     <PButton v-if="nextCursor" variant="secondary" size="sm" :loading="loading" @click="loadMore">加载更多</PButton>
     <p class="mod-queue__hint">快捷键：j / k 切换，u 成立，r 驳回</p>
+    </template>
   </section>
 </template>
 
@@ -69,6 +80,7 @@ import { useRouter } from 'vue-router'
 import { apiRequestResult } from '@/api/client'
 import PButton from '@/components/ui/PButton.vue'
 import PInput from '@/components/ui/PInput.vue'
+import SettingModerationAppealsPanel from '@/components/setting/SettingModerationAppealsPanel.vue'
 import { useApi } from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
 import {
@@ -88,6 +100,8 @@ const router = useRouter()
 const items = ref<ModerationQueueItem[]>([])
 const counts = ref<Record<string, number>>({})
 const kind = ref('')
+const mode = ref<'reports' | 'appeals'>('reports')
+const appealTotal = ref(0)
 const nextCursor = ref('')
 const loading = ref(false)
 const pendingId = ref('')
@@ -143,8 +157,17 @@ async function loadPage(append: boolean) {
   }
 }
 
+async function loadAppealCounts() {
+  try {
+    const res = await apiRequestResult<{ data?: { counts?: Record<string, number> } }>(api.admin.moderation.appealCounts, { headers: authHeaders() })
+    if (res.ok) appealTotal.value = Object.values(res.data?.data?.counts ?? {}).reduce((sum, n) => sum + n, 0)
+  } catch {
+    appealTotal.value = 0
+  }
+}
+
 async function reload() {
-  await Promise.all([loadCounts(), loadPage(false)])
+  await Promise.all([loadCounts(), loadPage(false), loadAppealCounts()])
 }
 const loadMore = () => loadPage(true)
 function setKind(value: string) {
@@ -182,7 +205,7 @@ async function resolve(item: ModerationQueueItem, action: ModerationAction) {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.metaKey || event.ctrlKey || event.altKey || shouldIgnoreShortcut(event.target)) return
+  if (mode.value !== 'reports' || event.metaKey || event.ctrlKey || event.altKey || shouldIgnoreShortcut(event.target)) return
   if (event.key === 'j') selected.value = Math.min(selected.value + 1, items.value.length - 1)
   else if (event.key === 'k') selected.value = Math.max(selected.value - 1, 0)
   else if (event.key === 'u' || event.key === 'r') {

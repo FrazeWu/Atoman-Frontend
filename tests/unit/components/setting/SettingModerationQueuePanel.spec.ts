@@ -85,4 +85,18 @@ describe('SettingModerationQueuePanel', () => {
     expect(JSON.parse(String((call?.[1] as RequestInit).body))).toMatchObject({ action: 'reject' })
     wrapper.unmount()
   })
+  it('switches to the appeals list and stops reacting to report shortcuts there', async () => {
+    const { wrapper, fetchMock } = setup([item({})])
+    await flushPromises()
+
+    await wrapper.get('[data-test="mod-mode-appeals"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="moderation-appeals"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="mod-item-r1"]').exists()).toBe(false)
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'u' }))
+    await flushPromises()
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/queue/forum/r1/resolve'))).toBe(false)
+    wrapper.unmount()
+  })
 })

@@ -14,28 +14,11 @@
       <PButton size="sm" variant="secondary" @click="store.flush">重试保存</PButton>
     </div>
 
-    <template v-if="mode === 'learn' || mode === 'catalog'">
-      <div v-if="mode === 'learn'" class="oracle-toolbar oracle-stage-bar">
-        <div class="oracle-stage-pills" role="group" aria-label="学习阶段">
-          <PButton
-            v-for="s in stages"
-            :key="s.value"
-            :variant="stage === s.value ? 'primary' : 'secondary'"
-            @click="setStage(s.value)"
-          >
-            {{ s.label }}
-          </PButton>
-        </div>
-        <PButton :to="{ path: '/oracle/practice', query: { stage } }" variant="secondary">
-          开始练习
-        </PButton>
-      </div>
+    <OracleLearnView v-if="mode === 'learn'" />
 
+    <template v-else-if="mode === 'catalog'">
       <p v-if="stats" class="oracle-muted oracle-stats-line">
         收录 {{ stats.entries.toLocaleString() }} 条字形 · {{ stats.samples.toLocaleString() }} 个拓片字例
-        <template v-if="mode === 'learn'">
-          · 本阶段已学 {{ learnedCount }} / {{ stage === 'all' ? stats.entries : stageSize }}
-        </template>
       </p>
 
       <PSearchInput
@@ -46,7 +29,7 @@
         @clear="search"
       />
 
-      <div v-if="mode === 'catalog'" class="oracle-toolbar">
+      <div class="oracle-toolbar">
         <PSelect v-model="status" :options="statusOptions" label="标注状态" @update:model-value="resetList" />
         <PSelect v-model="origin" :options="originOptions" label="来源" @update:model-value="resetList" />
         <PSelect v-model="sort" :options="sortOptions" label="排序" @update:model-value="resetList" />
@@ -84,7 +67,7 @@
 
     <template v-else-if="mode === 'entry'">
       <div class="oracle-entry-nav">
-        <PButton variant="ghost" size="sm" :to="{ path: '/oracle/catalog' }">返回字形库</PButton>
+        <PButton variant="ghost" size="sm" :to="entryBackTarget">{{ entryBackLabel }}</PButton>
       </div>
 
       <p v-if="loading && !entry" role="status" class="oracle-muted">正在加载字形…</p>
@@ -459,6 +442,7 @@ import OracleGlyphImage from '@/components/oracle/OracleGlyphImage.vue'
 import OracleRubbingWorkbench from '@/components/oracle/OracleRubbingWorkbench.vue'
 import OracleEvolutionStrip from '@/components/oracle/OracleEvolutionStrip.vue'
 import OraclePlateViewer from '@/components/oracle/OraclePlateViewer.vue'
+import OracleLearnView from '@/views/oracle/OracleLearnView.vue'
 import {
   oracleGet,
   oracleImage,
@@ -484,15 +468,15 @@ const store = useOracleStore()
 
 const mode = computed(() => route.path.split('/')[2] || 'learn')
 const titles: Record<string, string> = {
-  learn: '甲骨文学习',
-  catalog: '全量字形库',
+  learn: '分阶学习',
+  catalog: '甲骨字库',
   entry: '字形档案',
   practice: '识字练习',
   research: '待核查字形',
-  profile: '我的学习档案',
+  profile: '我的收藏',
 }
 const subtitles: Record<string, string> = {
-  learn: '按频次分阶认读甲骨拓片字形',
+  learn: '',
   catalog: '检索现代对应字、字形分类与甲片著录',
   entry: '',
   practice: '看拓片识现代字，按间隔安排复习',
@@ -529,7 +513,6 @@ const query = ref('')
 const status = ref('all')
 const origin = ref('all')
 const sort = ref('popular')
-const stage = ref('intro')
 const page = ref(1)
 const total = ref(0)
 const limit = 24
@@ -541,15 +524,22 @@ const pageMeta = computed(() => ({
   total: total.value,
   has_more: page.value * limit < total.value,
 }))
-const stageSize = computed(
-  () => (({ intro: 13, essential: 120, frequent: 500 } as Record<string, number>)[stage.value] || 0),
-)
-const stageIds = ref<string[]>([])
-const learnedCount = computed(() =>
-  stage.value === 'all'
-    ? store.profile.learned.length
-    : stageIds.value.filter((id) => store.profile.learned.includes(id)).length,
-)
+const entryBackTarget = computed(() => {
+  if (route.query.from === 'learn') {
+    const s = String(route.query.stage || 'intro')
+    const validStage = s === 'essential' || s === 'frequent' ? s : 'intro'
+    return { path: '/oracle', query: { stage: validStage } }
+  }
+  if (route.query.from === 'profile') {
+    return { path: '/oracle/profile' }
+  }
+  return { path: '/oracle/catalog' }
+})
+const entryBackLabel = computed(() => {
+  if (route.query.from === 'learn') return '返回分阶学习'
+  if (route.query.from === 'profile') return '返回我的收藏'
+  return '返回甲骨字库'
+})
 
 const loading = ref(false)
 const error = ref('')
@@ -695,17 +685,15 @@ watch(
 )
 
 async function loadList() {
-  const learning = mode.value === 'learn'
-  const selectedStage = learning ? stage.value : 'all'
   await run(async (signal) => {
     const data = await oracleGet<OraclePage<OracleEntry>>(
       '/entries',
       {
         q: query.value,
-        stage: selectedStage,
-        origin: learning ? 'all' : origin.value,
-        status: learning ? 'all' : status.value,
-        sort: learning ? 'popular' : sort.value,
+        stage: 'all',
+        origin: origin.value,
+        status: status.value,
+        sort: sort.value,
         page: page.value,
         limit,
       },
@@ -714,19 +702,6 @@ async function loadList() {
     if (signal.aborted) return
     items.value = data.items
     total.value = data.total
-    if (learning && selectedStage !== 'all') {
-      const ids: string[] = []
-      const pages = Math.ceil(stageSize.value / 60)
-      for (let n = 1; n <= pages; n++) {
-        const group = await oracleGet<OraclePage<OracleEntry>>(
-          '/entries',
-          { stage: selectedStage, page: n, limit: 60 },
-          signal,
-        )
-        ids.push(...group.items.map((e) => e.id))
-      }
-      if (!signal.aborted) stageIds.value = ids
-    }
   })
 }
 
@@ -740,10 +715,6 @@ function resetList() {
 function changePage(p: number) {
   page.value = p
   void loadList()
-}
-function setStage(s: string) {
-  stage.value = s
-  search()
 }
 function selectSample(n: number) {
   if (entry.value && n >= 0 && n < entry.value.image_count) {
@@ -917,11 +888,17 @@ async function importFile(e: Event) {
 watch([researchQuery], () => (researchLimit.value = 12))
 watch([profileQuery, profileFilter], () => (personalLimit.value = 24))
 watch(
-  () => route.fullPath,
-  () => {
+  () => [route.fullPath, store.ready] as const,
+  ([path, ready], prev) => {
+    if (prev && prev[0] === path) {
+      if (ready && mode.value === 'practice' && route.query.mode === 'due' && !questions.value.length && dueCount.value > 0) {
+        void startQuiz('due')
+      }
+      return
+    }
     request?.abort()
     error.value = ''
-    if (mode.value === 'learn' || mode.value === 'catalog') {
+    if (mode.value === 'catalog') {
       query.value = String(route.query.q || '')
       status.value = String(route.query.status || 'all')
       page.value = 1
@@ -938,6 +915,9 @@ watch(
       questions.value = []
       questionIndex.value = 0
       answer.value = null
+      if (ready && route.query.mode === 'due' && dueCount.value > 0) {
+        void startQuiz('due')
+      }
     }
   },
   { immediate: true },
@@ -962,17 +942,6 @@ onBeforeUnmount(() => request?.abort())
   gap: 0.75rem;
   align-items: flex-end;
   margin: 1rem 0;
-}
-
-.oracle-stage-bar {
-  align-items: center;
-  justify-content: space-between;
-}
-
-.oracle-stage-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
 }
 
 .oracle-toolbar :deep(.p-field) {

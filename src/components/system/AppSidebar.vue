@@ -50,7 +50,17 @@
     </template>
 
     <template v-else-if="currentModule === 'oracle'">
-      <PSidebarItem v-for="(item,index) in oracleNavItems" :key="item.to" :to="item.to" :index="index+1" :icon="item.icon" :exact="item.exact" router-active :is-focused="isSidebarFocused(index)">{{item.label}}</PSidebarItem>
+      <PSidebarItem
+        v-for="(item, index) in oracleNavItems"
+        :key="item.to"
+        :to="item.to"
+        :index="index + 1"
+        :icon="item.icon"
+        :active="item.active(route?.path ?? '', typeof route?.query?.from === 'string' ? route.query.from : undefined)"
+        :is-focused="isSidebarFocused(index)"
+      >
+        {{ item.label }}
+      </PSidebarItem>
     </template>
     <template v-else-if="currentModule === 'movies'">
       <PSidebarItem v-for="(item,index) in moviesNavItems" :key="item.to" :to="item.to" :index="index+1" :icon="item.icon" :exact="item.exact" :active="route?.path===item.to" :is-focused="isSidebarFocused(index)">
@@ -515,7 +525,37 @@ type SidebarNavItem = {
   onEnter?: () => void
 }
 
-const oracleNavItems = [{to:"/oracle",label:"分阶学习",icon:BookOpen,exact:true},{to:"/oracle/catalog",label:"全库检索",icon:Search},{to:"/oracle/practice",label:"识字练习",icon:Compass},{to:"/oracle/research",label:"待核查字",icon:FileText},{to:"/oracle/profile",label:"我的学习",icon:Bookmark}];
+const oracleNavItems = [
+  {
+    to: '/oracle',
+    label: '分阶学习',
+    icon: BookOpen,
+    active: (path: string, from?: string) =>
+      path === '/oracle' ||
+      path === '/oracle/' ||
+      path.startsWith('/oracle/practice') ||
+      (path.startsWith('/oracle/entry') && from === 'learn'),
+  },
+  {
+    to: '/oracle/catalog',
+    label: '甲骨字库',
+    icon: Search,
+    active: (path: string, from?: string) =>
+      path.startsWith('/oracle/catalog') ||
+      path.startsWith('/oracle/plates') ||
+      path.startsWith('/oracle/plate') ||
+      path.startsWith('/oracle/research') ||
+      (path.startsWith('/oracle/entry') && from !== 'learn' && from !== 'profile'),
+  },
+  {
+    to: '/oracle/profile',
+    label: '我的收藏',
+    icon: Bookmark,
+    active: (path: string, from?: string) =>
+      path.startsWith('/oracle/profile') ||
+      (path.startsWith('/oracle/entry') && from === 'profile'),
+  },
+]
 const moviesNavItems = computed(() => [
  {to:'/movies',label:'发现',icon:Compass,exact:true},
  {to:'/movies/film',label:'电影',icon:Film},

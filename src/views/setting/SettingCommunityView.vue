@@ -3,7 +3,8 @@
     <PSectionHeader title="社区管理" description="管理举报、用户与访问权限。" />
 
     <nav class="setting-community__tabs" aria-label="社区管理">
-      <button :class="{ active: tab === 'moderation' }" @click="tab = 'moderation'">审核</button>
+      <button data-test="community-tab-queue" :class="{ active: tab === 'queue' }" @click="tab = 'queue'">待处理</button>
+      <button data-test="community-tab-moderation" :class="{ active: tab === 'moderation' }" @click="tab = 'moderation'">审核</button>
       <button data-test="community-tab-comment-reports" :class="{ active: tab === 'comments' }" @click="tab = 'comments'">评论举报</button>
       <button data-test="community-tab-users" :class="{ active: tab === 'users' }" @click="tab = 'users'">用户</button>
       <button data-test="community-tab-groups" :class="{ active: tab === 'groups' }" @click="tab = 'groups'">用户组</button>
@@ -13,7 +14,8 @@
       <button :class="{ active: tab === 'dm' }" @click="tab = 'dm'">私信举报</button>
     </nav>
 
-    <SettingForumModerationPanel v-if="tab === 'moderation'" />
+    <SettingModerationQueuePanel v-if="tab === 'queue'" />
+    <SettingForumModerationPanel v-else-if="tab === 'moderation'" />
     <SettingCommentReportsPanel v-else-if="tab === 'comments'" />
     <SettingForumUserModerationPanel v-else-if="tab === 'users'" />
     <SettingForumGroupPanel v-else-if="tab === 'groups'" />
@@ -26,6 +28,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import SettingModerationQueuePanel from '@/components/setting/SettingModerationQueuePanel.vue'
 import SettingForumModerationPanel from '@/components/setting/SettingForumModerationPanel.vue'
 import SettingForumGroupPanel from '@/components/setting/SettingForumGroupPanel.vue'
 import SettingForumUserModerationPanel from '@/components/setting/SettingForumUserModerationPanel.vue'
@@ -36,7 +39,7 @@ import SettingContentReportsPanel from '@/components/setting/SettingContentRepor
 import PSectionHeader from '@/components/ui/PSectionHeader.vue'
 import DMAdminReportsPanel from '@/components/dm/DMAdminReportsPanel.vue'
 
-const tab = ref<'moderation' | 'comments' | 'users' | 'groups' | 'books' | 'blog' | 'content' | 'dm'>('moderation')
+const tab = ref<'queue' | 'moderation' | 'comments' | 'users' | 'groups' | 'books' | 'blog' | 'content' | 'dm'>('queue')
 </script>
 
 <style scoped>

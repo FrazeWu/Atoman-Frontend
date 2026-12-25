@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest'
 import SettingCommunityView from '@/views/setting/SettingCommunityView.vue'
 
 describe('SettingCommunityView', () => {
-  it('switches between moderation, users and groups', async () => {
+  it('opens the unified queue first and switches between moderation, users and groups', async () => {
     const wrapper = mount(SettingCommunityView, { global: { stubs: {
+      SettingModerationQueuePanel: { template: '<div>统一待处理队列</div>' },
       SettingForumModerationPanel: { template: '<div>举报列表</div>' },
       SettingForumUserModerationPanel: { template: '<div>处罚历史</div>' },
       SettingForumGroupPanel: { template: '<div>用户组设置</div>' },
@@ -13,6 +14,8 @@ describe('SettingCommunityView', () => {
       SettingBlogReportsPanel: { template: '<div>博客举报队列</div>' },
       SettingContentReportsPanel: { template: '<div>内容举报队列</div>' },
     } } })
+    expect(wrapper.text()).toContain('统一待处理队列')
+    await wrapper.get('[data-test="community-tab-moderation"]').trigger('click')
     expect(wrapper.text()).toContain('举报列表')
     await wrapper.get('[data-test="community-tab-users"]').trigger('click')
     expect(wrapper.text()).toContain('处罚历史')

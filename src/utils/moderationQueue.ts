@@ -1,0 +1,71 @@
+export type ModerationAction = 'uphold' | 'reject' | 'hide' | 'remove' | 'restore'
+
+export interface ModerationQueueItem {
+  kind: string
+  report_id: string
+  target_type: string
+  target_id: string
+  target_title: string
+  target_excerpt: string
+  reporter_count: number
+  top_reason: string
+  first_reported_at: string
+  last_reported_at: string
+  status: string
+  priority: number
+}
+
+export const MODERATION_KIND_LABELS: Record<string, string> = {
+  forum: '论坛',
+  comment: '评论',
+  blog_post: '文章',
+  book: '书籍',
+  dm: '私信',
+  content: '内容',
+}
+
+export const MODERATION_ACTION_LABELS: Record<ModerationAction, string> = {
+  uphold: '成立',
+  reject: '驳回',
+  hide: '隐藏',
+  remove: '删除',
+  restore: '恢复',
+}
+
+// Mirrors what each backend source accepts; anything else is rejected by the server.
+const KIND_ACTIONS: Record<string, ModerationAction[]> = {
+  forum: ['uphold', 'reject', 'hide'],
+  comment: ['uphold', 'reject', 'hide', 'remove'],
+  blog_post: ['uphold', 'reject', 'hide', 'remove'],
+  book: ['uphold', 'reject'],
+  dm: ['uphold', 'reject'],
+  content: ['uphold', 'reject'],
+}
+
+export function actionsForKind(kind: string): ModerationAction[] {
+  return KIND_ACTIONS[kind] ?? []
+}
+
+// Returns an in-app path to the reported content, or '' when it cannot be derived from the item alone.
+export function moderationTargetLink(item: Pick<ModerationQueueItem, 'kind' | 'target_type' | 'target_id'>): string {
+  const id = item.target_id
+  if (item.kind === 'forum' && item.target_type === 'topic') return `/forum/topic/${id}`
+  if (item.kind === 'blog_post') return `/posts/post/${id}`
+  if (item.kind === 'content') {
+    switch (item.target_type) {
+      case 'debate_topic': return `/debate/${id}`
+      case 'video': return `/videos/watch/${id}`
+      case 'podcast_episode': return `/podcasts/episode/${id}`
+      case 'music_album': return `/music/album/${id}`
+      case 'music_song': return `/music/song/${id}`
+      case 'music_playlist': return `/music/playlist/${id}`
+    }
+  }
+  return ''
+}
+
+export function shouldIgnoreShortcut(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null
+  if (!el || !el.tagName) return false
+  return ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable
+}

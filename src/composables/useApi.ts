@@ -252,6 +252,19 @@ export function useApi() {
 			announcements: `${apiUrl}/admin/announcements`,
 			clientErrorsSummary: `${apiUrl}/admin/client-errors/summary`,
 			monthlyStats: (months = 6) => `${apiUrl}/admin/stats/monthly?months=${months}`,
+			moderation: {
+				queue: (params: { kind?: string; cursor?: string; pageSize?: number } = {}) => {
+					const query = new URLSearchParams()
+					if (params.kind) query.set('kind', params.kind)
+					if (params.cursor) query.set('cursor', params.cursor)
+					if (params.pageSize) query.set('page_size', String(params.pageSize))
+					const text = query.toString()
+					return `${apiUrl}/admin/moderation/queue${text ? `?${text}` : ''}`
+				},
+				counts: `${apiUrl}/admin/moderation/counts`,
+				resolve: (kind: string, reportId: string) =>
+					`${apiUrl}/admin/moderation/queue/${encodeURIComponent(kind)}/${encodeURIComponent(reportId)}/resolve`,
+			},
 			feed: {
 				sources: `${apiUrl}/admin/feed/sources`,
 				source: (sourceId: number | string) =>

@@ -251,6 +251,7 @@ export function useApi() {
 			siteAccess: `${apiUrl}/admin/site-access`,
 			announcements: `${apiUrl}/admin/announcements`,
 			clientErrorsSummary: `${apiUrl}/admin/client-errors/summary`,
+			monthlyStats: (months = 6) => `${apiUrl}/admin/stats/monthly?months=${months}`,
 			feed: {
 				sources: `${apiUrl}/admin/feed/sources`,
 				source: (sourceId: number | string) =>

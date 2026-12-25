@@ -91,6 +91,8 @@
       </table>
     </div>
 
+    <SettingMonthlyStatsCard />
+
     <div class="observability-panel__reputation">
       <div>
         <h3>信誉与内容质量快照</h3>
@@ -119,6 +121,7 @@ import { computed, onMounted, ref } from 'vue'
 import { apiRequestResult } from '@/api/client'
 import PButton from '@/components/ui/PButton.vue'
 import PInput from '@/components/ui/PInput.vue'
+import SettingMonthlyStatsCard from '@/components/setting/SettingMonthlyStatsCard.vue'
 import { useApi } from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
 

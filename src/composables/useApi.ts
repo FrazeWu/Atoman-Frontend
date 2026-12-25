@@ -256,6 +256,8 @@ export function useApi() {
 			siteAccess: `${apiUrl}/admin/site-access`,
 			announcements: `${apiUrl}/admin/announcements`,
 			clientErrorsSummary: `${apiUrl}/admin/client-errors/summary`,
+			contentGuardRules: `${apiUrl}/admin/content-guard/rules`,
+			contentGuardRule: (id: string) => `${apiUrl}/admin/content-guard/rules/${encodeURIComponent(id)}`,
 			monthlyStats: (months = 6) => `${apiUrl}/admin/stats/monthly?months=${months}`,
 			moderation: {
 				queue: (params: { kind?: string; cursor?: string; pageSize?: number } = {}) => {

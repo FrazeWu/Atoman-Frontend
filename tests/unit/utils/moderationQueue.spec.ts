@@ -30,3 +30,12 @@ describe('moderationQueue new kinds', () => {
     expect(actionsForKind('movie_review')).toEqual(['uphold', 'reject'])
   })
 })
+
+describe('moderationQueue auto_flag', () => {
+  it('offers uphold or reject and links to forum topics and posts', () => {
+    expect(actionsForKind('auto_flag')).toEqual(['uphold', 'reject'])
+    expect(moderationTargetLink({ kind: 'auto_flag', target_type: 'topic', target_id: 't1' })).toBe('/forum/topic/t1')
+    expect(moderationTargetLink({ kind: 'auto_flag', target_type: 'post', target_id: 'p1' })).toBe('/posts/post/p1')
+    expect(moderationTargetLink({ kind: 'auto_flag', target_type: 'dm_message', target_id: 'm1' })).toBe('')
+  })
+})

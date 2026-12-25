@@ -24,6 +24,7 @@ export const MODERATION_KIND_LABELS: Record<string, string> = {
   content: '内容',
   short_note: '短话',
   movie_review: '影评',
+  auto_flag: '关键词命中',
 }
 
 export const MODERATION_ACTION_LABELS: Record<ModerationAction, string> = {
@@ -44,6 +45,7 @@ const KIND_ACTIONS: Record<string, ModerationAction[]> = {
   content: ['uphold', 'reject'],
   short_note: ['uphold', 'reject', 'hide'],
   movie_review: ['uphold', 'reject'],
+  auto_flag: ['uphold', 'reject'],
 }
 
 export function actionsForKind(kind: string): ModerationAction[] {
@@ -55,6 +57,11 @@ export function moderationTargetLink(item: Pick<ModerationQueueItem, 'kind' | 't
   const id = item.target_id
   if (item.kind === 'forum' && item.target_type === 'topic') return `/forum/topic/${id}`
   if (item.kind === 'blog_post') return `/posts/post/${id}`
+  if (item.kind === 'auto_flag') {
+    if (item.target_type === 'topic') return `/forum/topic/${id}`
+    if (item.target_type === 'post') return `/posts/post/${id}`
+    if (item.target_type === 'debate_entry') return ''
+  }
   if (item.kind === 'content') {
     switch (item.target_type) {
       case 'debate_topic': return `/debate/${id}`
@@ -120,4 +127,26 @@ export function appealStatusLabel(status?: string | null): string {
 // A new appeal is allowed unless one is still pending.
 export function canAppeal(item: Pick<ModeratedItem, 'appeal'>): boolean {
   return !item.appeal || item.appeal.status !== 'pending'
+}
+
+export const GUARD_SCOPE_LABELS: Record<string, string> = {
+  all: '全部',
+  forum: '论坛',
+  debate: '辩论',
+  short_note: '短话',
+  blog: '文章',
+  comment: '评论',
+  dm: '私信',
+}
+
+export const GUARD_LEVEL_LABELS: Record<string, string> = { block: '拦截', review: '待审' }
+
+export interface ContentGuardRule {
+  id: string
+  pattern: string
+  match_type: 'literal' | 'regex'
+  level: 'block' | 'review'
+  scope: string
+  enabled: boolean
+  hit_count: number
 }

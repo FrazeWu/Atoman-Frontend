@@ -9,7 +9,10 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ resolve: (path: string) => ({ href: path }) }),
 }))
 
+const mounted: Array<{ unmount: () => void }> = []
+
 afterEach(() => {
+  mounted.splice(0).forEach((w) => w.unmount())
   vi.clearAllMocks()
 })
 
@@ -42,7 +45,9 @@ function setup(items: unknown[]) {
     if (url.includes('/resolve')) return new Response(JSON.stringify({ data: { resolved: true } }), { status: 200 })
     return new Response(JSON.stringify({ data: { items } }), { status: 200 })
   })
-  return { wrapper: mount(SettingModerationQueuePanel, { global: { plugins: [pinia] } }), fetchMock }
+  const wrapper = mount(SettingModerationQueuePanel, { global: { plugins: [pinia] } })
+  mounted.push(wrapper)
+  return { wrapper, fetchMock }
 }
 
 describe('SettingModerationQueuePanel', () => {
@@ -83,7 +88,6 @@ describe('SettingModerationQueuePanel', () => {
     await flushPromises()
     const call = fetchMock.mock.calls.find(([url]) => String(url).includes('/queue/forum/r2/resolve'))
     expect(JSON.parse(String((call?.[1] as RequestInit).body))).toMatchObject({ action: 'reject' })
-    wrapper.unmount()
   })
   it('switches to the appeals list and stops reacting to report shortcuts there', async () => {
     const { wrapper, fetchMock } = setup([item({})])
@@ -97,6 +101,5 @@ describe('SettingModerationQueuePanel', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'u' }))
     await flushPromises()
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/queue/forum/r1/resolve'))).toBe(false)
-    wrapper.unmount()
   })
 })

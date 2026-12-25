@@ -1,6 +1,8 @@
 import { apiRequestEnvelope } from '@/api/client'
 import { useApiUrl } from '@/composables/useApiUrl'
-export interface OracleEntry {id:string;origin:string;partition:string;status:string;label:string;display:string;references:string[];image_count:number;occurrence_count:number;document_count:number;note:string;course_order:number}
+export interface OracleEntryGloss {char:string;gloss:string;full_text?:string;pinyin?:string;fanqie?:string;radical?:string;volume?:string;middle_chinese?:string;phonology_pos?:string;old_chinese?:string;variant_of?:string;source:'shuowen'|'kangxi'|'unihan'|string;license:string}
+export interface OracleEntry {id:string;origin:string;partition:string;status:string;label:string;display:string;references:string[];image_count:number;occurrence_count:number;document_count:number;note:string;course_order:number;gloss?:OracleEntryGloss;glosses?:OracleEntryGloss[]}
+export function oracleGlossSourceLabel(source:string):string{if(source==='shuowen')return'说文';if(source==='kangxi')return'康熙';if(source==='unihan')return'Unihan';return source}
 export interface OracleSample {entry_id:string;ordinal:number;member:string;token_id:string;document_id:string;bbox:string;rubbing_name:string;sentence_id:string;source_prefix:string}
 export interface OraclePage<T> {items:T[];total:number;page:number;limit:number}
 export interface OracleStats {entries:number;samples:number;categories:Record<string,number>;verified_novel_decipherments:number}

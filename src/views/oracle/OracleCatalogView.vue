@@ -74,6 +74,13 @@
           <span class="oracle-glyph-card__gloss" :class="{ 'is-empty': !glossText(item) }">
             {{ glossText(item) || '暂无参考释文' }}
           </span>
+          <span
+            v-if="item.gloss"
+            class="oracle-glyph-card__dict"
+            :title="`${item.gloss.pinyin ? item.gloss.pinyin + ' · ' : ''}${item.gloss.gloss}（${oracleGlossSourceLabel(item.gloss.source)}）`"
+          >
+            {{ item.gloss.gloss }}
+          </span>
           <div class="oracle-glyph-card__foot">
             <small class="oracle-glyph-card__meta">
               {{ item.occurrence_count }} 字例<template v-if="item.document_count > 0"> · {{ item.document_count }} 版</template>
@@ -306,6 +313,7 @@ import OracleExportModal from '@/components/oracle/OracleExportModal.vue'
 import { useAuthStore } from '@/stores/auth'
 import {
   oracleGet,
+  oracleGlossSourceLabel,
   oracleImage,
   oracleLabels,
   type OracleEntry,
@@ -856,6 +864,15 @@ onBeforeUnmount(() => {
 
 .oracle-glyph-card__gloss.is-empty {
   color: var(--a-color-muted);
+}
+
+.oracle-glyph-card__dict {
+  font-size: 0.72rem;
+  color: var(--a-color-muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .oracle-glyph-card__foot,

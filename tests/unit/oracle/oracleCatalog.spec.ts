@@ -64,6 +64,13 @@ describe('OracleCatalogView', () => {
               document_count: 80,
               note: 'OBIMD 参考释文仅为编辑性映射，未逐字独立考释。',
               course_order: 1,
+              gloss: {
+                char: '日',
+                gloss: '實也。太陽之精不虧。',
+                pinyin: 'rì',
+                source: 'shuowen',
+                license: 'Apache-2.0',
+              },
             },
           ],
           total: 1,
@@ -166,6 +173,7 @@ describe('OracleCatalogView', () => {
     expect(wrapper2.find('[data-testid="oracle-catalog-tab-plates"]').exists()).toBe(true)
     expect(wrapper2.find('.oracle-glyph-card__seq').text()).toBe('#1')
     expect(wrapper2.find('.oracle-glyph-card__gloss').text()).toBe('释：日')
+    expect(wrapper2.find('.oracle-glyph-card__dict').text()).toBe('實也。太陽之精不虧。')
     expect(wrapper2.find('[data-testid="oracle-glyph-download"]').exists()).toBe(true)
 
     await wrapper2.find('[data-testid="oracle-catalog-tab-plates"]').trigger('click')

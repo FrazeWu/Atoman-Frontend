@@ -113,6 +113,11 @@
               </span>
               <PBadge v-if="isCurrentLearned" type="success" label="已认识" />
             </div>
+            <p v-if="currentEntry.gloss" class="oracle-study__dict" data-testid="oracle-study-gloss">
+              <span class="oracle-study__dict-src">{{ oracleGlossSourceLabel(currentEntry.gloss.source) }}</span>
+              <span v-if="currentEntry.gloss.pinyin" class="oracle-study__dict-py">{{ currentEntry.gloss.pinyin }}</span>
+              <span>{{ currentEntry.gloss.gloss }}</span>
+            </p>
             <p v-if="entrySummary" class="oracle-study__summary">{{ entrySummary }}</p>
           </div>
         </div>
@@ -236,6 +241,7 @@ import OracleGlyphImage from '@/components/oracle/OracleGlyphImage.vue'
 import OracleLoupeSurface from '@/components/oracle/OracleLoupeSurface.vue'
 import {
   oracleGet,
+  oracleGlossSourceLabel,
   oracleImage,
   type OracleEntry,
   type OraclePage,
@@ -644,6 +650,31 @@ onBeforeUnmount(() => {
   font-size: 0.875rem;
   color: var(--a-color-text-secondary);
   line-height: 1.5;
+}
+
+.oracle-study__dict {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem;
+  color: var(--a-color-text);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.oracle-study__dict-src {
+  padding: 0.05rem 0.3rem;
+  border: 1px solid var(--a-color-border);
+  border-radius: 3px;
+  font-size: 0.7rem;
+  color: var(--a-color-text-secondary);
+  white-space: nowrap;
+}
+
+.oracle-study__dict-py {
+  color: var(--a-color-muted);
+  font-size: 0.8rem;
 }
 
 .oracle-study__head-actions {

@@ -552,4 +552,70 @@ describe("BlogPostSheet", () => {
 		expect(wrapper.text()).toContain("文章二");
 		expect(wrapper.text()).not.toContain("文章一");
 	});
+
+	it("shows updated date in byline when updated after publish day while keeping <12w notice hidden", async () => {
+		const now = new Date("2026-12-25T12:00:00Z");
+		vi.useFakeTimers();
+		vi.setSystemTime(now);
+		try {
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async (input: RequestInfo | URL) => {
+					const url = String(input);
+					if (url.endsWith("/blog/bookmarks")) return response([]);
+					if (url.includes("/content/events")) return response({ recorded: true });
+					return response(
+						postDetail("post-1", "文章一", {
+							published_at: "2026-11-01T00:00:00Z",
+							updated_at: "2026-12-20T00:00:00Z",
+						}),
+					);
+				}),
+			);
+			const pinia = createPinia();
+			setActivePinia(pinia);
+			const router = createRouter({
+				history: createMemoryHistory(),
+				routes: [{ path: "/posts", component: { template: "<div />" } }],
+			});
+			await router.push("/posts");
+			await router.isReady();
+			const wrapper = mount(BlogPostSheet, {
+				props: { layer },
+				global: {
+					plugins: [pinia, router],
+					stubs: { PSheet: { template: "<section><slot /></section>" } },
+				},
+			});
+			mountedWrappers.push(wrapper);
+			await flushPromises();
+
+			expect(wrapper.text()).toContain("发布于 2026/11/1");
+			expect(wrapper.get('[data-test="blog-post-updated-at"]').text()).toBe("更新于 2026/12/20");
+			expect(wrapper.find(".post-update-notice").exists()).toBe(false);
+
+			// Same-day update or earlier updated_at must not render redundant/stale "更新于" in byline.
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async (input: RequestInfo | URL) => {
+					const url = String(input);
+					if (url.endsWith("/blog/bookmarks")) return response([]);
+					if (url.includes("/content/events")) return response({ recorded: true });
+					return response(
+						postDetail("post-2", "文章二", {
+							published_at: "2026-12-20T00:00:00Z",
+							updated_at: "2026-12-20T08:00:00Z",
+						}),
+					);
+				}),
+			);
+			await wrapper.setProps({
+				layer: { ...layer, key: "post:post-2", title: "文章二", payload: { postId: "post-2" } },
+			});
+			await flushPromises();
+			expect(wrapper.find('[data-test="blog-post-updated-at"]').exists()).toBe(false);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });

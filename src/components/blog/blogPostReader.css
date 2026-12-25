@@ -147,7 +147,7 @@
 .post-sheet-author--interactive:hover { color: var(--a-color-primary); }
 .post-sheet-author-handle, .post-sheet-publishing-meta { color: var(--a-color-muted); font-size: 0.78rem; }
 .post-sheet-author-handle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.post-sheet-publishing-meta { margin-top: 0.2rem; }
+.post-sheet-publishing-meta { margin-top: 0.2rem; flex-wrap: wrap; row-gap: 0.15rem; }
 
 .article-title,
 .article-headline,

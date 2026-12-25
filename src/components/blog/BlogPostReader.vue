@@ -489,6 +489,22 @@ const formattedPublicationDate = computed(() => {
   return isNaN(d.getTime()) ? '' : d.toLocaleDateString('zh-CN')
 })
 
+const formattedUpdatedDate = computed(() => {
+  if (!post.value?.updated_at) return ''
+  const d = new Date(post.value.updated_at)
+  return isNaN(d.getTime()) ? '' : d.toLocaleDateString('zh-CN')
+})
+
+const showUpdatedDateInByline = computed(() => {
+  if (!formattedUpdatedDate.value) return false
+  if (!formattedPublicationDate.value) return true
+  if (formattedUpdatedDate.value === formattedPublicationDate.value) return false
+  const pubMs = Date.parse(publicationDate.value)
+  const updMs = Date.parse(post.value?.updated_at || '')
+  if (Number.isFinite(pubMs) && Number.isFinite(updMs) && updMs < pubMs) return false
+  return true
+})
+
 function formatAcademicDate(value?: string) {
   if (!value) return ''
   const d = new Date(value)
@@ -1201,7 +1217,11 @@ defineExpose({
               </div>
               <div class="post-sheet-publishing-meta">
                 <span v-if="formattedPublicationDate">发布于 {{ formattedPublicationDate }}</span>
-                <span v-if="formattedPublicationDate" aria-hidden="true" class="article-eyebrow__sep">·</span>
+                <template v-if="showUpdatedDateInByline">
+                  <span v-if="formattedPublicationDate" aria-hidden="true" class="article-eyebrow__sep">·</span>
+                  <span data-test="blog-post-updated-at">更新于 {{ formattedUpdatedDate }}</span>
+                </template>
+                <span v-if="formattedPublicationDate || showUpdatedDateInByline" aria-hidden="true" class="article-eyebrow__sep">·</span>
                 <span class="post-sheet-reading-time">{{ readingTime }}</span>
               </div>
             </div>

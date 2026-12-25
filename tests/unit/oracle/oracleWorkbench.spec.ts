@@ -19,8 +19,9 @@ describe('Oracle workbench components', () => {
     vi.restoreAllMocks()
   })
 
-  it('activates magnifier only on click, switches zoom, and exits on Esc', async () => {
+  it('activates fixed 3x circular loupe on pointerdown, keeps mode on sample change, and scopes filters', async () => {
     const wrapper = mount(OracleRubbingWorkbench, {
+      attachTo: document.body,
       props: {
         entryId: 'o:47ioadp9wd',
         origin: 'obimd',
@@ -30,7 +31,9 @@ describe('Oracle workbench components', () => {
       },
     })
 
-    const imgEl = wrapper.find('.oracle-detail-image').element as HTMLImageElement
+    const imgEl = wrapper.find('.oracle-loupe-surface__img').element as HTMLImageElement
+    Object.defineProperty(imgEl, 'naturalWidth', { value: 200, configurable: true })
+    Object.defineProperty(imgEl, 'naturalHeight', { value: 200, configurable: true })
     vi.spyOn(imgEl, 'getBoundingClientRect').mockReturnValue({
       x: 0,
       y: 0,
@@ -43,20 +46,26 @@ describe('Oracle workbench components', () => {
       toJSON: () => ({}),
     })
 
-    expect(wrapper.find('[data-testid="oracle-loupe-lens"]').exists()).toBe(false)
+    expect(document.body.querySelector('[data-testid="oracle-loupe-lens"]')).toBeNull()
 
-    await wrapper.find('[data-testid="oracle-rubbing-stage"]').trigger('click', {
+    const surface = wrapper.find('[data-testid="oracle-loupe-surface"]')
+    await surface.trigger('pointerdown', {
+      pointerType: 'mouse',
+      button: 0,
+      pointerId: 1,
       clientX: 100,
       clientY: 100,
     })
+    await flushPromises()
 
-    expect(wrapper.find('[data-testid="oracle-loupe-lens"]').exists()).toBe(true)
-    expect(wrapper.find('.oracle-loupe-badge').text()).toBe('3×')
+    const lens = document.body.querySelector('[data-testid="oracle-loupe-lens"]') as HTMLElement
+    expect(lens).not.toBeNull()
+    expect(lens.querySelector('.oracle-loupe-ring__badge')?.textContent).toBe('3×')
+    expect(lens.querySelectorAll('.oracle-loupe-tick')).toHaveLength(4)
 
-    const fiveXBtn = wrapper.findAll('.oracle-zoom-btn').find((b) => b.text() === '5×')
-    expect(fiveXBtn).toBeTruthy()
-    await fiveXBtn!.trigger('click')
-    expect(wrapper.find('.oracle-loupe-badge').text()).toBe('5×')
+    await surface.trigger('pointerup', { pointerId: 1 })
+    await flushPromises()
+    expect(document.body.querySelector('[data-testid="oracle-loupe-lens"]')).toBeNull()
 
     // Compare mode shows overlay opacity slider with accurate percentage label
     const compareTab = wrapper.findAll('button').find((b) => b.text().trim() === '对比')
@@ -65,23 +74,23 @@ describe('Oracle workbench components', () => {
     expect(wrapper.find('#oracle-facsimile-opacity').exists()).toBe(true)
     expect(wrapper.find('.oracle-compare-label').text().trim()).toBe('摹本叠印 50%')
 
+    // Stepping sampleIndex preserves compare mode!
+    await wrapper.setProps({ sampleIndex: 1 })
+    await flushPromises()
+    expect(wrapper.find('#oracle-facsimile-opacity').exists()).toBe(true)
+
     // Facsimile mode updates main image alt text
     const facsimileTab = wrapper.findAll('button').find((b) => b.text().trim() === '摹本')
     expect(facsimileTab).toBeTruthy()
     await facsimileTab!.trigger('click')
-    expect(wrapper.find('.oracle-detail-image').attributes('alt')).toBe('目 摹本字例')
+    expect(wrapper.find('.oracle-loupe-surface__img').attributes('alt')).toBe('目 摹本字例')
 
-    // Invert and contrast toggles update stage classes
+    // Invert and contrast toggles update image filter only
     await wrapper.find('[data-testid="oracle-invert-toggle"]').trigger('click')
     await wrapper.find('[data-testid="oracle-contrast-toggle"]').trigger('click')
-    const stage = wrapper.find('[data-testid="oracle-rubbing-stage"]')
-    expect(stage.classes()).toContain('is-inverted')
-    expect(stage.classes()).toContain('is-boosted')
-
-    // Escape closes loupe
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-    await flushPromises()
-    expect(wrapper.find('[data-testid="oracle-loupe-lens"]').exists()).toBe(false)
+    expect((wrapper.find('.oracle-loupe-surface__img').element as HTMLElement).style.filter).toContain('invert(1)')
+    expect(wrapper.find('[data-testid="oracle-workbench-download"]').exists()).toBe(true)
+    wrapper.unmount()
   })
 
   it('renders 6 evolution stages and cycles period specimens on click', async () => {
@@ -229,6 +238,18 @@ describe('Oracle workbench components', () => {
     const chips = wrapper.findAll('.oracle-token-chip')
     expect(chips[0].attributes('aria-current')).toBe('true')
     expect(chips[1].attributes('aria-current')).toBeUndefined()
+
+    // Hovering chip highlights corresponding bbox rect
+    await chips[1].trigger('mouseenter')
+    expect(rects[1].classes()).toContain('is-hovered')
+    await chips[1].trigger('mouseleave')
+    expect(rects[1].classes()).not.toContain('is-hovered')
+
+    // Invert/contrast toggles apply to plate image only
+    await wrapper.find('[data-testid="oracle-plate-invert"]').trigger('click')
+    expect((wrapper.find('.oracle-context').element as HTMLElement).style.filter).toContain('invert(1)')
+    expect(wrapper.find('[data-testid="oracle-plate-download-gloss"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="oracle-plate-download-img"]').exists()).toBe(true)
 
     await rects[1].trigger('click')
     expect(pushSpy).toHaveBeenCalledWith({

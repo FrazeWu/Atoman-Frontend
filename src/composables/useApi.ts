@@ -340,6 +340,8 @@ export function useApi() {
 			list: `${apiUrl}/notifications`,
 			unreadCount: `${apiUrl}/notifications/unread-count`,
 			unreadCounts: `${apiUrl}/notifications/unread-counts`,
+			weekly: (week?: string) =>
+				`${apiUrl}/notifications/weekly${week ? `?week=${encodeURIComponent(week)}` : ""}`,
 			markRead: (id: string) => `${apiUrl}/notifications/${id}/read`,
 			markCategoryRead: (category: string) =>
 				`${apiUrl}/notifications/read-all?category=${encodeURIComponent(category)}`,

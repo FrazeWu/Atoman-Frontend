@@ -317,3 +317,11 @@
 :global(.inbox-mobile-conversation-sheet .dm-conversation-pane) {
   height: 100%;
 }
+
+.inbox-weekly-link {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}

@@ -5,6 +5,7 @@
         <h1 class="a-title">通知</h1>
         <p class="a-muted">查看互动与协作提醒。</p>
       </div>
+      <RouterLink to="/inbox/weekly" class="inbox-weekly-link" data-test="inbox-weekly-link">每周汇总</RouterLink>
     </div>
 
     <div class="inbox-shell">

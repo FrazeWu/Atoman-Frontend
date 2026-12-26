@@ -32,6 +32,27 @@
     <p v-if="error" class="mod-queue__error" role="alert">{{ error }}</p>
     <p v-if="feedback" class="mod-queue__feedback" role="status">{{ feedback }}</p>
 
+    <div v-if="items.length" class="mod-queue__batch" data-test="mod-batch-bar">
+      <PCheckbox :model-value="allSelected" label="全选本页" data-test="mod-select-all" @update:model-value="toggleAll" />
+      <template v-if="chosen.length">
+        <span class="mod-queue__meta" data-test="mod-batch-count">已选 {{ chosen.length }} 项</span>
+        <PInput v-model="batchReason" id="mod-batch-reason" label="备注" placeholder="备注（可选）" />
+        <PButton
+          v-for="action in batchActions"
+          :key="action"
+          size="sm"
+          :variant="action === 'remove' || action === 'hide' ? 'danger' : action === 'reject' ? 'secondary' : 'primary'"
+          :disabled="batching"
+          :loading="batching"
+          :data-test="`mod-batch-${action}`"
+          @click="runBatch(action)"
+        >
+          批量{{ MODERATION_ACTION_LABELS[action] }}
+        </PButton>
+        <span v-if="!batchActions.length" class="mod-queue__meta">所选类型没有共同的操作</span>
+      </template>
+    </div>
+
     <div v-if="!items.length" class="mod-queue__state">{{ loading ? '正在加载...' : '暂无待处理' }}</div>
     <ul v-else class="mod-queue__list">
       <li
@@ -43,6 +64,13 @@
         @click="selected = index"
       >
         <header>
+          <PCheckbox
+            :model-value="isChosen(item)"
+            :aria-label="`选择 ${item.target_title || kindLabel(item.kind)}`"
+            :data-test="`mod-select-${item.report_id}`"
+            @click.stop
+            @update:model-value="toggleOne(item, $event)"
+          />
           <span class="mod-queue__badge">{{ kindLabel(item.kind) }}</span>
           <strong v-if="item.target_title">{{ item.target_title }}</strong>
           <span class="mod-queue__meta">{{ item.reporter_count }} 人举报 · {{ item.top_reason || '未填原因' }} · {{ formatTime(item.last_reported_at) }}</span>
@@ -62,10 +90,13 @@
           >
             {{ MODERATION_ACTION_LABELS[action] }}
           </PButton>
+          <PButton v-if="item.author_id" size="sm" variant="secondary" :data-test="`mod-user-${item.report_id}`" @click.stop="footprintUser = item.author_id">查看用户</PButton>
           <a v-if="linkFor(item)" :href="linkFor(item)" target="_blank" rel="noopener" data-test="mod-open">查看原文</a>
         </div>
       </li>
     </ul>
+
+    <ModerationFootprintSheet v-if="footprintUser" :user-id="footprintUser" @close="footprintUser = ''" @changed="reload" />
 
     <PButton v-if="nextCursor" variant="secondary" size="sm" :loading="loading" @click="loadMore">加载更多</PButton>
     <p class="mod-queue__hint">快捷键：j / k 切换，u 成立，r 驳回</p>
@@ -79,7 +110,9 @@ import { useRouter } from 'vue-router'
 
 import { apiRequestResult } from '@/api/client'
 import PButton from '@/components/ui/PButton.vue'
+import PCheckbox from '@/components/ui/PCheckbox.vue'
 import PInput from '@/components/ui/PInput.vue'
+import ModerationFootprintSheet from '@/components/setting/ModerationFootprintSheet.vue'
 import SettingModerationAppealsPanel from '@/components/setting/SettingModerationAppealsPanel.vue'
 import { useApi } from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
@@ -87,8 +120,10 @@ import {
   MODERATION_ACTION_LABELS,
   MODERATION_KIND_LABELS,
   actionsForKind,
+  commonActions,
   moderationTargetLink,
   shouldIgnoreShortcut,
+  type BatchResult,
   type ModerationAction,
   type ModerationQueueItem,
 } from '@/utils/moderationQueue'
@@ -109,7 +144,25 @@ const selected = ref(0)
 const error = ref('')
 const feedback = ref('')
 const reasons = reactive<Record<string, string>>({})
+const chosenKeys = ref<Set<string>>(new Set())
+const batchReason = ref('')
+const batching = ref(false)
+const footprintUser = ref('')
 let sequence = 0
+const itemKey = (item: ModerationQueueItem) => `${item.kind}:${item.report_id}`
+const isChosen = (item: ModerationQueueItem) => chosenKeys.value.has(itemKey(item))
+const chosen = computed(() => items.value.filter(isChosen))
+const allSelected = computed(() => items.value.length > 0 && chosen.value.length === items.value.length)
+const batchActions = computed(() => commonActions(chosen.value))
+function toggleOne(item: ModerationQueueItem, on: boolean) {
+  const next = new Set(chosenKeys.value)
+  if (on) next.add(itemKey(item))
+  else next.delete(itemKey(item))
+  chosenKeys.value = next
+}
+function toggleAll(on: boolean) {
+  chosenKeys.value = on ? new Set(items.value.map(itemKey)) : new Set()
+}
 
 const authHeaders = (): Record<string, string> => (authStore.token ? { Authorization: `Bearer ${authStore.token}` } : {})
 const kindLabel = (value: string) => MODERATION_KIND_LABELS[value] ?? value
@@ -149,7 +202,10 @@ async function loadPage(append: boolean) {
     const page = res.data?.data
     items.value = append ? [...items.value, ...(page?.items ?? [])] : (page?.items ?? [])
     nextCursor.value = page?.next_cursor ?? ''
-    if (!append) selected.value = 0
+    if (!append) {
+      selected.value = 0
+      chosenKeys.value = new Set()
+    }
   } catch {
     if (current === sequence) error.value = '加载失败，请重试'
   } finally {
@@ -174,6 +230,42 @@ function setKind(value: string) {
   if (kind.value === value) return
   kind.value = value
   void loadPage(false)
+}
+
+async function runBatch(action: ModerationAction) {
+  if (batching.value || !chosen.value.length || !batchActions.value.includes(action)) return
+  batching.value = true
+  error.value = ''
+  feedback.value = ''
+  const selectedItems = chosen.value.slice(0, 50)
+  try {
+    const res = await apiRequestResult<{ data?: { results?: BatchResult[] } }>(api.admin.moderation.batch, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({
+        items: selectedItems.map((item) => ({ kind: item.kind, report_id: item.report_id })),
+        action,
+        reason: batchReason.value.trim(),
+      }),
+    })
+    if (!res.ok) {
+      error.value = '处理失败，请重试'
+      return
+    }
+    const results = res.data?.data?.results ?? []
+    const done = new Set(results.filter((r) => r.ok).map((r) => `${r.kind}:${r.report_id}`))
+    items.value = items.value.filter((item) => !done.has(itemKey(item)))
+    chosenKeys.value = new Set([...chosenKeys.value].filter((key) => !done.has(key)))
+    selected.value = Math.min(selected.value, Math.max(items.value.length - 1, 0))
+    const failed = results.length - done.size
+    feedback.value = `已${MODERATION_ACTION_LABELS[action]} ${done.size} 项${failed ? `，${failed} 项失败` : ''}`
+    if (!failed) batchReason.value = ''
+    void loadCounts()
+  } catch {
+    error.value = '处理失败，请重试'
+  } finally {
+    batching.value = false
+  }
 }
 
 async function resolve(item: ModerationQueueItem, action: ModerationAction) {
@@ -242,4 +334,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 .mod-queue__error { margin: 0; color: var(--a-color-danger); }
 .mod-queue__feedback { margin: 0; color: var(--a-color-text-secondary); }
 .mod-queue__hint { margin: 0; }
+.mod-queue__batch { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--a-color-border-soft); }
+.mod-queue__batch :deep(.p-field) { flex: 1; min-width: 12rem; }
 </style>

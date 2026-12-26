@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { actionsForKind, moderationTargetLink, shouldIgnoreShortcut } from '@/utils/moderationQueue'
+import { actionsForKind, commonActions, moderationTargetLink, planSweep, shouldIgnoreShortcut } from '@/utils/moderationQueue'
 
 describe('moderationQueue', () => {
   it('offers only the actions each kind supports', () => {
@@ -37,5 +37,26 @@ describe('moderationQueue auto_flag', () => {
     expect(moderationTargetLink({ kind: 'auto_flag', target_type: 'topic', target_id: 't1' })).toBe('/forum/topic/t1')
     expect(moderationTargetLink({ kind: 'auto_flag', target_type: 'post', target_id: 'p1' })).toBe('/posts/post/p1')
     expect(moderationTargetLink({ kind: 'auto_flag', target_type: 'dm_message', target_id: 'm1' })).toBe('')
+  })
+})
+
+describe('moderationQueue batch helpers', () => {
+  it('commonActions keeps only what every selected kind supports', () => {
+    expect(commonActions([])).toEqual([])
+    expect(commonActions([{ kind: 'forum' }, { kind: 'comment' }])).toEqual(['uphold', 'reject', 'hide'])
+    expect(commonActions([{ kind: 'forum' }, { kind: 'dm' }])).toEqual(['uphold', 'reject'])
+  })
+
+  it('planSweep takes only recent reported items and picks hide when the kind supports it', () => {
+    const now = Date.parse('2027-02-01T12:00:00Z')
+    const at = (hours: number) => new Date(now - hours * 3600_000).toISOString()
+    const base = { target_type: 't', title: '', excerpt: '' }
+    const plan = planSweep([
+      { ...base, kind: 'forum', target_id: '1', created_at: at(1), report_kind: 'forum', report_id: 'a' },
+      { ...base, kind: 'content', target_id: '2', created_at: at(2), report_kind: 'content', report_id: 'b' },
+      { ...base, kind: 'forum', target_id: '3', created_at: at(30), report_kind: 'forum', report_id: 'c' },
+      { ...base, kind: 'forum', target_id: '4', created_at: at(1) },
+    ], now)
+    expect(plan).toEqual({ hide: [{ kind: 'forum', report_id: 'a' }], uphold: [{ kind: 'content', report_id: 'b' }] })
   })
 })

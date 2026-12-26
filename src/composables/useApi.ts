@@ -275,6 +275,8 @@ export function useApi() {
 					return `${apiUrl}/admin/moderation/queue${text ? `?${text}` : ''}`
 				},
 				counts: `${apiUrl}/admin/moderation/counts`,
+				batch: `${apiUrl}/admin/moderation/batch`,
+				footprint: (userId: string) => `${apiUrl}/admin/moderation/users/${encodeURIComponent(userId)}/footprint`,
 				appeals: (kind = '') => `${apiUrl}/admin/moderation/appeals${kind ? `?kind=${encodeURIComponent(kind)}` : ''}`,
 				appealCounts: `${apiUrl}/admin/moderation/appeals/counts`,
 				resolveAppeal: (kind: string, appealId: string) =>

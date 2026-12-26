@@ -13,6 +13,7 @@ export interface ModerationQueueItem {
   last_reported_at: string
   status: string
   priority: number
+  author_id?: string
 }
 
 export const MODERATION_KIND_LABELS: Record<string, string> = {
@@ -149,4 +150,51 @@ export interface ContentGuardRule {
   scope: string
   enabled: boolean
   hit_count: number
+}
+
+export interface FootprintItem {
+  kind: string
+  target_type: string
+  target_id: string
+  title: string
+  excerpt: string
+  created_at: string
+  report_kind?: string
+  report_id?: string
+}
+
+export interface BatchResult {
+  kind: string
+  report_id: string
+  ok: boolean
+  code?: string
+  message?: string
+}
+
+// Actions every selected item supports; the batch bar only offers these.
+export function commonActions(items: Pick<ModerationQueueItem, 'kind'>[]): ModerationAction[] {
+  if (!items.length) return []
+  const [first, ...rest] = items
+  return actionsForKind(first.kind).filter((action) => rest.every((item) => actionsForKind(item.kind).includes(action)))
+}
+
+export const SWEEP_WINDOW_MS = 24 * 60 * 60 * 1000
+
+export interface SweepPlan {
+  hide: { kind: string; report_id: string }[]
+  uphold: { kind: string; report_id: string }[]
+}
+
+// Picks the user's last-24h items that have a pending report. Kinds that can hide are hidden;
+// the others are marked as upheld because that is all they support.
+export function planSweep(items: FootprintItem[], now: number = Date.now()): SweepPlan {
+  const plan: SweepPlan = { hide: [], uphold: [] }
+  for (const item of items) {
+    if (!item.report_kind || !item.report_id) continue
+    if (now - new Date(item.created_at).getTime() > SWEEP_WINDOW_MS) continue
+    const target = { kind: item.report_kind, report_id: item.report_id }
+    if (actionsForKind(item.report_kind).includes('hide')) plan.hide.push(target)
+    else if (actionsForKind(item.report_kind).includes('uphold')) plan.uphold.push(target)
+  }
+  return plan
 }

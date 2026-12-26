@@ -171,6 +171,16 @@
         @close="showCalendarModal = false"
         @save="handleSaveCalendar"
       />
+
+      <div v-if="pendingConfirm" class="tbw-confirm-backdrop" @click.self="pendingConfirm = null">
+        <div class="tbw-confirm" role="alertdialog" aria-modal="true">
+          <p>{{ pendingConfirm.message }}</p>
+          <div class="tbw-confirm__actions">
+            <button type="button" class="tbw-btn" @click="pendingConfirm = null">取消</button>
+            <button type="button" class="tbw-btn tbw-btn--danger" @click="runPendingConfirm">确认删除</button>
+          </div>
+        </div>
+      </div>
     </template>
   </div>
 </template>
@@ -227,6 +237,17 @@ const savingNode = ref(false)
 
 const showCalendarModal = ref(false)
 const savingCalendar = ref(false)
+const pendingConfirm = ref<{ message: string; action: () => Promise<void> } | null>(null)
+
+function askConfirm(message: string, action: () => Promise<void>) {
+  pendingConfirm.value = { message, action }
+}
+
+async function runPendingConfirm() {
+  const current = pendingConfirm.value
+  pendingConfirm.value = null
+  if (current) await current.action()
+}
 
 function flash(msg: string) {
   statusNotice.value = msg
@@ -333,11 +354,12 @@ async function handleDropNodeLane(nodeId: string, laneId: string) {
   await loadBoard()
 }
 
-async function handleDeleteNode(nodeId: string) {
-  if (!window.confirm('删除这个节点？')) return
-  await timelineBoardsApi.deleteNode(nodeId)
-  showNodeDrawer.value = false
-  await loadBoard()
+function handleDeleteNode(nodeId: string) {
+  askConfirm('删除这个节点？', async () => {
+    await timelineBoardsApi.deleteNode(nodeId)
+    showNodeDrawer.value = false
+    await loadBoard()
+  })
 }
 
 async function handleAddLane(title: string) {
@@ -351,10 +373,11 @@ async function handleRenameLane(laneId: string, title: string) {
   await loadBoard()
 }
 
-async function handleDeleteLane(laneId: string) {
-  if (!window.confirm('删除这条轨道？节点将保留为未分组。')) return
-  await timelineBoardsApi.deleteLane(laneId)
-  await loadBoard()
+function handleDeleteLane(laneId: string) {
+  askConfirm('删除这条轨道？节点将保留为未分组。', async () => {
+    await timelineBoardsApi.deleteLane(laneId)
+    await loadBoard()
+  })
 }
 
 async function handleToggleLane(lane: TimelineBoardLane) {
@@ -447,11 +470,13 @@ async function handleDuplicate() {
   void router.push(`/timeline/${copied.board.id}`)
 }
 
-async function handleDeleteBoard() {
+function handleDeleteBoard() {
   if (!detail.value) return
-  if (!window.confirm('删除整张时间线？此操作不可撤销。')) return
-  await timelineBoardsApi.deleteBoard(detail.value.board.id)
-  void router.push('/timeline')
+  const id = detail.value.board.id
+  askConfirm('删除整张时间线？此操作不可撤销。', async () => {
+    await timelineBoardsApi.deleteBoard(id)
+    void router.push('/timeline')
+  })
 }
 
 onMounted(() => {
@@ -640,6 +665,37 @@ onMounted(() => {
   padding: 2rem 0;
   color: var(--a-color-muted);
   font-size: 0.88rem;
+}
+
+.tbw-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.4);
+  padding: 1rem;
+}
+
+.tbw-confirm {
+  width: min(360px, 100%);
+  padding: 1.15rem 1.25rem;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: 8px;
+  background: var(--a-color-bg, #fff);
+  color: var(--a-color-fg);
+}
+
+.tbw-confirm p {
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
+}
+
+.tbw-confirm__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
 }
 
 @media (max-width: 900px) {

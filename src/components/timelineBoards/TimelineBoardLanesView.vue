@@ -37,7 +37,15 @@
           >
             {{ lane.collapsed ? '▸' : '▾' }}
           </button>
-          <span class="tbl-lane__title">{{ lane.title }}</span>
+          <input
+            v-if="renamingLaneId === lane.id"
+            v-model="renamingLaneTitle"
+            class="tbl-rename-input"
+            @keyup.enter="commitRenameLane(lane)"
+            @keyup.escape="renamingLaneId = null"
+            @blur="commitRenameLane(lane)"
+          />
+          <span v-else class="tbl-lane__title">{{ lane.title }}</span>
           <span class="tbl-lane__count">{{ nodesForLane(lane.id).length }}</span>
 
           <div v-if="!readonly" class="tbl-lane__actions">
@@ -165,6 +173,8 @@ const hoveredId = ref<string | null>(null)
 const draggingNodeId = ref<string | null>(null)
 const dragOverLaneId = ref<string | null>(null)
 const newLaneTitle = ref('')
+const renamingLaneId = ref<string | null>(null)
+const renamingLaneTitle = ref('')
 
 const scheduledNodes = computed(() => props.nodes.filter((n) => n.scheduled))
 const eraBands = computed(() => scheduledNodes.value.filter((n) => n.node_kind === 'era_band'))
@@ -239,9 +249,16 @@ function onDropOnLane(laneId: string) {
 }
 
 function promptRenameLane(lane: TimelineBoardLane) {
-  const next = window.prompt('修改轨道名称', lane.title)
-  if (next && next.trim() && next.trim() !== lane.title) {
-    emit('rename-lane', lane.id, next.trim())
+  renamingLaneId.value = lane.id
+  renamingLaneTitle.value = lane.title
+}
+
+function commitRenameLane(lane: TimelineBoardLane) {
+  if (renamingLaneId.value !== lane.id) return
+  const next = renamingLaneTitle.value.trim()
+  renamingLaneId.value = null
+  if (next && next !== lane.title) {
+    emit('rename-lane', lane.id, next)
   }
 }
 
@@ -327,6 +344,16 @@ function submitNewLane() {
 .tbl-lane__title {
   font-weight: 600;
   font-size: 0.88rem;
+}
+
+.tbl-rename-input {
+  width: 180px;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: 4px;
+  font-size: 0.85rem;
+  background: var(--a-color-bg, #fff);
+  color: var(--a-color-fg);
 }
 
 .tbl-lane__count {

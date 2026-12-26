@@ -6,7 +6,12 @@
         <option v-for="opt in RELATION_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
       </select>
       <span class="tbg-bar__hint">从节点右侧拖到另一节点左侧即可连线；点击连线可移除。</span>
-      <div class="tbg-legend">
+      <div v-if="pendingDeleteEdgeId" class="tbg-confirm">
+        <span>删除这条关系连线？</span>
+        <button type="button" class="tbg-btn tbg-btn--danger" @click="confirmDeleteEdge">删除</button>
+        <button type="button" class="tbg-btn" @click="pendingDeleteEdgeId = null">取消</button>
+      </div>
+      <div v-else class="tbg-legend">
         <span
           v-for="(meta, key) in RELATION_META"
           :key="key"
@@ -71,6 +76,7 @@ const emit = defineEmits<{
 
 const flowId = `tbg-${Math.random().toString(36).slice(2, 8)}`
 const connectRelType = ref<TimelineRelationType>('causes')
+const pendingDeleteEdgeId = ref<string | null>(null)
 
 const laneColorMap = computed(() => new Map(props.lanes.map((l) => [l.id, l.color])))
 const nodeMap = computed(() => new Map(props.nodes.map((n) => [n.id, n])))
@@ -148,9 +154,13 @@ function onNodeClick(ev: NodeMouseEvent) {
 
 function onEdgeClick(ev: EdgeMouseEvent) {
   if (props.readonly) return
-  if (window.confirm('删除这条关系连线？')) {
-    emit('delete-edge', ev.edge.id)
-  }
+  pendingDeleteEdgeId.value = ev.edge.id
+}
+
+function confirmDeleteEdge() {
+  if (!pendingDeleteEdgeId.value) return
+  emit('delete-edge', pendingDeleteEdgeId.value)
+  pendingDeleteEdgeId.value = null
 }
 
 function onConnect(conn: Connection) {
@@ -196,11 +206,28 @@ function onConnect(conn: Connection) {
   font-size: 0.78rem;
 }
 
-.tbg-legend {
+.tbg-legend,
+.tbg-confirm {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
   margin-left: auto;
+}
+
+.tbg-btn {
+  padding: 0.18rem 0.5rem;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: 5px;
+  background: var(--a-color-bg, #fff);
+  color: var(--a-color-fg);
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.tbg-btn--danger {
+  color: #dc2626;
+  border-color: #fecaca;
 }
 
 .tbg-legend__item {

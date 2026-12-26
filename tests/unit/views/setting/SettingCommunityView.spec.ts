@@ -15,6 +15,9 @@ describe('SettingCommunityView', () => {
       SettingContentReportsPanel: { template: '<div>内容举报队列</div>' },
     } } })
     expect(wrapper.text()).toContain('统一待处理队列')
+    expect(wrapper.find('[data-test="community-tab-moderation"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="community-tab-book-reports"]').exists()).toBe(false)
+    await wrapper.get('[data-test="community-tab-more"]').trigger('click')
     await wrapper.get('[data-test="community-tab-moderation"]').trigger('click')
     expect(wrapper.text()).toContain('举报列表')
     await wrapper.get('[data-test="community-tab-users"]').trigger('click')
@@ -27,5 +30,8 @@ describe('SettingCommunityView', () => {
     expect(wrapper.text()).toContain('博客举报队列')
     await wrapper.get('[data-test="community-tab-content-reports"]').trigger('click')
     expect(wrapper.text()).toContain('内容举报队列')
+    expect(wrapper.get('[data-test="community-tab-more"]').classes()).toContain('active')
+    await wrapper.get('[data-test="community-tab-queue"]').trigger('click')
+    expect(wrapper.text()).toContain('统一待处理队列')
   })
 })

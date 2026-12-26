@@ -1,5 +1,7 @@
 <template>
   <section class="setting-management-overview" aria-labelledby="management-overview-title">
+    <SettingModerationSummary />
+
     <div class="setting-management-overview__heading">
       <h2 id="management-overview-title">模块开关</h2>
       <p>控制各模块在站点内的开放状态与基础权限。</p>
@@ -41,6 +43,7 @@
 import { BookOpen as Book, MessagesSquare as Messages, Mic as Microphone, Music, Rss, Video } from 'lucide-vue-next'
 import { toRef, type Component } from 'vue'
 
+import SettingModerationSummary from '@/components/setting/SettingModerationSummary.vue'
 import { moduleNavOrder, moduleRooms, type ModuleRoomKey } from '@/config/moduleRooms'
 import type { SiteAccess } from '@/config/siteAccess'
 

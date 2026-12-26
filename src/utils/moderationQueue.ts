@@ -198,3 +198,17 @@ export function planSweep(items: FootprintItem[], now: number = Date.now()): Swe
   }
   return plan
 }
+
+export interface ModerationStats {
+  resolved_today: number
+  resolved_week: number
+  avg_handling_seconds: number | null
+  rule_hits_week: number
+}
+
+export function formatHandlingTime(seconds: number | null | undefined): string {
+  if (seconds == null || !Number.isFinite(seconds)) return '暂无'
+  if (seconds < 60) return `${Math.round(seconds)} 秒`
+  if (seconds < 3600) return `${Math.round(seconds / 60)} 分钟`
+  return `${(seconds / 3600).toFixed(1)} 小时`
+}

@@ -276,6 +276,7 @@ export function useApi() {
 				},
 				counts: `${apiUrl}/admin/moderation/counts`,
 				batch: `${apiUrl}/admin/moderation/batch`,
+				stats: `${apiUrl}/admin/moderation/stats`,
 				footprint: (userId: string) => `${apiUrl}/admin/moderation/users/${encodeURIComponent(userId)}/footprint`,
 				appeals: (kind = '') => `${apiUrl}/admin/moderation/appeals${kind ? `?kind=${encodeURIComponent(kind)}` : ''}`,
 				appealCounts: `${apiUrl}/admin/moderation/appeals/counts`,

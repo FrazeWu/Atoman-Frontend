@@ -20,6 +20,7 @@ describe("@atoman/module-config", () => {
 			"forum",
 			"debate",
 			"timeline",
+			"timelines",
 			"podcast",
 			"video",
 			"papers",
@@ -33,6 +34,7 @@ describe("@atoman/module-config", () => {
 			"podcast",
 			"books",
 			"movies",
+			"timelines",
 			"papers",
             "oracle",
 		]);

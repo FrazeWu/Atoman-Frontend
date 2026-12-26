@@ -319,7 +319,7 @@ function submitNewLane() {
 }
 
 .tbl-lane.is-drag-over {
-  outline: 2px dashed var(--a-color-accent, #2563eb);
+  outline: 2px solid var(--a-color-accent, #2563eb);
   outline-offset: -2px;
 }
 

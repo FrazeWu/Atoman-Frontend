@@ -135,7 +135,7 @@ const layout = computed(() => {
       style: {
         stroke: meta.color,
         strokeWidth: 2,
-        ...(meta.dashed ? { strokeDasharray: '5 4' } : {}),
+        ...(meta.strokeDasharray ? { strokeDasharray: meta.strokeDasharray } : {}),
       },
       labelStyle: { fill: meta.color, fontSize: 11, fontWeight: 600 },
     }

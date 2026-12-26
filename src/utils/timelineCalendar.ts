@@ -28,13 +28,13 @@ export const NODE_KIND_OPTIONS: Array<{ value: TimelineNodeKind; label: string }
   { value: 'era_band', label: '时期带' },
 ]
 
-export const RELATION_META: Record<TimelineRelationType, { label: string; color: string; dashed?: boolean }> = {
+export const RELATION_META: Record<TimelineRelationType, { label: string; color: string; strokeDasharray?: string }> = {
   causes: { label: '因果', color: '#2563eb' },
   triggers: { label: '触发', color: '#dc2626' },
   precedes: { label: '先后', color: '#64748b' },
-  relates_to: { label: '相关', color: '#6366f1', dashed: true },
+  relates_to: { label: '相关', color: '#6366f1', strokeDasharray: '5 4' },
   supports: { label: '佐证', color: '#059669' },
-  contradicts: { label: '矛盾', color: '#e11d48', dashed: true },
+  contradicts: { label: '矛盾', color: '#e11d48', strokeDasharray: '5 4' },
   responds_to: { label: '回应', color: '#d97706' },
 }
 

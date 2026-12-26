@@ -16,6 +16,9 @@ export const portalRoutes: RouteRecordRaw[] = [
   { path: '/auth/oauth/set-password', component: () => import('@/views/auth/OAuthSetPasswordView.vue'), meta: { authLayout: true } },
   { path: '/about', component: () => import('@/views/system/AboutView.vue') },
   { path: '/terms', component: () => import('@/views/system/TermsView.vue') },
+  { path: '/guidelines', component: () => import('@/views/system/GuidelinesView.vue') },
+  { path: '/guidelines/:slug', component: () => import('@/views/system/GuidelinesView.vue') },
+  { path: '/moderation-log', component: () => import('@/views/system/ModerationLogView.vue') },
   { path: '/privacy', component: () => import('@/views/system/PrivacyView.vue') },
   { path: '/:pathMatch(.*)*', component: () => import('@/views/system/NotFoundView.vue') },
 ]

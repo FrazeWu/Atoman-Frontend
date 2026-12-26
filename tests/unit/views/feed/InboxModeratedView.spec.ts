@@ -5,7 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import InboxModeratedView from '@/views/feed/InboxModeratedView.vue'
 import { useAuthStore } from '@/stores/auth'
 
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+}))
 
 afterEach(() => vi.clearAllMocks())
 
@@ -64,5 +67,17 @@ describe('InboxModeratedView', () => {
     await wrapper.get('[data-test="appeal-submit"]').trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-test="appeal-error"]').text()).toContain('已经提交过申诉')
+  })
+})
+
+describe('InboxModeratedView guidelines link', () => {
+  it('links to the community guidelines', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    useAuthStore(pinia).token = 'u'
+    vi.mocked(globalThis.fetch).mockResolvedValue(new Response(JSON.stringify({ data: { items: [] } }), { status: 200 }))
+    const wrapper = mount(InboxModeratedView, { global: { plugins: [pinia] } })
+    await flushPromises()
+    expect(wrapper.get('[data-test="moderated-guidelines-link"]').attributes('href')).toBe('/guidelines')
   })
 })

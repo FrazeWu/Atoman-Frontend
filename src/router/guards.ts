@@ -26,6 +26,8 @@ const publicSystemPaths = new Set([
 	"/about",
 	"/terms",
 	"/privacy",
+	"/guidelines",
+	"/moderation-log",
 	"/__not_found__",
 	disabledTarget.path,
 ]);
@@ -75,7 +77,8 @@ export function installRouteGuards(router: Router) {
 		const siteAccessStore = useSiteAccessStore();
 		const isSettingRoute =
 			to.path === "/site/setting" || to.path.startsWith("/site/setting/");
-		const isPublicSystemRoute = publicSystemPaths.has(to.path);
+		const isPublicSystemRoute =
+			publicSystemPaths.has(to.path) || to.path.startsWith("/guidelines/");
 		const isGuestOnlyRoute = Boolean(to.meta.guestOnly);
 		const requiresMusicEditorAuth =
 			to.path === "/music" &&

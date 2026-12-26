@@ -271,6 +271,7 @@ describe('host-scoped route tables', () => {
       '/auth/oauth/set-password',
     ]))
     expect(paths(portalRoutes)).toContain('/terms')
+    expect(paths(portalRoutes)).toEqual(expect.arrayContaining(['/guidelines', '/guidelines/:slug', '/moderation-log']))
   })
 
   it('does not register top-level prefixed paths inside module route tables', () => {

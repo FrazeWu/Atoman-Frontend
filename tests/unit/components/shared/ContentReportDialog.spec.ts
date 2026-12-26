@@ -64,3 +64,15 @@ describe('ContentReportDialog', () => {
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
   })
 })
+
+describe('ContentReportDialog guidelines link', () => {
+  it('opens the community guidelines in a new tab', () => {
+    const wrapper = mount(ContentReportDialog, {
+      props: { modelValue: true, onSubmit: vi.fn() },
+      global: { stubs: { PModal: PModalStub } },
+    })
+    const link = wrapper.get('[data-test="report-guidelines-link"]')
+    expect(link.attributes('href')).toBe('/guidelines')
+    expect(link.attributes('target')).toBe('_blank')
+  })
+})

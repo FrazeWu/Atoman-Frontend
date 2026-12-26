@@ -3,7 +3,7 @@
     <div class="a-section-header">
       <div>
         <h1 class="a-title">被处置内容</h1>
-        <p class="a-muted">被隐藏的内容可以提交申诉。</p>
+        <p class="a-muted">被隐藏的内容可以提交申诉。<RouterLink to="/guidelines" data-test="moderated-guidelines-link">社区规范</RouterLink></p>
       </div>
       <PButton variant="ghost" size="sm" label="返回通知" @click="router.push('/inbox')" />
     </div>
@@ -47,7 +47,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 
 import { apiRequestResult } from '@/api/client'
 import PButton from '@/components/ui/PButton.vue'

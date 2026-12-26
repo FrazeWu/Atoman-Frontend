@@ -80,6 +80,7 @@ function openPanel(panel: FootbarPanel, label: string) {
               :data-footer-panel="link.panel"
               @click="openPanel(link.panel, link.label)"
             >{{ link.label }}</button>
+            <RouterLink class="site-footer-link site-footer-link--meta" to="/guidelines" data-footer-link="guidelines">社区规范</RouterLink>
             <span class="site-footer-version" aria-label="当前版本">{{ appVersion }}</span>
           </div>
           <span class="site-footer-copyright">© {{ copyrightYear }} 凹凸庵</span>

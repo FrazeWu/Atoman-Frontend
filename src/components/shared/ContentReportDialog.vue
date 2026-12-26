@@ -13,6 +13,7 @@
         :options="reasonOptions"
         :disabled="submitting"
       />
+      <a class="content-report-dialog__rules" href="/guidelines" target="_blank" rel="noopener" data-test="report-guidelines-link">查看社区规范</a>
       <PTextarea
         v-model="note"
         label="补充说明"
@@ -134,6 +135,12 @@ async function submit() {
 .content-report-dialog {
   display: grid;
   gap: 0.85rem;
+}
+
+.content-report-dialog__rules {
+  justify-self: start;
+  font-size: var(--a-text-sm);
+  color: var(--a-color-text-secondary);
 }
 
 .content-report-dialog__error {

@@ -242,6 +242,12 @@ export function useApi() {
 			onboardingRecommendations: `${apiUrl}/feed/onboarding/recommendations`,
 		},
 
+		guidelines: {
+			list: `${apiUrl}/guidelines`,
+			detail: (slug: string, version = 0) => `${apiUrl}/guidelines/${encodeURIComponent(slug)}${version ? `?version=${version}` : ''}`,
+			log: (cursor = '') => `${apiUrl}/moderation-log${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
+		},
+
 		settings: {
 			publicSiteAccess: `${apiUrl}/settings/public/site-access`,
 			siteAccess: `${apiUrl}/settings/site-access`,

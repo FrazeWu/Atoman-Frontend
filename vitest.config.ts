@@ -38,6 +38,7 @@ const jsdomOnlyTests = [
 	"tests/unit/composables/useMarkdownRenderer.sanitize.spec.ts",
 	"tests/unit/system/PSheet.spec.ts",
 	"tests/unit/views/feed/FeedView.spec.ts",
+	"tests/unit/views/system/GuidelinesView.sanitize.spec.ts",
 	"tests/unit/views/video/VideoEditorView.spec.ts",
 ];
 

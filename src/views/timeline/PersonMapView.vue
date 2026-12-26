@@ -1,7 +1,7 @@
 <template>
   <div class="a-page-xl tl-person-archive">
     <div class="tl-person-top-nav">
-      <RouterLink to="/timeline/persons" class="back-link">← 返回人物志</RouterLink>
+      <RouterLink to="/history/persons" class="back-link">← 返回人物志</RouterLink>
     </div>
 
     <div v-if="loading && !person" class="tl-loading">
@@ -18,7 +18,7 @@
       <PPageHeader :title="person.name" mb="1.25rem">
         <template #action>
           <div class="tl-person-actions">
-            <RouterLink :to="`/timeline/map?person_ids=${person.id}`">
+            <RouterLink :to="`/history/map?person_ids=${person.id}`">
               <PButton size="sm" data-testid="person-open-globe-btn">
                 在地球展开生平行迹（{{ fusedStops.length }} 站）→
               </PButton>
@@ -85,7 +85,7 @@
                 <div v-if="stop.source" class="stop-source">出处：{{ stop.source }}</div>
                 <div class="stop-actions">
                   <RouterLink
-                    :to="`/timeline/map?lat=${stop.latitude}&lng=${stop.longitude}&year=${stop.start_year || ''}&person_ids=${person.id}`"
+                    :to="`/history/map?lat=${stop.latitude}&lng=${stop.longitude}&year=${stop.start_year || ''}&person_ids=${person.id}`"
                     class="tl-globe-jump"
                   >
                     地球定位 →
@@ -125,7 +125,7 @@
               <RouterLink
                 v-for="ev in person.participated_events.slice(0, 12)"
                 :key="ev.id"
-                :to="`/timeline?event=${ev.id}`"
+                :to="`/history?event=${ev.id}`"
                 class="tl-side-link-card"
               >
                 <strong>{{ ev.title }}</strong>
@@ -139,7 +139,7 @@
             <p class="tl-side-hint">
               全站统一使用「地球」工作台呈现三维山川地形、历史人物行迹轨迹与交汇分析，不再在档案页重复嵌入小地图。
             </p>
-            <RouterLink :to="`/timeline/map?person_ids=${person.id}`">
+            <RouterLink :to="`/history/map?person_ids=${person.id}`">
               <PButton size="sm" variant="secondary">前往地球叠加分析</PButton>
             </RouterLink>
           </section>
@@ -264,7 +264,7 @@ watch(
     setPageMeta({
       title: `${current.name} - 人物行迹`,
       description: buildMetaDescription(current.bio, current.name),
-      canonical: buildCanonicalUrl(`/timeline/person/${encodeURIComponent(String(current.id))}`),
+      canonical: buildCanonicalUrl(`/history/person/${encodeURIComponent(String(current.id))}`),
       ogType: 'profile',
       schemaType: 'Person',
     })
@@ -439,7 +439,7 @@ async function executeDeletePerson() {
     await timelineWikiApi.deletePerson(person.value.id)
     showDeletePersonConfirm.value = false
     toast.success('已删除该历史人物词条。')
-    void router.push('/timeline/persons')
+    void router.push('/history/persons')
   } catch (err) {
     confirmError.value = err instanceof Error ? err.message : '删除失败。'
   } finally {

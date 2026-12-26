@@ -165,34 +165,47 @@
     </template>
 
     <!-- 6. TIMELINE MODULE SIDEBAR -->
-    <template v-else-if="currentModule === 'timeline'">
+    <template v-else-if="currentModule === 'timelines'">
       <PSidebarItem to="/timeline" :index="1" :icon="Clock" exact router-active :is-focused="isSidebarFocused(0)">
+        我的
+      </PSidebarItem>
+      <PSidebarItem to="/timeline?scope=public" :index="2" :icon="Globe" :active="Boolean(route && route.path === '/timeline' && route.query.scope === 'public')" router-active :is-focused="isSidebarFocused(1)">
+        公开
+      </PSidebarItem>
+      <PSidebarItem to="/history" :index="3" :icon="BookOpen" router-active :is-focused="isSidebarFocused(2)">
         纪年
       </PSidebarItem>
-      <PSidebarItem to="/timeline/map" :index="2" :icon="Globe" router-active :is-focused="isSidebarFocused(1)">
+    </template>
+
+    <!-- 6B. HISTORY (CHRONICLE) MODULE SIDEBAR -->
+    <template v-else-if="currentModule === 'timeline'">
+      <PSidebarItem to="/history" :index="1" :icon="Clock" exact router-active :is-focused="isSidebarFocused(0)">
+        纪年
+      </PSidebarItem>
+      <PSidebarItem to="/history/map" :index="2" :icon="Globe" router-active :is-focused="isSidebarFocused(1)">
         地球
       </PSidebarItem>
       <PSidebarItem
-        to="/timeline/persons"
+        to="/history/persons"
         :index="3"
         :icon="Users"
-        :active="Boolean(route && (route.path.startsWith('/timeline/persons') || route.path.startsWith('/timeline/person/')))"
+        :active="Boolean(route && (route.path.startsWith('/history/persons') || route.path.startsWith('/history/person/')))"
         router-active
         :is-focused="isSidebarFocused(2)"
       >
         人物
       </PSidebarItem>
       <PSidebarItem
-        to="/timeline/wiki"
+        to="/history/wiki"
         :index="4"
         :icon="BookOpen"
-        :active="Boolean(route && (route.path.startsWith('/timeline/wiki') || route.path.startsWith('/timeline/events') || route.path.startsWith('/timeline/gazetteer') || route.path.startsWith('/timeline/import')))"
+        :active="Boolean(route && (route.path.startsWith('/history/wiki') || route.path.startsWith('/history/events') || route.path.startsWith('/history/gazetteer') || route.path.startsWith('/history/import')))"
         router-active
         :is-focused="isSidebarFocused(3)"
       >
         史料库
       </PSidebarItem>
-      <PSidebarItem to="/timeline/recent-changes" :index="5" :icon="History" router-active :is-focused="isSidebarFocused(4)">
+      <PSidebarItem to="/history/recent-changes" :index="5" :icon="History" router-active :is-focused="isSidebarFocused(4)">
         协编记录
       </PSidebarItem>
     </template>
@@ -351,7 +364,8 @@ const currentModule = computed(() => {
   if (path.startsWith('/music')) return 'music'
   if (path.startsWith('/forum')) return 'forum'
   if (path.startsWith('/debate')) return 'debate'
-  if (path.startsWith('/timeline')) return 'timeline'
+  if (path.startsWith('/history')) return 'timeline'
+  if (path.startsWith('/timeline')) return 'timelines'
   if (path.startsWith('/studio')) return 'studio'
   if (path.startsWith('/podcasts')) return 'podcast'
   if (path.startsWith('/videos')) return 'video'
@@ -594,13 +608,19 @@ const sidebarNavItems = computed<SidebarNavItem[]>(() => {
         { to: '/debate?status=archived', label: '已归档', icon: Archive },
         { to: '/debate/rules', label: '规则', icon: BookOpen },
       ]
+    case 'timelines':
+      return [
+        { to: '/timeline', label: '我的', icon: Clock },
+        { to: '/timeline?scope=public', label: '公开', icon: Globe },
+        { to: '/history', label: '纪年', icon: BookOpen },
+      ]
     case 'timeline':
       return [
-        { to: '/timeline', label: '纪年', icon: Clock },
-        { to: '/timeline/map', label: '地球', icon: Globe },
-        { to: '/timeline/persons', label: '人物', icon: Users },
-        { to: '/timeline/wiki', label: '史料库', icon: BookOpen },
-        { to: '/timeline/recent-changes', label: '协编记录', icon: History },
+        { to: '/history', label: '纪年', icon: Clock },
+        { to: '/history/map', label: '地球', icon: Globe },
+        { to: '/history/persons', label: '人物', icon: Users },
+        { to: '/history/wiki', label: '史料库', icon: BookOpen },
+        { to: '/history/recent-changes', label: '协编记录', icon: History },
       ]
     case 'studio':
       return [

@@ -22,11 +22,11 @@ const myRevisions = computed(() =>
 )
 
 const links = computed<HubLink[]>(() => [
-  { label: '人物志', to: '/timeline/persons', icon: UserRound },
-  { label: '专题纪年', to: '/timeline', icon: Clock3 },
-  { label: '时空地图', to: '/timeline/map', icon: Map },
-  { label: '古今地名与政权', to: '/timeline/gazetteer', icon: Compass },
-  { label: '最近更改', to: '/timeline/recent-changes', icon: History },
+  { label: '人物志', to: '/history/persons', icon: UserRound },
+  { label: '专题纪年', to: '/history', icon: Clock3 },
+  { label: '时空地图', to: '/history/map', icon: Map },
+  { label: '古今地名与政权', to: '/history/gazetteer', icon: Compass },
+  { label: '最近更改', to: '/history/recent-changes', icon: History },
   { label: '账号设置', to: `/users/${authStore.user?.username}/settings`, icon: Settings },
 ])
 
@@ -77,7 +77,7 @@ onMounted(async () => {
         <RouterLink
           v-for="person in myPersons"
           :key="person.id"
-          :to="`/timeline/person/${person.id}`"
+          :to="`/history/person/${person.id}`"
           class="timeline-my__item"
         >
           {{ person.name }}

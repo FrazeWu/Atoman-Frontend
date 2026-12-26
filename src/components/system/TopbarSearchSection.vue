@@ -64,6 +64,7 @@ const sectionIcons: Record<GlobalSearchSectionType, LucideIcon> = {
   podcast: Mic,
   video: Video,
   timeline: Calendar,
+  timelines: Calendar,
   papers: FileText,
 }
 

@@ -31,10 +31,15 @@ export const SPACE_TABS: Record<string, NavTabItem[]> = {
     { key: 'me', label: '我的', icon: 'person', path: '/forum/me' },
   ],
   timeline: [
-    { key: 'home', label: '纪年', icon: 'clock', path: '/timeline' },
-    { key: 'globe', label: '地球', icon: 'compass', path: '/timeline/map' },
-    { key: 'persons', label: '人物', icon: 'person', path: '/timeline/persons' },
-    { key: 'wiki', label: '史料库', icon: 'library', path: '/timeline/wiki' },
+    { key: 'home', label: '纪年', icon: 'clock', path: '/history' },
+    { key: 'globe', label: '地球', icon: 'compass', path: '/history/map' },
+    { key: 'persons', label: '人物', icon: 'person', path: '/history/persons' },
+    { key: 'wiki', label: '史料库', icon: 'library', path: '/history/wiki' },
+  ],
+  timelines: [
+    { key: 'mine', label: '我的', icon: 'clock', path: '/timeline' },
+    { key: 'public', label: '公开', icon: 'compass', path: '/timeline?scope=public' },
+    { key: 'history', label: '纪年', icon: 'library', path: '/history' },
   ],
   music: [
     { key: 'discover', label: '发现', icon: 'compass', path: '/music' },

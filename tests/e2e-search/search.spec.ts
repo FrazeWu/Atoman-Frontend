@@ -129,7 +129,7 @@ test('旧搜索 URL 保留关键词、类型、重复筛选', async ({ page }) =
   const query = new URL(page.url()).searchParams
   expect(query.get('module')).toBe('books')
   expect(query.getAll('filter[language]')).toEqual(['zh', 'en'])
-  for (const path of ['/forum/search', '/videos/search', '/debate/search', '/timeline/search']) {
+  for (const path of ['/forum/search', '/videos/search', '/debate/search', '/history/search']) {
     await page.goto(`${path}?q=三体`)
     await expect(page).toHaveURL(/\/search\?/)
     expect(new URL(page.url()).searchParams.get('q')).toBe('三体')

@@ -323,7 +323,7 @@ describe("runtime loading boundaries", () => {
 		expect(source).toContain("import('./PEditorRuntime.vue')");
 	});
 
-	it("delegates timeline map to /timeline/map and lazy-loads secondary home panels", () => {
+	it("delegates timeline map to /history/map and lazy-loads secondary home panels", () => {
 		const source = readSource("src/views/timeline/TimelineHomeView.vue");
 
 		expect(source).not.toMatch(/from 'ol\//);

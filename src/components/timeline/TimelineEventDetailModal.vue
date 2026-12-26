@@ -17,7 +17,7 @@
         <span>{{ event.location }}</span>
         <RouterLink
           v-if="typeof event.latitude === 'number' && typeof event.longitude === 'number'"
-          :to="`/timeline/map?lat=${event.latitude}&lng=${event.longitude}&year=${event.start_year || ''}`"
+          :to="`/history/map?lat=${event.latitude}&lng=${event.longitude}&year=${event.start_year || ''}`"
           class="tl-link"
           @click="emit('close')"
         >
@@ -56,7 +56,7 @@
           <RouterLink
             v-for="pt in event.participants"
             :key="`${pt.participant_kind}-${pt.participant_id}`"
-            :to="pt.participant_kind === 'person' ? `/timeline/person/${pt.participant_id}` : `/timeline/gazetteer?polity=${pt.participant_id}`"
+            :to="pt.participant_kind === 'person' ? `/history/person/${pt.participant_id}` : `/history/gazetteer?polity=${pt.participant_id}`"
             class="tl-chip"
           >
             {{ pt.name || '相关条目' }}<span v-if="pt.role" class="tl-muted"> · {{ pt.role }}</span>

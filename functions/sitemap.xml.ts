@@ -29,7 +29,7 @@ const staticPages: SitemapItem[] = [
 	{ path: "/music/songs" },
 	{ path: "/forum" },
 	{ path: "/debate" },
-	{ path: "/timeline" },
+	{ path: "/history" },
 	{ path: "/podcasts" },
 	{ path: "/videos" },
 	{ path: "/about" },

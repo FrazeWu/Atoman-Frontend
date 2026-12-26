@@ -36,7 +36,7 @@
         v-for="person in persons"
         :key="person.id"
         force-show-actions
-        @click="router.push(`/timeline/person/${person.id}`)"
+        @click="router.push(`/history/person/${person.id}`)"
       >
         <!-- Meta -->
         <template #meta>
@@ -63,10 +63,10 @@
         <!-- Always-visible quick links -->
         <template #footer>
           <div class="person-card-links">
-            <RouterLink :to="`/timeline/person/${person.id}`" class="person-link" @click.stop>
+            <RouterLink :to="`/history/person/${person.id}`" class="person-link" @click.stop>
               查看档案与行迹 →
             </RouterLink>
-            <RouterLink :to="`/timeline/map?person_ids=${person.id}`" class="person-link" @click.stop>
+            <RouterLink :to="`/history/map?person_ids=${person.id}`" class="person-link" @click.stop>
               地球看行迹 →
             </RouterLink>
           </div>
@@ -312,7 +312,7 @@ const submitForm = async () => {
     } else {
       const created = await store.createPerson(payload)
       // Navigate to map view for newly created person
-      router.push(`/timeline/person/${created.id}`)
+      router.push(`/history/person/${created.id}`)
     }
     closeForm()
   } catch (e) {

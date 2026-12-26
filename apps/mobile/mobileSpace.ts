@@ -16,7 +16,8 @@ const spaceRoutes: Array<[RegExp, MobileSpace]> = [
   [/^\/podcasts(?:\/|$)/, 'podcast'],
   [/^\/videos(?:\/|$)/, 'video'],
   [/^\/forum(?:\/|$)/, 'forum'],
-  [/^\/timeline(?:\/|$)/, 'timeline'],
+  [/^\/history(?:\/|$)/, 'timeline'],
+  [/^\/timeline(?:\/|$)/, 'timelines'],
   [/^\/oracle(?:\/|$)/, 'oracle'],
 ]
 

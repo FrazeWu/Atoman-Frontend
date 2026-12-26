@@ -93,7 +93,8 @@ const currentModule = computed(() => {
   if (route.path.startsWith('/videos')) return 'video'
   if (route.path.startsWith('/forum')) return 'forum'
   if (route.path.startsWith('/debate')) return 'debate'
-  if (route.path.startsWith('/timeline')) return 'timeline'
+  if (route.path.startsWith('/history')) return 'timeline'
+  if (route.path.startsWith('/timeline')) return 'timelines'
   if (route.path.startsWith('/oracle')) return 'oracle'
   return 'feed'
 })

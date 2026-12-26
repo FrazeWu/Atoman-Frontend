@@ -97,7 +97,7 @@
           <div class="tl-event-row__actions">
             <RouterLink
               v-if="typeof ev.latitude === 'number' && typeof ev.longitude === 'number'"
-              :to="`/timeline/map?lat=${ev.latitude}&lng=${ev.longitude}&year=${ev.start_year || ''}`"
+              :to="`/history/map?lat=${ev.latitude}&lng=${ev.longitude}&year=${ev.start_year || ''}`"
             >
               <PButton size="sm" variant="secondary">地球定位 →</PButton>
             </RouterLink>
@@ -130,7 +130,7 @@
           </div>
           <p v-if="pl.description" class="tl-gaz-card__desc">{{ pl.description }}</p>
           <div class="tl-gaz-card__actions">
-            <RouterLink :to="`/timeline/map?lat=${pl.latitude}&lng=${pl.longitude}`" class="tl-link">
+            <RouterLink :to="`/history/map?lat=${pl.latitude}&lng=${pl.longitude}`" class="tl-link">
               地球定位 →
             </RouterLink>
             <PButton v-if="authStore.isAuthenticated" size="sm" variant="secondary" @click="openEditPlace(pl)">编辑</PButton>
@@ -152,7 +152,7 @@
           </div>
           <p v-if="pol.description" class="tl-gaz-card__desc">{{ pol.description }}</p>
           <div class="tl-gaz-card__actions">
-            <RouterLink :to="`/timeline/map?year=${pol.start_year}`" class="tl-link">地球定位 →</RouterLink>
+            <RouterLink :to="`/history/map?year=${pol.start_year}`" class="tl-link">地球定位 →</RouterLink>
             <PButton v-if="authStore.isAuthenticated" size="sm" variant="secondary" @click="openEditPolity(pol)">编辑</PButton>
             <PButton size="sm" variant="secondary" @click="openHistory('polity', pol.id, pol.name)">版本</PButton>
           </div>

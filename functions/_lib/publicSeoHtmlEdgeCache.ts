@@ -6,7 +6,7 @@ const publicSections = new Set([
   "/", "/feed", "/posts", "/posts/articles",
   "/books", "/books/lists", "/music", "/music/artists", "/music/albums",
   "/music/songs", "/forum", "/debate", "/podcasts", "/videos",
-  "/about", "/timeline",
+  "/about", "/history",
   "/movies", "/movies/film", "/movies/tv", "/movies/people", "/movies/rankings", "/movies/lists",
 ]);
 const details = /^\/(?:music\/(?:artist|album|song)|books\/(?:work|edition|lists)|posts\/post|forum\/topic|debate|podcasts\/episode|videos\/(?:watch|collections))\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

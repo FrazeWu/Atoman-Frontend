@@ -19,10 +19,10 @@ import { useSidebar } from '@/composables/useSidebar'
 
 const { sidebarCollapsed } = useSidebar()
 const route = useRoute()
-const isFullBleed = computed(() => route.path === '/timeline/map')
+const isFullBleed = computed(() => route.path === '/history/map')
 
 // Module navigation items live cleanly inside AppSidebar.vue (5 top-level entries):
-// to="/timeline" | to="/timeline/map" | to="/timeline/persons" | to="/timeline/wiki" | to="/timeline/recent-changes"
+// to="/history" | to="/history/map" | to="/history/persons" | to="/history/wiki" | to="/history/recent-changes"
 </script>
 
 <style scoped>

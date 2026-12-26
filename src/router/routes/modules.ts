@@ -452,7 +452,7 @@ export const moduleFeatureRoutes: Record<ModuleRoomKey, RouteRecordRaw[]> = {
 				},
 				{
 					path: "events",
-					redirect: "/timeline/wiki?tab=events",
+					redirect: "/history/wiki?tab=events",
 				},
 				{
 					path: "persons",
@@ -462,12 +462,12 @@ export const moduleFeatureRoutes: Record<ModuleRoomKey, RouteRecordRaw[]> = {
 					path: "gazetteer",
 					redirect: (to) => {
 						if (to.query.polity) {
-							return { path: "/timeline/wiki", query: { tab: "polities", polity: to.query.polity } };
+							return { path: "/history/wiki", query: { tab: "polities", polity: to.query.polity } };
 						}
 						if (to.query.place) {
-							return { path: "/timeline/wiki", query: { tab: "places", place: to.query.place } };
+							return { path: "/history/wiki", query: { tab: "places", place: to.query.place } };
 						}
-						return { path: "/timeline/wiki", query: { tab: "places" } };
+						return { path: "/history/wiki", query: { tab: "places" } };
 					},
 				},
 				{
@@ -476,7 +476,7 @@ export const moduleFeatureRoutes: Record<ModuleRoomKey, RouteRecordRaw[]> = {
 				},
 				{
 					path: "import",
-					redirect: "/timeline/wiki?import=1",
+					redirect: "/history/wiki?import=1",
 				},
 				{
 					path: "recent-changes",
@@ -494,6 +494,24 @@ export const moduleFeatureRoutes: Record<ModuleRoomKey, RouteRecordRaw[]> = {
 				{
 					path: "person/:id",
 					component: () => import("@/views/timeline/PersonMapView.vue"),
+				},
+			],
+		},
+	],
+	timelines: [
+		{
+			path: "/",
+			component: () => import("@/views/timelineBoards/TimelineBoardsLayout.vue"),
+			meta: { hasSidebar: true },
+			children: [
+				{
+					path: "",
+					component: () => import("@/views/timelineBoards/TimelineBoardsHomeView.vue"),
+				},
+				{
+					path: ":boardId",
+					component: () => import("@/views/timelineBoards/TimelineBoardWorkspaceView.vue"),
+					meta: { restoreSession: true },
 				},
 			],
 		},

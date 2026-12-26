@@ -653,7 +653,7 @@
                 <RouterLink
                   v-for="ps in traceResult.passing_persons"
                   :key="`${ps.person_id}-${ps.year}`"
-                  :to="`/timeline/person/${ps.person_id}`"
+                  :to="`/history/person/${ps.person_id}`"
                   class="tl-drawer-card tl-drawer-card--link"
                 >
                   <strong>{{ ps.name }}</strong> · {{ ps.place_name }}（{{ ps.date_label }}）
@@ -843,7 +843,7 @@
             >
               在此坐标继续添加标注
             </PButton>
-            <RouterLink :to="`/timeline?event=${selectedEvent.id}`" class="tl-drawer-link">
+            <RouterLink :to="`/history?event=${selectedEvent.id}`" class="tl-drawer-link">
               前往纪年页查看完整词条 →
             </RouterLink>
           </div>

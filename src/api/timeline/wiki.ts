@@ -148,26 +148,26 @@ export const timelineWikiApi = {
     if (params.tag) q.set('tag', params.tag)
     if (params.sort) q.set('sort', params.sort)
     if (params.include_relations) q.set('include_relations', '1')
-    return apiGetRaw<PagedListResult<TimelineEvent>>(`${base}/timeline/events?${q}`)
+    return apiGetRaw<PagedListResult<TimelineEvent>>(`${base}/history/events?${q}`)
   },
 
   checkDuplicates: (title: string, year?: number | null) => {
     const q = new URLSearchParams({ title })
     if (year && year !== 0) q.set('year', String(year))
-    return apiGet<TimelineEvent[]>(`${base}/timeline/events/check-duplicates?${q}`)
+    return apiGet<TimelineEvent[]>(`${base}/history/events/check-duplicates?${q}`)
   },
 
   getEvent: (id: string) =>
-    apiGet<TimelineEvent>(`${base}/timeline/events/${encodeURIComponent(id)}`),
+    apiGet<TimelineEvent>(`${base}/history/events/${encodeURIComponent(id)}`),
 
   createEvent: (input: EventMutationPayload) =>
-    apiPostJson<TimelineEvent>(`${base}/timeline/events`, input),
+    apiPostJson<TimelineEvent>(`${base}/history/events`, input),
 
   updateEvent: (id: string, input: EventMutationPayload) =>
-    apiPutJson<TimelineEvent>(`${base}/timeline/events/${encodeURIComponent(id)}`, input),
+    apiPutJson<TimelineEvent>(`${base}/history/events/${encodeURIComponent(id)}`, input),
 
   deleteEvent: (id: string) =>
-    apiDeleteJson<void>(`${base}/timeline/events/${encodeURIComponent(id)}`),
+    apiDeleteJson<void>(`${base}/history/events/${encodeURIComponent(id)}`),
 
   upsertEventRelation: (
     eventId: string,
@@ -177,11 +177,11 @@ export const timelineWikiApi = {
       description?: string
       sources?: TimelineSourceItem[]
     },
-  ) => apiPostJson<TimelineEventRelation>(`${base}/timeline/events/${encodeURIComponent(eventId)}/relations`, input),
+  ) => apiPostJson<TimelineEventRelation>(`${base}/history/events/${encodeURIComponent(eventId)}/relations`, input),
 
   deleteEventRelation: (eventId: string, relationId: string) =>
     apiDeleteJson<void>(
-      `${base}/timeline/events/${encodeURIComponent(eventId)}/relations/${encodeURIComponent(relationId)}`,
+      `${base}/history/events/${encodeURIComponent(eventId)}/relations/${encodeURIComponent(relationId)}`,
     ),
 
   // Persons & Trajectories
@@ -191,20 +191,20 @@ export const timelineWikiApi = {
     if (params.limit) q.set('limit', String(params.limit))
     if (params.search?.trim()) q.set('search', params.search.trim())
     if (params.polity_id) q.set('polity_id', params.polity_id)
-    return apiGetRaw<PagedListResult<TimelinePerson>>(`${base}/timeline/persons?${q}`)
+    return apiGetRaw<PagedListResult<TimelinePerson>>(`${base}/history/persons?${q}`)
   },
 
   getPerson: (id: string) =>
-    apiGet<TimelinePerson>(`${base}/timeline/persons/${encodeURIComponent(id)}`),
+    apiGet<TimelinePerson>(`${base}/history/persons/${encodeURIComponent(id)}`),
 
   createPerson: (input: PersonMutationPayload) =>
-    apiPostJson<TimelinePerson>(`${base}/timeline/persons`, input),
+    apiPostJson<TimelinePerson>(`${base}/history/persons`, input),
 
   updatePerson: (id: string, input: PersonMutationPayload) =>
-    apiPutJson<TimelinePerson>(`${base}/timeline/persons/${encodeURIComponent(id)}`, input),
+    apiPutJson<TimelinePerson>(`${base}/history/persons/${encodeURIComponent(id)}`, input),
 
   deletePerson: (id: string) =>
-    apiDeleteJson<void>(`${base}/timeline/persons/${encodeURIComponent(id)}`),
+    apiDeleteJson<void>(`${base}/history/persons/${encodeURIComponent(id)}`),
 
   addPersonLocation: (
     personId: string,
@@ -223,7 +223,7 @@ export const timelineWikiApi = {
       source?: string
       note?: string
     },
-  ) => apiPostJson<PersonLocation>(`${base}/timeline/persons/${encodeURIComponent(personId)}/locations`, input),
+  ) => apiPostJson<PersonLocation>(`${base}/history/persons/${encodeURIComponent(personId)}/locations`, input),
 
   updatePersonLocation: (
     locationId: string,
@@ -242,10 +242,10 @@ export const timelineWikiApi = {
       source?: string
       note?: string
     },
-  ) => apiPutJson<PersonLocation>(`${base}/timeline/locations/${encodeURIComponent(locationId)}`, input),
+  ) => apiPutJson<PersonLocation>(`${base}/history/locations/${encodeURIComponent(locationId)}`, input),
 
   deletePersonLocation: (locationId: string) =>
-    apiDeleteJson<void>(`${base}/timeline/locations/${encodeURIComponent(locationId)}`),
+    apiDeleteJson<void>(`${base}/history/locations/${encodeURIComponent(locationId)}`),
 
   // Places & Polities (Gazetteer)
   listPlaces: (params: { page?: number; limit?: number; search?: string; place_type?: string } = {}) => {
@@ -254,32 +254,32 @@ export const timelineWikiApi = {
     if (params.limit) q.set('limit', String(params.limit))
     if (params.search?.trim()) q.set('search', params.search.trim())
     if (params.place_type?.trim()) q.set('place_type', params.place_type.trim())
-    return apiGetRaw<PagedListResult<TimelinePlace>>(`${base}/timeline/places?${q}`)
+    return apiGetRaw<PagedListResult<TimelinePlace>>(`${base}/history/places?${q}`)
   },
 
   getPlace: (id: string) =>
-    apiGet<{ place: TimelinePlace; events: TimelineEvent[] }>(`${base}/timeline/places/${encodeURIComponent(id)}`),
+    apiGet<{ place: TimelinePlace; events: TimelineEvent[] }>(`${base}/history/places/${encodeURIComponent(id)}`),
 
   createPlace: (input: PlaceMutationPayload) =>
-    apiPostJson<TimelinePlace>(`${base}/timeline/places`, input),
+    apiPostJson<TimelinePlace>(`${base}/history/places`, input),
 
   updatePlace: (id: string, input: PlaceMutationPayload) =>
-    apiPutJson<TimelinePlace>(`${base}/timeline/places/${encodeURIComponent(id)}`, input),
+    apiPutJson<TimelinePlace>(`${base}/history/places/${encodeURIComponent(id)}`, input),
 
   tracePlace: (lat: number, lng: number, year?: number, radiusKm = 90) => {
     const q = new URLSearchParams({ lat: String(lat), lng: String(lng), radius_km: String(radiusKm) })
     if (year && year !== 0) q.set('year', String(year))
-    return apiGet<TimelinePlaceTraceResult>(`${base}/timeline/places/trace?${q}`)
+    return apiGet<TimelinePlaceTraceResult>(`${base}/history/places/trace?${q}`)
   },
 
   geocodeMapLocations: (query: string, limit = 8) => {
     const q = new URLSearchParams({ q: query.trim(), limit: String(limit) })
-    return apiGet<TimelineMapLocationCandidate[]>(`${base}/timeline/map/geocode?${q}`)
+    return apiGet<TimelineMapLocationCandidate[]>(`${base}/history/map/geocode?${q}`)
   },
 
   reverseGeocodeMapPoint: (lat: number, lng: number) => {
     const q = new URLSearchParams({ lat: String(lat), lng: String(lng) })
-    return apiGet<TimelineReverseGeocodeResult>(`${base}/timeline/map/reverse-geocode?${q}`)
+    return apiGet<TimelineReverseGeocodeResult>(`${base}/history/map/reverse-geocode?${q}`)
   },
 
   listPolities: (params: { page?: number; limit?: number; search?: string; year?: number } = {}) => {
@@ -288,19 +288,19 @@ export const timelineWikiApi = {
     if (params.limit) q.set('limit', String(params.limit))
     if (params.search?.trim()) q.set('search', params.search.trim())
     if (params.year && params.year !== 0) q.set('year', String(params.year))
-    return apiGetRaw<PagedListResult<TimelinePolity>>(`${base}/timeline/polities?${q}`)
+    return apiGetRaw<PagedListResult<TimelinePolity>>(`${base}/history/polities?${q}`)
   },
 
   getPolity: (id: string) =>
     apiGet<{ polity: TimelinePolity; aliases: Array<{ id: string; alias: string }>; events: TimelineEvent[] }>(
-      `${base}/timeline/polities/${encodeURIComponent(id)}`,
+      `${base}/history/polities/${encodeURIComponent(id)}`,
     ),
 
   createPolity: (input: PolityMutationPayload) =>
-    apiPostJson<TimelinePolity>(`${base}/timeline/polities`, input),
+    apiPostJson<TimelinePolity>(`${base}/history/polities`, input),
 
   updatePolity: (id: string, input: PolityMutationPayload) =>
-    apiPutJson<TimelinePolity>(`${base}/timeline/polities/${encodeURIComponent(id)}`, input),
+    apiPutJson<TimelinePolity>(`${base}/history/polities/${encodeURIComponent(id)}`, input),
 
   // Curated Collections
   listCollections: (params: { page?: number; limit?: number; search?: string } = {}) => {
@@ -308,11 +308,11 @@ export const timelineWikiApi = {
     if (params.page) q.set('page', String(params.page))
     if (params.limit) q.set('limit', String(params.limit))
     if (params.search?.trim()) q.set('search', params.search.trim())
-    return apiGetRaw<PagedListResult<TimelineCollection>>(`${base}/timeline/collections?${q}`)
+    return apiGetRaw<PagedListResult<TimelineCollection>>(`${base}/history/collections?${q}`)
   },
 
   getCollection: (id: string) =>
-    apiGet<TimelineCollection>(`${base}/timeline/collections/${encodeURIComponent(id)}`),
+    apiGet<TimelineCollection>(`${base}/history/collections/${encodeURIComponent(id)}`),
 
   createCollection: (input: {
     title: string
@@ -322,7 +322,7 @@ export const timelineWikiApi = {
     cover_year_end?: number | null
     default_view_mode?: 'lanes' | 'chronicle' | 'causal'
     sources: TimelineSourceItem[]
-  }) => apiPostJson<TimelineCollection>(`${base}/timeline/collections`, input),
+  }) => apiPostJson<TimelineCollection>(`${base}/history/collections`, input),
 
   createCollectionTrack: (
     collectionId: string,
@@ -337,7 +337,7 @@ export const timelineWikiApi = {
     },
   ) =>
     apiPostJson<TimelineCollectionTrack>(
-      `${base}/timeline/collections/${encodeURIComponent(collectionId)}/tracks`,
+      `${base}/history/collections/${encodeURIComponent(collectionId)}/tracks`,
       input,
     ),
 
@@ -346,19 +346,19 @@ export const timelineWikiApi = {
     input: { track_id: string; event_id: string; curator_note?: string; sort_order?: number },
   ) =>
     apiPostJson<unknown>(
-      `${base}/timeline/collections/${encodeURIComponent(collectionId)}/items`,
+      `${base}/history/collections/${encodeURIComponent(collectionId)}/items`,
       input,
     ),
 
   // Map Snapshot, Geo Editing & Spatial Analysis
-  listMapLayers: () => apiGet<TimelineGeoLayer[]>(`${base}/timeline/map/layers`),
+  listMapLayers: () => apiGet<TimelineGeoLayer[]>(`${base}/history/map/layers`),
 
   getMapSnapshot: (params: { year: number; window?: number; categories?: string[]; person_ids?: string[] }) => {
     const q = new URLSearchParams({ year: String(params.year) })
     if (params.window !== undefined) q.set('window', String(params.window))
     if (params.categories?.length) q.set('categories', params.categories.join(','))
     if (params.person_ids?.length) q.set('person_ids', params.person_ids.join(','))
-    return apiGet<TimelineMapSnapshot>(`${base}/timeline/map/snapshot?${q}`)
+    return apiGet<TimelineMapSnapshot>(`${base}/history/map/snapshot?${q}`)
   },
 
   updateGeoFeature: (
@@ -373,24 +373,24 @@ export const timelineWikiApi = {
       change_summary: string
       sources: TimelineSourceItem[]
     },
-  ) => apiPutJson<TimelineMapGeoFeature>(`${base}/timeline/map/features/${encodeURIComponent(featureId)}`, input),
+  ) => apiPutJson<TimelineMapGeoFeature>(`${base}/history/map/features/${encodeURIComponent(featureId)}`, input),
 
   analyzeHeatmap: (year: number, window = 30) =>
-    apiGet<TimelineAnalysisHeatmap>(`${base}/timeline/map/analysis/heatmap?year=${year}&window=${window}`),
+    apiGet<TimelineAnalysisHeatmap>(`${base}/history/map/analysis/heatmap?year=${year}&window=${window}`),
 
   analyzePolity: (featureId: string, year?: number, window = 15) => {
     const q = new URLSearchParams({ window: String(window) })
     if (year && year !== 0) q.set('year', String(year))
     return apiGet<TimelineAnalysisPolity>(
-      `${base}/timeline/map/analysis/polity/${encodeURIComponent(featureId)}?${q}`,
+      `${base}/history/map/analysis/polity/${encodeURIComponent(featureId)}?${q}`,
     )
   },
 
   analyzeRegion: (input: { geojson: string; year_start?: number | null; year_end?: number | null }) =>
-    apiPostJson<TimelineAnalysisRegion>(`${base}/timeline/map/analysis/region`, input),
+    apiPostJson<TimelineAnalysisRegion>(`${base}/history/map/analysis/region`, input),
 
   analyzeEncounters: (input: { person_ids: string[]; radius_km?: number; year_tolerance?: number }) =>
-    apiPostJson<TimelineAnalysisEncounters>(`${base}/timeline/map/analysis/encounters`, input),
+    apiPostJson<TimelineAnalysisEncounters>(`${base}/history/map/analysis/encounters`, input),
 
   // Wiki History, Governance, Merge & Lock
   listRecentChanges: (params: { page?: number; limit?: number; kind?: string } = {}) => {
@@ -398,17 +398,17 @@ export const timelineWikiApi = {
     if (params.page) q.set('page', String(params.page))
     if (params.limit) q.set('limit', String(params.limit))
     if (params.kind && params.kind !== 'all') q.set('kind', params.kind)
-    return apiGetRaw<PagedListResult<TimelineRecentChangeItem>>(`${base}/timeline/recent-changes?${q}`)
+    return apiGetRaw<PagedListResult<TimelineRecentChangeItem>>(`${base}/history/recent-changes?${q}`)
   },
 
   listEntityRevisions: (kind: string, id: string) =>
     apiGet<TimelineEntityRevision[]>(
-      `${base}/timeline/entities/${encodeURIComponent(kind)}/${encodeURIComponent(id)}/revisions`,
+      `${base}/history/entities/${encodeURIComponent(kind)}/${encodeURIComponent(id)}/revisions`,
     ),
 
   revertEntityRevision: (kind: string, id: string, revisionId: string, changeSummary: string) =>
     apiPostJson<unknown>(
-      `${base}/timeline/entities/${encodeURIComponent(kind)}/${encodeURIComponent(id)}/revisions/${encodeURIComponent(revisionId)}/revert`,
+      `${base}/history/entities/${encodeURIComponent(kind)}/${encodeURIComponent(id)}/revisions/${encodeURIComponent(revisionId)}/revert`,
       { change_summary: changeSummary },
     ),
 
@@ -417,20 +417,20 @@ export const timelineWikiApi = {
     source_entity_id: string
     target_entity_id: string
     reason: string
-  }) => apiPostJson<unknown>(`${base}/timeline/duplicate-reports`, input),
+  }) => apiPostJson<unknown>(`${base}/history/duplicate-reports`, input),
 
   adminMerge: (input: { target_kind: string; source_id: string; target_id: string; reason: string }) =>
-    apiPostJson<unknown>(`${base}/timeline/admin/merge`, input),
+    apiPostJson<unknown>(`${base}/history/admin/merge`, input),
 
   adminSetProtection: (kind: string, id: string, protectionLevel: 'open' | 'protected') =>
     apiPutJson<unknown>(
-      `${base}/timeline/admin/protection/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`,
+      `${base}/history/admin/protection/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`,
       { protection_level: protectionLevel },
     ),
 
   // Batch Import & Export
   validateImport: (payload: Record<string, unknown>) =>
-    apiPostJson<TimelineImportValidation>(`${base}/timeline/import/validate`, payload),
+    apiPostJson<TimelineImportValidation>(`${base}/history/import/validate`, payload),
 
   commitImport: (payload: Record<string, unknown>) =>
     apiPostJson<{
@@ -439,43 +439,43 @@ export const timelineWikiApi = {
       supplemented: number
       skipped: number
     }>(
-      `${base}/timeline/import/commit`,
+      `${base}/history/import/commit`,
       payload,
     ),
 
-  listImportBatches: () => apiGet<TimelineImportBatch[]>(`${base}/timeline/import/batches`),
+  listImportBatches: () => apiGet<TimelineImportBatch[]>(`${base}/history/import/batches`),
 
   rollbackImportBatch: (batchId: string) =>
-    apiPostJson<unknown>(`${base}/timeline/import/batches/${encodeURIComponent(batchId)}/rollback`, {}),
+    apiPostJson<unknown>(`${base}/history/import/batches/${encodeURIComponent(batchId)}/rollback`, {}),
 
   exportUrl: (format: 'json' | 'csv' | 'geojson', year?: number | null) => {
     const q = new URLSearchParams({ format })
     if (year && year !== 0) q.set('year', String(year))
-    return `${base}/timeline/export?${q}`
+    return `${base}/history/export?${q}`
   },
 
   exportJson: (year?: number | null) => {
     const q = new URLSearchParams({ format: 'json' })
     if (year && year !== 0) q.set('year', String(year))
-    return apiRequestJson<{ data: { events: TimelineEvent[] } }>(`${base}/timeline/export?${q}`)
+    return apiRequestJson<{ data: { events: TimelineEvent[] } }>(`${base}/history/export?${q}`)
   },
 
   // Toolkit & Backlinks
   convertEra: (query: string) =>
     apiGet<TimelineEraConvertResult[]>(
-      `${base}/timeline/tools/era-convert?query=${encodeURIComponent(query)}`,
+      `${base}/history/tools/era-convert?query=${encodeURIComponent(query)}`,
     ),
 
   getYearCrossSection: (year: number) =>
-    apiGet<TimelineYearCrossSection>(`${base}/timeline/tools/year-cross-section?year=${year}`),
+    apiGet<TimelineYearCrossSection>(`${base}/history/tools/year-cross-section?year=${year}`),
 
   getPersonGraph: (centerPersonId?: string) => {
     const q = centerPersonId ? `?person_id=${encodeURIComponent(centerPersonId)}` : ''
-    return apiGet<TimelinePersonGraph>(`${base}/timeline/tools/person-graph${q}`)
+    return apiGet<TimelinePersonGraph>(`${base}/history/tools/person-graph${q}`)
   },
 
   getBacklinks: (targetType: string, targetId: string) =>
     apiGet<TimelineBacklinkItem[]>(
-      `${base}/timeline/backlinks?target_type=${encodeURIComponent(targetType)}&target_id=${encodeURIComponent(targetId)}`,
+      `${base}/history/backlinks?target_type=${encodeURIComponent(targetType)}&target_id=${encodeURIComponent(targetId)}`,
     ),
 }

@@ -219,7 +219,7 @@ describe('TimelineGlobeAnnotatePane three-mode time/place annotation', () => {
       'utf8',
     )
     expect(source).toContain("import { useApiUrl } from '@/composables/useApiUrl'")
-    expect(source).toContain('${apiBase}/timeline/tiles/satellite/{z}/{x}/{y}.jpg')
-    expect(source).not.toContain("'/api/v1/timeline/tiles/")
+    expect(source).toContain('${apiBase}/history/tiles/satellite/{z}/{x}/{y}.jpg')
+    expect(source).not.toContain("'/api/v1/history/tiles/")
   })
 })

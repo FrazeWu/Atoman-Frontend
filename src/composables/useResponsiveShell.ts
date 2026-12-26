@@ -102,6 +102,12 @@ const MOBILE_PRIMARY_TABS: Record<ModuleRoomKey, MobilePrimaryTab[]> = {
 		["search", "搜索", "/search", Search],
 		["me", "我的", "/me", UserRound],
 	]),
+	timelines: tabs("timelines", [
+		["mine", "我的", "/", Clock],
+		["public", "公开", "/?scope=public", Compass],
+		["search", "搜索", "/search", Search],
+		["me", "我的", "/me", UserRound],
+	]),
 	podcast: tabs("podcast", [
 		["discover", "发现", "/", Compass],
 		["playlists", "播放列表", "/favorites", ListMusic],

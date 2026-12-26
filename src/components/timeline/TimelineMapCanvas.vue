@@ -381,13 +381,13 @@ function buildBaseStyle(): StyleSpecification {
     sources: {
       satellite: {
         type: 'raster',
-        tiles: [`${apiBase}/timeline/tiles/satellite/{z}/{x}/{y}.jpg`],
+        tiles: [`${apiBase}/history/tiles/satellite/{z}/{x}/{y}.jpg`],
         tileSize: 256,
         maxzoom: 18,
       },
       satelliteLabels: {
         type: 'raster',
-        tiles: [`${apiBase}/timeline/tiles/satellite-labels/{z}/{x}/{y}.png`],
+        tiles: [`${apiBase}/history/tiles/satellite-labels/{z}/{x}/{y}.png`],
         tileSize: 256,
         maxzoom: 18,
       },
@@ -397,13 +397,13 @@ function buildBaseStyle(): StyleSpecification {
       },
       relief: {
         type: 'raster',
-        tiles: [`${apiBase}/timeline/tiles/relief/{z}/{x}/{y}.jpg`],
+        tiles: [`${apiBase}/history/tiles/relief/{z}/{x}/{y}.jpg`],
         tileSize: 256,
         maxzoom: 16,
       },
       modern: {
         type: 'raster',
-        tiles: [`${apiBase}/timeline/tiles/modern/{z}/{x}/{y}.png`],
+        tiles: [`${apiBase}/history/tiles/modern/{z}/{x}/{y}.png`],
         tileSize: 256,
         maxzoom: 18,
       },
@@ -1269,7 +1269,7 @@ function syncDynamicTerrain() {
         const apiBase = useApiUrl()
         mapInstance.addSource('terrainDem', {
           type: 'raster-dem',
-          tiles: [`${apiBase}/timeline/tiles/terrain-dem/{z}/{x}/{y}.png`],
+          tiles: [`${apiBase}/history/tiles/terrain-dem/{z}/{x}/{y}.png`],
           tileSize: 256,
           maxzoom: 14,
           encoding: 'terrarium',

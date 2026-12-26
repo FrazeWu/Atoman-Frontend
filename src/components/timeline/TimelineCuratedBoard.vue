@@ -48,7 +48,7 @@
           </button>
         </div>
 
-        <RouterLink to="/timeline/map" class="tl-curated-map-link">进入地球 →</RouterLink>
+        <RouterLink to="/history/map" class="tl-curated-map-link">进入地球 →</RouterLink>
       </div>
     </div>
 

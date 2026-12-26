@@ -10,7 +10,7 @@ const mobileDetailPatterns = [
   /^\/movies\/(?:work|person|list)\//,
   /^\/books\/(?:work|edition|read|public-read|import)\//,
   /^\/forum\/(?:topic\/|new$)/,
-  /^\/timeline\/person\//,
+  /^\/history\/person\//,
   /^\/debate\/(?!search(?:\/|$)|me(?:\/|$)|rules(?:\/|$))[^/]+/,
   /^\/(?:inbox|messages)\/chat\//,
 ]

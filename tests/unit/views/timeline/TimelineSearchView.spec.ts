@@ -28,6 +28,6 @@ describe('TimelineSearchView', () => {
     await search.vm.$emit('select', {
       type: 'person', id: 'person-1', label: '苏轼', module: 'timeline', path: '/person/person-1', available: true,
     })
-    expect(push).toHaveBeenCalledWith('/timeline/person/person-1')
+    expect(push).toHaveBeenCalledWith('/history/person/person-1')
   })
 })

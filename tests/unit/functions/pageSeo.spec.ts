@@ -35,7 +35,7 @@ describe("static page SEO", () => {
 		const paths = [
 			"/", "/feed", "/posts", "/posts/articles", "/books", "/books/lists",
 			"/music", "/music/albums", "/music/artists", "/music/songs",
-			"/forum", "/debate", "/timeline", "/podcasts", "/videos", "/about",
+			"/forum", "/debate", "/history", "/podcasts", "/videos", "/about",
 		];
 		const descriptions = paths.map((path) => {
 			const html = buildStaticPageHtml(shell, path, "www.atoman.org");
@@ -145,7 +145,7 @@ describe("static page SEO", () => {
 		expect(books).toContain('<main class="seo-static-fallback" data-seo-fallback="section">');
 		expect(books).toContain('<h1>图书馆</h1>');
 		expect(books).toContain('href="/books/lists"');
-		expect(books).toContain('href="/timeline"');
+		expect(books).toContain('href="/history"');
 		expect(books).not.toContain('HOME ONLY');
 		expect(music).toContain('<h1>音乐档案</h1>');
 		expect(music).toContain('href="/podcasts"');

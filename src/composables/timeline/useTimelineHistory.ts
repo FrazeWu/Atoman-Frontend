@@ -30,7 +30,7 @@ export function useTimelineHistory() {
     historyRevisions.value = []
     loadingHistory.value = true
     try {
-      const response = await apiRequestResult(`${api.url}/timeline/events/${targetEventId}/history`, {
+      const response = await apiRequestResult(`${api.url}/history/events/${targetEventId}/history`, {
         headers: { Authorization: `Bearer ${authStore.token}` },
       })
       if (!isCurrentRequest() || !response.ok) return

@@ -3,7 +3,7 @@
     <div class="tl-map-stage-note">
       <span>点击地图标记可查看事件详情，或将事件加入对比池。</span>
       <span v-if="compareCount">当前对比池 {{ compareCount }} 条。</span>
-      <RouterLink to="/timeline/map" class="tl-map-stage-link">进入全屏时空地图 →</RouterLink>
+      <RouterLink to="/history/map" class="tl-map-stage-link">进入全屏时空地图 →</RouterLink>
     </div>
 
     <div class="tl-map-canvas">

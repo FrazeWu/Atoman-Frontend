@@ -150,7 +150,7 @@ async function mockMobileApi(page: import("@playwright/test").Page) {
           timeline: { enabled: true, features: {} },
         },
       };
-    } else if (/\/timeline\/(events|persons)$/.test(pathname)) {
+    } else if (/\/history\/(events|persons)$/.test(pathname)) {
       const persons = pathname.endsWith('/persons') ? [{ id: 'person-1', name: '移动时间线测试人物', tags: [], locations: [] }] : [];
       body = { data: persons, total: persons.length, page: Number(requestURL.searchParams.get('page') || 1), limit: Number(requestURL.searchParams.get('limit') || 200) };
     } else if (pathname.endsWith('/podcast/episodes')) {
@@ -171,7 +171,7 @@ async function mockMobileApi(page: import("@playwright/test").Page) {
       body = { data: debate };
     } else if (pathname.endsWith('/debate/topics/debate-1/votes')) {
       body = { data: { yes_votes: 0, no_votes: 0, total_votes: 0, current_direction: '', current_user_vote: '' } };
-    } else if (pathname.endsWith('/timeline/persons/person-1')) {
+    } else if (pathname.endsWith('/history/persons/person-1')) {
       body = { data: { id: 'person-1', name: '移动时间线测试人物', bio: '用于检查人物信息和地图布局。', tags: [], locations: [] } };
     } else if (pathname.endsWith('/books/assets/asset-1/content')) {
       await route.fulfill({ status: 200, contentType: 'text/plain', body: '移动阅读测试正文。\n'.repeat(100) });
@@ -506,7 +506,7 @@ test.describe("Mobile route screenshot matrix", () => {
         '/forum/topic/topic-1': '移动论坛测试话题',
         '/debate': '移动辩论测试辩题',
         '/debate/debate-1': '移动辩论测试辩题',
-        '/timeline/person/person-1': '移动时间线测试人物',
+        '/history/person/person-1': '移动时间线测试人物',
       };
       if (expectedContent[pathname]) await expect(page.getByText(expectedContent[pathname], { exact: true }).first()).toBeVisible();
       if (pathname === '/books/read/asset-1') {
@@ -534,7 +534,7 @@ test.describe("Mobile route screenshot matrix", () => {
         });
         expect(lines, '订阅筛选文字被挤成竖排').toBe(1);
       }
-      if (pathname === '/timeline/person/person-1') {
+      if (pathname === '/history/person/person-1') {
         await expect(page.locator('.ol-viewport')).toBeVisible();
         await expect(page.locator('.ol-zoom')).toHaveCSS('position', 'absolute');
       }
@@ -711,17 +711,17 @@ test.describe("Mobile route screenshot matrix", () => {
       ['/podcasts', '/podcasts/episode/episode-1', '.pev-wrap'],
       ['/forum', '/forum/topic/topic-1', '.topic-header'],
       ['/debate', '/debate/debate-1', '.debate-header'],
-      ['/timeline/persons', '/timeline/person/person-1', '.person-panel'],
+      ['/history/persons', '/history/person/person-1', '.person-panel'],
       ['/videos', '/videos/watch/video-1', '.p-sheet-mobile-page__content'],
     ];
     for (const [home, detail, selector] of journeys) {
       await page.goto(home!);
       await expect(page.locator('.mobile-module-layout')).toBeVisible();
       await page.evaluate(() => document.querySelector('.mobile-module-layout')?.setAttribute('data-retained', 'yes'));
-      if (home === '/timeline/persons') await page.getByText('移动时间线测试人物', { exact: true }).click();
+      if (home === '/history/persons') await page.getByText('移动时间线测试人物', { exact: true }).click();
       else await page.locator(`a[href="${detail}"]`).first().click();
       await expect(page.locator(selector!)).toBeVisible();
-      if (home === '/timeline/persons') await expect(page.getByTestId('person-open-globe-btn')).toBeVisible();
+      if (home === '/history/persons') await expect(page.getByTestId('person-open-globe-btn')).toBeVisible();
       await expect(page.locator('.mobile-module-layout')).toHaveAttribute('data-retained', 'yes');
       const bounds = await page.locator(selector!).evaluate((element) => ({ width: element.clientWidth, scroll: element.scrollWidth, right: element.getBoundingClientRect().right, overflow: [...element.querySelectorAll('*')].filter(child => child.getBoundingClientRect().right > window.innerWidth).slice(0, 12).map(child => ({ class: child.className, right: child.getBoundingClientRect().right })) }));
       expect(bounds.scroll, `${detail} ${JSON.stringify(bounds.overflow)}`).toBeLessThanOrEqual(bounds.width + 1);
@@ -821,7 +821,7 @@ test.describe("Mobile route screenshot matrix", () => {
   test('keeps desktop module layouts separate from mobile navigation', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await mockMobileApi(page);
-    for (const pathname of ['/books', '/podcasts', '/videos', '/forum', '/debate', '/timeline']) {
+    for (const pathname of ['/books', '/podcasts', '/videos', '/forum', '/debate', '/history']) {
       await page.goto(pathname);
       await expect(page.locator('html[data-atoman-app=desktop]')).toHaveCount(1);
       await expect(page.locator('.mobile-bottom-nav')).toHaveCount(0);

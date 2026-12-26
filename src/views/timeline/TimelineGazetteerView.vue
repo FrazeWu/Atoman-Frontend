@@ -2,7 +2,7 @@
   <div class="a-page-xl tl-gazetteer">
     <PPageHeader title="古今地名与历史政权" subtitle="维护历史古地名与现代政区对照、历代诸侯政权起讫与都邑坐标。">
       <template #actions>
-        <RouterLink to="/timeline/map">
+        <RouterLink to="/history/map">
           <PButton variant="secondary">前往时空地图</PButton>
         </RouterLink>
         <PButton v-if="authStore.isAuthenticated" @click="openCreate">
@@ -70,7 +70,7 @@
           </div>
           <p v-if="pol.description" class="tl-gaz-card__desc">{{ pol.description }}</p>
           <div class="tl-gaz-card__actions">
-            <RouterLink :to="`/timeline/map?year=${pol.start_year}`" class="tl-link">地图查看</RouterLink>
+            <RouterLink :to="`/history/map?year=${pol.start_year}`" class="tl-link">地图查看</RouterLink>
             <PButton v-if="authStore.isAuthenticated" size="sm" variant="secondary" @click="openEditPolity(pol)">编辑</PButton>
             <PButton size="sm" variant="secondary" @click="openHistory('polity', pol.id, pol.name)">版本</PButton>
           </div>

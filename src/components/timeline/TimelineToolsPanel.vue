@@ -70,7 +70,7 @@
             <span class="tl-badge">{{ crossSection.ganzhi }}年</span>
             <span class="tl-muted">{{ crossSection.regnal_notes.slice(0, 2).join(' · ') }}</span>
             <RouterLink
-              :to="`/timeline/map?year=${crossSection.year}`"
+              :to="`/history/map?year=${crossSection.year}`"
               class="tl-chip"
               @click="emit('navigate')"
             >
@@ -84,7 +84,7 @@
               <RouterLink
                 v-for="p in crossSection.alive_persons"
                 :key="p.id"
-                :to="`/timeline/person/${p.id}`"
+                :to="`/history/person/${p.id}`"
                 class="tl-chip"
                 @click="emit('navigate')"
               >
@@ -99,7 +99,7 @@
               <RouterLink
                 v-for="ev in crossSection.events.slice(0, 6)"
                 :key="ev.id"
-                :to="`/timeline?event=${ev.id}`"
+                :to="`/history?event=${ev.id}`"
                 class="tl-result-item tl-result-item--link"
                 @click="emit('navigate')"
               >
@@ -178,7 +178,7 @@
               <RouterLink
                 v-for="n in graph.nodes"
                 :key="n.id"
-                :to="`/timeline/person/${n.id}`"
+                :to="`/history/person/${n.id}`"
                 class="tl-chip"
                 @click="emit('navigate')"
               >

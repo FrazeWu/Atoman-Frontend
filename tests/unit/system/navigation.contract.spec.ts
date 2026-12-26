@@ -39,6 +39,7 @@ describe("application navigation contracts", () => {
 			"播客",
 			"书籍",
 			"影视",
+			"时间线",
 			"论文",
             "甲骨文",
 		]);
@@ -169,11 +170,11 @@ describe("application navigation contracts", () => {
 
 		expect(layoutSource).not.toContain("TimelineSubnavBar");
 		expect(layoutSource).toContain('module="timeline"');
-		expect(sidebarSource).toContain("to: '/timeline'");
-		expect(sidebarSource).toContain("to: '/timeline/map'");
-		expect(sidebarSource).toContain("to: '/timeline/persons'");
-		expect(sidebarSource).toContain("to: '/timeline/wiki'");
-		expect(sidebarSource).toContain("to: '/timeline/recent-changes'");
+		expect(sidebarSource).toContain("to: '/history'");
+		expect(sidebarSource).toContain("to: '/history/map'");
+		expect(sidebarSource).toContain("to: '/history/persons'");
+		expect(sidebarSource).toContain("to: '/history/wiki'");
+		expect(sidebarSource).toContain("to: '/history/recent-changes'");
 	});
 
 	it("opens person map pages under the timeline module", () => {
@@ -184,22 +185,22 @@ describe("application navigation contracts", () => {
 		);
 
 		expect(listSource).toContain(
-			"router.push(`/timeline/person/${person.id}`)",
+			"router.push(`/history/person/${person.id}`)",
 		);
 		expect(listSource).toContain(
-			"router.push(`/timeline/person/${created.id}`)",
+			"router.push(`/history/person/${created.id}`)",
 		);
 		expect(homeSource).toContain("useTimelinePersonCreation()");
 		expect(creationSource).toContain(
-			"router.push(`/timeline/person/${created.id}`)",
+			"router.push(`/history/person/${created.id}`)",
 		);
 	});
 
 	it("returns from person maps to the timeline person list", () => {
 		const source = readSource("src/views/timeline/PersonMapView.vue");
 
-		expect(source).toContain('to="/timeline/persons"');
-		expect(source).toContain("router.push('/timeline/persons')");
+		expect(source).toContain('to="/history/persons"');
+		expect(source).toContain("router.push('/history/persons')");
 		expect(source).not.toContain('to="/persons"');
 		expect(source).not.toContain("router.push('/persons')");
 	});

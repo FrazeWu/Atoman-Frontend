@@ -27,7 +27,7 @@
           <div class="tl-person-node__head">
             <span class="tl-person-node__name">{{ data.name }}</span>
             <RouterLink
-              :to="`/timeline/person/${data.id}`"
+              :to="`/history/person/${data.id}`"
               class="tl-person-node__link"
               @click.stop
             >

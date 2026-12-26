@@ -20,28 +20,28 @@ test.describe('Timeline revision proposals', () => {
       event_date: '2020-01-01T00:00:00Z', location: 'Paris', source: 'archive', category: '', tags: [], is_public: true,
     }
     let proposals: Record<string, unknown>[] = []
-    await page.route('**/api/v1/timeline/events?*', (route) => {
+    await page.route('**/api/v1/history/events?*', (route) => {
       const requestURL = new URL(route.request().url())
       const page = Number(requestURL.searchParams.get('page'))
       const limit = Number(requestURL.searchParams.get('limit'))
       expect({ page, limit }).toEqual({ page: 1, limit: 200 })
       return route.fulfill({ json: { data: [event], total: 1, page, limit } })
     })
-    await page.route('**/api/v1/timeline/events/event-1', (route) => route.fulfill({ json: { data: event } }))
-    await page.route('**/api/v1/timeline/events/event-1/revision-proposals?*', (route) => route.fulfill({ json: { data: { items: proposals, page: 1, per_page: 20, total: proposals.length, has_more: false } } }))
-    await page.route('**/api/v1/timeline/events/event-1/revision-proposals', async (route) => {
+    await page.route('**/api/v1/history/events/event-1', (route) => route.fulfill({ json: { data: event } }))
+    await page.route('**/api/v1/history/events/event-1/revision-proposals?*', (route) => route.fulfill({ json: { data: { items: proposals, page: 1, per_page: 20, total: proposals.length, has_more: false } } }))
+    await page.route('**/api/v1/history/events/event-1/revision-proposals', async (route) => {
       const body = route.request().postDataJSON()
       const created = { comment: comment('proposal-1', body.content), target_kind: 'timeline_event', target_id: event.id, patch: body.patch, evidence: body.evidence, status: 'pending' }
       proposals = [created]
       await route.fulfill({ status: 201, json: { data: created } })
     })
-    await page.route('**/api/v1/timeline/revision-proposals/proposal-1/decision', async (route) => {
+    await page.route('**/api/v1/history/revision-proposals/proposal-1/decision', async (route) => {
       event.location = 'Berlin'
       proposals = [{ ...proposals[0], status: 'accepted', reviewer_id: 'owner-1' }]
       await route.fulfill({ json: { data: proposals[0] } })
     })
 
-    await page.goto('/timeline')
+    await page.goto('/history')
     await page.getByRole('button', { name: '展开详情' }).click()
     await page.locator('[data-test="proposal-field"]').selectOption('location')
     await page.locator('[data-test="proposal-value"]').fill('Berlin')
@@ -58,20 +58,20 @@ test.describe('Timeline revision proposals', () => {
     await becomeTargetOwner(page)
     const person = { id: 'person-1', user_id: 'owner-1', name: '测试人物', bio: '旧简介', tags: [], is_public: true, locations: [] }
     let proposals: Record<string, unknown>[] = []
-    await page.route('**/api/v1/timeline/persons/person-1', (route) => route.fulfill({ json: { data: person } }))
-    await page.route('**/api/v1/timeline/persons/person-1/revision-proposals?*', (route) => route.fulfill({ json: { data: { items: proposals, page: 1, per_page: 20, total: proposals.length, has_more: false } } }))
-    await page.route('**/api/v1/timeline/persons/person-1/revision-proposals', async (route) => {
+    await page.route('**/api/v1/history/persons/person-1', (route) => route.fulfill({ json: { data: person } }))
+    await page.route('**/api/v1/history/persons/person-1/revision-proposals?*', (route) => route.fulfill({ json: { data: { items: proposals, page: 1, per_page: 20, total: proposals.length, has_more: false } } }))
+    await page.route('**/api/v1/history/persons/person-1/revision-proposals', async (route) => {
       const body = route.request().postDataJSON()
       const created = { comment: comment('person-proposal', body.content), target_kind: 'timeline_person', target_id: person.id, patch: body.patch, evidence: body.evidence, status: 'pending' }
       proposals = [created]
       await route.fulfill({ status: 201, json: { data: created } })
     })
-    await page.route('**/api/v1/timeline/revision-proposals/person-proposal/decision', (route) => {
+    await page.route('**/api/v1/history/revision-proposals/person-proposal/decision', (route) => {
       proposals = [{ ...proposals[0], status: 'rejected', reviewer_id: 'owner-1' }]
       return route.fulfill({ json: { data: proposals[0] } })
     })
 
-    await page.goto('/timeline/person/person-1')
+    await page.goto('/history/person/person-1')
     await page.locator('[data-test="proposal-field"]').selectOption('bio')
     await page.locator('[data-test="proposal-value"]').fill('新简介')
     await page.locator('[data-test="proposal-evidence"]').fill('Biography')

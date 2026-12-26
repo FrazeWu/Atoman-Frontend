@@ -7,6 +7,7 @@ export type ModuleRoomKey =
 	| "forum"
 	| "debate"
 	| "timeline"
+	| "timelines"
 	| "podcast"
 	| "video"
 	| "papers"
@@ -81,10 +82,18 @@ export const moduleRooms: Record<ModuleRoomKey, ModuleRoom> = {
 	timeline: {
 		key: "timeline",
 		homePath: "/",
-		publicPathSegment: "timeline",
+		publicPathSegment: "history",
 		name: "纪年",
 		helper: "人物时间线",
 		homepageSub: "记录人物与事件，查看时间脉络和地图。",
+	},
+	timelines: {
+		key: "timelines",
+		homePath: "/",
+		publicPathSegment: "timeline",
+		name: "时间线",
+		helper: "多轴梳理工具",
+		homepageSub: "用泳道、表格与脉络图梳理历史、复盘、学习路线与剧情。",
 	},
 	podcast: {
 		key: "podcast",
@@ -122,6 +131,7 @@ export const moduleNavOrder: ModuleRoomKey[] = [
 	"forum",
 	"debate",
 	"timeline",
+	"timelines",
 	"podcast",
 	"video",
 	"papers",
@@ -136,6 +146,7 @@ export const topbarNavOrder: ModuleRoomKey[] = [
 	"podcast",
 	"books",
 	"movies",
+	"timelines",
 	"papers",
 	"oracle",
 ];

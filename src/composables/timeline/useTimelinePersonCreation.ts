@@ -24,7 +24,7 @@ export function useTimelinePersonCreation() {
       showPersonForm.value = false
       personForm.value = emptyPersonForm()
       personTagsInput.value = ''
-      void router.push(`/timeline/person/${created.id}`)
+      void router.push(`/history/person/${created.id}`)
     } catch (error) {
       reportError(error)
     } finally {

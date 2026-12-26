@@ -32,7 +32,8 @@ const MODULE_LABELS: Record<string, string> = {
   debate: '辩题',
   video: '视频',
   podcast: '播客',
-  timeline: '时间线',
+  timeline: '纪年',
+  timelines: '时间线',
   feed: '动态',
   oracle: '甲骨文',
 }

@@ -18,19 +18,19 @@ import { useRoute } from 'vue-router'
 const route = useRoute()
 
 const navItems = [
-  { to: '/timeline', label: '专题纪年' },
-  { to: '/timeline/map', label: '时空地图' },
-  { to: '/timeline/events', label: '事件库' },
-  { to: '/timeline/persons', label: '人物志' },
-  { to: '/timeline/gazetteer', label: '古今地名与政权' },
-  { to: '/timeline/tools', label: '读史工具' },
-  { to: '/timeline/import', label: '导入导出' },
-  { to: '/timeline/recent-changes', label: '最近更改' },
+  { to: '/history', label: '专题纪年' },
+  { to: '/history/map', label: '时空地图' },
+  { to: '/history/events', label: '事件库' },
+  { to: '/history/persons', label: '人物志' },
+  { to: '/history/gazetteer', label: '古今地名与政权' },
+  { to: '/history/tools', label: '读史工具' },
+  { to: '/history/import', label: '导入导出' },
+  { to: '/history/recent-changes', label: '最近更改' },
 ]
 
 function isActive(to: string) {
-  if (to === '/timeline') {
-    return route.path === '/timeline' || route.path === '/timeline/'
+  if (to === '/history') {
+    return route.path === '/history' || route.path === '/history/'
   }
   return route.path === to || route.path.startsWith(`${to}/`)
 }

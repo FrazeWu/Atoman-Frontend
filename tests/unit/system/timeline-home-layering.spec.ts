@@ -18,7 +18,7 @@ describe('TimelineHomeView layering', () => {
 
     for (const implementationDetail of [
       'const emptyForm = () =>',
-      '/timeline/events/${targetEventId}/history',
+      '/history/events/${targetEventId}/history',
       'store.createPerson(',
     ]) {
       expect(source).not.toContain(implementationDetail)

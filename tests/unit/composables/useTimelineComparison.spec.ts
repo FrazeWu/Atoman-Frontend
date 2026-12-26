@@ -30,9 +30,9 @@ describe('useTimelineComparison', () => {
     )
     const router = createRouter({
       history: createMemoryHistory(),
-      routes: [{ path: '/timeline', component: { template: '<div />' } }],
+      routes: [{ path: '/history', component: { template: '<div />' } }],
     })
-    await router.push('/timeline?mode=map&compare=event-a,event-b')
+    await router.push('/history?mode=map&compare=event-a,event-b')
     await router.isReady()
 
     const sortedEvents = ref<TimelineEvent[]>([localEvent])
@@ -50,7 +50,7 @@ describe('useTimelineComparison', () => {
     expect(comparison.compareIds.value).toEqual(['event-a', 'event-b'])
     expect(comparison.compareEvents.value.map(({ id }) => id)).toEqual(['event-a', 'event-b'])
     expect(comparison.activeCompareId.value).toBe('event-b')
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/timeline/events/event-b', { credentials: 'include' })
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/history/events/event-b', { credentials: 'include' })
 
     comparison.removeCompareId('event-a')
     comparison.viewMode.value = 'lanes'
@@ -65,9 +65,9 @@ describe('useTimelineComparison', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ data: null }), { status: 404 }))
     const router = createRouter({
       history: createMemoryHistory(),
-      routes: [{ path: '/timeline', component: { template: '<div />' } }],
+      routes: [{ path: '/history', component: { template: '<div />' } }],
     })
-    await router.push('/timeline')
+    await router.push('/history')
     await router.isReady()
 
     const bceSingle: TimelineEvent = {

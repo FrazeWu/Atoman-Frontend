@@ -264,7 +264,7 @@ export function useTimelineComparison({ sortedEvents }: TimelineComparisonOption
 
   const fetchEventById = async (id: string) => {
     try {
-      const response = await apiRequestResult(`${api.url}/timeline/events/${id}`)
+      const response = await apiRequestResult(`${api.url}/history/events/${id}`)
       if (!response.ok) return null
       return response.data.data as TimelineEvent
     } catch (error) {

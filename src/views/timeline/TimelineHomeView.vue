@@ -49,7 +49,7 @@
           </button>
         </div>
 
-        <RouterLink to="/timeline/map" class="tl-globe-link">前往地球查看空间格局 →</RouterLink>
+        <RouterLink to="/history/map" class="tl-globe-link">前往地球查看空间格局 →</RouterLink>
       </div>
 
       <div class="tl-seg" role="group" aria-label="时间阅读视图">
@@ -206,7 +206,7 @@
             </PButton>
             <RouterLink
               v-if="canMapEvent(event)"
-              :to="`/timeline/map?lat=${event.latitude}&lng=${event.longitude}&year=${event.start_year || ''}`"
+              :to="`/history/map?lat=${event.latitude}&lng=${event.longitude}&year=${event.start_year || ''}`"
             >
               <PButton size="sm" variant="secondary">地球定位 →</PButton>
             </RouterLink>

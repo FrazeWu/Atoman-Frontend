@@ -28,7 +28,7 @@ export interface CreateTimelineProposalInput {
 
 const base = useApiUrl()
 const collection = (kind: TimelineProposalTargetKind, id: string) =>
-  `${base}/timeline/${kind === 'event' ? 'events' : 'persons'}/${encodeURIComponent(id)}/revision-proposals`
+  `${base}/history/${kind === 'event' ? 'events' : 'persons'}/${encodeURIComponent(id)}/revision-proposals`
 
 export const timelineRevisionProposalApi = {
   list: (kind: TimelineProposalTargetKind, id: string, page = 1, pageSize = 20) =>
@@ -36,5 +36,5 @@ export const timelineRevisionProposalApi = {
   create: (kind: TimelineProposalTargetKind, id: string, input: CreateTimelineProposalInput) =>
     apiPostJson<TimelineRevisionProposal>(collection(kind, id), input),
   decide: (commentId: string, decision: TimelineProposalDecision) =>
-    apiPutJson<TimelineRevisionProposal>(`${base}/timeline/revision-proposals/${encodeURIComponent(commentId)}/decision`, { decision }),
+    apiPutJson<TimelineRevisionProposal>(`${base}/history/revision-proposals/${encodeURIComponent(commentId)}/decision`, { decision }),
 }

@@ -43,8 +43,8 @@ describe("site URL builders", () => {
     expect(modulePathUrl("feed", "/feed/sources?source_id=source-1")).toBe(
       "/feed/sources?source_id=source-1",
     );
-    expect(modulePathUrl("timeline", "/timeline#event-1")).toBe(
-      "/timeline#event-1",
+    expect(modulePathUrl("timeline", "/history#event-1")).toBe(
+      "/history#event-1",
     );
   });
 

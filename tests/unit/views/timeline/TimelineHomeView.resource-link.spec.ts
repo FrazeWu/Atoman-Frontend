@@ -31,19 +31,19 @@ describe('TimelineHomeView resource link', () => {
   it('opens the event selected by the event query parameter', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input)
-      if (url.endsWith('/timeline/events/event-123')) {
+      if (url.endsWith('/history/events/event-123')) {
         return new Response(JSON.stringify({ data: event }), { status: 200 })
       }
-      if (url.includes('/timeline/events?')) {
+      if (url.includes('/history/events?')) {
         return new Response(JSON.stringify({ data: [], total: 0, page: 1, limit: 200 }), { status: 200 })
       }
       throw new Error(`Unexpected request: ${url}`)
     })
     const router = createRouter({
       history: createMemoryHistory(),
-      routes: [{ path: '/timeline', component: TimelineHomeView }],
+      routes: [{ path: '/history', component: TimelineHomeView }],
     })
-    await router.push('/timeline?event=event-123')
+    await router.push('/history?event=event-123')
     await router.isReady()
 
     const wrapper = mount(TimelineHomeView, {
@@ -63,7 +63,7 @@ describe('TimelineHomeView resource link', () => {
     await flushPromises()
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/timeline/events/event-123',
+      '/api/v1/history/events/event-123',
       expect.objectContaining({ credentials: 'include' }),
     )
     expect(wrapper.get('[data-testid="event-detail"]').text()).toContain('被推荐的历史事件')
@@ -96,19 +96,19 @@ describe('TimelineHomeView resource link', () => {
     ]
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input)
-      if (url.includes('/timeline/events?')) {
+      if (url.includes('/history/events?')) {
         return new Response(JSON.stringify({ data: bceEvents, total: 2, page: 1, limit: 200 }), { status: 200 })
       }
-      if (url.includes('/timeline/collections')) {
+      if (url.includes('/history/collections')) {
         return new Response(JSON.stringify({ data: [] }), { status: 200 })
       }
       return new Response(JSON.stringify({ data: [] }), { status: 200 })
     })
     const router = createRouter({
       history: createMemoryHistory(),
-      routes: [{ path: '/timeline', component: TimelineHomeView }],
+      routes: [{ path: '/history', component: TimelineHomeView }],
     })
-    await router.push('/timeline')
+    await router.push('/history')
     await router.isReady()
 
     const wrapper = mount(TimelineHomeView, {

@@ -85,10 +85,10 @@ describe('Mobile Navigation Shell', () => {
 
       expect(wrapper.find('[data-testid="drawer-backdrop"]').exists()).toBe(true)
       const items = wrapper.findAll('[data-testid="space-item"]')
-      expect(items).toHaveLength(16)
+      expect(items).toHaveLength(17)
 
       const keys = items.map((el) => el.attributes('data-space-key'))
-      expect(keys).toEqual(['global', 'feed', 'music', 'podcast', 'video', 'forum', 'timeline', 'books', 'movies', 'blog', 'debate', 'papers', 'oracle', 'messages', 'mail', 'studio'])
+      expect(keys).toEqual(['global', 'feed', 'music', 'podcast', 'video', 'forum', 'timeline', 'timelines', 'books', 'movies', 'blog', 'debate', 'papers', 'oracle', 'messages', 'mail', 'studio'])
       expect(wrapper.text()).toContain('全部空间')
       expect(wrapper.text()).not.toContain('ATOMAN SPACES')
       expect(wrapper.text()).not.toContain('Hi-Res')

@@ -15,7 +15,7 @@ describe('mobile detail route metadata', () => {
     expect(isMobileDetailRoute('/books/work/123?q=test')).toBe(true)
     expect(isMobileDetailRoute('/podcasts/episode/123')).toBe(true)
     expect(isMobileDetailRoute('/forum/topic/123/edit')).toBe(true)
-    expect(isMobileDetailRoute('/timeline/person/123')).toBe(true)
+    expect(isMobileDetailRoute('/history/person/123')).toBe(true)
     expect(isMobileDetailRoute('/debate/123#votes')).toBe(true)
   })
 

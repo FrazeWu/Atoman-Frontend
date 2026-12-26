@@ -60,7 +60,7 @@ export const useTimelineStore = defineStore('timeline', () => {
         if (params.yearEnd) query.set('year_end', String(params.yearEnd))
         if (params.includeRelations) query.set('include_relations', '1')
 
-        const res = await apiRequestResult(`${api.url}/timeline/events?${query}`)
+        const res = await apiRequestResult(`${api.url}/history/events?${query}`)
         if (requestSequence !== eventsRequestSequence) return
         if (!res.ok) throw new Error('Failed to fetch events')
 
@@ -118,7 +118,7 @@ export const useTimelineStore = defineStore('timeline', () => {
     loading.value = true
     error.value = null
     try {
-      const res = await apiRequestResult(`${api.url}/timeline/events/${id}`)
+      const res = await apiRequestResult(`${api.url}/history/events/${id}`)
       if (res.ok) {
         const data = res.data
         currentEvent.value = data.data
@@ -146,7 +146,7 @@ export const useTimelineStore = defineStore('timeline', () => {
     is_public?: boolean
   }) => {
     try {
-      const res = await apiRequestResult(`${api.url}/timeline/events`, {
+      const res = await apiRequestResult(`${api.url}/history/events`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify(input),
@@ -178,7 +178,7 @@ export const useTimelineStore = defineStore('timeline', () => {
     is_public: boolean
   }>) => {
     try {
-      const res = await apiRequestResult(`${api.url}/timeline/events/${id}`, {
+      const res = await apiRequestResult(`${api.url}/history/events/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify(input),
@@ -199,7 +199,7 @@ export const useTimelineStore = defineStore('timeline', () => {
 
   const deleteEvent = async (id: string) => {
     try {
-      const res = await apiRequestResult(`${api.url}/timeline/events/${id}`, {
+      const res = await apiRequestResult(`${api.url}/history/events/${id}`, {
         method: 'DELETE',
         headers: authHeaders(),
       })
@@ -231,7 +231,7 @@ export const useTimelineStore = defineStore('timeline', () => {
       if (params.page) query.set('page', String(params.page))
       if (params.limit) query.set('limit', String(params.limit))
 
-      const res = await apiRequestResult(`${api.url}/timeline/persons?${query}`)
+      const res = await apiRequestResult(`${api.url}/history/persons?${query}`)
       if (requestSequence !== personsRequestSequence) return
       if (!res.ok) throw new Error('Failed to fetch persons')
 
@@ -265,7 +265,7 @@ export const useTimelineStore = defineStore('timeline', () => {
     loading.value = true
     error.value = null
     try {
-      const res = await apiRequestResult(`${api.url}/timeline/persons/${id}`)
+      const res = await apiRequestResult(`${api.url}/history/persons/${id}`)
       if (res.ok) {
         const data = res.data
         if (requestSequence === personRequestSequence) currentPerson.value = data.data
@@ -287,7 +287,7 @@ export const useTimelineStore = defineStore('timeline', () => {
     is_public?: boolean
   }) => {
     try {
-      const res = await apiRequestResult(`${api.url}/timeline/persons`, {
+      const res = await apiRequestResult(`${api.url}/history/persons`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify(input),
@@ -313,7 +313,7 @@ export const useTimelineStore = defineStore('timeline', () => {
     is_public: boolean
   }>) => {
     try {
-      const res = await apiRequestResult(`${api.url}/timeline/persons/${id}`, {
+      const res = await apiRequestResult(`${api.url}/history/persons/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify(input),
@@ -334,7 +334,7 @@ export const useTimelineStore = defineStore('timeline', () => {
 
   const deletePerson = async (id: string) => {
     try {
-      const res = await apiRequestResult(`${api.url}/timeline/persons/${id}`, {
+      const res = await apiRequestResult(`${api.url}/history/persons/${id}`, {
         method: 'DELETE',
         headers: authHeaders(),
       })
@@ -355,7 +355,7 @@ export const useTimelineStore = defineStore('timeline', () => {
 
   const fetchPersonLocations = async (personId: string) => {
     try {
-      const res = await apiRequestResult(`${api.url}/timeline/persons/${personId}/locations`)
+      const res = await apiRequestResult(`${api.url}/history/persons/${personId}/locations`)
       if (res.ok) {
         const data = res.data
         return data.data as PersonLocation[]
@@ -376,7 +376,7 @@ export const useTimelineStore = defineStore('timeline', () => {
     note?: string
   }) => {
     try {
-      const res = await apiRequestResult(`${api.url}/timeline/persons/${personId}/locations`, {
+      const res = await apiRequestResult(`${api.url}/history/persons/${personId}/locations`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify(input),
@@ -406,7 +406,7 @@ export const useTimelineStore = defineStore('timeline', () => {
     note?: string
   }) => {
     try {
-      const res = await apiRequestResult(`${api.url}/timeline/locations/${locationId}`, {
+      const res = await apiRequestResult(`${api.url}/history/locations/${locationId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify(input),
@@ -431,7 +431,7 @@ export const useTimelineStore = defineStore('timeline', () => {
 
   const deleteLocation = async (locationId: string) => {
     try {
-      const res = await apiRequestResult(`${api.url}/timeline/locations/${locationId}`, {
+      const res = await apiRequestResult(`${api.url}/history/locations/${locationId}`, {
         method: 'DELETE',
         headers: authHeaders(),
       })

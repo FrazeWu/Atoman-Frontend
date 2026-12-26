@@ -142,7 +142,7 @@ describe("mobile app route boundary", () => {
 			"/videos", "/videos/search", "/videos/subscriptions", "/videos/watch/:id",
 			"/forum", "/forum/categories", "/forum/new", "/forum/topic/:id",
 			"/debate", "/debate/search", "/debate/:id",
-			"/timeline", "/timeline/persons", "/timeline/person/:id",
+			"/history", "/history/persons", "/history/person/:id",
 		]));
 	});
 

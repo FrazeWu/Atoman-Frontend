@@ -18,13 +18,15 @@
       <tbody>
         <tr v-for="node in nodes" :key="node.id">
           <td>
-            <input
-              v-if="!readonly"
-              class="tbt-cell-input"
-              :value="node.title"
-              @change="onTitleChange(node, $event)"
-            />
-            <span v-else>{{ node.title }}</span>
+            <div :style="node.parent_node_id ? { paddingLeft: '1.15rem' } : undefined">
+              <input
+                v-if="!readonly"
+                class="tbt-cell-input"
+                :value="node.title"
+                @change="onTitleChange(node, $event)"
+              />
+              <span v-else>{{ node.title }}</span>
+            </div>
           </td>
           <td>
             <select

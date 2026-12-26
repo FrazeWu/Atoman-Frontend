@@ -7,6 +7,9 @@
             导入 JSON
             <input type="file" accept="application/json,.json" hidden @change="handleImportFile" />
           </label>
+          <button v-if="authStore.isAuthenticated" type="button" class="tbh-btn" @click="openHistoryModal">
+            从「纪年」导入
+          </button>
           <PButton size="sm" @click="openCreateModal">新建时间线</PButton>
         </div>
       </template>
@@ -89,6 +92,33 @@
           </template>
         </div>
       </RouterLink>
+    </div>
+
+    <!-- Import from History Chronicle Collection Modal -->
+    <div v-if="showHistoryModal" class="tbh-modal-backdrop" @click.self="showHistoryModal = false">
+      <div class="tbh-modal" role="dialog" aria-label="从纪年导入专题">
+        <header class="tbh-modal__head">
+          <h3>从「纪年」导入专题</h3>
+          <button type="button" class="tbh-icon-btn" aria-label="关闭" @click="showHistoryModal = false">×</button>
+        </header>
+        <div class="tbh-modal__body">
+          <div v-if="historyLoading" class="tbh-state">加载中…</div>
+          <div v-else-if="!historyCollections.length" class="tbh-state">暂无可导入的历史专题</div>
+          <div v-else class="tbh-tpl-grid">
+            <button
+              v-for="col in historyCollections"
+              :key="col.id"
+              type="button"
+              class="tbh-tpl-card"
+              :disabled="importingHistory"
+              @click="importFromHistory(col.id)"
+            >
+              <strong>{{ col.title }}</strong>
+              <span>{{ col.subtitle || col.summary || '点击克隆为个人双历时间线' }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Create Board Modal with 6 templates -->
@@ -197,6 +227,10 @@ const templates = ref<TimelineBoardTemplate[]>([])
 
 const showCreate = ref(false)
 const creating = ref(false)
+const showHistoryModal = ref(false)
+const historyLoading = ref(false)
+const importingHistory = ref(false)
+const historyCollections = ref<Array<{ id: string; title: string; subtitle?: string; summary?: string }>>([])
 const createForm = reactive({
   template_key: 'blank',
   title: '',
@@ -262,6 +296,32 @@ function openCreateModal() {
     return
   }
   showCreate.value = true
+}
+
+async function openHistoryModal() {
+  showHistoryModal.value = true
+  historyLoading.value = true
+  try {
+    historyCollections.value = await timelineBoardsApi.listHistoryCollections()
+  } catch {
+    historyCollections.value = []
+  } finally {
+    historyLoading.value = false
+  }
+}
+
+async function importFromHistory(collectionId: string) {
+  importingHistory.value = true
+  errorMessage.value = ''
+  try {
+    const detail = await timelineBoardsApi.createFromHistory(collectionId)
+    showHistoryModal.value = false
+    void router.push(`/timeline/${detail.board.id}`)
+  } catch (err) {
+    errorMessage.value = err instanceof Error ? err.message : '导入专题失败'
+  } finally {
+    importingHistory.value = false
+  }
 }
 
 function selectTemplate(tpl: TimelineBoardTemplate) {

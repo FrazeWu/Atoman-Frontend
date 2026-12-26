@@ -3,6 +3,7 @@ import { h, onBeforeUnmount, onMounted, ref, render, watch } from 'vue'
 import { usePlayerStore } from '@/stores/player'
 import type { EmbedData } from '@/composables/useMarkdownRenderer'
 import BlogMediaEmbed from './BlogMediaEmbed.vue'
+import TimelineEmbeddedBoard from '@/components/timelineBoards/TimelineEmbeddedBoard.vue'
 
 const props = defineProps<{
   html: string
@@ -19,6 +20,8 @@ function unmountVideoEmbeds() {
   mountedVideoNodes.clear()
 }
 
+const TIMELINE_EMBED_RE = /^::timeline\{id="([0-9a-f-]{36})"(?:\s+view="(lanes|table|story)")?(?:\s+share_token="([a-f0-9]+)")?\}$/i
+
 function syncContent() {
   const element = contentElement.value
   if (!element) return
@@ -31,6 +34,19 @@ function syncContent() {
     if (!embed) return
     render(h(BlogMediaEmbed, { embed }), node)
     mountedVideoNodes.add(node)
+  })
+  element.querySelectorAll<HTMLElement>('p').forEach((node) => {
+    const match = node.textContent?.trim().match(TIMELINE_EMBED_RE)
+    if (!match) return
+    const [, boardId, view, shareToken] = match
+    const mountPoint = document.createElement('div')
+    node.replaceWith(mountPoint)
+    render(h(TimelineEmbeddedBoard, {
+      boardId,
+      view: view as 'lanes' | 'table' | 'story' | undefined,
+      shareToken: shareToken || undefined,
+    }), mountPoint)
+    mountedVideoNodes.add(mountPoint)
   })
 }
 

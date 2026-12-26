@@ -6,15 +6,20 @@ import type {
   TimelineAxisMode,
   TimelineBoardDetail,
   TimelineBoardEdge,
+  TimelineBoardEntity,
   TimelineBoardLane,
   TimelineBoardLink,
   TimelineBoardNode,
+  TimelineBoardNodeEntity,
   TimelineBoardSummary,
   TimelineBoardTemplate,
+  TimelineEntityKind,
+  TimelineFieldDef,
   TimelineLinkKind,
   TimelineLinkSearchItem,
   TimelineNodeKind,
   TimelineRelationType,
+  TimelineSavedView,
   TimelineSecondaryCalendar,
   TimelineSourceItem,
   TimelineVisibility,
@@ -44,11 +49,18 @@ export interface UpdateBoardPayload {
   regenerate_share_token?: boolean
   tags?: string[]
   tag_colors?: Record<string, string>
+  field_defs?: TimelineFieldDef[]
+  saved_views?: TimelineSavedView[]
 }
 
 export interface NodeMutationPayload {
   lane_id?: string | null
   clear_lane?: boolean
+  parent_node_id?: string | null
+  clear_parent?: boolean
+  anchor_node_id?: string | null
+  clear_anchor?: boolean
+  anchor_offset_days?: number
   node_kind?: TimelineNodeKind
   title?: string
   body?: string
@@ -57,9 +69,11 @@ export interface NodeMutationPayload {
   start_value?: TimePoint
   end_value?: TimePoint | null
   sort_order?: number
+  narrative_order?: number
   color?: string
   tags?: string[]
   sources?: TimelineSourceItem[]
+  custom_fields?: Record<string, string | number | boolean>
 }
 
 export const timelineBoardsApi = {
@@ -164,4 +178,38 @@ export const timelineBoardsApi = {
     apiGet<{ year: number; year_label: string; ganzhi: string; matches: Array<{ polity: string; ruler_or_era: string; label: string }> }>(
       `${base()}/chinese-era?year=${encodeURIComponent(String(year))}`,
     ),
+
+  quickImport: (boardId: string, text: string) =>
+    apiPostJson<{ created_lanes: number; created_nodes: number }>(
+      `${base()}/boards/${encodeURIComponent(boardId)}/quick-import`,
+      { text },
+    ),
+
+  createFromHistory: (collectionId: string) =>
+    apiPostJson<TimelineBoardDetail>(
+      `${base()}/boards/from-history/${encodeURIComponent(collectionId)}`,
+      {},
+    ),
+
+  listHistoryCollections: async () => {
+    const json = await apiGetRaw<{ data?: Array<{ id: string; title: string; subtitle?: string; summary?: string }> }>(
+      `${useApiUrl()}/history/collections?limit=50`,
+    )
+    return json.data ?? []
+  },
+
+  createEntity: (boardId: string, payload: { kind: TimelineEntityKind; name: string; description?: string; color?: string }) =>
+    apiPostJson<TimelineBoardEntity>(`${base()}/boards/${encodeURIComponent(boardId)}/entities`, payload),
+
+  updateEntity: (entityId: string, payload: { kind?: TimelineEntityKind; name?: string; description?: string; color?: string }) =>
+    apiPutJson<TimelineBoardEntity>(`${base()}/entities/${encodeURIComponent(entityId)}`, payload),
+
+  deleteEntity: (entityId: string) =>
+    apiDeleteJson<{ ok: boolean }>(`${base()}/entities/${encodeURIComponent(entityId)}`),
+
+  bindNodeEntity: (nodeId: string, payload: { entity_id: string; role?: string }) =>
+    apiPostJson<TimelineBoardNodeEntity>(`${base()}/nodes/${encodeURIComponent(nodeId)}/entities`, payload),
+
+  deleteNodeEntity: (bindingId: string) =>
+    apiDeleteJson<{ ok: boolean }>(`${base()}/node-entities/${encodeURIComponent(bindingId)}`),
 }

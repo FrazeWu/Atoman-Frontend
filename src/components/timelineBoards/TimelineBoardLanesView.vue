@@ -85,7 +85,9 @@
               <span v-if="node.node_kind === 'milestone'" class="tbl-kind-dot" title="里程碑">◆</span>
             </div>
             <div v-if="node.chinese_label" class="tbl-card__cn">{{ node.chinese_label }}</div>
-            <div class="tbl-card__title">{{ node.title }}</div>
+            <div class="tbl-card__title">
+              <span v-if="node.parent_node_id" class="tbl-sub-badge">子</span>{{ node.title }}
+            </div>
             <div v-if="node.tags?.length || metaCount(node.id).sources || metaCount(node.id).links" class="tbl-card__foot">
               <span v-for="tag in (node.tags || []).slice(0, 2)" :key="tag" class="tbl-tag" :style="tagStyle(tag)">{{ tag }}</span>
               <span v-if="metaCount(node.id).sources" class="tbl-meta-badge">来源 {{ metaCount(node.id).sources }}</span>
@@ -120,7 +122,9 @@
               <span class="tbl-card__date">{{ node.start_display || '未定时间' }}</span>
             </div>
             <div v-if="node.chinese_label" class="tbl-card__cn">{{ node.chinese_label }}</div>
-            <div class="tbl-card__title">{{ node.title }}</div>
+            <div class="tbl-card__title">
+              <span v-if="node.parent_node_id" class="tbl-sub-badge">子</span>{{ node.title }}
+            </div>
           </button>
         </div>
       </section>
@@ -436,6 +440,17 @@ function submitNewLane() {
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.4;
+}
+
+.tbl-sub-badge {
+  display: inline-block;
+  margin-right: 0.3rem;
+  padding: 0 0.28rem;
+  border-radius: 3px;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--a-color-muted);
+  border: 1px solid var(--a-color-border-soft);
 }
 
 .tbl-card__foot {

@@ -90,6 +90,46 @@ export interface TimelineSourceItem {
   excerpt?: string
 }
 
+export interface TimelineFieldDef {
+  key: string
+  label: string
+  type: 'text' | 'number' | 'select' | 'bool' | 'url'
+  options?: string[]
+}
+
+export interface TimelineSavedView {
+  id: string
+  name: string
+  view_mode: 'lanes' | 'table' | 'graph' | 'story' | 'grid' | 'matrix'
+  order_mode?: 'chronological' | 'narrative'
+  lane_filter?: string
+  tag_filter?: string
+  rel_filter?: string
+  search_query?: string
+}
+
+export type TimelineEntityKind = 'person' | 'org' | 'place' | 'object' | 'concept'
+
+export interface TimelineBoardEntity {
+  id: string
+  board_id: string
+  kind: TimelineEntityKind
+  name: string
+  description: string
+  color: string
+  created_at: string
+  updated_at: string
+}
+
+export interface TimelineBoardNodeEntity {
+  id: string
+  board_id: string
+  node_id: string
+  entity_id: string
+  role: string
+  created_at: string
+}
+
 export interface TimelineBoard {
   id: string
   user_id: string
@@ -104,6 +144,8 @@ export interface TimelineBoard {
   share_token?: string
   tags: string[]
   tag_colors: Record<string, string>
+  field_defs?: TimelineFieldDef[]
+  saved_views?: TimelineSavedView[]
   created_at: string
   updated_at: string
 }
@@ -131,6 +173,9 @@ export interface TimelineBoardNode {
   id: string
   board_id: string
   lane_id?: string | null
+  parent_node_id?: string | null
+  anchor_node_id?: string | null
+  anchor_offset_days?: number
   node_kind: TimelineNodeKind
   title: string
   body: string
@@ -141,9 +186,11 @@ export interface TimelineBoardNode {
   start_sort_key?: number | null
   end_sort_key?: number | null
   sort_order: number
+  narrative_order?: number
   color: string
   tags: string[]
   sources: TimelineSourceItem[]
+  custom_fields?: Record<string, string | number | boolean>
   start_display?: string
   end_display?: string
   chinese_label?: string
@@ -184,6 +231,8 @@ export interface TimelineBoardDetail {
   nodes: TimelineBoardNode[]
   edges: TimelineBoardEdge[]
   links: TimelineBoardLink[]
+  entities?: TimelineBoardEntity[]
+  node_entities?: TimelineBoardNodeEntity[]
 }
 
 export interface TimelineBoardTemplate {

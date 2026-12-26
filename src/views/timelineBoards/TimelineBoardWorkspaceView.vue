@@ -33,6 +33,7 @@
           >
             复制链接
           </button>
+          <button v-if="detail.is_owner" type="button" class="tbw-btn" @click="showQuickImport = true">文本快录</button>
           <button v-if="detail.is_owner" type="button" class="tbw-btn" @click="showCalendarModal = true">历法</button>
           <button type="button" class="tbw-btn" @click="handleExport('json')">导出 JSON</button>
           <button type="button" class="tbw-btn" @click="handleExport('markdown')">导出 MD</button>
@@ -50,6 +51,14 @@
           <button type="button" class="tbw-seg__btn" :class="{ 'is-active': viewMode === 'lanes' }" @click="viewMode = 'lanes'">泳道</button>
           <button type="button" class="tbw-seg__btn" :class="{ 'is-active': viewMode === 'table' }" @click="viewMode = 'table'">表格</button>
           <button type="button" class="tbw-seg__btn" :class="{ 'is-active': viewMode === 'graph' }" @click="viewMode = 'graph'">脉络图</button>
+          <button type="button" class="tbw-seg__btn" :class="{ 'is-active': viewMode === 'story' }" @click="viewMode = 'story'">长卷</button>
+          <button type="button" class="tbw-seg__btn" :class="{ 'is-active': viewMode === 'grid' }" @click="viewMode = 'grid'">网格</button>
+          <button type="button" class="tbw-seg__btn" :class="{ 'is-active': viewMode === 'matrix' }" @click="viewMode = 'matrix'">矩阵</button>
+        </div>
+
+        <div class="tbw-seg" role="group" aria-label="排序方式">
+          <button type="button" class="tbw-seg__btn" :class="{ 'is-active': orderMode === 'chronological' }" @click="orderMode = 'chronological'">时间序</button>
+          <button type="button" class="tbw-seg__btn" :class="{ 'is-active': orderMode === 'narrative' }" @click="orderMode = 'narrative'">讲述序</button>
         </div>
 
         <input v-model="searchQuery" class="tbw-search" placeholder="筛选标题、正文或标签…" />
@@ -77,6 +86,15 @@
         >
           暂存箱（{{ backlogNodes.length }}）
         </button>
+
+        <button v-if="detail.is_owner" type="button" class="tbw-btn" @click="saveCurrentView">+ 存视图</button>
+      </section>
+
+      <section v-if="savedViews.length" class="tbw-saved-views" aria-label="已保存视图">
+        <div v-for="sv in savedViews" :key="sv.id" class="tbw-sv-chip">
+          <button type="button" class="tbw-sv-apply" @click="applySavedView(sv)">{{ sv.name }}</button>
+          <button v-if="detail.is_owner" type="button" class="tbw-sv-del" @click="deleteSavedView(sv.id)">×</button>
+        </div>
       </section>
 
       <div class="tbw-body" :class="{ 'has-backlog': showBacklog }">
@@ -112,7 +130,7 @@
           />
 
           <TimelineBoardGraphView
-            v-else
+            v-else-if="viewMode === 'graph'"
             :lanes="detail.lanes"
             :nodes="filteredNodes"
             :edges="filteredEdges"
@@ -120,6 +138,37 @@
             @edit-node="openEditNode"
             @create-edge="handleCreateEdge"
             @delete-edge="handleDeleteEdge"
+          />
+
+          <TimelineBoardStoryView
+            v-else-if="viewMode === 'story'"
+            :lanes="detail.lanes"
+            :nodes="filteredNodes"
+            :links="detail.links"
+            @edit-node="openEditNode"
+          />
+
+          <TimelineBoardGridView
+            v-else-if="viewMode === 'grid'"
+            :board="detail.board"
+            :lanes="detail.lanes"
+            :nodes="filteredNodes"
+            :readonly="!detail.is_owner"
+            @edit-node="openEditNode"
+            @add-node="(lid) => openNewNode(lid, true)"
+          />
+
+          <TimelineBoardMatrixView
+            v-else
+            :entities="detail.entities || []"
+            :node-entities="detail.node_entities || []"
+            :nodes="filteredNodes"
+            :readonly="!detail.is_owner"
+            @edit-node="openEditNode"
+            @create-entity="handleCreateEntity"
+            @delete-entity="handleDeleteEntity"
+            @bind-entity="handleBindEntity"
+            @unbind-entity="handleUnbindEntity"
           />
         </main>
 
@@ -150,6 +199,8 @@
         :all-nodes="detail.nodes"
         :edges="detail.edges"
         :links="detail.links"
+        :entities="detail.entities || []"
+        :node-entities="detail.node_entities || []"
         :node="editingNode"
         :default-lane-id="drawerDefaultLaneId"
         :default-scheduled="drawerDefaultScheduled"
@@ -162,6 +213,15 @@
         @delete-link="handleDeleteLink"
         @create-edge="handleCreateEdge"
         @delete-edge="handleDeleteEdge"
+        @bind-entity="handleBindEntityWithRole"
+        @unbind-entity="handleUnbindEntity"
+      />
+
+      <TimelineQuickImportModal
+        :open="showQuickImport"
+        :saving="quickImporting"
+        @close="showQuickImport = false"
+        @submit="handleQuickImport"
       />
 
       <TimelineCalendarModal
@@ -193,6 +253,10 @@ import PEmpty from '@/components/ui/PEmpty.vue'
 import TimelineBoardLanesView from '@/components/timelineBoards/TimelineBoardLanesView.vue'
 import TimelineBoardTableView from '@/components/timelineBoards/TimelineBoardTableView.vue'
 import TimelineBoardGraphView from '@/components/timelineBoards/TimelineBoardGraphView.vue'
+import TimelineBoardStoryView from '@/components/timelineBoards/TimelineBoardStoryView.vue'
+import TimelineBoardGridView from '@/components/timelineBoards/TimelineBoardGridView.vue'
+import TimelineBoardMatrixView from '@/components/timelineBoards/TimelineBoardMatrixView.vue'
+import TimelineQuickImportModal from '@/components/timelineBoards/TimelineQuickImportModal.vue'
 import TimelineNodeDrawer from '@/components/timelineBoards/TimelineNodeDrawer.vue'
 import TimelineCalendarModal from '@/components/timelineBoards/TimelineCalendarModal.vue'
 import { timelineBoardsApi, type NodeMutationPayload } from '@/api/timelineBoards'
@@ -203,8 +267,10 @@ import type {
   TimelineBoardDetail,
   TimelineBoardLane,
   TimelineBoardNode,
+  TimelineEntityKind,
   TimelineLinkKind,
   TimelineRelationType,
+  TimelineSavedView,
   TimelineSecondaryCalendar,
   TimelineVisibility,
 } from '@/types/timelineBoard'
@@ -222,12 +288,15 @@ const errorMessage = ref('')
 const statusNotice = ref('')
 const detail = ref<TimelineBoardDetail | null>(null)
 
-const viewMode = ref<'lanes' | 'table' | 'graph'>('lanes')
+const viewMode = ref<'lanes' | 'table' | 'graph' | 'story' | 'grid' | 'matrix'>('lanes')
+const orderMode = ref<'chronological' | 'narrative'>('chronological')
 const searchQuery = ref('')
 const laneFilter = ref('')
 const tagFilter = ref('')
 const relFilter = ref('')
 const showBacklog = ref(false)
+const showQuickImport = ref(false)
+const quickImporting = ref(false)
 
 const showNodeDrawer = ref(false)
 const editingNode = ref<TimelineBoardNode | null>(null)
@@ -282,10 +351,12 @@ const allTags = computed(() => {
   return Array.from(s)
 })
 
+const savedViews = computed<TimelineSavedView[]>(() => detail.value?.board.saved_views ?? [])
+
 const filteredNodes = computed(() => {
   const list = detail.value?.nodes ?? []
   const q = searchQuery.value.trim().toLowerCase()
-  return list.filter((n) => {
+  const filtered = list.filter((n) => {
     if (laneFilter.value && n.lane_id !== laneFilter.value) return false
     if (tagFilter.value && !(n.tags || []).includes(tagFilter.value)) return false
     if (q) {
@@ -294,6 +365,10 @@ const filteredNodes = computed(() => {
     }
     return true
   })
+  if (orderMode.value === 'narrative') {
+    return [...filtered].sort((a, b) => (a.narrative_order ?? a.sort_order) - (b.narrative_order ?? b.sort_order))
+  }
+  return filtered
 })
 
 const filteredEdges = computed(() => {
@@ -415,6 +490,77 @@ async function handleCreateLink(nodeId: string, payload: { target_kind: Timeline
 async function handleDeleteLink(linkId: string) {
   await timelineBoardsApi.deleteLink(linkId)
   await loadBoard()
+}
+
+async function handleQuickImport(text: string) {
+  if (!detail.value) return
+  quickImporting.value = true
+  try {
+    const res = await timelineBoardsApi.quickImport(detail.value.board.id, text)
+    showQuickImport.value = false
+    await loadBoard()
+    flash(`已导入 ${res.created_lanes} 条轨道、${res.created_nodes} 个节点`)
+  } finally {
+    quickImporting.value = false
+  }
+}
+
+async function handleCreateEntity(payload: { kind: TimelineEntityKind; name: string }) {
+  if (!detail.value) return
+  await timelineBoardsApi.createEntity(detail.value.board.id, payload)
+  await loadBoard()
+}
+
+async function handleDeleteEntity(entityId: string) {
+  await timelineBoardsApi.deleteEntity(entityId)
+  await loadBoard()
+}
+
+async function handleBindEntity(nodeId: string, entityId: string) {
+  await timelineBoardsApi.bindNodeEntity(nodeId, { entity_id: entityId })
+  await loadBoard()
+}
+
+async function handleBindEntityWithRole(nodeId: string, payload: { entity_id: string; role: string }) {
+  await timelineBoardsApi.bindNodeEntity(nodeId, payload)
+  await loadBoard()
+}
+
+async function handleUnbindEntity(bindingId: string) {
+  await timelineBoardsApi.deleteNodeEntity(bindingId)
+  await loadBoard()
+}
+
+async function saveCurrentView() {
+  if (!detail.value) return
+  const next: TimelineSavedView = {
+    id: `v-${Date.now()}`,
+    name: `${viewMode.value === 'lanes' ? '泳道' : viewMode.value === 'table' ? '表格' : viewMode.value === 'graph' ? '脉络图' : viewMode.value === 'story' ? '长卷' : viewMode.value === 'grid' ? '网格' : '矩阵'} · ${orderMode.value === 'narrative' ? '讲述序' : '时间序'}`,
+    view_mode: viewMode.value,
+    order_mode: orderMode.value,
+    lane_filter: laneFilter.value,
+    tag_filter: tagFilter.value,
+    rel_filter: relFilter.value,
+    search_query: searchQuery.value,
+  }
+  const views = [...savedViews.value, next]
+  detail.value = await timelineBoardsApi.updateBoard(detail.value.board.id, { saved_views: views })
+  flash('已保存视图')
+}
+
+function applySavedView(sv: TimelineSavedView) {
+  viewMode.value = sv.view_mode
+  orderMode.value = sv.order_mode || 'chronological'
+  laneFilter.value = sv.lane_filter || ''
+  tagFilter.value = sv.tag_filter || ''
+  relFilter.value = sv.rel_filter || ''
+  searchQuery.value = sv.search_query || ''
+}
+
+async function deleteSavedView(id: string) {
+  if (!detail.value) return
+  const views = savedViews.value.filter((v) => v.id !== id)
+  detail.value = await timelineBoardsApi.updateBoard(detail.value.board.id, { saved_views: views })
 }
 
 async function handleSaveCalendar(payload: {
@@ -607,6 +753,36 @@ onMounted(() => {
   margin: 0;
   font-size: 0.8rem;
   color: #059669;
+}
+
+.tbw-saved-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.tbw-sv-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--a-color-bg, #fff);
+}
+
+.tbw-sv-apply,
+.tbw-sv-del {
+  border: 0;
+  background: transparent;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+  color: var(--a-color-fg);
+}
+
+.tbw-sv-del {
+  padding-left: 0.15rem;
+  color: var(--a-color-muted);
 }
 
 .tbw-body {

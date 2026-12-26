@@ -28,6 +28,37 @@
           </label>
         </div>
 
+        <div class="tb-grid-2">
+          <label class="tb-field">
+            <span>父节点（层级嵌套，可选）</span>
+            <select v-model="form.parent_node_id" class="tb-select" :disabled="readonly">
+              <option value="">无父节点</option>
+              <option v-for="n in otherNodes" :key="`p-${n.id}`" :value="n.id">{{ n.title }}</option>
+            </select>
+          </label>
+          <label class="tb-field">
+            <span>讲述顺序</span>
+            <input v-model="narrativeOrderInput" type="number" class="tb-input" placeholder="1" :disabled="readonly" />
+          </label>
+        </div>
+
+        <section v-if="otherNodes.length" class="tb-subsec">
+          <strong>相对时间锚点（可选）</strong>
+          <div class="tb-grid-2">
+            <select v-model="form.anchor_node_id" class="tb-select" :disabled="readonly">
+              <option value="">不绑定锚点</option>
+              <option v-for="n in otherNodes" :key="`a-${n.id}`" :value="n.id">相对：{{ n.title }}</option>
+            </select>
+            <input
+              v-model="anchorOffsetInput"
+              type="number"
+              class="tb-input"
+              placeholder="偏移天数（如 3 或 -5）"
+              :disabled="readonly || !form.anchor_node_id"
+            />
+          </div>
+        </section>
+
         <label class="tb-check">
           <input v-model="form.scheduled" type="checkbox" :disabled="readonly" />
           <span>已排期（取消勾选则放入暂存箱）</span>
@@ -227,6 +258,24 @@
           </div>
         </section>
 
+        <!-- Entity Bindings -->
+        <section v-if="node && entities.length" class="tb-subsec">
+          <strong>实体与角色（{{ currentNodeEntities.length }}）</strong>
+          <div v-for="b in currentNodeEntities" :key="b.id" class="tb-link-row">
+            <span class="tb-chip">{{ entityName(b.entity_id) }}</span>
+            <span class="tb-link-title">{{ b.role || '参与' }}</span>
+            <button v-if="!readonly" type="button" class="tb-btn-del" @click="emit('unbind-entity', b.id)">移除</button>
+          </div>
+          <div v-if="!readonly" class="tb-grid-3">
+            <select v-model="newEntityId" class="tb-select">
+              <option value="">选择实体</option>
+              <option v-for="e in entities" :key="e.id" :value="e.id">{{ e.name }}</option>
+            </select>
+            <input v-model="newEntityRole" class="tb-input" placeholder="角色（可选）" />
+            <button type="button" class="tb-btn-sm" :disabled="!newEntityId" @click="submitEntityBinding">绑定</button>
+          </div>
+        </section>
+
         <!-- Relations (Edges) -->
         <section v-if="node" class="tb-subsec">
           <strong>节点关系（{{ nodeEdges.length }}）</strong>
@@ -272,9 +321,11 @@ import type {
   TimePoint,
   TimelineBoard,
   TimelineBoardEdge,
+  TimelineBoardEntity,
   TimelineBoardLane,
   TimelineBoardLink,
   TimelineBoardNode,
+  TimelineBoardNodeEntity,
   TimelineLinkKind,
   TimelineLinkSearchItem,
   TimelineNodeKind,
@@ -298,6 +349,8 @@ const props = defineProps<{
   allNodes: TimelineBoardNode[]
   edges: TimelineBoardEdge[]
   links: TimelineBoardLink[]
+  entities?: TimelineBoardEntity[]
+  nodeEntities?: TimelineBoardNodeEntity[]
   node: TimelineBoardNode | null
   defaultLaneId?: string
   defaultScheduled?: boolean
@@ -313,12 +366,16 @@ const emit = defineEmits<{
   'delete-link': [linkId: string]
   'create-edge': [payload: { source_node_id: string; target_node_id: string; relation_type: TimelineRelationType }]
   'delete-edge': [edgeId: string]
+  'bind-entity': [nodeId: string, payload: { entity_id: string; role: string }]
+  'unbind-entity': [bindingId: string]
 }>()
 
 const form = reactive({
   title: '',
   node_kind: 'event' as TimelineNodeKind,
   lane_id: '',
+  parent_node_id: '',
+  anchor_node_id: '',
   scheduled: true,
   body: '',
   cover_url: '',
@@ -328,6 +385,10 @@ const form = reactive({
 })
 
 const tagsInput = ref('')
+const narrativeOrderInput = ref('')
+const anchorOffsetInput = ref('0')
+const newEntityId = ref('')
+const newEntityRole = ref('')
 const startYear = ref('')
 const startMonth = ref('')
 const startDay = ref('')
@@ -366,6 +427,10 @@ watch(
       form.title = n.title
       form.node_kind = n.node_kind
       form.lane_id = n.lane_id ?? ''
+      form.parent_node_id = n.parent_node_id ?? ''
+      form.anchor_node_id = n.anchor_node_id ?? ''
+      narrativeOrderInput.value = String(n.narrative_order ?? n.sort_order ?? 0)
+      anchorOffsetInput.value = String(n.anchor_offset_days ?? 0)
       form.scheduled = n.scheduled
       form.body = n.body || ''
       form.cover_url = n.cover_url || ''
@@ -389,6 +454,10 @@ watch(
       form.title = ''
       form.node_kind = 'event'
       form.lane_id = props.defaultLaneId || ''
+      form.parent_node_id = ''
+      form.anchor_node_id = ''
+      narrativeOrderInput.value = ''
+      anchorOffsetInput.value = '0'
       form.scheduled = props.defaultScheduled ?? (props.board.axis_mode === 'sequence')
       form.body = ''
       form.cover_url = ''
@@ -527,6 +596,21 @@ function buildEndValue(): TimePoint | null {
   }
 }
 
+const entities = computed(() => props.entities ?? [])
+const currentNodeEntities = computed(() => (props.node ? (props.nodeEntities ?? []).filter((b) => b.node_id === props.node!.id) : []))
+const entityMap = computed(() => new Map(entities.value.map((e) => [e.id, e])))
+
+function entityName(id: string) {
+  return entityMap.value.get(id)?.name ?? '未知实体'
+}
+
+function submitEntityBinding() {
+  if (!props.node || !newEntityId.value) return
+  emit('bind-entity', props.node.id, { entity_id: newEntityId.value, role: newEntityRole.value.trim() })
+  newEntityId.value = ''
+  newEntityRole.value = ''
+}
+
 function handleSave() {
   const tags = tagsInput.value.split(/[,，]/).map((s) => s.trim()).filter(Boolean)
   const payload: NodeMutationPayload = {
@@ -534,6 +618,12 @@ function handleSave() {
     node_kind: form.node_kind,
     lane_id: form.lane_id || null,
     clear_lane: !form.lane_id,
+    parent_node_id: form.parent_node_id || null,
+    clear_parent: !form.parent_node_id,
+    anchor_node_id: form.anchor_node_id || null,
+    clear_anchor: !form.anchor_node_id,
+    anchor_offset_days: toInt(anchorOffsetInput.value) ?? 0,
+    narrative_order: toInt(narrativeOrderInput.value) ?? undefined,
     scheduled: form.scheduled,
     body: form.body,
     cover_url: form.cover_url.trim(),

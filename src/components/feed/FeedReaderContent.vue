@@ -14,15 +14,19 @@ import DOMPurify from 'dompurify'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useSafeLink } from '@/composables/useSafeLink'
 import { collectReaderParagraphs } from '@/utils/feedSummary'
+import { useFeedReadingProgress } from '@/composables/useFeedReadingProgress'
 
 const props = defineProps<{
   html: string
   baseUrl?: string
+  /** 传入后同步这篇文章的阅读进度（仅登录用户）。 */
+  progressItemId?: string
 }>()
 
 const { handleSafeLinkClick } = useSafeLink()
 
 const rootRef = ref<HTMLElement | null>(null)
+useFeedReadingProgress(rootRef, computed(() => props.progressItemId))
 const cleanups: Array<() => void> = []
 
 const sanitizedHTML = computed(() => DOMPurify.sanitize(props.html || '', {

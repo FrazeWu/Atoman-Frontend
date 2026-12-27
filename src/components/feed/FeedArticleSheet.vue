@@ -239,6 +239,7 @@
         />
         <FeedReaderContent
           ref="readerContentRef"
+          :progress-item-id="article.feed_item.id"
           class="article-body article-body--external-feed"
           :html="feedBodyHtml"
           :base-url="article.feed_item.link"

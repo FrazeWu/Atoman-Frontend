@@ -23,11 +23,17 @@
         </div>
       </header>
       <div class="tbe-body">
-        <TimelineBoardStoryView
+        <TimelineBoardAxisView
           v-if="mode === 'story'"
+          :board="detail.board"
           :lanes="detail.lanes"
           :nodes="detail.nodes"
+          :edges="detail.edges"
           :links="detail.links"
+          :entities="detail.entities || []"
+          :node-entities="detail.node_entities || []"
+          :tag-colors="detail.board.tag_colors || {}"
+          readonly
         />
         <TimelineBoardTableView
           v-else-if="mode === 'table'"
@@ -55,9 +61,9 @@
 import { computed, onMounted, ref } from 'vue'
 import { timelineBoardsApi } from '@/api/timelineBoards'
 import type { TimelineBoardDetail } from '@/types/timelineBoard'
+import TimelineBoardAxisView from './TimelineBoardAxisView.vue'
 import TimelineBoardLanesView from './TimelineBoardLanesView.vue'
 import TimelineBoardTableView from './TimelineBoardTableView.vue'
-import TimelineBoardStoryView from './TimelineBoardStoryView.vue'
 
 const props = defineProps<{
   boardId: string
@@ -66,9 +72,9 @@ const props = defineProps<{
 }>()
 
 const modes: Array<{ value: 'lanes' | 'table' | 'story'; label: string }> = [
-  { value: 'lanes', label: '泳道' },
+  { value: 'story', label: '时间轴' },
   { value: 'table', label: '表格' },
-  { value: 'story', label: '长卷' },
+  { value: 'lanes', label: '对齐泳道' },
 ]
 
 const mode = ref<'lanes' | 'table' | 'story'>(props.view || 'story')

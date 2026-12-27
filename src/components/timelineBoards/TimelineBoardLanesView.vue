@@ -17,117 +17,125 @@
       </button>
     </div>
 
-    <!-- Swimlanes -->
-    <div class="tbl-lanes">
-      <section
-        v-for="(lane, idx) in lanes"
-        :key="lane.id"
-        class="tbl-lane"
-        :class="{ 'is-drag-over': dragOverLaneId === lane.id }"
-        @dragover.prevent="onDragOverLane(lane.id)"
-        @dragleave="onDragLeaveLane(lane.id)"
-        @drop.prevent="onDropOnLane(lane.id)"
-      >
-        <header class="tbl-lane__head" :style="{ borderLeftColor: lane.color }">
-          <button
-            type="button"
-            class="tbl-lane__toggle"
-            :aria-label="lane.collapsed ? '展开轨道' : '折叠轨道'"
-            @click="emit('toggle-lane', lane)"
+    <!-- Time-Aligned Swimlanes Table -->
+    <div class="tbl-scroll">
+      <table class="tbl-matrix">
+        <thead>
+          <tr>
+            <th class="tbl-sticky tbl-corner">轨道 \ 时间轴</th>
+            <th v-for="col in timeColumns" :key="col.key" class="tbl-time-col">
+              {{ col.label }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="(lane, idx) in lanes"
+            :key="lane.id"
+            class="tbl-lane-row"
+            :class="{ 'is-drag-over': dragOverLaneId === lane.id }"
+            @dragover.prevent="onDragOverLane(lane.id)"
+            @dragleave="onDragLeaveLane(lane.id)"
+            @drop.prevent="onDropOnLane(lane.id)"
           >
-            {{ lane.collapsed ? '▸' : '▾' }}
-          </button>
-          <input
-            v-if="renamingLaneId === lane.id"
-            v-model="renamingLaneTitle"
-            class="tbl-rename-input"
-            @keyup.enter="commitRenameLane(lane)"
-            @keyup.escape="renamingLaneId = null"
-            @blur="commitRenameLane(lane)"
-          />
-          <span v-else class="tbl-lane__title">{{ lane.title }}</span>
-          <span class="tbl-lane__count">{{ nodesForLane(lane.id).length }}</span>
+            <th class="tbl-sticky tbl-lane-cell" :style="{ borderLeftColor: lane.color }">
+              <div class="tbl-lane-head-top">
+                <button
+                  type="button"
+                  class="tbl-lane__toggle"
+                  :aria-label="lane.collapsed ? '展开轨道' : '折叠轨道'"
+                  @click="emit('toggle-lane', lane)"
+                >
+                  {{ lane.collapsed ? '▸' : '▾' }}
+                </button>
+                <input
+                  v-if="renamingLaneId === lane.id"
+                  v-model="renamingLaneTitle"
+                  class="tbl-rename-input"
+                  @keyup.enter="commitRenameLane(lane)"
+                  @keyup.escape="renamingLaneId = null"
+                  @blur="commitRenameLane(lane)"
+                />
+                <span v-else class="tbl-lane__title">{{ lane.title }}</span>
+                <span class="tbl-lane__count">{{ nodesForLane(lane.id).length }}</span>
+              </div>
 
-          <div v-if="!readonly" class="tbl-lane__actions">
-            <button type="button" class="tbl-mini-btn" title="上移" :disabled="idx === 0" @click="emit('move-lane', idx, -1)">↑</button>
-            <button type="button" class="tbl-mini-btn" title="下移" :disabled="idx === lanes.length - 1" @click="emit('move-lane', idx, 1)">↓</button>
-            <button type="button" class="tbl-mini-btn" title="重命名" @click="promptRenameLane(lane)">改</button>
-            <button type="button" class="tbl-mini-btn is-danger" title="删除轨道" @click="emit('delete-lane', lane.id)">删</button>
-            <button type="button" class="tbl-mini-btn tbl-mini-btn--add" @click="emit('add-node', lane.id)">+ 节点</button>
-          </div>
-        </header>
+              <div v-if="!readonly" class="tbl-lane__actions">
+                <button type="button" class="tbl-mini-btn" title="上移" :disabled="idx === 0" @click="emit('move-lane', idx, -1)">↑</button>
+                <button type="button" class="tbl-mini-btn" title="下移" :disabled="idx === lanes.length - 1" @click="emit('move-lane', idx, 1)">↓</button>
+                <button type="button" class="tbl-mini-btn" title="重命名" @click="promptRenameLane(lane)">改</button>
+                <button type="button" class="tbl-mini-btn is-danger" title="删除轨道" @click="emit('delete-lane', lane.id)">删</button>
+                <button type="button" class="tbl-mini-btn tbl-mini-btn--add" @click="emit('add-node', lane.id)">+ 节点</button>
+              </div>
+            </th>
 
-        <div v-if="!lane.collapsed" class="tbl-lane__track">
-          <button
-            v-for="node in nodesForLane(lane.id)"
-            :key="node.id"
-            type="button"
-            class="tbl-card"
-            :class="{
-              'is-milestone': node.node_kind === 'milestone',
-              'is-span': node.node_kind === 'span',
-              'is-hovered': hoveredId === node.id,
-              'is-related': relatedIds.has(node.id),
-            }"
-            :style="{ borderTopColor: node.color || lane.color }"
-            :draggable="!readonly"
-            @dragstart="onDragStart(node.id)"
-            @dragend="onDragEnd"
-            @mouseenter="hoveredId = node.id"
-            @mouseleave="hoveredId = null"
-            @click="emit('edit-node', node)"
-          >
-            <div class="tbl-card__top">
-              <span class="tbl-card__date">
-                {{ node.start_display || '未定时间' }}
-                <template v-if="node.end_display"> – {{ node.end_display }}</template>
-              </span>
-              <span v-if="node.node_kind === 'milestone'" class="tbl-kind-dot" title="里程碑">◆</span>
-            </div>
-            <div v-if="node.chinese_label" class="tbl-card__cn">{{ node.chinese_label }}</div>
-            <div class="tbl-card__title">
-              <span v-if="node.parent_node_id" class="tbl-sub-badge">子</span>{{ node.title }}
-            </div>
-            <div v-if="node.tags?.length || metaCount(node.id).sources || metaCount(node.id).links" class="tbl-card__foot">
-              <span v-for="tag in (node.tags || []).slice(0, 2)" :key="tag" class="tbl-tag" :style="tagStyle(tag)">{{ tag }}</span>
-              <span v-if="metaCount(node.id).sources" class="tbl-meta-badge">来源 {{ metaCount(node.id).sources }}</span>
-              <span v-if="metaCount(node.id).links" class="tbl-meta-badge">关联 {{ metaCount(node.id).links }}</span>
-            </div>
-          </button>
+            <template v-if="!lane.collapsed">
+              <td v-for="col in timeColumns" :key="`${lane.id}-${col.key}`" class="tbl-slot">
+                <button
+                  v-for="node in nodesForCell(lane.id, col.key)"
+                  :key="node.id"
+                  type="button"
+                  class="tbl-card"
+                  :class="{
+                    'is-hovered': hoveredId === node.id,
+                    'is-related': relatedIds.has(node.id),
+                  }"
+                  :style="{ borderTopColor: node.color || lane.color }"
+                  :draggable="!readonly"
+                  @dragstart="onDragStart(node.id)"
+                  @dragend="onDragEnd"
+                  @mouseenter="hoveredId = node.id"
+                  @mouseleave="hoveredId = null"
+                  @click="emit('edit-node', node)"
+                >
+                  <div class="tbl-card__top">
+                    <span class="tbl-card__date">{{ node.start_display || '未定时间' }}</span>
+                    <span v-if="node.node_kind === 'milestone'" class="tbl-kind-dot" title="里程碑">◆</span>
+                  </div>
+                  <div v-if="node.chinese_label" class="tbl-card__cn">{{ node.chinese_label }}</div>
+                  <div class="tbl-card__title">
+                    <span v-if="node.parent_node_id" class="tbl-sub-badge">子</span>{{ node.title }}
+                  </div>
+                  <div v-if="node.tags?.length || metaCount(node.id).sources || metaCount(node.id).links" class="tbl-card__foot">
+                    <span v-for="tag in (node.tags || []).slice(0, 2)" :key="tag" class="tbl-tag" :style="tagStyle(tag)">{{ tag }}</span>
+                    <span v-if="metaCount(node.id).sources" class="tbl-meta-badge">来源 {{ metaCount(node.id).sources }}</span>
+                    <span v-if="metaCount(node.id).links" class="tbl-meta-badge">关联 {{ metaCount(node.id).links }}</span>
+                  </div>
+                </button>
+              </td>
+            </template>
+            <td v-else :colspan="timeColumns.length" class="tbl-collapsed-cell">
+              已折叠（{{ nodesForLane(lane.id).length }} 个节点）
+            </td>
+          </tr>
 
-          <div v-if="!nodesForLane(lane.id).length" class="tbl-lane__empty">
-            {{ readonly ? '暂无节点' : '拖入节点或点击「+ 节点」' }}
-          </div>
-        </div>
-      </section>
-
-      <!-- Unassigned scheduled nodes -->
-      <section v-if="unassignedNodes.length" class="tbl-lane">
-        <header class="tbl-lane__head" style="border-left-color: #94a3b8">
-          <span class="tbl-lane__title">跨轨 / 未分组</span>
-          <span class="tbl-lane__count">{{ unassignedNodes.length }}</span>
-        </header>
-        <div class="tbl-lane__track">
-          <button
-            v-for="node in unassignedNodes"
-            :key="node.id"
-            type="button"
-            class="tbl-card"
-            :draggable="!readonly"
-            @dragstart="onDragStart(node.id)"
-            @dragend="onDragEnd"
-            @click="emit('edit-node', node)"
-          >
-            <div class="tbl-card__top">
-              <span class="tbl-card__date">{{ node.start_display || '未定时间' }}</span>
-            </div>
-            <div v-if="node.chinese_label" class="tbl-card__cn">{{ node.chinese_label }}</div>
-            <div class="tbl-card__title">
-              <span v-if="node.parent_node_id" class="tbl-sub-badge">子</span>{{ node.title }}
-            </div>
-          </button>
-        </div>
-      </section>
+          <tr v-if="unassignedNodes.length" class="tbl-lane-row">
+            <th class="tbl-sticky tbl-lane-cell" style="border-left-color: #94a3b8">
+              <div class="tbl-lane-head-top">
+                <span class="tbl-lane__title">跨轨 / 未分组</span>
+                <span class="tbl-lane__count">{{ unassignedNodes.length }}</span>
+              </div>
+            </th>
+            <td v-for="col in timeColumns" :key="`unassigned-${col.key}`" class="tbl-slot">
+              <button
+                v-for="node in unassignedNodes.filter((n) => timeBucket(n).key === col.key)"
+                :key="node.id"
+                type="button"
+                class="tbl-card"
+                :draggable="!readonly"
+                @dragstart="onDragStart(node.id)"
+                @dragend="onDragEnd"
+                @click="emit('edit-node', node)"
+              >
+                <div class="tbl-card__top">
+                  <span class="tbl-card__date">{{ node.start_display || '未定时间' }}</span>
+                </div>
+                <div class="tbl-card__title">{{ node.title }}</div>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
 
     <div v-if="!readonly" class="tbl-add-lane">
@@ -183,9 +191,47 @@ const renamingLaneTitle = ref('')
 const scheduledNodes = computed(() => props.nodes.filter((n) => n.scheduled))
 const eraBands = computed(() => scheduledNodes.value.filter((n) => n.node_kind === 'era_band'))
 const laneIds = computed(() => new Set(props.lanes.map((l) => l.id)))
+const regularNodes = computed(() => scheduledNodes.value.filter((n) => n.node_kind !== 'era_band'))
 const unassignedNodes = computed(() =>
-  scheduledNodes.value.filter((n) => n.node_kind !== 'era_band' && (!n.lane_id || !laneIds.value.has(n.lane_id))),
+  regularNodes.value.filter((n) => !n.lane_id || !laneIds.value.has(n.lane_id)),
 )
+
+function timeBucket(node: TimelineBoardNode): { key: string; label: string; order: number } {
+  if (typeof node.start_value?.year === 'number' && Number.isFinite(node.start_value.year)) {
+    const y = node.start_value.year
+    return {
+      key: `yr:${y}`,
+      label: y < 0 ? `公元前 ${Math.abs(y)} 年` : `${y}年`,
+      order: y,
+    }
+  }
+  if (node.start_value?.label?.trim()) {
+    const label = node.start_value.label.trim()
+    return {
+      key: `lb:${label}`,
+      label,
+      order: node.start_sort_key ?? node.sort_order,
+    }
+  }
+  if (node.start_display?.trim()) {
+    return {
+      key: `ds:${node.start_display}`,
+      label: node.start_display,
+      order: node.start_sort_key ?? node.sort_order,
+    }
+  }
+  return { key: '__other', label: '未定时间', order: Number.MAX_SAFE_INTEGER }
+}
+
+const timeColumns = computed(() => {
+  const seen = new Map<string, { key: string; label: string; order: number }>()
+  for (const n of regularNodes.value) {
+    const b = timeBucket(n)
+    if (!seen.has(b.key)) seen.set(b.key, b)
+  }
+  const cols = Array.from(seen.values()).sort((a, b) => a.order - b.order)
+  return cols.length ? cols : [{ key: '__empty', label: '时间列', order: 0 }]
+})
 
 const relatedIds = computed(() => {
   const s = new Set<string>()
@@ -204,7 +250,11 @@ const linksCountByNode = computed(() => {
 })
 
 function nodesForLane(laneId: string) {
-  return scheduledNodes.value.filter((n) => n.node_kind !== 'era_band' && n.lane_id === laneId)
+  return regularNodes.value.filter((n) => n.lane_id === laneId)
+}
+
+function nodesForCell(laneId: string, colKey: string) {
+  return regularNodes.value.filter((n) => n.lane_id === laneId && timeBucket(n).key === colKey)
 }
 
 function metaCount(nodeId: string) {
@@ -278,7 +328,7 @@ function submitNewLane() {
 .tbl-wrap {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 0.85rem;
 }
 
 .tbl-era-strip {
@@ -291,7 +341,7 @@ function submitNewLane() {
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  padding: 0.4rem 0.75rem;
+  padding: 0.36rem 0.7rem;
   border: 1px solid var(--a-color-border-soft);
   border-left: 4px solid #7c3aed;
   border-radius: 6px;
@@ -306,35 +356,68 @@ function submitNewLane() {
 
 .tbl-era-band__range {
   color: var(--a-color-muted);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
 }
 
-.tbl-lanes {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.tbl-lane {
+.tbl-scroll {
   border: 1px solid var(--a-color-border-soft);
   border-radius: 8px;
+  overflow-x: auto;
   background: var(--a-color-bg, #fff);
-  overflow: hidden;
 }
 
-.tbl-lane.is-drag-over {
-  outline: 2px solid var(--a-color-accent, #2563eb);
-  outline-offset: -2px;
+.tbl-matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
 }
 
-.tbl-lane__head {
+.tbl-matrix th,
+.tbl-matrix td {
+  border-right: 1px solid var(--a-color-border-soft);
+  border-bottom: 1px solid var(--a-color-border-soft);
+  vertical-align: top;
+  text-align: left;
+}
+
+.tbl-corner,
+.tbl-time-col {
+  padding: 0.55rem 0.7rem;
+  background: var(--a-color-surface-muted, #f8fafc);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--a-color-muted);
+  white-space: nowrap;
+}
+
+.tbl-time-col {
+  min-width: 184px;
+}
+
+.tbl-sticky {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--a-color-bg, #fff);
+}
+
+.tbl-lane-cell {
+  min-width: 186px;
+  max-width: 210px;
+  padding: 0.6rem 0.65rem;
+  border-left: 4px solid #2563eb;
+  background: var(--a-color-surface-muted, #f8fafc);
+}
+
+.tbl-lane-row.is-drag-over .tbl-lane-cell,
+.tbl-lane-row.is-drag-over .tbl-slot {
+  background: color-mix(in srgb, #2563eb 6%, var(--a-color-bg, #fff));
+}
+
+.tbl-lane-head-top {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.55rem 0.8rem;
-  border-left: 4px solid #2563eb;
-  border-bottom: 1px solid var(--a-color-border-soft);
-  background: var(--a-color-surface-muted, #f8fafc);
+  gap: 0.35rem;
 }
 
 .tbl-lane__toggle {
@@ -342,59 +425,56 @@ function submitNewLane() {
   background: transparent;
   cursor: pointer;
   color: var(--a-color-muted);
-  padding: 0 0.15rem;
+  padding: 0;
 }
 
 .tbl-lane__title {
   font-weight: 600;
-  font-size: 0.88rem;
+  font-size: 0.85rem;
+  color: var(--a-color-fg);
 }
 
 .tbl-rename-input {
-  width: 180px;
-  padding: 0.15rem 0.45rem;
+  width: 118px;
+  padding: 0.12rem 0.35rem;
   border: 1px solid var(--a-color-border-soft);
   border-radius: 4px;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);
 }
 
 .tbl-lane__count {
-  font-size: 0.75rem;
+  margin-left: auto;
+  font-size: 0.72rem;
   color: var(--a-color-muted);
 }
 
 .tbl-lane__actions {
   display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  margin-left: auto;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.45rem;
 }
 
-.tbl-lane__track {
-  display: flex;
-  gap: 0.65rem;
-  padding: 0.75rem;
-  overflow-x: auto;
-  min-height: 92px;
-  align-items: stretch;
+.tbl-slot {
+  min-width: 184px;
+  padding: 0.5rem;
 }
 
-.tbl-lane__empty {
-  display: flex;
-  align-items: center;
+.tbl-collapsed-cell {
+  padding: 0.65rem 0.8rem;
+  font-size: 0.78rem;
   color: var(--a-color-muted);
-  font-size: 0.8rem;
-  padding: 0 0.5rem;
 }
 
 .tbl-card {
-  flex: 0 0 218px;
+  width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
-  padding: 0.65rem 0.75rem;
+  gap: 0.22rem;
+  margin-bottom: 0.45rem;
+  padding: 0.52rem 0.62rem;
   border: 1px solid var(--a-color-border-soft);
   border-top: 3px solid #2563eb;
   border-radius: 6px;
@@ -405,8 +485,8 @@ function submitNewLane() {
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.tbl-card.is-span {
-  flex: 0 0 272px;
+.tbl-card:last-child {
+  margin-bottom: 0;
 }
 
 .tbl-card.is-hovered,
@@ -422,8 +502,8 @@ function submitNewLane() {
 .tbl-card__top {
   display: flex;
   justify-content: space-between;
-  gap: 0.4rem;
-  font-size: 0.74rem;
+  gap: 0.3rem;
+  font-size: 0.7rem;
   color: var(--a-color-muted);
 }
 
@@ -432,51 +512,50 @@ function submitNewLane() {
 }
 
 .tbl-card__cn {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   color: #7c3aed;
 }
 
 .tbl-card__title {
-  font-size: 0.875rem;
+  font-size: 0.83rem;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.38;
 }
 
 .tbl-sub-badge {
   display: inline-block;
-  margin-right: 0.3rem;
-  padding: 0 0.28rem;
+  margin-right: 0.25rem;
+  padding: 0 0.24rem;
   border-radius: 3px;
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-weight: 500;
   color: var(--a-color-muted);
   border: 1px solid var(--a-color-border-soft);
 }
 
 .tbl-card__foot {
-  margin-top: auto;
-  padding-top: 0.25rem;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem;
+  gap: 0.25rem;
+  padding-top: 0.15rem;
 }
 
 .tbl-tag,
 .tbl-meta-badge {
-  font-size: 0.7rem;
-  padding: 0.05rem 0.4rem;
+  font-size: 0.68rem;
+  padding: 0.04rem 0.35rem;
   border: 1px solid var(--a-color-border-soft);
   border-radius: 999px;
   color: var(--a-color-muted);
 }
 
 .tbl-mini-btn {
-  padding: 0.2rem 0.48rem;
+  padding: 0.15rem 0.42rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 5px;
+  border-radius: 4px;
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   cursor: pointer;
 }
 

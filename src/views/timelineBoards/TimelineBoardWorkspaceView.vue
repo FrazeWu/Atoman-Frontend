@@ -48,13 +48,21 @@
       <!-- Single Unified Control Bar -->
       <section class="tbw-ctrl-bar">
         <div class="tbw-seg" role="group" aria-label="视图切换">
-          <button type="button" class="tbw-seg__btn" :class="{ 'is-active': viewMode === 'lanes' }" @click="viewMode = 'lanes'">泳道</button>
+          <button type="button" class="tbw-seg__btn" :class="{ 'is-active': viewMode === 'story' }" @click="viewMode = 'story'">时间轴</button>
           <button type="button" class="tbw-seg__btn" :class="{ 'is-active': viewMode === 'table' }" @click="viewMode = 'table'">表格</button>
           <button type="button" class="tbw-seg__btn" :class="{ 'is-active': viewMode === 'graph' }" @click="viewMode = 'graph'">脉络图</button>
-          <button type="button" class="tbw-seg__btn" :class="{ 'is-active': viewMode === 'story' }" @click="viewMode = 'story'">长卷</button>
-          <button type="button" class="tbw-seg__btn" :class="{ 'is-active': viewMode === 'grid' }" @click="viewMode = 'grid'">网格</button>
-          <button type="button" class="tbw-seg__btn" :class="{ 'is-active': viewMode === 'matrix' }" @click="viewMode = 'matrix'">矩阵</button>
         </div>
+
+        <select
+          class="tbw-select"
+          :class="{ 'is-active-btn': isSecondaryView }"
+          :value="isSecondaryView ? viewMode : ''"
+          aria-label="更多视图"
+          @change="onSelectMoreView"
+        >
+          <option value="" disabled>更多</option>
+          <option v-for="opt in secondaryViews" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+        </select>
 
         <div class="tbw-seg" role="group" aria-label="排序方式">
           <button type="button" class="tbw-seg__btn" :class="{ 'is-active': orderMode === 'chronological' }" @click="orderMode = 'chronological'">时间序</button>
@@ -99,8 +107,25 @@
 
       <div class="tbw-body" :class="{ 'has-backlog': showBacklog }">
         <main class="tbw-main">
+          <TimelineBoardAxisView
+            v-if="viewMode === 'story'"
+            :board="detail.board"
+            :lanes="detail.lanes"
+            :nodes="filteredNodes"
+            :edges="filteredEdges"
+            :links="detail.links"
+            :entities="detail.entities || []"
+            :node-entities="detail.node_entities || []"
+            :tag-colors="detail.board.tag_colors || {}"
+            :order-mode="orderMode"
+            :readonly="!detail.is_owner"
+            @edit-node="openEditNode"
+            @add-node="(lid) => openNewNode(lid, true)"
+            @quick-create="(title, lid) => handleQuickCreateNode(title, lid, true)"
+          />
+
           <TimelineBoardLanesView
-            v-if="viewMode === 'lanes'"
+            v-else-if="viewMode === 'lanes'"
             :lanes="detail.lanes"
             :nodes="filteredNodes"
             :edges="filteredEdges"
@@ -138,14 +163,6 @@
             @edit-node="openEditNode"
             @create-edge="handleCreateEdge"
             @delete-edge="handleDeleteEdge"
-          />
-
-          <TimelineBoardStoryView
-            v-else-if="viewMode === 'story'"
-            :lanes="detail.lanes"
-            :nodes="filteredNodes"
-            :links="detail.links"
-            @edit-node="openEditNode"
           />
 
           <TimelineBoardGridView
@@ -253,7 +270,7 @@ import PEmpty from '@/components/ui/PEmpty.vue'
 import TimelineBoardLanesView from '@/components/timelineBoards/TimelineBoardLanesView.vue'
 import TimelineBoardTableView from '@/components/timelineBoards/TimelineBoardTableView.vue'
 import TimelineBoardGraphView from '@/components/timelineBoards/TimelineBoardGraphView.vue'
-import TimelineBoardStoryView from '@/components/timelineBoards/TimelineBoardStoryView.vue'
+import TimelineBoardAxisView from '@/components/timelineBoards/TimelineBoardAxisView.vue'
 import TimelineBoardGridView from '@/components/timelineBoards/TimelineBoardGridView.vue'
 import TimelineBoardMatrixView from '@/components/timelineBoards/TimelineBoardMatrixView.vue'
 import TimelineQuickImportModal from '@/components/timelineBoards/TimelineQuickImportModal.vue'
@@ -288,7 +305,22 @@ const errorMessage = ref('')
 const statusNotice = ref('')
 const detail = ref<TimelineBoardDetail | null>(null)
 
-const viewMode = ref<'lanes' | 'table' | 'graph' | 'story' | 'grid' | 'matrix'>('lanes')
+const viewMode = ref<'lanes' | 'table' | 'graph' | 'story' | 'grid' | 'matrix'>('story')
+const secondaryViews: Array<{ value: 'lanes' | 'matrix' | 'grid'; label: string }> = [
+  { value: 'lanes', label: '对齐泳道' },
+  { value: 'matrix', label: '矩阵' },
+  { value: 'grid', label: '网格' },
+]
+const isSecondaryView = computed(() =>
+  viewMode.value === 'lanes' || viewMode.value === 'matrix' || viewMode.value === 'grid',
+)
+
+function onSelectMoreView(ev: Event) {
+  const value = (ev.target as HTMLSelectElement).value
+  if (value === 'lanes' || value === 'matrix' || value === 'grid') {
+    viewMode.value = value
+  }
+}
 const orderMode = ref<'chronological' | 'narrative'>('chronological')
 const searchQuery = ref('')
 const laneFilter = ref('')
@@ -414,12 +446,12 @@ async function handleQuickUpdateNode(nodeId: string, payload: NodeMutationPayloa
   await loadBoard()
 }
 
-async function handleQuickCreateNode(title: string, laneId: string) {
+async function handleQuickCreateNode(title: string, laneId: string, forceScheduled = false) {
   if (!detail.value) return
   await timelineBoardsApi.createNode(detail.value.board.id, {
     title,
     lane_id: laneId || null,
-    scheduled: Boolean(laneId),
+    scheduled: forceScheduled || Boolean(laneId),
   })
   await loadBoard()
 }
@@ -531,11 +563,20 @@ async function handleUnbindEntity(bindingId: string) {
   await loadBoard()
 }
 
+const VIEW_LABELS: Record<'lanes' | 'table' | 'graph' | 'story' | 'grid' | 'matrix', string> = {
+  story: '时间轴',
+  table: '表格',
+  graph: '脉络图',
+  lanes: '对齐泳道',
+  matrix: '矩阵',
+  grid: '网格',
+}
+
 async function saveCurrentView() {
   if (!detail.value) return
   const next: TimelineSavedView = {
     id: `v-${Date.now()}`,
-    name: `${viewMode.value === 'lanes' ? '泳道' : viewMode.value === 'table' ? '表格' : viewMode.value === 'graph' ? '脉络图' : viewMode.value === 'story' ? '长卷' : viewMode.value === 'grid' ? '网格' : '矩阵'} · ${orderMode.value === 'narrative' ? '讲述序' : '时间序'}`,
+    name: `${VIEW_LABELS[viewMode.value]} · ${orderMode.value === 'narrative' ? '讲述序' : '时间序'}`,
     view_mode: viewMode.value,
     order_mode: orderMode.value,
     lane_filter: laneFilter.value,

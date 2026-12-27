@@ -54,5 +54,6 @@ export async function generateFeedSummary(
     `${baseURL}/feed/items/${itemId}/summary?kind=${kind}`,
     { method: 'POST', credentials: 'include', headers: headers(token) },
   )
-  return toOutcome(result.status, result.data)
+  const outcome = toOutcome(result.status, result.data)
+  return outcome.status === 'missing' ? { status: 'unavailable' } : outcome
 }

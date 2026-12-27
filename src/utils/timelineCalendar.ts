@@ -145,7 +145,7 @@ export function defaultCustomCalendarConfig(): CalendarConfig {
 export const TAG_PALETTE = [
   '#2563eb',
   '#7c3aed',
-  '#0d9488',
+  '#0b8177',
   '#d97706',
   '#dc2626',
   '#db2777',

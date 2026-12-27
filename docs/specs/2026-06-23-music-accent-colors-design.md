@@ -15,9 +15,9 @@
   /* ... 原有设计变量 ... */
 
   /* Atoman 语义化点睛色 */
-  --a-color-accent-confirm: #0d9488;           /* 邮差绿 (Postman Green) - 确认/正常/建设性动作 */
+  --a-color-accent-confirm: #0b8177;           /* 邮差绿 (Postman Green) - 确认/正常/建设性动作 */
   --a-color-accent-confirm-hover: #0f766e;     /* Hover 加深 */
-  --a-color-warning: #ea580c;                  /* 警告、待处理和可恢复异常 */
+  --a-color-warning: #c74b0a;                  /* 警告、待处理和可恢复异常 */
   --a-color-danger: #dc2626;                   /* 删除、驳回等破坏性动作 */
 }
 ```

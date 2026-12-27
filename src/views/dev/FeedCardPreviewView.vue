@@ -852,7 +852,7 @@ const mockChannels = ref([
 .stream-column__title-group h2 { font-size: 1.05rem; font-weight: 700; margin: 0; }
 .stream-count { font-size: 0.72rem; color: var(--a-color-muted-soft); }
 .section-badge { font-size: 0.62rem; font-weight: 800; padding: 0.15em 0.45em; border-radius: var(--a-radius-control); background: var(--a-color-surface-muted); }
-.section-badge--hot { background: color-mix(in srgb, #ea580c 15%, transparent); color: #ea580c; }
+.section-badge--hot { background: color-mix(in srgb, var(--a-color-warning) 15%, transparent); color: var(--a-color-warning); }
 .stream-sub-filters { display: flex; gap: 0.3rem; }
 .mini-filter { padding: 0.2rem 0.55rem; font-size: 0.72rem; border: 1px solid transparent; border-radius: var(--a-radius-control); background: transparent; color: var(--a-color-muted); cursor: pointer; }
 .mini-filter.is-active { background: var(--a-color-surface-muted); color: var(--a-color-fg); font-weight: 600; border-color: var(--a-color-border-soft); }

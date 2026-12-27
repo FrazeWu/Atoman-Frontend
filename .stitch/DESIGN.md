@@ -32,8 +32,8 @@ Hierarchy comes from generous whitespace, alignment, typography scale, subtle co
 - **Disabled Slate (`#94a3b8`)**: Disabled control text (`--a-color-disabled-fg`).
 
 ### Functional States
-- **Postman Teal (`#0d9488`)**: Success status dots, unread/active stream indicators, and music playback/volume progress (`--a-color-success`).
-- **Signal Orange (`#ea580c`)**: Warnings, pending items, and recoverable errors (`--a-color-warning`).
+- **Postman Teal (`#0b8177`)**: Success status dots, unread/active stream indicators, and music playback/volume progress (`--a-color-success`, WCAG AA adjusted from `#0d9488`).
+- **Signal Orange (`#c74b0a`)**: Warnings, pending items, and recoverable errors (`--a-color-warning`, WCAG AA adjusted from `#ea580c`).
 - **Alert Red (`#dc2626`)**: Destructive actions (delete, reject) and validation errors (`--a-color-danger`), paired with **Danger Border (`#fecaca`)** on white backgrounds (`--a-color-danger-bg`). Hover darkens to `#b91c1c`.
 - **Subtle Backdrop (`rgba(15, 23, 42, 0.04)` – `0.08`)**: Soft overlay scrim for modals; sheet backdrops may remain pointer-capturing and visually transparent (`--a-color-overlay-soft`).
 
@@ -68,10 +68,10 @@ All foundational controls share **`4px` border radius** (`--a-radius-base/contro
   - Error states switch border to `#dc2626` with concise remediation text below.
 - **Content Cards & Stream Rows (`PContentCard`)**:
   - Default cards use `#ffffff` fill, `1px solid #e2e8f0`, `4px` radius, `20px` (`1.25rem`) padding, hover shifts to `#f1f5f9` and `#cbd5e1` border.
-  - Content-stream rows strip box borders, relying on `1px solid #e2e8f0` top/bottom hairlines, `14px × 2px` left status tick (`#0d9488` unread), expanding to a full-height `2.5px` `#0f172a` indicator on hover/focus without shifting layout.
+  - Content-stream rows strip box borders, relying on `1px solid #e2e8f0` top/bottom hairlines, `14px × 2px` left status tick (`#0b8177` unread), expanding to a full-height `2.5px` `#0f172a` indicator on hover/focus without shifting layout.
   - Secondary actions (e.g., watch later) reveal on hover/focus on desktop and stay visible on touch devices; statistics (views, duration) always remain visible.
 - **Segmented Control (`PSegmentedControl`)**: `#f1f5f9` track containing `#ffffff` active tab with `4px` radius and no shadow. Do not rely on color alone for active state.
-- **Badges & Toasts (`PBadge`, `PToast`)**: Avoid pill backgrounds for status badges; pair a **`6px` circular status dot** (`#0d9488` success, `#ea580c` warning, `#dc2626` danger) with explicit text. Toasts are flat `#ffffff` cards with `1px solid #e2e8f0`, `4px` radius, and zero shadow.
+- **Badges & Toasts (`PBadge`, `PToast`)**: Avoid pill backgrounds for status badges; pair a **`6px` circular status dot** (`#0b8177` success, `#c74b0a` warning, `#dc2626` danger) with explicit text. Toasts are flat `#ffffff` cards with `1px solid #e2e8f0`, `4px` radius, and zero shadow.
 - **Avatars & Floating Controls (`PAvatar`, `PClip`, `PDiscussionFAB`)**: `4px` square-rounded corners (never circular avatars or circular FABs), `object-fit: cover`, flat `1px solid #e2e8f0` borders. Only radios and `6px` status dots are circular.
 - **Sheets, Drawers & Modals (`PSheet`, `PModal`, `PConfirm`)**:
   - Strictly **solid `#ffffff` background** — no backdrop blur or translucent color-mixing on sheet panels.
@@ -84,7 +84,7 @@ All foundational controls share **`4px` border radius** (`--a-radius-base/contro
   - Topbar center horizontal notch: `20px × 1px`, `#334155`, centered at bottom of the `56px` Topbar.
   - Sidebar boundary vertical notch: `1px × 16px`, `#334155`, vertically centered at the desktop Sidebar–content split (`12rem` / `192px` expanded, `4.5rem` / `72px` collapsed). Hidden on mobile so no notch floats detached.
 - **Domain Highlights**:
-  - **Music Player**: Persistent bar outside sheet stacking (`68px` desktop, `108px` tablet `768–1024px`, `64px` mobile), `#0d9488` playback/volume fill, compact metadata kickers in monospace.
+  - **Music Player**: Persistent bar outside sheet stacking (`68px` desktop, `108px` tablet `768–1024px`, `64px` mobile), `#0b8177` playback/volume fill, compact metadata kickers in monospace.
   - **Timeline Boards**: Vertical central spine (`时间轴`) as default reading/organizing flow (`单列` and `左右对照` split modes), inline era bands, elapsed gap pills, relation jump chips, and bottom quick-add input; toolbar keeps primary `时间轴 | 表格 | 脉络图` + `更多` (`对齐泳道 | 矩阵 | 网格`).
 
 ## 5. Layout Principles
@@ -100,9 +100,9 @@ All foundational controls share **`4px` border radius** (`--a-radius-base/contro
 ## 6. Design System Notes for Stitch Generation
 
 - **Atmosphere keywords**: Pure-white editorial minimal, double-notch frame, flat paper-clean surfaces, zero shadows, cool slate hairlines, restrained weight `500`, `4px` crisp corners, Clear Blue focal actions, Lucide line icons, quiet reading-first density.
-- **Canonical color references**: Pure White `#ffffff`, Soft Cool Wash `#f8fafc`, Muted Cool Surface `#f1f5f9`, Soft Hairline `#e2e8f0`, Standard Border `#cbd5e1`, Deep Slate Ink `#0f172a`, Slate Secondary `#334155`, Muted Slate `#64748b`, Clear Blue `#2563eb`, Postman Teal `#0d9488`, Signal Orange `#ea580c`, Alert Red `#dc2626`.
+- **Canonical color references**: Pure White `#ffffff`, Soft Cool Wash `#f8fafc`, Muted Cool Surface `#f1f5f9`, Soft Hairline `#e2e8f0`, Standard Border `#cbd5e1`, Deep Slate Ink `#0f172a`, Slate Secondary `#334155`, Muted Slate `#64748b`, Clear Blue `#2563eb`, Postman Teal `#0b8177`, Signal Orange `#c74b0a`, Alert Red `#dc2626`.
 - **Anti-patterns to avoid**: Drop shadows, glassmorphism/blurred drawers, thick `2px` black borders, pill-shaped buttons or avatars, bold `700–950` headings, full-height dividing rules between sidebar and content, colorful background washes, decorative emojis, or verbose explanatory subtitles.
 - **Prompt starters for future screens**:
   - *"Design a desktop workspace view inside the Atoman Pure-White Double-Notch shell: `192px` left sidebar, `56px` topbar with a centered `20×1px` `#334155` notch, `1×16px` vertical notch at the sidebar split, pure `#ffffff` background, no shadows, `4px` radius controls, weight `500` headings in `#0f172a`, single `#2563eb` primary action, and a `320px` right rail separated by `32px` whitespace."*
-  - *"Design a stacked `672px` right-side detail drawer (`PSheet` partial) on a solid `#ffffff` surface with a `1px solid #e2e8f0` left edge, zero backdrop blur, `4px` square avatars, `6px` status dots paired with concise Chinese text labels, and a persistent `68px` flat bottom music player bar with `#0d9488` progress."*
+  - *"Design a stacked `672px` right-side detail drawer (`PSheet` partial) on a solid `#ffffff` surface with a `1px solid #e2e8f0` left edge, zero backdrop blur, `4px` square avatars, `6px` status dots paired with concise Chinese text labels, and a persistent `68px` flat bottom music player bar with `#0b8177` progress."*
   - *"Design a compact vertical timeline reading view on pure `#ffffff`: centered `2px` `#e2e8f0` spine, segmented control `时间轴 | 表格 | 脉络图` plus `更多` select on `#f1f5f9` track, inline era band headers, elapsed time gap labels, flat `4px` event cards with subtle `#cbd5e1` borders, and Lucide icons only."*

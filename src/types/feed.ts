@@ -13,7 +13,7 @@ export interface FeedDiscoveryCandidate {
 	is_default: boolean;
 }
 
-export type FeedSourceProvider = "rss" | "rsshub" | "internal";
+export type FeedSourceProvider = "rss" | "rsshub" | "youtube" | "internal";
 
 export type ResolvedSubscriptionStatus =
 	| "already_subscribed"

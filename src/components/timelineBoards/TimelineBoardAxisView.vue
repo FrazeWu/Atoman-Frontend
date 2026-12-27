@@ -435,7 +435,7 @@ function submitQuickAdd() {
 .tba-seg {
   display: inline-flex;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   overflow: hidden;
 }
 
@@ -579,7 +579,7 @@ function submitQuickAdd() {
 .tba-gap__pill {
   display: inline-block;
   padding: 0.08rem 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--a-radius-control, 4px);
   border: 1px solid var(--a-color-border-soft);
   background: var(--a-color-bg, #fff);
   font-size: 0.7rem;
@@ -598,7 +598,7 @@ function submitQuickAdd() {
   padding: 0.55rem 0.9rem;
   border: 1px solid var(--a-color-border-soft);
   border-left: 4px solid #7c3aed;
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   text-align: left;
   cursor: pointer;
   color: var(--a-color-fg);
@@ -703,7 +703,7 @@ function submitQuickAdd() {
   padding: 0.75rem 0.95rem;
   border: 1px solid var(--a-color-border-soft);
   border-top: 3px solid #2563eb;
-  border-radius: 7px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   cursor: pointer;
   transition: border-color 0.16s ease, background 0.16s ease;
@@ -748,7 +748,7 @@ function submitQuickAdd() {
 .tba-weekday {
   padding: 0.02rem 0.38rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 999px;
+  border-radius: var(--a-radius-control, 4px);
   font-size: 0.68rem;
   color: var(--a-color-muted);
 }
@@ -786,7 +786,7 @@ function submitQuickAdd() {
 .tba-rel-chip {
   padding: 0.1rem 0.45rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 999px;
+  border-radius: var(--a-radius-control, 4px);
   background: transparent;
   font-size: 0.72rem;
   cursor: pointer;
@@ -807,7 +807,7 @@ function submitQuickAdd() {
 .tba-link {
   padding: 0.06rem 0.42rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 999px;
+  border-radius: var(--a-radius-control, 4px);
   font-size: 0.71rem;
   color: var(--a-color-muted);
   text-decoration: none;
@@ -840,7 +840,7 @@ function submitQuickAdd() {
   opacity: 0;
   padding: 0.05rem 0.45rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 999px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   color: var(--a-color-muted);
   font-size: 0.68rem;
@@ -875,7 +875,7 @@ function submitQuickAdd() {
   flex: 1 1 220px;
   padding: 0.45rem 0.65rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);
   font-size: 0.84rem;
@@ -885,7 +885,7 @@ function submitQuickAdd() {
 .tba-quick-btn {
   padding: 0.43rem 0.65rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);
   font-size: 0.8rem;

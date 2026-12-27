@@ -173,7 +173,7 @@ function submitQuickAdd() {
 <style scoped>
 .tbt-wrap {
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 8px;
+  border-radius: var(--a-radius-control, 4px);
   overflow-x: auto;
   background: var(--a-color-bg, #fff);
 }
@@ -246,7 +246,7 @@ function submitQuickAdd() {
 }
 
 .tbt-status-btn.is-scheduled {
-  color: #059669;
+  color: var(--a-color-success);
   border-color: #a7f3d0;
 }
 

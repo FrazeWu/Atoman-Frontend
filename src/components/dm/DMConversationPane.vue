@@ -421,7 +421,7 @@ const copyMessage = async (content?: string) => {
 
 .dm-header-avatar-text {
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--a-color-primary);
   user-select: none;
 }
@@ -436,7 +436,7 @@ const copyMessage = async (content?: string) => {
 .dm-header-name {
   margin: 0;
   font-size: 0.9375rem;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--a-color-text);
   overflow: hidden;
   text-overflow: ellipsis;

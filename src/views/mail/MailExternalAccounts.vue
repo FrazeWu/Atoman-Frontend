@@ -782,7 +782,7 @@ onMounted(refresh)
 .mail-external__message{display:grid;gap:7px;width:100%;padding:15px 12px;border:0;border-bottom:1px solid var(--a-color-border-soft);background:transparent;color:var(--a-color-fg);font:inherit;text-align:left;cursor:pointer}
 .mail-external__message:hover,.mail-external__message:focus-visible{background:var(--a-color-surface)}
 .mail-external__message strong{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mail-external__message.is-unread strong{font-weight:700}
+.mail-external__message.is-unread strong{font-weight:600}
 .mail-external__sender{display:flex;justify-content:space-between;gap:12px;min-width:0;font-size:12px}
 .mail-external__sender>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mail-external__sender small,.mail-external__source{font-size:11px;color:var(--a-color-muted)}

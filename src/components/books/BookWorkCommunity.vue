@@ -219,7 +219,7 @@ onMounted(load)
 
 .book-community__title {
   font-size: 1.125rem;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--a-color-fg, #0f172a);
   margin: 0;
 }

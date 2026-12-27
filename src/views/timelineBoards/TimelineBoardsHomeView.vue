@@ -397,7 +397,7 @@ onMounted(() => {
 .tbh-seg {
   display: inline-flex;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   overflow: hidden;
 }
 
@@ -419,7 +419,7 @@ onMounted(() => {
   width: 240px;
   padding: 0.4rem 0.65rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   font-size: 0.84rem;
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);
@@ -430,7 +430,7 @@ onMounted(() => {
 .tbh-input {
   padding: 0.4rem 0.65rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   font-size: 0.84rem;
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);
@@ -453,7 +453,7 @@ onMounted(() => {
   gap: 0.45rem;
   padding: 1rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 8px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);
   text-decoration: none;
@@ -473,7 +473,7 @@ onMounted(() => {
 .tbh-chip {
   padding: 0.1rem 0.45rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 999px;
+  border-radius: var(--a-radius-control, 4px);
   font-size: 0.72rem;
   color: var(--a-color-muted);
 }
@@ -538,7 +538,7 @@ onMounted(() => {
   flex-direction: column;
   background: var(--a-color-bg, #fff);
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 8px;
+  border-radius: var(--a-radius-control, 4px);
   overflow: hidden;
 }
 
@@ -589,7 +589,7 @@ onMounted(() => {
   gap: 0.2rem;
   padding: 0.65rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);
   text-align: left;
@@ -624,7 +624,7 @@ onMounted(() => {
 .tbh-btn {
   padding: 0.4rem 0.85rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);
   font-size: 0.82rem;

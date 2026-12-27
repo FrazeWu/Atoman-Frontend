@@ -33,9 +33,9 @@ export const RELATION_META: Record<TimelineRelationType, { label: string; color:
   triggers: { label: '触发', color: '#dc2626' },
   precedes: { label: '先后', color: '#64748b' },
   relates_to: { label: '相关', color: '#6366f1', strokeDasharray: '5 4' },
-  supports: { label: '佐证', color: '#059669' },
+  supports: { label: '佐证', color: '#047857' },
   contradicts: { label: '矛盾', color: '#e11d48', strokeDasharray: '5 4' },
-  responds_to: { label: '回应', color: '#d97706' },
+  responds_to: { label: '回应', color: '#b45309' },
 }
 
 export const RELATION_OPTIONS = (Object.keys(RELATION_META) as TimelineRelationType[]).map((key) => ({
@@ -146,9 +146,9 @@ export const TAG_PALETTE = [
   '#2563eb',
   '#7c3aed',
   '#0b8177',
-  '#d97706',
+  '#b45309',
   '#dc2626',
   '#db2777',
   '#475569',
-  '#059669',
+  '#047857',
 ]

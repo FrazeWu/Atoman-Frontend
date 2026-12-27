@@ -282,7 +282,7 @@ onBeforeUnmount(() => {
 
 .shared-notes__title {
   font-size: 1.75rem;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.3;
   color: var(--a-color-text, #0f172a);
   letter-spacing: -0.02em;

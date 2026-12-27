@@ -1907,7 +1907,7 @@ onBeforeUnmount(() => { if (publisherDebounce) clearTimeout(publisherDebounce); 
   background-color: var(--a-color-text, #1c1c1e);
   color: var(--a-color-bg, #ffffff);
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 500;
   flex-shrink: 0;
 }
 
@@ -2019,7 +2019,7 @@ onBeforeUnmount(() => { if (publisherDebounce) clearTimeout(publisherDebounce); 
 
 .book-create__file-type-badge {
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 500;
   padding: var(--a-space-2) var(--a-space-3);
   background-color: var(--a-color-primary, #0066cc);
   color: #ffffff;
@@ -2233,7 +2233,7 @@ onBeforeUnmount(() => { if (publisherDebounce) clearTimeout(publisherDebounce); 
 
 .book-create__cover-missing-hint {
   font-size: 0.8125rem;
-  color: var(--a-color-warning, #d97706);
+  color: var(--a-color-warning, #c74b0a);
   margin-top: var(--a-space-2);
 }
 

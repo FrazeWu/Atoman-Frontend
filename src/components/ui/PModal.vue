@@ -58,7 +58,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 9999px;
+  border-radius: var(--a-radius-control, 4px);
   transition: color 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
   opacity: 0.6;
   z-index: 10;
@@ -70,7 +70,7 @@
 }
 .p-modal-title-inline {
   font-size: 1.25rem;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--a-color-fg);
   margin: 0 0 1.25rem;
   padding-right: 2.5rem; /* Avoid overlap with floating close button */

@@ -561,7 +561,7 @@ onBeforeUnmount(() => {
 .songs-view__page-jump summary { cursor: pointer; text-align: center; }
 .songs-view__page-jump nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; margin-top: 0.5rem; }
 .songs-view__page-jump nav > * { min-width: 2rem; padding: 0.4rem; text-align: center; color: var(--a-color-text); }
-.songs-view__page-jump nav [aria-current="page"] { font-weight: 700; text-decoration: underline; }
+.songs-view__page-jump nav [aria-current="page"] { font-weight: 600; text-decoration: underline; }
 
 .songs-view__results {
   display: grid;

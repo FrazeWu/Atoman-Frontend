@@ -620,7 +620,7 @@ onBeforeUnmount(() => loadMoreObserver?.disconnect())
 
 .short-note-timeline__rail-tag {
   font-size: 0.65rem;
-  font-weight: 700;
+  font-weight: 500;
   font-family: var(--a-font-mono, monospace);
   color: var(--a-color-muted);
   background: var(--a-color-surface-muted);
@@ -668,7 +668,7 @@ onBeforeUnmount(() => loadMoreObserver?.disconnect())
 
 .short-note-timeline__hot-rank {
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 500;
   font-family: var(--a-font-mono, monospace);
   color: var(--a-color-muted);
 }

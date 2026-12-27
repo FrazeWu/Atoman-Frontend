@@ -436,9 +436,9 @@ function handleKeydown(event: KeyboardEvent, score: number) {
     white-space: nowrap;
   }
   .rating-control__mobile-score.is-selected {
-    border-color: var(--a-color-warning, #d97706);
-    background: color-mix(in srgb, var(--a-color-warning, #d97706) 14%, white);
-    font-weight: 700;
+    border-color: var(--a-color-warning, #c74b0a);
+    background: color-mix(in srgb, var(--a-color-warning, #c74b0a) 14%, white);
+    font-weight: 500;
   }
   .rating-control__mobile-score:focus-visible {
     outline: 2px solid var(--a-color-primary, #2563eb);

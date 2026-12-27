@@ -293,7 +293,7 @@ const formatTime = (value: string | null): string => {
 
 .dm-conversation-list__avatar-fallback {
   font-size: 0.9375rem;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--a-color-primary);
   user-select: none;
 }
@@ -325,7 +325,7 @@ const formatTime = (value: string | null): string => {
 
 .dm-conversation-list__item.is-active .dm-conversation-list__name,
 .dm-conversation-list__item.active .dm-conversation-list__name {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .dm-conversation-list__time {
@@ -381,7 +381,7 @@ const formatTime = (value: string | null): string => {
   background: var(--a-color-primary);
   color: var(--a-color-primary-contrast, #ffffff);
   font-size: 0.6875rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
 }
 

@@ -524,7 +524,7 @@ async function handleSubmit() {
 .tl-editor-sheet__notice {
   margin-bottom: 1rem;
   padding: 0.75rem 1rem;
-  border: 1px solid #d97706;
+  border: 1px solid var(--a-color-warning);
   border-radius: var(--a-radius-control);
   background: #fffbeb;
   color: #92400e;

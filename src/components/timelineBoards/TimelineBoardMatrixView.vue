@@ -119,7 +119,7 @@ function submitEntity() {
 <style scoped>
 .tbm-wrap {
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 8px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   overflow: hidden;
 }
@@ -138,7 +138,7 @@ function submitEntity() {
 .tbm-btn {
   padding: 0.34rem 0.6rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);
   font-size: 0.8rem;

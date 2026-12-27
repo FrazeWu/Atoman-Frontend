@@ -123,7 +123,7 @@ onUnmounted(() => {
   min-width: 140px;
   max-width: 80vw;
   transform: translateX(-50%);
-  border-radius: var(--a-radius-none, 4px);
+  border-radius: var(--a-radius-card, 4px);
   padding: 8px 14px;
   background: var(--a-color-bg);
   color: var(--a-color-text);

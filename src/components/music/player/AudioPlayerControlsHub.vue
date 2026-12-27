@@ -166,7 +166,7 @@ defineEmits<{
   width: 100%;
   gap: clamp(0.25rem, 0.8vw, 0.75rem);
   font-family: var(--a-font-sans);
-  font-weight: 950;
+  font-weight: 500;
   font-size: 10px;
   letter-spacing: 0.15em;
   color: inherit;
@@ -411,7 +411,7 @@ defineEmits<{
 .one-badge {
   position: absolute;
   font-size: 8px;
-  font-weight: 950;
+  font-weight: 500;
   font-family: var(--a-font-sans);
   color: currentColor;
   top: 50%;

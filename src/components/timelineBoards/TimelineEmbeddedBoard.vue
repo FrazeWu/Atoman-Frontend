@@ -104,7 +104,7 @@ onMounted(async () => {
 .tbe-card {
   margin: 1.25rem 0;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 8px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   overflow: hidden;
 }

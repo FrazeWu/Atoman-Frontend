@@ -125,7 +125,7 @@ function jumpTo(id: string) {
   gap: 0.1rem;
   padding: 0.42rem 0.6rem;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   background: transparent;
   color: var(--a-color-muted);
   text-align: left;
@@ -161,7 +161,7 @@ function jumpTo(id: string) {
   padding: 1rem 1.15rem;
   border: 1px solid var(--a-color-border-soft);
   border-left: 4px solid #2563eb;
-  border-radius: 8px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   cursor: pointer;
 }
@@ -192,7 +192,7 @@ function jumpTo(id: string) {
 .tbs-cover {
   margin-top: 0.65rem;
   max-height: 240px;
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   object-fit: cover;
 }
 
@@ -215,7 +215,7 @@ function jumpTo(id: string) {
 .tbs-link {
   padding: 0.1rem 0.48rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 999px;
+  border-radius: var(--a-radius-control, 4px);
   font-size: 0.73rem;
   color: var(--a-color-muted);
   text-decoration: none;

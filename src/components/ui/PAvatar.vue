@@ -63,7 +63,7 @@ const avatarStyle = computed(() => ({
 
 <style scoped>
 .p-avatar {
-  border-radius: var(--a-radius-none, 4px);
+  border-radius: var(--a-radius-base, 4px);
   background: var(--a-color-border-soft);
   display: flex;
   align-items: center;

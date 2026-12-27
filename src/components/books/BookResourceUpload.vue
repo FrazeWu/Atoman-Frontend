@@ -180,7 +180,7 @@ onBeforeUnmount(() => { alive = false; controller?.abort(); clearTimeout(timer);
 
 .resource-upload__title {
   font-size: 1.15rem;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--a-color-text);
   margin: 0 0 0.35rem;
 }

@@ -51,7 +51,7 @@ const onClick = (event: MouseEvent) => {
   color: var(--a-color-bg);
   font-family: var(--a-font-sans);
   font-size: 12px;
-  font-weight: 950;
+  font-weight: 500;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   transition: transform 0.14s ease, opacity 0.14s ease, background-color 0.14s ease;

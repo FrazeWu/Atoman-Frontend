@@ -245,7 +245,7 @@ onUnmounted(() => {
   background: linear-gradient(135deg, color-mix(in srgb, var(--a-color-primary) 18%, var(--a-color-surface-muted)), var(--a-color-surface-muted));
   color: var(--a-color-primary);
   font-size: 1.75rem;
-  font-weight: 700;
+  font-weight: 500;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -255,7 +255,7 @@ onUnmounted(() => {
 .dm-profile-drawer__name {
   margin: 0 0 6px;
   font-size: 1.1rem;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--a-color-text);
   word-break: break-all;
   letter-spacing: -0.01em;

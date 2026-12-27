@@ -165,7 +165,7 @@ defineEmits<{
   gap: 0.25rem;
   min-width: 0;
   font-family: var(--a-font-sans);
-  font-weight: 950;
+  font-weight: 500;
   font-size: 10px;
   letter-spacing: 0.1em;
   box-shadow: none !important;

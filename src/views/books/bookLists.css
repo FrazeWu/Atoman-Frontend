@@ -368,7 +368,7 @@
 .booklist-item-card__index {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 1.125rem;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--a-color-text-tertiary, #94a3b8);
   min-width: 2rem;
   padding-top: 0.125rem;

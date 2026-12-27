@@ -27,7 +27,7 @@ Hierarchy comes from generous whitespace, alignment, typography scale, subtle co
 ### Typography & Text Hierarchy
 - **Deep Slate Ink (`#0f172a`)**: Primary body text, headings, and active controls (`--a-color-fg`, `--a-color-text`).
 - **Slate Body Secondary (`#334155`)**: Secondary copy and the double-notch frame marks (`--a-color-text-secondary`).
-- **Muted Slate (`#64748b`)**: Metadata, captions, timestamps, and hints (`--a-color-muted`).
+- **Muted Slate (`#5a6779`)**: Metadata, captions, timestamps, and hints (`--a-color-muted`, WCAG AA adjusted from `#64748b` to clear `4.5:1` even on `#f1f5f9`).
 - **Muted Soft (`#475569`)**: List item meta rows and footer statistics (`--a-color-muted-soft`).
 - **Disabled Slate (`#94a3b8`)**: Disabled control text (`--a-color-disabled-fg`).
 
@@ -40,7 +40,7 @@ Hierarchy comes from generous whitespace, alignment, typography scale, subtle co
 ## 3. Typography Rules
 
 - **Primary Sans Stack**: `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "WenQuanYi Micro Hei", sans-serif` (`--a-font-sans`).
-- **Monospace Stack**: `"SFMono-Regular", Consolas, "Liberation Mono", monospace` (`--a-font-mono`) for compact uppercase meta kickers (e.g., `ALBUM`, `TRACK`, `PLAYLIST` at `0.72rem`), IDs, and dates/timestamps where alignment helps.
+- **Monospace Stack**: Defined on `--a-font-mono` (`"SFMono-Regular", Consolas, "Liberation Mono", monospace`), but `design-system-contract.spec.ts` forbids referencing `var(--a-font-mono)` directly in app components. Keep all app UI labels in `--a-font-sans`.
 - **Restrained Weight Ceiling**: Heading and emphasis tokens cap at **`500`** (`--a-font-weight-strong: 500`, `--a-font-weight-black: 500`). Do not use `700`–`950` weights for page titles, section headers, or card titles.
 - **Scale & Line Height**:
   - Extra-large display (`.a-title-xl`): `48px` (`3rem`), weight `500`, line-height `1.0`.
@@ -51,7 +51,7 @@ Hierarchy comes from generous whitespace, alignment, typography scale, subtle co
   - Body (`--a-text-md`): `16px` (`1rem`), comfortable reading line-height `1.5`–`1.6`.
   - Secondary / compact UI (`--a-text-sm`): `14px` (`0.875rem`).
   - Labels & kickers (`--a-text-xs`): `12px` (`0.75rem`), weight `500`, uppercase where appropriate.
-- **Tracking**: Global tracking is strictly `0` (`--a-letter-spacing-*: 0`), except optional `0.08em` for tiny monospace music metadata kickers.
+- **Tracking**: Global `letter-spacing: 0 !important` is enforced across `src/style.css` by `ui-guidelines.spec.ts`. Do not rely on positive letter spacing for kickers or headings.
 
 ## 4. Component Stylings
 
@@ -63,7 +63,7 @@ All foundational controls share **`4px` border radius** (`--a-radius-base/contro
   - Variants: **Primary** (`#2563eb` fill, `#ffffff` text), **Secondary** (`#f1f5f9` fill, `#0f172a` text, transparent border, hover `#e2e8f0`), **Ghost** (transparent, hover `#f8fafc`), **Danger** (`#ffffff` fill, `#dc2626` text, `1px solid #fecaca`). Disabled reduces opacity to `0.5`.
   - One Primary button per independent action group; "Cancel" is always Secondary/Ghost, never Danger.
 - **Inputs, Selects & Textareas (`PInput`, `PSelect`, `PTextarea`)**:
-  - Spec direction favors clean bottom-border underline styling (`1px solid #cbd5e1` resting, `#2563eb` focused) and faint `2rem` ruled guide lines on textareas; current `PInput.vue` ships `44px` min-height, `1px solid #e2e8f0` box, `4px` radius, `#ffffff` fill, and Clear Blue focus outline (`2px` soft tint). Labels sit above the field in `12.8px` muted slate (`#64748b`).
+  - Enforced contract uses clean boxed controls: `1px solid #e2e8f0` (`--a-color-border-soft`), `4px` radius, `#ffffff` fill, `44px` min-height on `PInput`, and Clear Blue focus outline (`2px` soft tint). Do not use ruled background lines or `background-image` guidelines on `PTextarea` (`design-system-contract.spec.ts` forbids them).
   - Date inputs must enforce a strict sequential `YYYY/MM/DD` layout.
   - Error states switch border to `#dc2626` with concise remediation text below.
 - **Content Cards & Stream Rows (`PContentCard`)**:
@@ -95,12 +95,12 @@ All foundational controls share **`4px` border radius** (`--a-radius-base/contro
 - **Spacing Scale**: `4px` base (`--a-space-1: 4px`, `--a-space-2: 8px`, `--a-space-3: 12px`, `--a-space-4: 16px`, `--a-space-5: 24px`, `--a-space-6: 32px`).
 - **Topbar & Player Clearance**: Topbar `56px`; bottom reserved offset sums active persistent player + mobile bottom nav + footer heights.
 - **Canonical Overlay Z-Index Scale**: Dropdown `40`, Popover `45`, Navigation `100`, Normal sheet backdrop/panel `300/310`, Global overlay `480`, Normal modal backdrop/panel `500/510`, Player lyrics/queue/bar `700/710/720`, Above-player sheet `730/740`, Above-player modal `750/760`, Lightbox `800`, Toast `900`, Global menu & search `950`.
-- **Motion & Accessibility**: `140ms` micro, `220ms` state, `360ms/260ms` overlay enter/exit (`cubic-bezier(0.16, 1, 0.3, 1)` enter, `cubic-bezier(0.4, 0, 1, 1)` exit). Visible `2px solid #2563eb` `:focus-visible` outline (`2px` offset) everywhere. Respect `prefers-reduced-motion: reduce`. All color combinations meet WCAG AA contrast.
+- **Motion & Accessibility**: `140ms` micro, `220ms` state, `360ms/260ms` overlay enter/exit (`cubic-bezier(0.16, 1, 0.3, 1)` enter, `cubic-bezier(0.4, 0, 1, 1)` exit). Visible `2px solid #2563eb` `:focus-visible` outline (`2px` offset) everywhere. `prefers-reduced-motion: reduce` is enforced in dedicated motion styles (`apps/mobile/mobileRouteMotion.css` and boot shell `index.html`) rather than `src/style.css` (`design-system-contract.spec.ts` + `global-motion-preference.spec.ts`). All color combinations meet WCAG AA contrast (`#047857` / `#b45309` for auxiliary timeline badges).
 
 ## 6. Design System Notes for Stitch Generation
 
 - **Atmosphere keywords**: Pure-white editorial minimal, double-notch frame, flat paper-clean surfaces, zero shadows, cool slate hairlines, restrained weight `500`, `4px` crisp corners, Clear Blue focal actions, Lucide line icons, quiet reading-first density.
-- **Canonical color references**: Pure White `#ffffff`, Soft Cool Wash `#f8fafc`, Muted Cool Surface `#f1f5f9`, Soft Hairline `#e2e8f0`, Standard Border `#cbd5e1`, Deep Slate Ink `#0f172a`, Slate Secondary `#334155`, Muted Slate `#64748b`, Clear Blue `#2563eb`, Postman Teal `#0b8177`, Signal Orange `#c74b0a`, Alert Red `#dc2626`.
+- **Canonical color references**: Pure White `#ffffff`, Soft Cool Wash `#f8fafc`, Muted Cool Surface `#f1f5f9`, Soft Hairline `#e2e8f0`, Standard Border `#cbd5e1`, Deep Slate Ink `#0f172a`, Slate Secondary `#334155`, Muted Slate `#5a6779`, Clear Blue `#2563eb`, Postman Teal `#0b8177`, Signal Orange `#c74b0a`, Alert Red `#dc2626`.
 - **Anti-patterns to avoid**: Drop shadows, glassmorphism/blurred drawers, thick `2px` black borders, pill-shaped buttons or avatars, bold `700–950` headings, full-height dividing rules between sidebar and content, colorful background washes, decorative emojis, or verbose explanatory subtitles.
 - **Prompt starters for future screens**:
   - *"Design a desktop workspace view inside the Atoman Pure-White Double-Notch shell: `192px` left sidebar, `56px` topbar with a centered `20×1px` `#334155` notch, `1×16px` vertical notch at the sidebar split, pure `#ffffff` background, no shadows, `4px` radius controls, weight `500` headings in `#0f172a`, single `#2563eb` primary action, and a `320px` right rail separated by `32px` whitespace."*

@@ -25,7 +25,7 @@ defineEmits(['click'])
   background: var(--a-color-text);
   border: 1px solid var(--a-color-text);
   border-right: none;
-  border-radius: var(--a-radius-none, 4px) 0 0 var(--a-radius-none, 4px);
+  border-radius: var(--a-radius-base, 4px) 0 0 var(--a-radius-base, 4px);
   box-shadow: none;
   z-index: var(--a-z-navigation);
   cursor: pointer;

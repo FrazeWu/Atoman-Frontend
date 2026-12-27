@@ -86,7 +86,7 @@ function cellNodes(laneId: string, colKey: string) {
 <style scoped>
 .tbgr-wrap {
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 8px;
+  border-radius: var(--a-radius-control, 4px);
   overflow-x: auto;
   background: var(--a-color-bg, #fff);
 }

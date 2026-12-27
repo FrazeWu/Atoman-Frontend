@@ -344,7 +344,7 @@ function submitNewLane() {
   padding: 0.36rem 0.7rem;
   border: 1px solid var(--a-color-border-soft);
   border-left: 4px solid #7c3aed;
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   cursor: pointer;
   font-size: 0.8rem;
   color: var(--a-color-fg);
@@ -361,7 +361,7 @@ function submitNewLane() {
 
 .tbl-scroll {
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 8px;
+  border-radius: var(--a-radius-control, 4px);
   overflow-x: auto;
   background: var(--a-color-bg, #fff);
 }
@@ -477,7 +477,7 @@ function submitNewLane() {
   padding: 0.52rem 0.62rem;
   border: 1px solid var(--a-color-border-soft);
   border-top: 3px solid #2563eb;
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);
   text-align: left;
@@ -508,7 +508,7 @@ function submitNewLane() {
 }
 
 .tbl-kind-dot {
-  color: #d97706;
+  color: var(--a-color-warning);
 }
 
 .tbl-card__cn {
@@ -545,7 +545,7 @@ function submitNewLane() {
   font-size: 0.68rem;
   padding: 0.04rem 0.35rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 999px;
+  border-radius: var(--a-radius-control, 4px);
   color: var(--a-color-muted);
 }
 
@@ -577,7 +577,7 @@ function submitNewLane() {
   width: 240px;
   padding: 0.4rem 0.65rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   font-size: 0.84rem;
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);

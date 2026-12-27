@@ -433,7 +433,7 @@ function handleSave() {
   width: 100%;
   padding: 0.45rem 0.65rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);
   font-size: 0.85rem;
@@ -453,7 +453,7 @@ function handleSave() {
 
 .tb-preview {
   padding: 0.6rem 0.8rem;
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-surface-muted, #f8fafc);
   font-size: 0.85rem;
   color: var(--a-color-muted);
@@ -464,7 +464,7 @@ function handleSave() {
 .tb-btn-del,
 .tb-icon-btn {
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);
   cursor: pointer;

@@ -508,7 +508,7 @@ defineExpose({
   background: var(--a-color-bg, #ffffff);
   border: 1px solid var(--a-color-border-soft, #e2e8f0);
   border-radius: var(--a-radius-card, 4px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: none;
   padding: 4px;
   z-index: var(--a-z-dropdown, 40);
   display: flex;

@@ -5,6 +5,13 @@
 - Status: Approved
 - Scope: Atoman-Frontend 全局视觉令牌、应用框架、基础 UI 组件和页面布局
 
+> **现行契约对齐说明（2026-12-27）**：下文部分早期描述已由现行 `src/style.css` 与契约测试（`tests/unit/ui/design-system-contract.spec.ts`、`ui-guidelines.spec.ts`、`global-motion-preference.spec.ts`）取代，设计与实现统一以现行契约为准：
+> - **令牌命名**：已退役 `--a-color-paper` / `--a-color-ink` / `--a-color-tape`，统一使用 `--a-color-bg`、`--a-color-fg`、`--a-color-text`、`--a-color-text-secondary`、`--a-color-border`、`--a-color-border-soft`；`--a-color-muted` 调为 `#5a6779`（在 `#ffffff` / `#f8fafc` / `#f1f5f9` 上均 ≥ `5.25:1`）。
+> - **表单控件**：`PInput` 与 `PTextarea` 统一使用 `1px solid var(--a-color-border-soft)` 全边框与 `4px` 圆角，不再使用底线样式或 `2rem` 稿纸横线背景图。
+> - **字体与字距**：`design-system-contract.spec.ts` 禁止源码引用 `var(--a-font-mono)`；`ui-guidelines.spec.ts` 在 `src/style.css` 强制执行全局 `letter-spacing: 0 !important`。
+> - **动效与无障碍**：`prefers-reduced-motion: reduce` 放在独立动效样式（如 `apps/mobile/mobileRouteMotion.css` 及 `index.html` 启动壳）中维护，不直接写入 `src/style.css`。
+> - **状态色**：`--a-color-success: #0b8177`、`--a-color-warning: #c74b0a`（WCAG AA 对比度微调，原 `#0d9488` / `#ea580c`）。
+
 本规范是 Atoman-Frontend 的唯一全局视觉基准。模块专项文档负责业务流程、页面能力和信息架构；若其中的颜色、排版、圆角、阴影、组件或交互反馈规则与本规范冲突，以本规范为准。单独获批的模块设计可以调整信息架构，单纯视觉重构不得顺带修改导航名称、顺序或页面结构。iOS 使用独立设计体系。
 
 ## 1. 设计目标

@@ -43,7 +43,7 @@ onBeforeUnmount(() => {
   min-height: calc(100dvh - var(--a-topbar-height, 3.5rem));
   border-left: 1px solid var(--a-color-border-soft);
   border-top: 1px solid var(--a-color-border-soft);
-  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.04);
+  box-shadow: none;
 }
 
 :global(.studio-route-sheet .sheet-content),

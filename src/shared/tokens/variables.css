@@ -6,11 +6,11 @@
   --a-sidebar-width: 12rem;
   --a-sidebar-collapsed-width: 4.5rem;
   --a-color-bg: #ffffff;
-  --a-color-surface: #ffffff;
-  --a-color-border-soft: #f0f0f0;
-  --a-color-border: #e2e8f0;
-  --a-color-text: #1a1a1a;
-  --a-color-text-muted: #64748b;
+  --a-color-surface: #f8fafc;
+  --a-color-border-soft: #e2e8f0;
+  --a-color-border: #cbd5e1;
+  --a-color-text: #0f172a;
+  --a-color-text-muted: #5a6779;
   --a-radius-sm: 4px;
   --a-radius-md: 4px;
   --a-radius-lg: 4px;

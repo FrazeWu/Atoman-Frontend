@@ -67,7 +67,7 @@ function submit() {
 .tbq-modal {
   width: min(640px, 100%);
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 8px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   overflow: hidden;
 }
@@ -110,7 +110,7 @@ function submit() {
   width: 100%;
   padding: 0.65rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   font-family: var(--a-font-mono, monospace);
   font-size: 0.84rem;
   line-height: 1.55;
@@ -121,7 +121,7 @@ function submit() {
 .tbq-btn {
   padding: 0.38rem 0.8rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);
   font-size: 0.82rem;

@@ -922,7 +922,7 @@ onMounted(() => {
 .bookmark-collection-card:hover,
 .bookmark-collection-card:focus-visible {
   border-color: var(--a-color-primary, #0071e3);
-  box-shadow: var(--a-shadow-sm, 0 2px 8px rgba(0, 0, 0, 0.04));
+  box-shadow: none;
   transform: translateY(-1px);
 }
 

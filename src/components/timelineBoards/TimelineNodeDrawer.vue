@@ -771,7 +771,7 @@ function submitEdge() {
   width: 100%;
   padding: 0.42rem 0.6rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);
   font-size: 0.85rem;
@@ -807,7 +807,7 @@ function submitEdge() {
   gap: 0.4rem;
   padding: 0.6rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
 }
 
 .tb-link-row {
@@ -829,7 +829,7 @@ function submitEdge() {
   flex: 0 0 auto;
   padding: 0.1rem 0.45rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 999px;
+  border-radius: var(--a-radius-control, 4px);
   font-size: 0.72rem;
   color: var(--a-color-muted);
 }
@@ -838,7 +838,7 @@ function submitEdge() {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   max-height: 180px;
   overflow-y: auto;
 }
@@ -867,7 +867,7 @@ function submitEdge() {
 .tb-md-preview {
   padding: 0.65rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   font-size: 0.85rem;
   line-height: 1.6;
 }
@@ -877,7 +877,7 @@ function submitEdge() {
 .tb-btn-del,
 .tb-icon-btn {
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);
   cursor: pointer;

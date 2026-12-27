@@ -702,7 +702,7 @@ onMounted(() => {
 .tbw-title {
   margin: 0;
   font-size: 1.45rem;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .tbw-desc {
@@ -728,7 +728,7 @@ onMounted(() => {
 .tbw-seg {
   display: inline-flex;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   overflow: hidden;
 }
 
@@ -750,7 +750,7 @@ onMounted(() => {
   width: 220px;
   padding: 0.38rem 0.65rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);
   font-size: 0.82rem;
@@ -761,7 +761,7 @@ onMounted(() => {
 .tbw-mini-btn {
   padding: 0.36rem 0.65rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);
   font-size: 0.8rem;
@@ -780,7 +780,7 @@ onMounted(() => {
 .tbw-chip {
   padding: 0.1rem 0.45rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 999px;
+  border-radius: var(--a-radius-control, 4px);
   font-size: 0.72rem;
   color: var(--a-color-muted);
 }
@@ -793,7 +793,7 @@ onMounted(() => {
 .tbw-notice {
   margin: 0;
   font-size: 0.8rem;
-  color: #059669;
+  color: var(--a-color-success);
 }
 
 .tbw-saved-views {
@@ -806,7 +806,7 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 999px;
+  border-radius: var(--a-radius-control, 4px);
   overflow: hidden;
   background: var(--a-color-bg, #fff);
 }
@@ -842,7 +842,7 @@ onMounted(() => {
   gap: 0.5rem;
   padding: 0.75rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 8px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   height: fit-content;
 }
@@ -865,7 +865,7 @@ onMounted(() => {
   gap: 0.2rem;
   padding: 0.55rem 0.65rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 6px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-surface-muted, #f8fafc);
   color: var(--a-color-fg);
   text-align: left;
@@ -899,7 +899,7 @@ onMounted(() => {
   width: min(360px, 100%);
   padding: 1.15rem 1.25rem;
   border: 1px solid var(--a-color-border-soft);
-  border-radius: 8px;
+  border-radius: var(--a-radius-control, 4px);
   background: var(--a-color-bg, #fff);
   color: var(--a-color-fg);
 }

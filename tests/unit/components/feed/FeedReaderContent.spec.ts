@@ -110,4 +110,25 @@ describe("FeedReaderContent", () => {
 		closeSafeLink();
 		wrapper.unmount();
 	});
+
+	it("scrolls to and highlights cited paragraphs by backend numbering", async () => {
+		const wrapper = mount(FeedReaderContent, {
+			props: { html: "<h2>标题</h2><p>第一段</p><ul><li>项一</li></ul>" },
+		});
+		await nextTick();
+		const scrollIntoView = vi.fn();
+		(wrapper.element.querySelectorAll("p")[0] as HTMLElement).scrollIntoView = scrollIntoView;
+
+		const exposed = wrapper.vm as unknown as {
+			paragraphCount: () => number;
+			highlightParagraphs: (ids: number[]) => void;
+		};
+		expect(exposed.paragraphCount()).toBe(3);
+		exposed.highlightParagraphs([2, 99]);
+
+		const cited = wrapper.element.querySelectorAll(".feed-reader-paragraph--cited");
+		expect(cited).toHaveLength(1);
+		expect(cited[0].textContent).toBe("第一段");
+		expect(scrollIntoView).toHaveBeenCalled();
+	});
 });

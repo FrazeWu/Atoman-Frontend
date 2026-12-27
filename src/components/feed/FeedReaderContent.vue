@@ -13,6 +13,7 @@ import '@/assets/feed-reader.css'
 import DOMPurify from 'dompurify'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useSafeLink } from '@/composables/useSafeLink'
+import { collectReaderParagraphs } from '@/utils/feedSummary'
 
 const props = defineProps<{
   html: string
@@ -143,7 +144,39 @@ const enhanceContent = async () => {
   })
 }
 
+const HIGHLIGHT_CLASS = 'feed-reader-paragraph--cited'
+let highlightTimer: number | undefined
+
+const paragraphCount = () => (rootRef.value ? collectReaderParagraphs(rootRef.value).length : 0)
+
+// 滚动到并高亮后端编号对应的段落；编号超出范围时忽略。
+const highlightParagraphs = (ids: number[]) => {
+  const root = rootRef.value
+  if (!root) return
+  const paragraphs = collectReaderParagraphs(root)
+  root.querySelectorAll(`.${HIGHLIGHT_CLASS}`).forEach((node) => node.classList.remove(HIGHLIGHT_CLASS))
+  const targets = ids.map((id) => paragraphs[id - 1]).filter((node): node is HTMLElement => Boolean(node))
+  if (!targets.length) return
+  targets.forEach((node) => node.classList.add(HIGHLIGHT_CLASS))
+  targets[0].scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+  window.clearTimeout(highlightTimer)
+  highlightTimer = window.setTimeout(() => targets.forEach((node) => node.classList.remove(HIGHLIGHT_CLASS)), 2400)
+}
+
+defineExpose({ paragraphCount, highlightParagraphs })
+
 watch(sanitizedHTML, enhanceContent)
 onMounted(enhanceContent)
-onBeforeUnmount(clearEnhancements)
+onBeforeUnmount(() => {
+  window.clearTimeout(highlightTimer)
+  clearEnhancements()
+})
 </script>
+
+<style>
+.feed-reader-content .feed-reader-paragraph--cited {
+  background: var(--a-color-highlight, #fff3b0);
+  outline: 2px solid var(--a-color-fg);
+  outline-offset: 2px;
+}
+</style>

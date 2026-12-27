@@ -231,7 +231,14 @@
           data-test="feed-article-validity-notice"
           :updated-at="article.feed_item.published_at"
         />
+        <FeedItemSummary
+          :item-id="article.feed_item.id"
+          :variant="feedContentVariant"
+          :paragraph-count="readerParagraphCount"
+          @cite="highlightCitedParagraphs"
+        />
         <FeedReaderContent
+          ref="readerContentRef"
           class="article-body article-body--external-feed"
           :html="feedBodyHtml"
           :base-url="article.feed_item.link"
@@ -326,7 +333,7 @@
 <script setup lang="ts">
 import '@/assets/editor.css'
 import '@/assets/feed-reader.css'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Bookmark, Check, Clock, MessageSquare, MessageSquarePlus, Play } from 'lucide-vue-next'
 import { apiRequestResult } from '@/api/client'
 import type { FeedArticleSource, FeedItem, FeedItemReader, FeedReaderVariant, Post, TimelineItem } from '@/types'
@@ -341,6 +348,7 @@ import PostRatingControl from '@/components/blog/PostRatingControl.vue'
 import BlogPostUpdateNotice from '@/components/blog/BlogPostUpdateNotice.vue'
 import FeedContentFeedback from '@/components/feed/FeedContentFeedback.vue'
 import FeedReaderContent from '@/components/feed/FeedReaderContent.vue'
+import FeedItemSummary from '@/components/feed/FeedItemSummary.vue'
 import CommentSideSheet from '@/components/comment/CommentSideSheet.vue'
 import { modulePathUrl, userUrl } from '@/composables/useSubdomainNav'
 import { useAsyncNavigate } from '@/composables/useAsyncNavigate'
@@ -723,6 +731,15 @@ const feedBodyHtml = computed(() => {
   }
   return props.article.feed_item.content_html || props.article.feed_item.content || props.article.feed_item.summary || ''
 })
+
+const readerContentRef = ref<InstanceType<typeof FeedReaderContent> | null>(null)
+const readerParagraphCount = ref(0)
+const highlightCitedParagraphs = (ids: number[]) => readerContentRef.value?.highlightParagraphs(ids)
+watch(feedBodyHtml, async () => {
+  await nextTick()
+  readerParagraphCount.value = readerContentRef.value?.paragraphCount() ?? 0
+}, { immediate: true, flush: 'post' })
+onMounted(() => { readerParagraphCount.value = readerContentRef.value?.paragraphCount() ?? 0 })
 
 const showFeedCover = computed(() => Boolean(feedCoverUrl.value) && !hasFeedReaderImage(feedBodyHtml.value))
 

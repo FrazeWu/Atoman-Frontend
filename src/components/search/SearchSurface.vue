@@ -211,6 +211,7 @@ defineExpose({
   align-items: stretch;
   gap: 0;
   width: 100%;
+  min-width: 0;
   box-sizing: border-box;
   height: 100%;
 }
@@ -220,6 +221,7 @@ defineExpose({
   display: flex;
   align-items: center;
   width: 100%;
+  min-width: 0;
   flex: 1;
   padding: 0 0.75rem;
 }
@@ -290,6 +292,7 @@ defineExpose({
 
 .search-input {
   width: 100%;
+  min-width: 0;
   flex: 1;
   border: 0;
   background: transparent;

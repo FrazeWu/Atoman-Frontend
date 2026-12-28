@@ -235,4 +235,43 @@ describe('AppTopbarGlobalSearch a11y & keynav', () => {
     expect(topbarSource).not.toContain('flex-basis: 0;')
     expect(topbarSource).toMatch(/@media \(max-width:\s*720px\)[\s\S]*\.topbar-search-slot\s*\{\s*flex:\s*0 0 2\.25rem;/m)
   })
+
+  it('gates preview search and Enter handling during IME composition', async () => {
+    vi.mocked(searchApi.search).mockResolvedValue({
+      view: 'preview',
+      scope: 'public',
+      query: '中文',
+      partial: false,
+      items: [],
+      groups: [],
+    })
+    const { wrapper, router } = await mountSearch()
+    await wrapper.get('[data-testid="topbar-search-pill"]').trigger('click')
+    await nextTick()
+
+    const input = wrapper.get<HTMLInputElement>('[data-testid="topbar-search-input"]')
+    await input.trigger('compositionstart')
+    input.element.value = 'zh'
+    await input.trigger('input')
+    await vi.advanceTimersByTimeAsync(250)
+    await flushPromises()
+    expect(searchApi.search).not.toHaveBeenCalled()
+
+    await input.trigger('keydown', { key: 'Enter', isComposing: true })
+    await flushPromises()
+    expect(searchApi.search).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.fullPath).toBe('/feed')
+    expect(wrapper.find('[data-testid="topbar-search-dropdown"]').exists()).toBe(true)
+
+    input.element.value = '中文'
+    await input.trigger('compositionend')
+    await vi.advanceTimersByTimeAsync(250)
+    await flushPromises()
+    expect(searchApi.search).toHaveBeenCalledTimes(1)
+    expect(searchApi.search).toHaveBeenCalledWith(
+      expect.objectContaining({ q: '中文' }),
+      expect.any(AbortSignal),
+      true,
+    )
+  })
 })

@@ -49,9 +49,11 @@
                 :aria-activedescendant="activeOptionId"
                 data-testid="topbar-search-input"
                 @input="handleInput"
+                @compositionstart="handleCompositionStart"
+                @compositionend="handleCompositionEnd"
                 @keydown.down.prevent="moveActive(1)"
                 @keydown.up.prevent="moveActive(-1)"
-                @keydown.enter.prevent="handleEnter"
+                @keydown.enter="handleEnter"
               >
               <button
                 v-if="searchDraft"
@@ -188,6 +190,7 @@ const globalSearch = useGlobalSearch({ isModuleVisible: siteAccessStore.isModule
 const showSearch = ref(false)
 const isExpanded = ref(false)
 const searchDraft = ref('')
+const isComposing = ref(false)
 const activeFilter = ref<string>('all')
 const searchInputRef = ref<HTMLInputElement | null>(null)
 const searchPanelRef = ref<HTMLElement | null>(null)
@@ -234,6 +237,7 @@ const openSearch = async () => {
 const closeSearch = () => {
   showSearch.value = false
   isExpanded.value = false
+  isComposing.value = false
   searchDraft.value = ''
   activeFilter.value = 'all'
   globalSearch.reset()
@@ -241,7 +245,19 @@ const closeSearch = () => {
 
 const { handleKeydown: handleDialogKeydown } = useDialogFocus(showSearch, searchPanelRef, closeSearch)
 
+const handleCompositionStart = () => {
+  isComposing.value = true
+}
+
+const handleCompositionEnd = (event: Event) => {
+  if (!isComposing.value) return
+  isComposing.value = false
+  searchDraft.value = (event.target as HTMLInputElement).value
+  handleInput()
+}
+
 const handleInput = () => {
+  if (isComposing.value) return
   isExpanded.value = false
   globalSearch.scheduleSearch(searchDraft.value, searchModule.value)
 }
@@ -264,7 +280,9 @@ const moveActive = (direction: 1 | -1) => {
   globalSearch.activeIndex.value = total ? (globalSearch.activeIndex.value + direction + total) % total : -1
 }
 
-const handleEnter = () => {
+const handleEnter = (event: KeyboardEvent) => {
+  if (event.isComposing || isComposing.value) return
+  event.preventDefault()
   if (activeItem.value) {
     void openSearchHref(activeItem.value.href)
     return

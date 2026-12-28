@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import SearchSurface from '@/components/search/SearchSurface.vue'
@@ -98,5 +100,12 @@ describe('SearchSurface.vue', () => {
     // Simulate compositionend
     await input.trigger('compositionend')
     expect(wrapper.emitted('update:query')).toEqual([['wang']])
+  })
+
+  it('sets min-width: 0 on flex search input containers to prevent overflow', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/components/search/SearchSurface.vue'), 'utf8')
+    expect(source).toMatch(/\.search-main\s*\{[^}]*min-width:\s*0;/s)
+    expect(source).toMatch(/\.search-input-wrapper\s*\{[^}]*min-width:\s*0;/s)
+    expect(source).toMatch(/\.search-input\s*\{[^}]*min-width:\s*0;/s)
   })
 })

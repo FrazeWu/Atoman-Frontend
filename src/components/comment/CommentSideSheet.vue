@@ -6,6 +6,7 @@
     :partial-anchor="partialAnchor"
     :partial-width="partialWidth"
     :content-max-width="contentMaxWidth"
+    backdrop-class="comment-side-sheet-backdrop"
     :is-shifted="isShifted"
     :is-top-layer="isTopLayer"
     :layer-index="layerIndex"
@@ -96,3 +97,9 @@ defineEmits<{
   'count-change': [count: number]
 }>()
 </script>
+
+<style scoped>
+:global(.comment-side-sheet-backdrop) {
+  background: color-mix(in srgb, var(--a-color-fg) 6%, transparent);
+}
+</style>

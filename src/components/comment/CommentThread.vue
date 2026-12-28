@@ -11,92 +11,167 @@
       :mark-label="markLabel"
       :like-pending="likePending(root.id)"
       :action-pending="actionPending(root.id) || mutationPending"
+      :reply-active="replyingTo?.id === root.id"
       @seek="$emit('seek', $event)"
       @like="$emit('like', root.id)"
-      @reply="replyingTo = root"
+      @reply="toggleReply(root)"
       @edit="editing = root"
       @delete="$emit('delete', root.id)"
       @report="$emit('report', root.id)"
       @mark="$emit('mark', root.id)"
       @unmark="$emit('unmark')"
-    />
-
-    <div v-if="visibleReplies.length" class="comment-thread__replies">
-      <CommentItem
-        v-for="reply in visibleReplies"
-        :key="reply.id"
-        :comment="reply"
-        :depth="1"
-        :authenticated="authenticated"
-        :current-user-id="currentUserId"
-        :can-delete="canDelete"
-        :can-reply="canReply"
-        :marked-comment-id="markedCommentId"
-        :mark-label="markLabel"
-        :like-pending="likePending(reply.id)"
-        :action-pending="actionPending(reply.id) || mutationPending"
-        @seek="$emit('seek', $event)"
-        @like="$emit('like', reply.id)"
-        @reply="replyingTo = reply"
-        @edit="editing = reply"
-        @delete="$emit('delete', reply.id)"
-        @report="$emit('report', reply.id)"
-      />
-    </div>
-
-    <button
-      v-if="showExpand"
-      type="button"
-      class="comment-thread__expand"
-      data-test="expand-replies"
-      :disabled="loadingReplies"
-      @click="$emit('expand', root.id)"
     >
-      <MessagesSquare :size="15" aria-hidden="true" />
-      {{ loadingReplies ? '加载中...' : `展开全部 ${root.reply_count} 条回复` }}
-    </button>
-    <button
-      v-else-if="expanded && hasMoreReplies"
-      type="button"
-      class="comment-thread__expand"
-      :disabled="loadingReplies"
-      @click="$emit('more-replies', root.id)"
-    >继续加载回复</button>
+      <template #after>
+        <CommentComposer
+          v-if="replyingTo?.id === root.id"
+          :key="`reply-${root.id}`"
+          class="comment-thread__composer"
+          dense
+          :reply-to-name="root.author.display_name || root.author.username"
+          :current-time="currentTime"
+          :initial-content="replyDraftContent"
+          submit-label="回复"
+          :submitting="mutationPending"
+          @cancel="replyingTo = null"
+          @content-change="scheduleReplyDraft"
+          @submit="submitReply"
+        />
+        <CommentComposer
+          v-if="editing?.id === root.id"
+          :key="`edit-${root.id}`"
+          class="comment-thread__composer"
+          dense
+          :initial-content="root.content"
+          :initial-attachment-ids="root.attachments.map(({ id }) => id)"
+          :initial-mentions="root.mentions"
+          submit-label="保存"
+          :submitting="mutationPending"
+          @cancel="editing = null"
+          @submit="submitEdit"
+        />
+        <p v-if="mutationError && isActiveMutationOn(root.id)" class="comment-thread__error" role="alert">{{ mutationError }}</p>
 
-    <CommentComposer
-      v-if="replyingTo"
-      :key="`reply-${replyingTo.id}`"
-      class="comment-thread__composer"
-      dense
-      :reply-to-name="replyingTo.author.display_name || replyingTo.author.username"
-      :current-time="currentTime"
-      :initial-content="replyDraftContent"
-      submit-label="回复"
-      :submitting="mutationPending"
-      @cancel="replyingTo = null"
-      @content-change="scheduleReplyDraft"
-      @submit="submitReply"
-    />
-    <CommentComposer
-      v-if="editing"
-      :key="`edit-${editing.id}`"
-      class="comment-thread__composer"
-      dense
-      :initial-content="editing.content"
-      :initial-attachment-ids="editing.attachments.map(({ id }) => id)"
-      :initial-mentions="editing.mentions"
-      submit-label="保存"
-      :submitting="mutationPending"
-      @cancel="editing = null"
-      @submit="submitEdit"
-    />
-    <p v-if="mutationError" class="comment-thread__error" role="alert">{{ mutationError }}</p>
+        <div v-if="visibleReplies.length && !branchCollapsed" class="comment-thread__replies">
+          <button
+            type="button"
+            class="comment-thread__line-toggle"
+            aria-label="折叠回复分支"
+            title="折叠回复"
+            data-test="collapse-branch"
+            @click="branchCollapsed = true"
+          >
+            <span class="comment-thread__line" aria-hidden="true" />
+          </button>
+
+          <CommentItem
+            v-for="reply in visibleReplies"
+            :key="reply.id"
+            :comment="reply"
+            :depth="1"
+            :authenticated="authenticated"
+            :current-user-id="currentUserId"
+            :can-delete="canDelete"
+            :can-reply="canReply"
+            :marked-comment-id="markedCommentId"
+            :mark-label="markLabel"
+            :like-pending="likePending(reply.id)"
+            :action-pending="actionPending(reply.id) || mutationPending"
+            :reply-active="replyingTo?.id === reply.id"
+            @seek="$emit('seek', $event)"
+            @like="$emit('like', reply.id)"
+            @reply="toggleReply(reply)"
+            @edit="editing = reply"
+            @delete="$emit('delete', reply.id)"
+            @report="$emit('report', reply.id)"
+          >
+            <template #after>
+              <CommentComposer
+                v-if="replyingTo?.id === reply.id"
+                :key="`reply-${reply.id}`"
+                class="comment-thread__composer"
+                dense
+                :reply-to-name="reply.author.display_name || reply.author.username"
+                :current-time="currentTime"
+                :initial-content="replyDraftContent"
+                submit-label="回复"
+                :submitting="mutationPending"
+                @cancel="replyingTo = null"
+                @content-change="scheduleReplyDraft"
+                @submit="submitReply"
+              />
+              <CommentComposer
+                v-if="editing?.id === reply.id"
+                :key="`edit-${reply.id}`"
+                class="comment-thread__composer"
+                dense
+                :initial-content="reply.content"
+                :initial-attachment-ids="reply.attachments.map(({ id }) => id)"
+                :initial-mentions="reply.mentions"
+                submit-label="保存"
+                :submitting="mutationPending"
+                @cancel="editing = null"
+                @submit="submitEdit"
+              />
+              <p v-if="mutationError && isActiveMutationOn(reply.id)" class="comment-thread__error" role="alert">{{ mutationError }}</p>
+            </template>
+          </CommentItem>
+        </div>
+
+        <div v-if="showThreadControls" class="comment-thread__controls">
+          <button
+            v-if="branchCollapsed"
+            type="button"
+            class="comment-thread__expand"
+            data-test="expand-branch"
+            @click="branchCollapsed = false"
+          >
+            <ChevronsDown :size="14" aria-hidden="true" />
+            <span>展开 {{ root.reply_count }} 条回复</span>
+          </button>
+          <template v-else>
+            <button
+              v-if="showExpand"
+              type="button"
+              class="comment-thread__expand"
+              data-test="expand-replies"
+              :disabled="loadingReplies"
+              @click="$emit('expand', root.id)"
+            >
+              <ChevronsDown :size="14" aria-hidden="true" />
+              <span>{{ loadingReplies ? '加载中...' : `展开全部 ${root.reply_count} 条回复` }}</span>
+            </button>
+            <button
+              v-else-if="expanded && hasMoreReplies"
+              type="button"
+              class="comment-thread__expand"
+              :disabled="loadingReplies"
+              @click="$emit('more-replies', root.id)"
+            >
+              <ChevronsDown :size="14" aria-hidden="true" />
+              <span>继续加载回复</span>
+            </button>
+            <button
+              v-if="showCollapseExpanded"
+              type="button"
+              class="comment-thread__collapse"
+              data-test="collapse-replies"
+              @click="branchCollapsed = true"
+            >
+              <ChevronsUp :size="14" aria-hidden="true" />
+              <span>收起回复</span>
+            </button>
+          </template>
+        </div>
+
+        <p v-if="mutationError && !replyingTo && !editing" class="comment-thread__error" role="alert">{{ mutationError }}</p>
+      </template>
+    </CommentItem>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { MessagesSquare } from 'lucide-vue-next'
+import { ChevronsDown, ChevronsUp } from 'lucide-vue-next'
 
 import type { CommentDTO, CreateCommentInput } from '@/api/comments'
 import CommentComposer from './CommentComposer.vue'
@@ -158,17 +233,32 @@ const emit = defineEmits<{
 
 const replyingTo = ref<CommentDTO | null>(null)
 const editing = ref<CommentDTO | null>(null)
+const branchCollapsed = ref(false)
 const mutationPending = ref(false)
 const mutationError = ref('')
 const replyDraftContent = ref('')
 const commentDraft = useCommentDraft()
 const allReplies = computed(() => props.replies ?? props.root.replies)
-const visibleReplies = computed(() => props.expanded ? allReplies.value : allReplies.value.slice(0, 3))
+const visibleReplies = computed(() => props.expanded ? allReplies.value : allReplies.value.slice(0, 2))
 const showExpand = computed(() => !props.expanded && props.root.reply_count > visibleReplies.value.length)
+const showCollapseExpanded = computed(() => props.expanded && visibleReplies.value.length > 2)
+const showThreadControls = computed(() => branchCollapsed.value
+  ? props.root.reply_count > 0
+  : showExpand.value || (props.expanded && props.hasMoreReplies) || showCollapseExpanded.value)
 
 watch(replyingTo, (comment) => {
   replyDraftContent.value = comment && props.draftKeyFor ? commentDraft.read(props.draftKeyFor(comment.id)) : ''
+  if (comment && comment.id !== props.root.id) branchCollapsed.value = false
 })
+
+function toggleReply(comment: CommentDTO) {
+  editing.value = null
+  replyingTo.value = replyingTo.value?.id === comment.id ? null : comment
+}
+
+function isActiveMutationOn(commentId: string) {
+  return replyingTo.value?.id === commentId || editing.value?.id === commentId
+}
 
 function actionPending(commentId: string) {
   return props.actionPending?.(commentId) ?? false
@@ -190,6 +280,7 @@ async function submitReply(input: CreateCommentInput) {
     await props.onReply?.(submitted, input)
     if (props.draftKeyFor) commentDraft.clear(props.draftKeyFor(submitted.id))
     replyDraftContent.value = ''
+    branchCollapsed.value = false
     if (replyingTo.value?.id === submitted.id) replyingTo.value = null
   } catch (error) {
     if (replyingTo.value?.id === submitted.id) {
@@ -222,16 +313,127 @@ async function submitEdit(input: CreateCommentInput) {
 .comment-thread {
   content-visibility: auto;
   contain-intrinsic-size: 0 100px;
-  display: grid;
   min-width: 0;
-  gap: 0.4rem;
 }
-.comment-thread__replies { display: grid; gap: 0; margin-left: clamp(0.5rem, 2vw, 1rem); padding-left: 0.65rem; border-left: 2px solid var(--a-color-border-soft); }
-.comment-thread__expand { display: inline-flex; align-items: center; justify-content: flex-start; gap: 0.4rem; width: fit-content; min-height: 2.25rem; padding: 0 0.55rem; border: 0; border-radius: var(--a-radius-control); background: transparent; color: var(--a-color-primary); cursor: pointer; font: inherit; font-size: var(--a-text-sm); }
-.comment-thread__expand:hover:not(:disabled) { background: var(--a-color-surface-muted); }
-.comment-thread__expand:focus-visible { outline: 2px solid var(--a-color-primary); outline-offset: 2px; }
-.comment-thread__expand:disabled { cursor: not-allowed; opacity: 0.6; }
-.comment-thread__composer { margin-left: clamp(0.5rem, 2vw, 1rem); }
-.comment-thread__error { margin: 0; padding-left: clamp(0.5rem, 2vw, 1rem); color: var(--a-color-danger); font-size: var(--a-text-sm); }
-@media (max-width: 560px) { .comment-thread { gap: 0.4rem; } .comment-thread__replies { margin-left: 0.4rem; padding-left: 0.55rem; } .comment-thread__composer { margin-left: 0.4rem; } .comment-thread__error { padding-left: 0.4rem; } }
+
+.comment-thread:has(.comment-item__menu) {
+  content-visibility: visible;
+  position: relative;
+  z-index: 2;
+}
+
+.comment-thread__replies {
+  position: relative;
+  display: grid;
+  gap: 0.15rem;
+  margin-top: 0.25rem;
+  padding-left: 1rem;
+}
+
+.comment-thread__line-toggle {
+  position: absolute;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  left: -0.35rem;
+  display: flex;
+  justify-content: center;
+  width: 0.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.comment-thread__line {
+  width: 1px;
+  height: 100%;
+  background: var(--a-color-border-soft);
+  transition: background-color 0.15s ease;
+}
+
+.comment-thread__line-toggle:hover .comment-thread__line,
+.comment-thread__line-toggle:focus-visible .comment-thread__line {
+  background: var(--a-color-primary);
+}
+
+.comment-thread__line-toggle:focus-visible {
+  outline: 2px solid var(--a-color-primary);
+  outline-offset: 2px;
+}
+
+.comment-thread__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding-left: 1rem;
+}
+
+.comment-thread__expand,
+.comment-thread__collapse {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: fit-content;
+  min-height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--a-radius-control);
+  background: transparent;
+  color: var(--a-color-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--a-text-xs);
+  font-weight: 500;
+}
+
+.comment-thread__collapse {
+  color: var(--a-color-muted);
+}
+
+.comment-thread__expand:hover:not(:disabled),
+.comment-thread__collapse:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.comment-thread__collapse:hover:not(:disabled) {
+  color: var(--a-color-fg);
+}
+
+.comment-thread__expand:focus-visible,
+.comment-thread__collapse:focus-visible {
+  outline: 2px solid var(--a-color-primary);
+  outline-offset: 2px;
+}
+
+.comment-thread__expand:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.comment-thread__composer {
+  margin-top: 0.25rem;
+}
+
+.comment-thread__error {
+  margin: 0;
+  color: var(--a-color-danger);
+  font-size: var(--a-text-xs);
+}
+
+@media (max-width: 600px) {
+  .comment-thread__replies {
+    margin-left: 0.35rem;
+    padding-left: 0.85rem;
+  }
+
+  .comment-thread__controls {
+    padding-left: 0.85rem;
+  }
+
+  .comment-thread__expand,
+  .comment-thread__collapse {
+    min-height: 2.5rem;
+  }
+}
 </style>

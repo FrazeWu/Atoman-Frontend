@@ -69,4 +69,54 @@ describe("CommentItem", () => {
 		expect(wrapper.find('[data-test="reply-comment"]').exists()).toBe(false);
 		expect(wrapper.find('[data-test="reveal-comment"]').exists()).toBe(true);
 	});
+
+	it("未登录访客仍可见点赞数且不显示编辑操作", () => {
+		const wrapper = mount(CommentItem, {
+			props: {
+				comment: makeComment({ like_count: 24 }),
+				authenticated: false,
+			},
+			global: { stubs: { PAvatar: true, UserSummaryCard: true } },
+		});
+
+		expect(wrapper.text()).toContain("24");
+		expect(wrapper.find('[data-test="reply-comment"]').exists()).toBe(false);
+		expect(wrapper.find('[data-test="comment-more-trigger"]').exists()).toBe(false);
+	});
+
+	it("更多菜单按权限收敛二级操作，且不向作者暴露举报", async () => {
+		const ownerWrapper = mount(CommentItem, {
+			props: {
+				comment: makeComment(),
+				authenticated: true,
+				currentUserId: "user-1",
+				canMark: true,
+				markLabel: "置顶",
+			},
+			global: { stubs: { PAvatar: true, UserSummaryCard: true } },
+		});
+
+		expect(ownerWrapper.find('[role="menu"]').exists()).toBe(false);
+		await ownerWrapper.get('[data-test="comment-more-trigger"]').trigger("click");
+		const ownerMenu = ownerWrapper.get('[role="menu"]');
+		expect(ownerMenu.find('button[title="编辑"]').exists()).toBe(true);
+		expect(ownerMenu.find('button[title="置顶"]').exists()).toBe(true);
+		expect(ownerMenu.find('button[title="复制链接"]').exists()).toBe(true);
+		expect(ownerMenu.find('button[title="删除"]').exists()).toBe(true);
+		expect(ownerMenu.find('button[title="举报"]').exists()).toBe(false);
+
+		const guestWrapper = mount(CommentItem, {
+			props: {
+				comment: makeComment(),
+				authenticated: true,
+				currentUserId: "user-2",
+			},
+			global: { stubs: { PAvatar: true, UserSummaryCard: true } },
+		});
+		await guestWrapper.get('[data-test="comment-more-trigger"]').trigger("click");
+		const guestMenu = guestWrapper.get('[role="menu"]');
+		expect(guestMenu.find('button[title="举报"]').exists()).toBe(true);
+		expect(guestMenu.find('button[title="编辑"]').exists()).toBe(false);
+		expect(guestMenu.find('button[title="删除"]').exists()).toBe(false);
+	});
 });

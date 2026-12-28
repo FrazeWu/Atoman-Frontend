@@ -31,15 +31,18 @@
       <PActionFeedback :message="rootMutationError" />
     </template>
     <div v-else-if="readonly" class="comment-section__login">评论已关闭</div>
-    <div v-else class="comment-section__login">
-      <MessageSquare :size="18" aria-hidden="true" />
+    <div v-else class="comment-section__login" :class="{ 'comment-section__login--inline': comments.roots.value.length > 0 }">
+      <MessageSquare :size="16" aria-hidden="true" />
       <span>{{ compactGuestEmpty && !comments.roots.value.length && !comments.loading.value
         ? '还没有讨论，登录后参与'
         : '登录后' + noun }}</span>
       <PButton size="sm" :href="loginTarget">登录</PButton>
     </div>
 
-    <p v-if="comments.error.value" class="comment-section__error" role="alert">加载失败，请重试</p>
+    <p v-if="comments.error.value" class="comment-section__error" role="alert">
+      <span class="comment-section__status-dot" aria-hidden="true" />
+      <span>加载失败，请重试</span>
+    </p>
     <div v-if="comments.loading.value && !comments.roots.value.length" class="comment-section__state">加载中...</div>
     <div
       v-else-if="!comments.roots.value.length && !(compactGuestEmpty && !authStore.isAuthenticated && !readonly)"
@@ -82,7 +85,10 @@
       加载更多
     </PButton>
 
-    <p v-if="mutationError" class="comment-section__error" role="alert">{{ mutationError }}</p>
+    <p v-if="mutationError" class="comment-section__error" role="alert">
+      <span class="comment-section__status-dot" aria-hidden="true" />
+      <span>{{ mutationError }}</span>
+    </p>
     <CommentReportDialog v-model="reportVisible" :above-player="abovePlayer" :on-submit="submitReport" />
   </section>
 </template>
@@ -153,9 +159,9 @@ const loginTarget = computed(() => `/login?redirect=${encodeURIComponent(`${wind
 const effectiveMarkLabel = computed(() => props.markLabel
   ?? (comments.target.value?.mark_label === '最佳回答' ? '最佳回答' : comments.target.value?.mark_label === '置顶' ? '置顶' : '置顶'))
 const sortOptions = [
-  { label: '最早', value: 'oldest' as const },
-  { label: '最新', value: 'newest' as const },
   { label: '热门', value: 'hot' as const },
+  { label: '最新', value: 'newest' as const },
+  { label: '最早', value: 'oldest' as const },
 ]
 
 let focusRequest = 0
@@ -429,13 +435,16 @@ async function submitReport(input: ReportCommentInput) {
 
 <style scoped>
 .comment-section { display: grid; gap: 0.75rem; min-width: 0; }
-.comment-section__header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding-bottom: 0.65rem; border-bottom: 1px solid var(--a-color-border-soft); }
-.comment-section__title-group { display: inline-flex; align-items: baseline; gap: 0.4rem; min-width: 0; }
+.comment-section__header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--a-color-border-soft); }
+.comment-section__title-group { display: inline-flex; align-items: baseline; gap: 0.45rem; min-width: 0; }
 .comment-section__header h2 { margin: 0; color: var(--a-color-text); font-size: 1.125rem; font-weight: 500; line-height: 1.25; }
 .comment-section__count { color: var(--a-color-muted); font-size: var(--a-text-xs); font-variant-numeric: tabular-nums; }
-.comment-section__login, .comment-section__state { display: flex; align-items: center; justify-content: center; gap: 0.65rem; min-height: 7rem; padding: 1rem; border: 1px solid var(--a-color-border); border-radius: var(--a-radius-card); background: var(--a-color-bg); color: var(--a-color-text-secondary); text-align: center; }
-.comment-section__login :deep(.p-button) { margin-left: 0.25rem; }
+.comment-section__login, .comment-section__state { display: flex; align-items: center; justify-content: center; gap: 0.65rem; min-height: 6rem; padding: 1rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-card); background: var(--a-color-bg); color: var(--a-color-text-secondary); font-size: var(--a-text-sm); text-align: center; }
+.comment-section__login--inline { justify-content: flex-start; min-height: 2.75rem; padding: 0.5rem 0.75rem; background: var(--a-color-surface); }
+.comment-section__login--inline :deep(.p-button) { margin-left: auto; }
+.comment-section__login :deep(.p-button) { flex-shrink: 0; }
 .comment-section__threads { display: grid; gap: 0; }
-.comment-section__error { margin: 0; padding: 0.75rem 1rem; border-left: 3px solid var(--a-color-danger); background: color-mix(in srgb, var(--a-color-danger) 5%, var(--a-color-bg)); color: var(--a-color-danger); font-size: var(--a-text-sm); }
+.comment-section__error { display: flex; align-items: center; gap: 0.45rem; margin: 0; padding: 0.55rem 0.75rem; border: 1px solid var(--a-color-danger-bg); border-radius: var(--a-radius-control); background: var(--a-color-bg); color: var(--a-color-danger); font-size: var(--a-text-sm); }
+.comment-section__status-dot { width: 6px; height: 6px; flex-shrink: 0; border-radius: 999px; background: var(--a-color-danger); }
 @media (max-width: 640px) { .comment-section { gap: 0.65rem; } .comment-section__header { align-items: stretch; flex-direction: column; } .comment-section__header :deep(.p-segmented-control) { display: grid; grid-template-columns: repeat(3, 1fr); } }
 </style>

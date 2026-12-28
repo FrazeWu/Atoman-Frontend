@@ -194,6 +194,7 @@ test.describe('Comment surfaces and core API', () => {
     await page.locator('.comment-section textarea').fill('可采纳的回答')
     await page.locator('.comment-section [data-test="comment-submit"]').click()
     await expect(page.getByText('可采纳的回答', { exact: true })).toBeVisible()
+    await page.locator('.comment-section [data-test="comment-more-trigger"]').click()
     await page.locator('.comment-section button[title="最佳回答"]').click()
     await expect(page.locator('.comment-section [data-test="marked-label"]')).toHaveText(/最佳回答/)
   })

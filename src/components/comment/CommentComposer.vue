@@ -23,7 +23,7 @@
       <div v-if="!compact || replyToName" class="comment-composer__heading">
       <span class="comment-composer__label">{{ replyToName ? `回复 @${replyToName}` : '写评论' }}</span>
         <button
-          v-if="replyToName"
+          v-if="replyToName && !dense"
           type="button"
           class="comment-composer__cancel"
           title="取消回复"
@@ -83,32 +83,39 @@
         >
           <AtSign :size="17" aria-hidden="true" />
         </button>
-        <label class="comment-composer__tool" title="添加图片">
-          <ImagePlus :size="17" aria-hidden="true" />
+        <label class="comment-composer__tool comment-composer__tool--count" title="添加图片（最多 4 张）">
+          <ImagePlus :size="16" aria-hidden="true" />
+          <span v-if="attachments.length" class="comment-composer__tool-badge">{{ attachments.length }}/4</span>
           <span class="sr-only">添加图片</span>
           <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" multiple @change="uploadImages" />
         </label>
         <button
           v-if="currentTime"
           type="button"
-          class="comment-composer__tool"
+          class="comment-composer__tool comment-composer__tool--time"
           title="插入当前时间"
           aria-label="插入当前时间"
           data-test="insert-current-time"
           @click="insertCurrentTime"
         >
-          <Clock3 :size="17" />
+          <Clock3 :size="15" aria-hidden="true" />
+          <span v-if="currentTimeLabel">{{ currentTimeLabel }}</span>
         </button>
       </div>
       <span class="comment-composer__count" :class="{ 'is-over': codePointLength > 2000 }">{{ codePointLength }}/2000</span>
       <button
         v-if="compact"
         type="button"
-        class="comment-composer__cancel"
-        title="收起编辑器"
+        class="comment-composer__cancel-text"
         aria-label="收起编辑器"
         @click="collapseCompact"
-      ><X :size="16" /></button>
+      >收起</button>
+      <button
+        v-else-if="dense"
+        type="button"
+        class="comment-composer__cancel-text"
+        @click="$emit('cancel')"
+      >取消</button>
       <button
         type="button"
         class="comment-composer__submit"
@@ -116,7 +123,6 @@
         :disabled="!canSubmit || submitting || uploading"
         @click.prevent="submit"
       >
-        <Send :size="14" aria-hidden="true" />
         {{ submitting || uploading ? '处理中...' : submitLabel }}
       </button>
     </div>
@@ -126,7 +132,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { AtSign, Clock3, ImageIcon, ImagePlus, Send, X } from 'lucide-vue-next'
+import { AtSign, Clock3, ImageIcon, ImagePlus, X } from 'lucide-vue-next'
 
 import PReferenceMenu from '@/components/shared/PReferenceMenu.vue'
 import PAvatar from '@/components/ui/PAvatar.vue'
@@ -221,6 +227,12 @@ watch(() => props.initialContent, (value) => {
 })
 
 const codePointLength = computed(() => commentCodePointLength(content.value))
+const currentTimeLabel = computed(() => {
+  const seconds = props.currentTime?.()
+  return seconds !== null && seconds !== undefined && Number.isFinite(seconds) && seconds >= 0
+    ? formatTimeAnchor(seconds)
+    : ''
+})
 const markdownValidation = computed(() => validateCommentMarkdown(content.value))
 const validationError = computed(() => {
   if (codePointLength.value > 2000) return '内容超过 2000 字'
@@ -332,6 +344,7 @@ function handleReferenceKeydown(event: KeyboardEvent) {
     void selectReference(referenceSuggestions.value[referenceIndex.value])
   } else if (event.key === 'Escape') {
     event.preventDefault()
+    event.stopPropagation()
     closeReferences()
   }
 }
@@ -419,43 +432,46 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.comment-composer { display: grid; gap: 0.85rem; padding: 1rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-card); background: var(--a-color-bg); }
-.comment-composer--compact { gap: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.comment-composer { display: grid; gap: 0.65rem; padding: 0.75rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: var(--a-color-bg); }
+.comment-composer--compact { gap: 0.5rem; padding: 0 0 0.85rem; border: 0; border-bottom: 1px solid var(--a-color-border-soft); border-radius: 0; background: transparent; }
 .comment-composer__compact-trigger { display: grid; grid-template-columns: 2rem minmax(0, 1fr); align-items: center; gap: 0.6rem; }
-.comment-composer__compact-button { display: flex; align-items: center; width: 100%; min-height: 2.5rem; padding: 0 0.75rem; border: 1px solid var(--a-color-border); border-radius: var(--a-radius-control); background: var(--a-color-surface-muted); color: var(--a-color-muted-soft); cursor: text; text-align: left; }
-.comment-composer__compact-button:hover, .comment-composer__compact-button:focus-visible { border-color: var(--a-color-primary); outline: 2px solid color-mix(in srgb, var(--a-color-primary) 20%, transparent); outline-offset: 1px; }
-.comment-composer--compact .comment-composer__field { margin-left: 2.6rem; }
-.comment-composer--compact .comment-composer__footer { margin-left: 2.6rem; }
-.comment-composer--dense { gap: 0.6rem; padding: 0.7rem; }
-.comment-composer--dense textarea { min-height: 4.75rem; }
-.comment-composer--dense .comment-composer__footer { min-height: 2.5rem; padding-top: 0.5rem; }
+.comment-composer__compact-button { display: flex; align-items: center; width: 100%; min-height: 2.25rem; padding: 0 0.75rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: var(--a-color-surface); color: var(--a-color-muted); cursor: text; font: inherit; font-size: var(--a-text-sm); text-align: left; transition: border-color 0.15s ease, background-color 0.15s ease; }
+.comment-composer__compact-button:hover, .comment-composer__compact-button:focus-visible { border-color: var(--a-color-primary); background: var(--a-color-bg); outline: 2px solid color-mix(in srgb, var(--a-color-primary) 20%, transparent); outline-offset: 1px; }
+.comment-composer--dense { gap: 0.5rem; padding: 0.65rem; background: var(--a-color-surface); }
+.comment-composer--dense textarea { min-height: 4rem; }
+.comment-composer--dense .comment-composer__footer { min-height: 2rem; padding-top: 0.25rem; border-top: 0; }
 .comment-composer__heading { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 1.5rem; }
-.comment-composer__label { color: var(--a-color-text); font-size: var(--a-text-sm); font-weight: var(--a-font-weight-strong); }
-.comment-composer__cancel, .comment-composer__attachment button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--a-radius-control); background: transparent; color: var(--a-color-muted); cursor: pointer; }
+.comment-composer__label { color: var(--a-color-text); font-size: var(--a-text-xs); font-weight: 500; }
+.comment-composer__cancel, .comment-composer__attachment button { display: grid; place-items: center; width: 2rem; height: 2rem; border: 0; border-radius: var(--a-radius-control); background: transparent; color: var(--a-color-muted); cursor: pointer; }
 .comment-composer__cancel:hover, .comment-composer__attachment button:hover { background: var(--a-color-surface-muted); color: var(--a-color-text); }
-.comment-composer__cancel:focus-visible, .comment-composer__attachment button:focus-visible { outline: 2px solid var(--a-color-primary); outline-offset: 2px; }
+.comment-composer__cancel:focus-visible, .comment-composer__attachment button:focus-visible, .comment-composer__cancel-text:focus-visible { outline: 2px solid var(--a-color-primary); outline-offset: 2px; }
 .comment-composer__field { position: relative; }
-.comment-composer textarea { width: 100%; min-height: 7.5rem; box-sizing: border-box; padding: 0.8rem; resize: vertical; border: 1px solid var(--a-color-border); border-radius: var(--a-radius-control); background: var(--a-color-bg); color: var(--a-color-text); font: inherit; line-height: 1.65; }
-.comment-composer textarea::placeholder { color: var(--a-color-muted-soft); }
+.comment-composer textarea { width: 100%; min-height: 5rem; box-sizing: border-box; padding: 0.65rem 0.75rem; resize: vertical; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: var(--a-color-bg); color: var(--a-color-text); font: inherit; font-size: var(--a-text-sm); line-height: 1.6; }
+.comment-composer textarea::placeholder { color: var(--a-color-muted); }
 .comment-composer textarea:focus { border-color: var(--a-color-primary); outline: 2px solid color-mix(in srgb, var(--a-color-primary) 20%, transparent); outline-offset: 1px; }
 .comment-composer__field :deep(.p-reference-menu) { width: 100%; }
-.comment-composer__attachments { display: grid; gap: 0.4rem; }
-.comment-composer__attachment { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; min-height: 44px; padding-left: 0.75rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: var(--a-color-bg); color: var(--a-color-text-secondary); font-size: var(--a-text-sm); }
+.comment-composer__attachments { display: grid; gap: 0.35rem; }
+.comment-composer__attachment { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; min-height: 2.25rem; padding-left: 0.65rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: var(--a-color-bg); color: var(--a-color-text-secondary); font-size: var(--a-text-xs); }
 .comment-composer__attachment span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .comment-composer__footer, .comment-composer__tools { display: flex; align-items: center; gap: 0.35rem; }
-.comment-composer__footer { flex-wrap: wrap; justify-content: flex-end; min-height: 44px; padding-top: 0.75rem; border-top: 1px solid var(--a-color-border-soft); }
+.comment-composer__footer { flex-wrap: wrap; justify-content: flex-end; min-height: 2.25rem; padding-top: 0.15rem; }
 .comment-composer__tools { margin-right: auto; }
-.comment-composer__tool { position: relative; display: grid; place-items: center; width: 44px; height: 44px; box-sizing: border-box; border: 0; border-radius: var(--a-radius-control); background: transparent; color: var(--a-color-muted); cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease; }
+.comment-composer__tool { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; min-width: 2rem; height: 2rem; padding: 0 0.45rem; box-sizing: border-box; border: 0; border-radius: var(--a-radius-control); background: transparent; color: var(--a-color-muted); cursor: pointer; font: inherit; font-size: var(--a-text-xs); font-variant-numeric: tabular-nums; transition: background-color 0.15s ease, color 0.15s ease; }
+.comment-composer__tool--time { border: 1px solid var(--a-color-border-soft); background: var(--a-color-surface); color: var(--a-color-text-secondary); }
+.comment-composer__tool--time :deep(svg) { color: var(--a-color-success); }
 .comment-composer__tool:hover, .comment-composer__tool:focus-within { background: var(--a-color-surface-muted); color: var(--a-color-text); }
 .comment-composer__tool:focus-visible { outline: 2px solid var(--a-color-primary); outline-offset: 2px; }
 .comment-composer__tool input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.comment-composer__count { margin-left: 0.25rem; color: var(--a-color-muted); font-size: var(--a-text-xs); font-variant-numeric: tabular-nums; }
+.comment-composer__tool-badge { color: var(--a-color-text-secondary); font-variant-numeric: tabular-nums; }
+.comment-composer__count { margin-left: 0.2rem; color: var(--a-color-muted); font-size: var(--a-text-xs); font-variant-numeric: tabular-nums; }
 .comment-composer__count.is-over, .comment-composer__error { color: var(--a-color-danger); }
-.comment-composer__submit { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; padding: 0 0.9rem; border: 1px solid var(--a-color-primary); border-radius: var(--a-radius-control); background: var(--a-color-primary); color: var(--a-color-primary-contrast); font: inherit; font-size: var(--a-text-sm); font-weight: var(--a-font-weight-strong); cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease; }
+.comment-composer__cancel-text { display: inline-flex; align-items: center; height: 2rem; padding: 0 0.65rem; border: 0; border-radius: var(--a-radius-control); background: transparent; color: var(--a-color-text-secondary); cursor: pointer; font: inherit; font-size: var(--a-text-xs); font-weight: 500; transition: background-color 0.15s ease, color 0.15s ease; }
+.comment-composer__cancel-text:hover { background: var(--a-color-surface-muted); color: var(--a-color-fg); }
+.comment-composer__submit { display: inline-flex; align-items: center; justify-content: center; height: 2.25rem; padding: 0 0.95rem; border: 1px solid var(--a-color-primary); border-radius: var(--a-radius-control); background: var(--a-color-primary); color: var(--a-color-primary-contrast); font: inherit; font-size: var(--a-text-xs); font-weight: 500; cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease; }
 .comment-composer__submit:hover:not(:disabled) { border-color: var(--a-color-primary-hover); background: var(--a-color-primary-hover); }
 .comment-composer__submit:focus-visible { outline: 2px solid var(--a-color-primary); outline-offset: 2px; }
 .comment-composer__submit:disabled { cursor: not-allowed; opacity: 0.5; }
-.comment-composer__error { margin: 0; font-size: var(--a-text-sm); }
+.comment-composer__error { margin: 0; font-size: var(--a-text-xs); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-@media (max-width: 560px) { .comment-composer { padding: 0.85rem; } .comment-composer--compact { padding: 0; } .comment-composer__footer { align-items: center; } .comment-composer__count { margin-left: auto; } }
+@media (max-width: 560px) { .comment-composer__compact-button, .comment-composer__tool, .comment-composer__cancel, .comment-composer__cancel-text, .comment-composer__submit, .comment-composer__attachment, .comment-composer__attachment button { min-height: 2.75rem; } .comment-composer__tool, .comment-composer__cancel, .comment-composer__attachment button { min-width: 2.75rem; } .comment-composer__footer { align-items: center; } .comment-composer__count { margin-left: auto; } }
 </style>

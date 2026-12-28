@@ -134,7 +134,7 @@ describe('inbox store', () => {
       await vi.advanceTimersByTimeAsync(delay)
     }
     await FakeWebSocket.instances.at(-1)?.onopen?.()
-    await vi.runAllTicks()
+    await vi.advanceTimersByTimeAsync(250)
 
     expect(FakeWebSocket.instances).toHaveLength(7)
     expect(reconcile).toHaveBeenCalled()
@@ -279,5 +279,37 @@ describe('inbox store', () => {
     } as MessageEvent)
 
     expect(inbox.toastItems[0]).toEqual(expect.objectContaining({ title: '有人 提交了新论点', href: '/inbox?tab=reply' }))
+  })
+
+  it('throttles duplicate DM reconciles on rapid websocket reconnects', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-28T12:00:00Z'))
+    const auth = useAuthStore()
+    auth.token = 'cookie-session'
+    auth.isAuthenticated = true
+    const dm = useDMStore()
+    const notifications = useNotificationStore()
+    const reconcile = vi.spyOn(dm, 'reconcileFromServer').mockResolvedValue()
+    vi.spyOn(notifications, 'fetchUnreadCounts').mockResolvedValue()
+    const inbox = useInboxStore()
+
+    await inbox.connect()
+    await FakeWebSocket.instances[0].onopen?.()
+    await vi.advanceTimersByTimeAsync(250)
+    expect(reconcile).toHaveBeenCalledTimes(1)
+
+    FakeWebSocket.instances[0].onclose?.()
+    await vi.advanceTimersByTimeAsync(1000)
+    await FakeWebSocket.instances[1].onopen?.()
+    await vi.advanceTimersByTimeAsync(250)
+    expect(reconcile).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(60_000)
+    FakeWebSocket.instances[1].onclose?.()
+    await vi.advanceTimersByTimeAsync(1000)
+    await FakeWebSocket.instances[2].onopen?.()
+    await vi.advanceTimersByTimeAsync(250)
+    expect(reconcile).toHaveBeenCalledTimes(2)
+    vi.useRealTimers()
   })
 })

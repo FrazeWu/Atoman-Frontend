@@ -37,6 +37,7 @@ export const useDMStore = defineStore('dm', () => {
   const loadingMessages = ref(false)
   const requestGeneration = ref(0)
   const dmUnread = ref(0)
+  let bootstrapInFlight: Promise<void> | null = null
   const notificationStore = useNotificationStore()
 
   const activeMailbox = computed(() => mailboxesByKey.value[activeMailboxKey.value] ?? null)
@@ -158,12 +159,19 @@ export const useDMStore = defineStore('dm', () => {
     }
   }
 
-  const bootstrapDM = async () => {
+  const bootstrapDM = () => {
+    if (bootstrapInFlight) return bootstrapInFlight
     const generation = requestGeneration.value
-    const mailboxes = await listMailboxes()
-    if (generation !== requestGeneration.value) return
-    mergeMailboxes(mailboxes)
-    if (activeMailboxKey.value) await selectMailbox(activeMailboxKey.value)
+    const run = (async () => {
+      const mailboxes = await listMailboxes()
+      if (generation !== requestGeneration.value) return
+      mergeMailboxes(mailboxes)
+      if (activeMailboxKey.value) await selectMailbox(activeMailboxKey.value)
+    })()
+    bootstrapInFlight = run
+    return run.finally(() => {
+      if (bootstrapInFlight === run) bootstrapInFlight = null
+    })
   }
 
   const selectMailbox = async (key: string) => {
@@ -381,6 +389,7 @@ export const useDMStore = defineStore('dm', () => {
 
   const resetStore = () => {
     requestGeneration.value += 1
+    bootstrapInFlight = null
     mailboxesByKey.value = {}; mailboxOrder.value = []; conversationsById.value = {}; conversationIdsByMailbox.value = {}
     messagesByConversation.value = {}; conversationCursorByMailbox.value = {}; messageCursorByConversation.value = {}
     activeMailboxKey.value = ''; activeConversationId.value = ''; activeTarget.value = null; loadingConversations.value = false; loadingMessages.value = false; dmUnread.value = 0

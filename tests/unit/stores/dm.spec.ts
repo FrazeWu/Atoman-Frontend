@@ -439,4 +439,19 @@ describe('dm store', () => {
     // Now my sent message is marked read by Alice!
     expect(store.activeMessages[0].read_at).toBe('2026-07-23T00:05:00Z')
   })
+
+  it('deduplicates concurrent bootstrapDM requests', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes('/conversations')) {
+        return new Response(JSON.stringify({ data: { items: [] } }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ data: [{ party: { type: 'user', id: 'me', name: '我' }, unread: 0 }] }), { status: 200 })
+    })
+    const store = useDMStore()
+
+    await Promise.all([store.bootstrapDM(), store.bootstrapDM()])
+
+    expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/dm/mailboxes'))).toHaveLength(1)
+  })
 })

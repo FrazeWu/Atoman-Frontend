@@ -174,14 +174,14 @@ describe('shared runtime request performance', () => {
       FakeWebSocket.instances[0].onclose?.()
       visible = false
       document.dispatchEvent(new Event('visibilitychange'))
-      await vi.advanceTimersByTimeAsync(60_000)
+      await vi.advanceTimersByTimeAsync(300_000)
 
       expect(refresh).not.toHaveBeenCalled()
       expect(reconcile).not.toHaveBeenCalled()
 
       visible = true
       document.dispatchEvent(new Event('visibilitychange'))
-      await vi.advanceTimersByTimeAsync(60_000)
+      await vi.advanceTimersByTimeAsync(300_000)
       expect(refresh).toHaveBeenCalled()
       expect(reconcile).toHaveBeenCalled()
     } finally {
@@ -203,7 +203,7 @@ describe('shared runtime request performance', () => {
     try {
       await inbox.connect()
       FakeWebSocket.instances[0].onclose?.()
-      await vi.advanceTimersByTimeAsync(120_000)
+      await vi.advanceTimersByTimeAsync(600_000)
 
       expect(refresh).toHaveBeenCalledTimes(1)
     } finally {

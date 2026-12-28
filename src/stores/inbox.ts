@@ -34,6 +34,9 @@ export const useInboxStore = defineStore('inbox', () => {
   let disconnecting = false
   let lifecycleGeneration = 0
   let pollInFlight = false
+  let lastDMReconcileAt = 0
+  const DM_RECONCILE_COOLDOWN_MS = 60_000
+  const POLLING_INTERVAL_MS = 300_000
 
   const totalUnread = computed(() => notificationStore.unreadCount)
   const toastItems = ref<InboxToastItem[]>([])
@@ -107,13 +110,16 @@ export const useInboxStore = defineStore('inbox', () => {
       pollInFlight = true
       try {
         await notificationStore.fetchUnreadCounts()
-        if (generation === lifecycleGeneration && authStore.isAuthenticated) await useDMStore().reconcileFromServer()
+        if (generation === lifecycleGeneration && authStore.isAuthenticated) {
+          await useDMStore().reconcileFromServer()
+          lastDMReconcileAt = Date.now()
+        }
       } catch (error) {
         reportError(error, 'Inbox fallback refresh failed')
       } finally {
         pollInFlight = false
       }
-    }, 60000)
+    }, POLLING_INTERVAL_MS)
   }
 
   const scheduleReconnect = (generation: number) => {
@@ -150,6 +156,7 @@ export const useInboxStore = defineStore('inbox', () => {
     disconnect()
     initialized.value = false
     reconnectAttempt = 0
+    lastDMReconcileAt = 0
     toastItems.value = []
     toastSequence = 0
   }
@@ -158,7 +165,10 @@ export const useInboxStore = defineStore('inbox', () => {
   const scheduleIdleReconcile = (generation: number, activeSocket: WebSocket) => {
     const run = async () => {
       if (generation !== lifecycleGeneration || socket !== activeSocket || disconnecting) return
+      const now = Date.now()
+      if (lastDMReconcileAt > 0 && now - lastDMReconcileAt < DM_RECONCILE_COOLDOWN_MS) return
       await useDMStore().reconcileFromServer()
+      lastDMReconcileAt = Date.now()
     }
     if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
       return new Promise<void>((resolve, reject) => {

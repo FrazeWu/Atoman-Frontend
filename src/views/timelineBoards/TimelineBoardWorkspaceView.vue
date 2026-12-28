@@ -9,6 +9,10 @@
           <RouterLink to="/timeline" class="tbw-back">← 时间线</RouterLink>
           <div class="tbw-title-row">
             <h1 class="tbw-title">{{ detail.board.title }}</h1>
+            <span class="tbw-summary">
+              <i class="tbw-status-dot" aria-hidden="true" />
+              {{ detail.lanes.length }} 条轨道 · {{ detail.nodes.length }} 个节点
+            </span>
             <span class="tbw-chip">{{ axisModeLabel(detail.board.axis_mode) }}</span>
             <span v-if="detail.board.secondary_calendar === 'chinese'" class="tbw-chip tbw-chip--cn">中国纪年</span>
           </div>
@@ -723,27 +727,54 @@ onMounted(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--a-color-border-soft);
+}
+
+.tbw-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  color: var(--a-color-muted);
+}
+
+.tbw-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--a-color-success);
+  flex: 0 0 auto;
 }
 
 .tbw-seg {
   display: inline-flex;
-  border: 1px solid var(--a-color-border-soft);
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  background: var(--a-color-surface-muted);
   border-radius: var(--a-radius-control, 4px);
-  overflow: hidden;
 }
 
 .tbw-seg__btn {
-  padding: 0.38rem 0.8rem;
-  border: 0;
-  background: var(--a-color-bg, #fff);
-  color: var(--a-color-muted);
+  padding: 0.3rem 0.72rem;
+  border: 1px solid transparent;
+  border-radius: var(--a-radius-control, 4px);
+  background: transparent;
+  color: var(--a-color-muted-soft);
   font-size: 0.82rem;
+  font-weight: 500;
   cursor: pointer;
 }
 
+.tbw-seg__btn:hover:not(.is-active) {
+  color: var(--a-color-fg);
+}
+
 .tbw-seg__btn.is-active {
-  background: var(--a-color-fg);
-  color: var(--a-color-bg, #fff);
+  background: var(--a-color-bg);
+  color: var(--a-color-fg);
+  border-color: var(--a-color-border-soft);
 }
 
 .tbw-search {

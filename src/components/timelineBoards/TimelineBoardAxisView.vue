@@ -21,7 +21,7 @@
         </button>
       </div>
 
-      <div v-if="lanes.length" class="tba-legend" aria-label="轨道图例">
+      <div v-if="lanes.length && displayItems.length <= 2" class="tba-legend" aria-label="轨道图例">
         <span v-for="(lane, idx) in lanes" :key="lane.id" class="tba-legend__item">
           <i class="tba-dot" :style="{ background: lane.color }" />
           <span>{{ lane.title }}</span>
@@ -33,6 +33,7 @@
     <div class="tba-body" :class="{ 'has-rail': displayItems.length > 2 }">
       <!-- Compact Jump Rail -->
       <nav v-if="displayItems.length > 2" class="tba-rail" aria-label="快速跳转">
+        <span class="tba-rail__heading">纪年跳转</span>
         <button
           v-for="item in displayItems"
           :key="`rail-${item.node.id}`"
@@ -47,6 +48,15 @@
           <span class="tba-rail__date">{{ item.node.start_display || '未排期' }}</span>
           <span class="tba-rail__title">{{ item.node.title }}</span>
         </button>
+
+        <div v-if="lanes.length" class="tba-rail-legend" aria-label="轨道图例">
+          <span class="tba-rail__heading">轨道图例</span>
+          <span v-for="(lane, idx) in lanes" :key="`rail-lane-${lane.id}`" class="tba-legend__item">
+            <i class="tba-dot" :style="{ background: lane.color }" />
+            <span>{{ lane.title }}</span>
+            <small v-if="layoutMode === 'split'" class="tba-side-tag">{{ idx === 0 ? '左' : '右' }}</small>
+          </span>
+        </div>
       </nav>
 
       <!-- Main Vertical Axis -->
@@ -124,7 +134,6 @@
             <!-- Node Card -->
             <article
               class="tba-card"
-              :style="{ borderTopColor: item.accentColor }"
               @click="emit('edit-node', item.node)"
             >
               <div v-if="layoutMode === 'split'" class="tba-card__split-date">
@@ -434,23 +443,32 @@ function submitQuickAdd() {
 
 .tba-seg {
   display: inline-flex;
-  border: 1px solid var(--a-color-border-soft);
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  background: var(--a-color-surface-muted);
   border-radius: var(--a-radius-control, 4px);
-  overflow: hidden;
 }
 
 .tba-seg__btn {
-  padding: 0.3rem 0.7rem;
-  border: 0;
-  background: var(--a-color-bg, #fff);
-  color: var(--a-color-muted);
+  padding: 0.26rem 0.68rem;
+  border: 1px solid transparent;
+  border-radius: var(--a-radius-control, 4px);
+  background: transparent;
+  color: var(--a-color-muted-soft);
   font-size: 0.78rem;
+  font-weight: 500;
   cursor: pointer;
 }
 
+.tba-seg__btn:hover:not(.is-active) {
+  color: var(--a-color-fg);
+}
+
 .tba-seg__btn.is-active {
-  background: var(--a-color-fg);
-  color: var(--a-color-bg, #fff);
+  background: var(--a-color-bg);
+  color: var(--a-color-fg);
+  border-color: var(--a-color-border-soft);
 }
 
 .tba-legend {
@@ -504,13 +522,31 @@ function submitQuickAdd() {
   padding-right: 0.3rem;
 }
 
+.tba-rail__heading {
+  padding: 0.2rem 0.55rem 0.1rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--a-color-muted);
+}
+
+.tba-rail-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  margin-top: 0.65rem;
+  padding: 0.65rem 0.55rem 0;
+  border-top: 1px solid var(--a-color-border-soft);
+  font-size: 0.76rem;
+  color: var(--a-color-text-secondary);
+}
+
 .tba-rail__item {
   display: flex;
   flex-direction: column;
   gap: 0.08rem;
   padding: 0.36rem 0.55rem;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: var(--a-radius-control, 4px);
   background: transparent;
   color: var(--a-color-muted);
   text-align: left;
@@ -519,13 +555,13 @@ function submitQuickAdd() {
 
 .tba-rail__item:hover,
 .tba-rail__item.is-active {
-  background: var(--a-color-surface-muted, #f8fafc);
+  background: var(--a-color-surface-muted, #f1f5f9);
   border-color: var(--a-color-border-soft);
   color: var(--a-color-fg);
 }
 
 .tba-rail__item.is-band .tba-rail__title {
-  font-weight: 600;
+  font-weight: 500;
   color: #7c3aed;
 }
 
@@ -606,7 +642,7 @@ function submitQuickAdd() {
 
 .tba-band__title {
   font-size: 0.92rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .tba-band__range {
@@ -666,7 +702,7 @@ function submitQuickAdd() {
 }
 
 .tba-date-main {
-  font-weight: 600;
+  font-weight: 500;
   color: var(--a-color-fg);
 }
 
@@ -700,17 +736,17 @@ function submitQuickAdd() {
 }
 
 .tba-card {
-  padding: 0.75rem 0.95rem;
-  border: 1px solid var(--a-color-border-soft);
-  border-top: 3px solid #2563eb;
-  border-radius: var(--a-radius-control, 4px);
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--a-color-border);
+  border-radius: var(--a-radius-card, 4px);
   background: var(--a-color-bg, #fff);
   cursor: pointer;
-  transition: border-color 0.16s ease, background 0.16s ease;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
 .tba-card:hover {
-  border-color: var(--a-color-fg);
+  background: var(--a-color-surface, #f8fafc);
+  border-color: var(--a-color-text-secondary);
 }
 
 .tba-row.is-pulsing .tba-card {
@@ -756,7 +792,7 @@ function submitQuickAdd() {
 .tba-card__title {
   margin: 0;
   font-size: 0.96rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.45;
   color: var(--a-color-fg);
 }
@@ -764,7 +800,7 @@ function submitQuickAdd() {
 .tba-cover {
   margin-top: 0.5rem;
   max-height: 220px;
-  border-radius: 5px;
+  border-radius: var(--a-radius-control, 4px);
   object-fit: cover;
 }
 

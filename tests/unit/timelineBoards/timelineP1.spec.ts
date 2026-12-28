@@ -151,6 +151,8 @@ describe('Timeline Boards P1 views', () => {
       },
     })
     expect(wrapper.find('.tba-band').text()).toContain('第一阶段')
+    expect(wrapper.find('.tba-rail-legend').text()).toContain('主线')
+    expect(wrapper.find('.tba-rail-legend').text()).toContain('支线')
     expect(wrapper.text()).toContain('间隔约 3 年')
     expect(wrapper.text()).toContain('→ 因果「结果事件」')
     expect(wrapper.text()).toContain('← 因果「起因事件」')

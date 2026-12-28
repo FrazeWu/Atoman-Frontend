@@ -103,6 +103,7 @@ describe("overlay layer contract", () => {
 
 		expect(sheetSource).toContain("z-index: var(--a-z-sheet);");
 		expect(playerSource).toContain("z-index: var(--a-z-player-lyrics);");
+		expect(playerSource).not.toMatch(/<CommentSideSheet\b[^>]*\babove-player/);
 		expect(playerQueueSource).toContain("z-index: var(--a-z-player-queue);");
 		expect(lyricsSource).toContain("z-index: var(--a-z-player-lyrics);");
 		expect(topbarSource).toContain("z-index: var(--a-z-navigation);");

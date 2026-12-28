@@ -176,7 +176,6 @@
     title="歌曲评论"
     :target="{ kind: 'music_song', resourceId: String(player.currentSong.id) }"
     partial-width="var(--a-comment-sheet-width)"
-    :above-player="true"
     @close="commentsOpen = false"
   />
   <PToast v-model="toastVisible" :message="toastMessage" type="success" />

@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
 
 const PSegmentedControlStub = defineComponent({
   name: 'PSegmentedControl',
+  props: ['modelValue', 'options', 'disabled'],
   emits: ['update:model-value'],
   template: '<div />',
 })
@@ -45,7 +46,7 @@ vi.mock('@/composables/useComments', () => ({
   useComments: () => ({
     roots: mocks.roots,
     target: mocks.target,
-    sort: ref('oldest'),
+    sort: ref('hot'),
     page: mocks.page,
     pageSize: ref(20),
     loading: ref(false),
@@ -294,5 +295,17 @@ describe('CommentSection', () => {
     await flushPromises()
 
     expect(wrapper.text()).not.toContain('发布失败，请重试')
+  })
+
+  it('默认按最热排序，并仅提供最热和最新切换', async () => {
+    const wrapper = mountCommentSection()
+    await flushPromises()
+
+    const segmented = wrapper.getComponent(PSegmentedControlStub)
+    expect(segmented.props('modelValue')).toBe('hot')
+    expect(segmented.props('options')).toEqual([
+      { label: '最热', value: 'hot' },
+      { label: '最新', value: 'newest' },
+    ])
   })
 })

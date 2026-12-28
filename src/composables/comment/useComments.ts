@@ -35,7 +35,7 @@ const sortReplies = (items: CommentDTO[]) => [...items].sort((a, b) =>
 export function useComments(targetSource: MaybeRefOrGetter<CommentTargetRef>, client: CommentApiClient = commentApi) {
   const roots = ref<CommentDTO[]>([])
   const target = ref<Awaited<ReturnType<CommentApiClient['listRoots']>>['target'] | null>(null)
-  const sort = ref<'oldest' | 'newest' | 'hot'>('oldest')
+  const sort = ref<'oldest' | 'newest' | 'hot'>('hot')
   const page = ref(0)
   const pageSize = ref(20)
   const loading = ref(false)

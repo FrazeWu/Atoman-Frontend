@@ -149,4 +149,14 @@ describe('useComments', () => {
     expect(comments.roots.value[0].like_count).toBe(3)
     expect(comments.roots.value[0].replies.map(({ id }) => id)).toEqual(['reply-a'])
   })
+
+  it('默认按 hot 排序请求根评论', async () => {
+    const target = ref({ kind: 'video' as const, resourceId: 'video-a' })
+    const listRoots = vi.fn().mockResolvedValueOnce(rootList('video-a', [root('root-a')]))
+    const comments = useComments(target, createClient(listRoots))
+
+    expect(comments.sort.value).toBe('hot')
+    await comments.load()
+    expect(listRoots).toHaveBeenCalledWith(target.value, { sort: 'hot', page: 1, page_size: 20 })
+  })
 })

@@ -159,9 +159,8 @@ const loginTarget = computed(() => `/login?redirect=${encodeURIComponent(`${wind
 const effectiveMarkLabel = computed(() => props.markLabel
   ?? (comments.target.value?.mark_label === '最佳回答' ? '最佳回答' : comments.target.value?.mark_label === '置顶' ? '置顶' : '置顶'))
 const sortOptions = [
-  { label: '热门', value: 'hot' as const },
+  { label: '最热', value: 'hot' as const },
   { label: '最新', value: 'newest' as const },
-  { label: '最早', value: 'oldest' as const },
 ]
 
 let focusRequest = 0
@@ -446,5 +445,5 @@ async function submitReport(input: ReportCommentInput) {
 .comment-section__threads { display: grid; gap: 0; }
 .comment-section__error { display: flex; align-items: center; gap: 0.45rem; margin: 0; padding: 0.55rem 0.75rem; border: 1px solid var(--a-color-danger-bg); border-radius: var(--a-radius-control); background: var(--a-color-bg); color: var(--a-color-danger); font-size: var(--a-text-sm); }
 .comment-section__status-dot { width: 6px; height: 6px; flex-shrink: 0; border-radius: 999px; background: var(--a-color-danger); }
-@media (max-width: 640px) { .comment-section { gap: 0.65rem; } .comment-section__header { align-items: stretch; flex-direction: column; } .comment-section__header :deep(.p-segmented-control) { display: grid; grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 640px) { .comment-section { gap: 0.65rem; } .comment-section__header { align-items: stretch; flex-direction: column; } .comment-section__header :deep(.p-segmented-control) { display: grid; grid-template-columns: repeat(2, 1fr); } }
 </style>

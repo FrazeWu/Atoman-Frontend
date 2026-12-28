@@ -82,4 +82,11 @@ describe('SongDrawer 单曲详情布局', () => {
     expect(source).toContain('@click="copySongUuid"')
     expect(source).toContain('歌曲 ID 已复制')
   })
+
+  it('提供歌曲评论按钮并通过 CommentSideSheet 挂载歌曲评论', () => {
+    expect(source).toContain('data-testid="song-detail-comments"')
+    expect(source).toContain('PDiscussionFAB')
+    expect(source).toContain('CommentSideSheet')
+    expect(source).toContain("kind: 'music_song'")
+  })
 })

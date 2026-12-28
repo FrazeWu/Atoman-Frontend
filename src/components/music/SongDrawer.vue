@@ -6,7 +6,7 @@ export const moduleSongDetailCache = new Map<string, MusicSongDetail>()
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ChevronLeft, ChevronRight, Copy, Flag, Heart, History, ListPlus, Pencil, Play, Plus, StepForward } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Copy, Flag, Heart, History, ListPlus, MessageSquare, Pencil, Play, Plus, StepForward } from 'lucide-vue-next'
 import ContentReportDialog from '@/components/shared/ContentReportDialog.vue'
 import { submitContentReport, type SubmitReportReasonInput } from '@/api/reports'
 import { deleteMusicSongRating, setMusicSongRating, type MusicLyricsAnnotation, type MusicLyricsAnnotationVote, type MusicSongLyricsLine, type MusicSongListItem } from '@/api/musicV1'
@@ -26,6 +26,8 @@ import PSkeleton from '@/components/ui/PSkeleton.vue'
 import PDropdown from '@/components/ui/PDropdown.vue'
 import PToast from '@/components/ui/PToast.vue'
 import PSheet from '@/components/ui/PSheet.vue'
+import PDiscussionFAB from '@/components/ui/PDiscussionFAB.vue'
+import CommentSideSheet from '@/components/comment/CommentSideSheet.vue'
 import { usePlayerStore } from '@/stores/player'
 import type { Song } from '@/types'
 import { useMusicDrawers } from '@/composables/useMusicDrawers'
@@ -102,6 +104,26 @@ const archiveTargetId = ref('')
 const archiveError = ref('')
 const canArchive = computed(() => isAdminRole(authStore.user?.role))
 const reportDialogOpen = ref(false)
+const commentsOpen = ref(false)
+const commentCount = ref<number | undefined>(undefined)
+const commentSheetTitle = computed(() => detail.value?.song.title?.trim()
+  ? `歌曲评论-${detail.value.song.title.trim()}`
+  : '歌曲评论')
+const discussionCount = computed(() => {
+  if (commentCount.value !== undefined) return commentCount.value
+  const currentSong = detail.value?.song as (MusicSongListItem & {
+    comment_count?: number
+    discussion_count?: number
+  }) | undefined
+  return currentSong?.comment_count ?? currentSong?.discussion_count
+})
+function openComments() {
+  if (!detail.value) return
+  commentsOpen.value = true
+}
+function closeComments() {
+  commentsOpen.value = false
+}
 const { setPageMeta, restorePageMeta } = usePageMeta()
 
 watch(
@@ -610,6 +632,8 @@ watch(
     selectedTextDraft.value = null
     selectedAnnotationIds.value = []
     editingAnnotation.value = null
+    commentsOpen.value = false
+    commentCount.value = undefined
     clearRebindState()
     if (oldRefreshToken !== undefined && state.value.songRefreshToken !== oldRefreshToken) {
       if (typeof targetSongId === 'string' && targetSongId) {
@@ -717,6 +741,16 @@ watch(
             <PButton variant="secondary" :disabled="!detail.playable" aria-label="下一首" title="下一首" @click="queueSong(true)"><StepForward :size="16" aria-hidden="true" /></PButton>
             <PButton variant="secondary" :disabled="!detail.playable" aria-label="加入队列" title="加入队列" @click="queueSong(false)"><ListPlus :size="16" aria-hidden="true" /></PButton>
             <PButton variant="secondary" aria-label="版本记录" title="版本记录" @click="openSongHistory"><History :size="16" aria-hidden="true" />版本</PButton>
+            <PButton
+              variant="secondary"
+              data-testid="song-detail-comments"
+              aria-label="评论"
+              title="评论"
+              @click="openComments"
+            >
+              <MessageSquare :size="16" aria-hidden="true" />
+              评论<template v-if="discussionCount !== undefined"> {{ discussionCount }}</template>
+            </PButton>
             <PButton v-if="canArchive" variant="secondary" data-testid="song-detail-copy-uuid" aria-label="复制歌曲 ID" title="复制歌曲 ID" @click="copySongUuid"><Copy :size="16" aria-hidden="true" />复制 ID</PButton>
             <PButton v-if="authStore.isAuthenticated" variant="secondary" data-testid="song-detail-report" aria-label="举报歌曲" title="举报歌曲" @click="reportDialogOpen = true"><Flag :size="16" aria-hidden="true" />举报</PButton>
           </div>
@@ -849,7 +883,22 @@ watch(
       </section>
       <PToast v-model="toastVisible" :message="toastMessage" type="success" />
     </main>
+    <PDiscussionFAB v-if="isOpen && detail && !commentsOpen" :count="discussionCount" @click="openComments" />
   </PSheet>
+  <CommentSideSheet
+    v-if="detail"
+    :show="commentsOpen"
+    :title="commentSheetTitle"
+    :target="{ kind: 'music_song', resourceId: String(detail.song.id) }"
+    partial-width="var(--a-comment-sheet-width)"
+    noun="评论"
+    :is-top-layer="topLayer"
+    :layer-index="layerIndex + 1"
+    :stack-size="stackSize + 1"
+    :index="layerIndex + 1"
+    @close="closeComments"
+    @count-change="commentCount = $event"
+  />
   <MusicArchiveConfirm :show="Boolean(archiveTargetId)" title="归档歌曲" :loading="archiveBusy" :error="archiveError" @confirm="archiveCurrentSong" @cancel="archiveTargetId = ''" />
   <ContentReportDialog
     v-if="detail"

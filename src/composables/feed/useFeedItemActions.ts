@@ -46,7 +46,6 @@ export function useFeedItemActions({
       if (!success) return
       item.is_read = nextIsRead
       if (!nextIsRead) allRead.value = false
-      await feedStore.fetchSubscriptions()
     })()
   }
 
@@ -56,7 +55,6 @@ export function useFeedItemActions({
       const success = await feedStore.markItemsRead([], [item.short_note!.id])
       if (!success) return
       item.is_read = true
-      await feedStore.fetchSubscriptions()
     })()
   }
 
@@ -71,11 +69,9 @@ export function useFeedItemActions({
 
   const markItemsReadAndRefresh = async (ids: string[]) => {
     const success = await feedStore.markItemsRead(ids)
-    if (success) {
-      await feedStore.fetchSubscriptions()
-      return
+    if (!success) {
+      setTimelineItemsReadState(ids, false)
     }
-    setTimelineItemsReadState(ids, false)
   }
 
   const applyAutomationRules = async (items: TimelineItem[]) => {

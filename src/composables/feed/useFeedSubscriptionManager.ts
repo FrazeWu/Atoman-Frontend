@@ -528,7 +528,7 @@ export function useFeedSubscriptionManager({
 				setManageError(read ? "标记已读失败" : "标记未读失败");
 				return;
 			}
-			await Promise.all([refreshSubscriptionState(), refreshTimeline()]);
+			await refreshTimeline();
 		});
 	};
 

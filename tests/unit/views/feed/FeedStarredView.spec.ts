@@ -468,7 +468,7 @@ describe("FeedStarredView", () => {
 		await flushPromises();
 
 		expect(markItemsRead).toHaveBeenCalledWith(["feed-item-star-unread-1"]);
-		expect(fetchSubscriptions).toHaveBeenCalled();
+		expect(fetchSubscriptions).not.toHaveBeenCalled();
 	});
 
 	it("does not refresh subscriptions when marking a starred item read fails", async () => {

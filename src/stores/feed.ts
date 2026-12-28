@@ -381,7 +381,6 @@ export const useFeedStore = defineStore("feed", () => {
 				body: JSON.stringify({ feed_item_ids: feedItemIds, short_note_ids: shortNoteIds }),
 			});
 			if (!res.ok) return false;
-			await fetchSubscriptionHubTree();
 			return true;
 		} catch (e) {
 			reportError(e, "Failed to mark items read");
@@ -405,7 +404,6 @@ export const useFeedStore = defineStore("feed", () => {
 				},
 			);
 			if (!res.ok) return false;
-			await fetchSubscriptionHubTree();
 			return true;
 		} catch (e) {
 			reportError(e, "Failed to mark items unread");
@@ -427,7 +425,6 @@ export const useFeedStore = defineStore("feed", () => {
 				},
 			);
 			if (!res.ok) return false;
-			await fetchSubscriptionHubTree();
 			return true;
 		} catch (e) {
 			reportError(e, "Failed to mark subscription read");
@@ -449,7 +446,6 @@ export const useFeedStore = defineStore("feed", () => {
 				},
 			);
 			if (!res.ok) return false;
-			await fetchSubscriptionHubTree();
 			return true;
 		} catch (e) {
 			reportError(e, "Failed to mark subscription unread");
@@ -468,7 +464,6 @@ export const useFeedStore = defineStore("feed", () => {
 				},
 			);
 			if (!res.ok) return false;
-			await fetchSubscriptionHubTree();
 			return true;
 		} catch (e) {
 			reportError(e, "Failed to mark all read");
@@ -487,7 +482,6 @@ export const useFeedStore = defineStore("feed", () => {
 				},
 			);
 			if (!res.ok) return false;
-			await fetchSubscriptionHubTree();
 			return true;
 		} catch (e) {
 			reportError(e, "Failed to mark all unread");

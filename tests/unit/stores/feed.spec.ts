@@ -869,9 +869,29 @@ describe("feed store", () => {
         }),
       }),
     );
-    expect(fetchMock).toHaveBeenCalledWith(
+    expect(fetchMock).not.toHaveBeenCalledWith(
       "/api/v1/feed/subscription-hub/tree",
-      expect.objectContaining({ cache: "no-store" }),
+      expect.anything(),
+    );
+  });
+
+  it("does not refresh subscription hub unread counts on read state writes", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response(null, { status: 204 }));
+    authenticate();
+
+    const feed = useFeedStore();
+
+    expect(await feed.markItemsRead(["feed-item-1"])).toBe(true);
+    expect(await feed.markItemsUnread(["feed-item-1"])).toBe(true);
+    expect(await feed.markSubscriptionRead("sub-1")).toBe(true);
+    expect(await feed.markSubscriptionUnread("sub-1")).toBe(true);
+    expect(await feed.markAllFeedRead()).toBe(true);
+    expect(await feed.markAllFeedUnread()).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      "/api/v1/feed/subscription-hub/tree",
+      expect.anything(),
     );
   });
 

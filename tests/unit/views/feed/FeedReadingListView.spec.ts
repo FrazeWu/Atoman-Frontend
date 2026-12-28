@@ -329,7 +329,7 @@ describe("FeedReadingListView", () => {
 		await flushPromises();
 
 		expect(markItemsRead).toHaveBeenCalledWith(["feed-item-unread-1"]);
-		expect(fetchSubscriptions).toHaveBeenCalled();
+		expect(fetchSubscriptions).not.toHaveBeenCalled();
 	});
 
 	it("does not refresh subscriptions when marking a reading-list item read fails", async () => {

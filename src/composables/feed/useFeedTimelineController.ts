@@ -424,7 +424,7 @@ export function useFeedTimelineController({
         timeline.value.forEach((item) => {
           if (item.type === 'feed_item' || item.type === 'project_update' || item.type === 'short_note') item.is_read = nextAllRead
         })
-        await Promise.all([fetchTimeline(), feedStore.fetchSubscriptions()])
+        await fetchTimeline()
         if (isCurrentContext()) allRead.value = nextAllRead
         return
       }
@@ -440,7 +440,6 @@ export function useFeedTimelineController({
       timeline.value.forEach((item) => {
         if (item.type === 'feed_item' || item.type === 'project_update' || item.type === 'short_note') item.is_read = nextAllRead
       })
-      await feedStore.fetchSubscriptions()
       if (isCurrentContext()) allRead.value = nextAllRead
     } catch (error) {
       reportError(error)

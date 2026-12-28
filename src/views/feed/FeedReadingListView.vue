@@ -202,8 +202,7 @@ const openArticleSheet = (entry: ReadingListEntry, index?: number, replaceRoute 
 }
 
 const markItemsReadAndRefresh = async (ids: string[]) => {
-  const success = await feedStore.markItemsRead(ids)
-  if (success) await feedStore.fetchSubscriptions()
+  await feedStore.markItemsRead(ids)
 }
 
 const openPreviousArticle = () => {

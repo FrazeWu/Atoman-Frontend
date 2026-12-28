@@ -93,11 +93,9 @@ export function useFeedArticleBrowser({
 			const success = await feedStore.markItemsRead(
 				feedItemActionIDs(item.feed_item!),
 			);
-			if (success) {
-				await feedStore.fetchSubscriptions();
-				return;
+			if (!success) {
+				item.is_read = false;
 			}
-			item.is_read = false;
 		})();
 	};
 

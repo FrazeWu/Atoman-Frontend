@@ -232,6 +232,7 @@
           :updated-at="article.feed_item.published_at"
         />
         <FeedItemSummary
+          v-if="feedSummaryEnabled"
           :item-id="article.feed_item.id"
           :variant="feedContentVariant"
           :paragraph-count="readerParagraphCount"
@@ -350,6 +351,9 @@ import BlogPostUpdateNotice from '@/components/blog/BlogPostUpdateNotice.vue'
 import FeedContentFeedback from '@/components/feed/FeedContentFeedback.vue'
 import FeedReaderContent from '@/components/feed/FeedReaderContent.vue'
 import FeedItemSummary from '@/components/feed/FeedItemSummary.vue'
+
+// 摘要功能暂未开放：后端未配置模型，打开会一直提示不可用。启用时改为 true。
+const feedSummaryEnabled = false
 import CommentSideSheet from '@/components/comment/CommentSideSheet.vue'
 import { modulePathUrl, userUrl } from '@/composables/useSubdomainNav'
 import { useAsyncNavigate } from '@/composables/useAsyncNavigate'

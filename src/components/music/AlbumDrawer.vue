@@ -23,7 +23,7 @@ import MusicTagList from '@/components/music/MusicTagList.vue'
 import SongRatingControl from '@/components/music/SongRatingControl.vue'
 import TrackNowPlayingMark from '@/components/music/TrackNowPlayingMark.vue'
 import TrackPopularityBars from '@/components/music/TrackPopularityBars.vue'
-import { Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, Flag, Heart, History, Merge, MoreHorizontal, Pause, Pencil, Play, Plus, UserRound } from 'lucide-vue-next'
+import { Bookmark, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, Flag, Heart, History, Merge, MessageSquare, MoreHorizontal, Pause, Pencil, Play, Plus, UserRound } from 'lucide-vue-next'
 import ContentReportDialog from '@/components/shared/ContentReportDialog.vue'
 import { submitContentReport, type SubmitReportReasonInput } from '@/api/reports'
 import { useMusicDrawers } from '@/composables/useMusicDrawers'
@@ -87,6 +87,7 @@ const album = ref<MusicAlbumListItem | null>(null)
 const commentsOpen = ref(false)
 const commentSheetMode = ref<'full' | 'partial'>('partial')
 const commentCount = ref<number | undefined>(undefined)
+const activeCommentTrack = ref<{ id: string; title: string } | null>(null)
 const commentsBlockParent = computed(() => commentsOpen.value && commentSheetMode.value === 'full')
 const sheetTitle = computed(() => album.value?.title?.trim()
   ? `专辑-${album.value.title.trim()}`
@@ -244,6 +245,7 @@ function trackMatchBadge(track: AlbumTrack) {
 }
 
 function openComments() {
+  activeCommentTrack.value = null
   commentSheetMode.value = 'partial'
   commentsOpen.value = true
 }
@@ -251,6 +253,16 @@ function openComments() {
 function closeComments() {
   commentsOpen.value = false
   commentSheetMode.value = 'partial'
+}
+
+function openTrackComments(track: AlbumTrack) {
+  commentsOpen.value = false
+  commentSheetMode.value = 'partial'
+  activeCommentTrack.value = { id: String(track.id), title: track.title }
+}
+
+function closeTrackComments() {
+  activeCommentTrack.value = null
 }
 
 function handleCommentCountChange(count: number) {
@@ -577,6 +589,7 @@ async function loadAlbum(albumId: string | null) {
   ratingSongID.value = null
   bookmarkLoading.value = false
   commentsOpen.value = false
+  activeCommentTrack.value = null
   commentSheetMode.value = 'partial'
   commentCount.value = undefined
   isBookmarked.value = false
@@ -1097,6 +1110,16 @@ watch(
             <div v-if="getTrackDurationLabel(track)" class="track-time">{{ getTrackDurationLabel(track) }}</div>
             <button
               type="button"
+              class="track-comment-btn"
+              :data-testid="`track-comment-${track.id}`"
+              title="评论"
+              :aria-label="`评论 ${track.title}`"
+              @click="openTrackComments(track)"
+            >
+              <MessageSquare :size="12" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
               class="track-fav-btn"
               :class="{ 'is-active': favoriteSongIds.has(String(track.id)) }"
 			  :title="favoriteSongIds.has(String(track.id)) ? '移出最爱' : '加入最爱'"
@@ -1241,7 +1264,7 @@ watch(
         </aside>
       </div>
     </div>
-    <PDiscussionFAB v-if="isOpen && !commentsOpen" @click="openComments" :count="discussionCount" />
+    <PDiscussionFAB v-if="isOpen && !commentsOpen && !activeCommentTrack" @click="openComments" :count="discussionCount" />
     <PToast v-model="toastVisible" :message="toastMessage" :type="toastMessage.endsWith('失败') ? 'error' : 'success'" />
   </PSheet>
 
@@ -1259,6 +1282,19 @@ watch(
     @close="closeComments"
     @mode-change="commentSheetMode = $event"
     @count-change="handleCommentCountChange"
+  />
+  <CommentSideSheet
+    v-if="activeCommentTrack"
+    :show="true"
+    :title="`歌曲评论-${activeCommentTrack.title}`"
+    :target="{ kind: 'music_song', resourceId: activeCommentTrack.id }"
+    partial-width="var(--a-comment-sheet-width)"
+    noun="评论"
+    :is-top-layer="topLayer"
+    :layer-index="sheetIndex + 1"
+    :stack-size="stackSize + 1"
+    :index="sheetIndex + 1"
+    @close="closeTrackComments"
   />
   <MusicArchiveConfirm :show="Boolean(archiveTargetId)" title="归档专辑" :loading="archiveBusy" :error="archiveError" @confirm="archiveCurrentAlbum" @cancel="archiveTargetId = ''" />
   <ContentReportDialog
@@ -1305,6 +1341,12 @@ watch(
 
 .track {
   border-bottom: 1px solid color-mix(in srgb, var(--a-color-text) 8%, transparent);
+}
+
+.track-comment-btn {
+  opacity: 0.64;
+  width: 2rem;
+  height: 2rem;
 }
 
 .track-fav-btn {

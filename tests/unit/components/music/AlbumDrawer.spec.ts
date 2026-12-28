@@ -276,6 +276,7 @@ describe("AlbumDrawer.vue", () => {
 	});
 
 	it("让曲目次要操作保持可发现且有稳定点击区", () => {
+		expect(albumDrawerSource).toMatch(/\.track-comment-btn\s*\{[^}]*opacity: 0\.64;[\s\S]*?width: 2rem;[\s\S]*?height: 2rem;/);
 		expect(albumDrawerSource).toMatch(/\.track-fav-btn\s*\{[^}]*opacity: 0\.64;[\s\S]*?width: 2rem;[\s\S]*?height: 2rem;/);
 		expect(albumDrawerSource).toMatch(/\.track-add-btn\s*\{[^}]*opacity: 0\.64;[\s\S]*?width: 2rem;[\s\S]*?height: 2rem;/);
 	});
@@ -805,6 +806,20 @@ describe("AlbumDrawer.vue", () => {
 
 		expect(addMusicPlaylistSong).toHaveBeenCalledWith("playlist-1", "101");
 		expect(wrapper.find(".track-add-menu").exists()).toBe(false);
+	});
+
+	it("opens a music_song CommentSideSheet when clicking a track comment button", async () => {
+		const wrapper = mount(AlbumDrawer);
+		await flushPromises();
+
+		await wrapper.get('[data-testid="track-comment-101"]').trigger("click");
+		await flushPromises();
+
+		const sheets = wrapper.findAllComponents({ name: "CommentSideSheet" });
+		const songSheet = sheets.find((sheet) => sheet.props("target")?.kind === "music_song");
+		expect(songSheet).toBeTruthy();
+		expect(songSheet!.props("target")).toEqual({ kind: "music_song", resourceId: "101" });
+		expect(songSheet!.props("show")).toBe(true);
 	});
 
 	it("keeps the album visible when an extra request fails", async () => {

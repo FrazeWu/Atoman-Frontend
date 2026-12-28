@@ -611,6 +611,7 @@
   position: relative;
   display: inline-flex;
 }
+.track-comment-btn,
 .track-fav-btn {
   background: transparent;
   border: 0;
@@ -625,6 +626,7 @@
   border-radius: 4px;
   transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
+.track-comment-btn:focus-visible,
 .track-fav-btn:focus-visible,
 .track-add-btn:focus-visible,
 .track-add-menu-page-btn:focus-visible {
@@ -650,10 +652,12 @@
   transition: opacity 0.15s ease, background-color 0.15s ease;
 }
 .track:hover .track-add-btn,
+.track:hover .track-comment-btn,
 .track:hover .track-fav-btn {
   opacity: 0.8;
 }
 .track-add-btn:hover,
+.track-comment-btn:hover,
 .track-fav-btn:hover {
   opacity: 1 !important;
   background-color: var(--a-color-surface-muted);
@@ -700,6 +704,7 @@
     order: -1;
   }
 
+  .track-comment-btn,
   .track-fav-btn,
   .track-add-btn {
     width: 2rem;

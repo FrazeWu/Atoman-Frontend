@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { CirclePlus, ExternalLink, Info, ListPlus, Play } from 'lucide-vue-next';
+import { CirclePlus, ExternalLink, Info, ListPlus, MessageSquare, Play } from 'lucide-vue-next';
 import { useRoute, useRouter } from 'vue-router';
 import { recordMusicSearchInteraction, searchMusic, listMusicAlbums, listMusicPlaylistSongs, listMusicSongs, getMusicArtist, type MusicSearchKind, type MusicSongListItem } from "@/api/musicV1";
 import { useMusicDrawers } from "@/composables/useMusicDrawers";
@@ -15,6 +15,7 @@ import PSegmentedControl from "@/components/ui/PSegmentedControl.vue";
 import PEmpty from "@/components/ui/PEmpty.vue";
 import PButton from "@/components/ui/PButton.vue";
 import PaginationBar from "@/components/ui/PaginationBar.vue";
+import CommentSideSheet from "@/components/comment/CommentSideSheet.vue";
 import { publicArchivePageNumbers } from "@/utils/publicArchivePages";
 import ModuleSearch from '@/components/search/ModuleSearch.vue';
 import { searchLocation, unifiedSearchEnabled } from '@/utils/searchUrl';
@@ -57,6 +58,7 @@ const browseLoading = ref(false);
 const browseError = ref("");
 const browseHasMore = ref(false);
 const browseTotal = ref(0);
+const activeCommentSong = ref<{ id: string; title: string } | null>(null);
 let browseRequestID = 0;
 const browsePage = computed(() => {
   const raw = queryValue(route.query.page);
@@ -344,7 +346,19 @@ onBeforeUnmount(() => {
       <div v-else class="songs-view__browse-list">
         <div v-for="song in browseSongs" :key="song.id" class="songs-view__browse-item">
           <RouterLink class="song-title" :to="'/music/song/' + song.id">{{ song.title }}</RouterLink>
-          <span>{{ song.artists?.map(artist => artist.name).join(' / ') || '未知艺术家' }}</span>
+          <div class="songs-view__browse-meta">
+            <span>{{ song.artists?.map(artist => artist.name).join(' / ') || '未知艺术家' }}</span>
+            <button
+              type="button"
+              class="songs-view__browse-comment"
+              :data-testid="`browse-song-comment-${song.id}`"
+              title="评论"
+              :aria-label="`评论 ${song.title}`"
+              @click="activeCommentSong = { id: String(song.id), title: song.title }"
+            >
+              <MessageSquare :size="14" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </div>
       <nav v-if="!browseLoading && !browseError && (browsePage > 1 || browseHasMore)" class="songs-view__pagination" aria-label="歌曲目录分页">
@@ -438,6 +452,16 @@ onBeforeUnmount(() => {
           >
             <ListPlus :size="16" />
           </button>
+          <button
+            type="button"
+            class="song-action-btn"
+            :data-testid="`song-result-comment-${song.id}`"
+            :title="`评论 ${song.title}`"
+            :aria-label="`评论 ${song.title}`"
+            @click="activeCommentSong = { id: String(song.id), title: song.title }"
+          >
+            <MessageSquare :size="16" aria-hidden="true" />
+          </button>
           <RouterLink
             :to="`/music/song/${song.id}`"
             class="song-action-btn"
@@ -496,6 +520,15 @@ onBeforeUnmount(() => {
         @change="runSearch"
       />
     </div>
+    <CommentSideSheet
+      v-if="activeCommentSong"
+      :show="true"
+      :title="`歌曲评论-${activeCommentSong.title}`"
+      :target="{ kind: 'music_song', resourceId: activeCommentSong.id }"
+      partial-width="var(--a-comment-sheet-width)"
+      noun="评论"
+      @close="activeCommentSong = null"
+    />
   </section>
 </template>
 
@@ -542,6 +575,38 @@ onBeforeUnmount(() => {
   font-size: 0.8125rem;
 }
 
+.songs-view__browse-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.songs-view__browse-comment {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--a-radius-control);
+  background: transparent;
+  color: var(--a-color-muted);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.songs-view__browse-comment:hover,
+.songs-view__browse-comment:focus-visible {
+  color: var(--a-color-fg);
+  background: var(--a-color-surface-muted);
+}
+
+.songs-view__browse-comment:focus-visible {
+  outline: 2px solid var(--a-color-primary);
+  outline-offset: 2px;
+}
+
 .songs-view__pagination {
   display: flex;
   justify-content: center;
@@ -582,7 +647,7 @@ onBeforeUnmount(() => {
 
 .song-result {
   display: grid;
-  grid-template-columns: 2.75rem minmax(0, 1fr) repeat(3, 2.5rem);
+  grid-template-columns: 2.75rem minmax(0, 1fr) repeat(4, 2.5rem);
   border: 1px solid var(--a-color-border-soft);
   border-radius: var(--a-radius-card);
   background: var(--a-color-bg);

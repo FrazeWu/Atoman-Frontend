@@ -58,6 +58,12 @@ async function mountView(query: Record<string, string> = {}) {
 			plugins: [router],
 			stubs: {
 				RouterLink: { props: ["to"], template: '<a :href="to"><slot /></a>' },
+				CommentSideSheet: {
+					name: "CommentSideSheet",
+					props: ["show", "title", "target", "noun"],
+					emits: ["close"],
+					template: '<div data-testid="song-comment-sheet" />',
+				},
 			},
 		},
 	});
@@ -288,5 +294,27 @@ describe("SongsView", () => {
 		expect(mocks.searchMusic).not.toHaveBeenCalled();
 		expect(wrapper.text()).toContain("治愈");
 		expect(wrapper.text()).toContain("治愈歌曲");
+	});
+
+	it("opens a music_song CommentSideSheet from browse and search song rows", async () => {
+		mocks.listMusicSongs.mockResolvedValueOnce({
+			data: [{ id: "song-b1", title: "Browse Track", artists: [{ id: "artist-1", name: "Artist 1" }] }],
+			meta: { page: 1, page_size: 20, total: 1, has_more: false },
+		});
+		const wrapper = await mountView();
+		await flushPromises();
+
+		await wrapper.get('[data-testid="browse-song-comment-song-b1"]').trigger("click");
+		let sheet = wrapper.getComponent({ name: "CommentSideSheet" });
+		expect(sheet.props("target")).toEqual({ kind: "music_song", resourceId: "song-b1" });
+		sheet.vm.$emit("close");
+		await flushPromises();
+
+		await wrapper.get('input[type="search"]').setValue("Song");
+		await vi.advanceTimersByTimeAsync(250);
+		await flushPromises();
+		await wrapper.get('[data-testid="song-result-comment-song-1"]').trigger("click");
+		sheet = wrapper.getComponent({ name: "CommentSideSheet" });
+		expect(sheet.props("target")).toEqual({ kind: "music_song", resourceId: "song-1" });
 	});
 });

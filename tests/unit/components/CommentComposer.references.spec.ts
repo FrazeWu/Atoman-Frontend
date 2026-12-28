@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -16,15 +18,15 @@ vi.mock('@/api/comments', () => ({
 }))
 
 describe('CommentComposer references', () => {
-  it('keeps a compact root composer collapsed until the user starts writing', async () => {
+  it('renders a fixed-size textarea immediately in compact mode without collapse jumps', () => {
     const wrapper = mount(CommentComposer, { props: { compact: true } })
 
-    expect(wrapper.find('[data-test="compact-composer-trigger"]').exists()).toBe(true)
-    expect(wrapper.find('textarea').exists()).toBe(false)
-
-    await wrapper.get('[data-test="compact-composer-trigger"]').trigger('click')
-
+    expect(wrapper.find('[data-test="compact-composer-trigger"]').exists()).toBe(false)
     expect(wrapper.find('textarea').exists()).toBe(true)
+
+    const source = readFileSync(resolve(process.cwd(), 'src/components/comment/CommentComposer.vue'), 'utf8')
+    expect(source).toMatch(/\.comment-composer textarea\s*\{[^}]*height:\s*5\.5rem;[^}]*resize:\s*none;/s)
+    expect(source).not.toContain('.comment-composer--dense textarea')
   })
 
   it('opens root suggestions from the reference tool', async () => {

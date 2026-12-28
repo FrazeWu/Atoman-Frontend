@@ -7,54 +7,50 @@
     }"
     @submit.prevent
   >
-    <div v-if="isCompactCollapsed" class="comment-composer__compact-trigger">
-      <PAvatar :src="compactAvatarSrc" :name="compactAvatarName" :alt="`${compactAvatarName}的头像`" size="sm" />
+    <div v-if="!compact || replyToName" class="comment-composer__heading">
+      <span class="comment-composer__label">{{ replyToName ? `回复 @${replyToName}` : '写评论' }}</span>
       <button
+        v-if="replyToName && !dense"
         type="button"
-        class="comment-composer__compact-button"
-        data-test="compact-composer-trigger"
-        @click="expandCompact"
-      >
-        {{ placeholder }}
-      </button>
+        class="comment-composer__cancel"
+        title="取消回复"
+        aria-label="取消回复"
+        @click="$emit('cancel')"
+      ><X :size="16" /></button>
     </div>
 
-    <template v-else>
-      <div v-if="!compact || replyToName" class="comment-composer__heading">
-      <span class="comment-composer__label">{{ replyToName ? `回复 @${replyToName}` : '写评论' }}</span>
-        <button
-          v-if="replyToName && !dense"
-          type="button"
-          class="comment-composer__cancel"
-          title="取消回复"
-          aria-label="取消回复"
-          @click="$emit('cancel')"
-        ><X :size="16" /></button>
+    <div class="comment-composer__field-row" :class="{ 'comment-composer__field-row--avatar': compact }">
+      <PAvatar
+        v-if="compact"
+        :src="compactAvatarSrc"
+        :name="compactAvatarName"
+        :alt="`${compactAvatarName}的头像`"
+        size="sm"
+      />
+      <div class="comment-composer__field">
+        <textarea
+          ref="textareaRef"
+          v-model="content"
+          rows="3"
+          :placeholder="placeholder"
+          :aria-label="replyToName ? `回复 ${replyToName}` : '评论内容'"
+          :aria-invalid="Boolean(validationError)"
+          aria-autocomplete="list"
+          :aria-expanded="referenceVisible"
+          @input="updateReferenceSearch"
+          @keyup="updateReferenceSearch"
+          @click="updateReferenceSearch"
+          @keydown="handleReferenceKeydown"
+        />
+        <PReferenceMenu
+          v-if="referenceVisible && (referenceLoading || referenceSuggestions.length > 0)"
+          :suggestions="referenceSuggestions"
+          :active-index="referenceIndex"
+          :loading="referenceLoading"
+          @hover="referenceIndex = $event"
+          @select="selectReference"
+        />
       </div>
-
-    <div class="comment-composer__field">
-      <textarea
-        ref="textareaRef"
-        v-model="content"
-        rows="4"
-        :placeholder="placeholder"
-        :aria-label="replyToName ? `回复 ${replyToName}` : '评论内容'"
-        :aria-invalid="Boolean(validationError)"
-        aria-autocomplete="list"
-        :aria-expanded="referenceVisible"
-        @input="updateReferenceSearch"
-        @keyup="updateReferenceSearch"
-        @click="updateReferenceSearch"
-        @keydown="handleReferenceKeydown"
-      />
-      <PReferenceMenu
-        v-if="referenceVisible && (referenceLoading || referenceSuggestions.length > 0)"
-        :suggestions="referenceSuggestions"
-        :active-index="referenceIndex"
-        :loading="referenceLoading"
-        @hover="referenceIndex = $event"
-        @select="selectReference"
-      />
     </div>
 
     <div v-if="attachments.length" class="comment-composer__attachments" aria-label="已选图片">
@@ -104,14 +100,7 @@
       </div>
       <span class="comment-composer__count" :class="{ 'is-over': codePointLength > 2000 }">{{ codePointLength }}/2000</span>
       <button
-        v-if="compact"
-        type="button"
-        class="comment-composer__cancel-text"
-        aria-label="收起编辑器"
-        @click="collapseCompact"
-      >收起</button>
-      <button
-        v-else-if="dense"
+        v-if="dense"
         type="button"
         class="comment-composer__cancel-text"
         @click="$emit('cancel')"
@@ -126,7 +115,6 @@
         {{ submitting || uploading ? '处理中...' : submitLabel }}
       </button>
     </div>
-    </template>
   </form>
 </template>
 
@@ -205,8 +193,6 @@ function selectedFromInput(value: string, inputs: CommentMentionInput[]) {
 }
 
 const content = ref(props.initialContent)
-const isExpanded = ref(!props.compact || Boolean(props.initialContent.trim()))
-const isCompactCollapsed = computed(() => props.compact && !isExpanded.value)
 const attachments = ref<LocalAttachment[]>(props.initialAttachmentIds.map((id) => ({ id, name: '已上传图片' })))
 const selectedMentions = ref<SelectedMention[]>(selectedFromInput(props.initialContent, props.initialMentions))
 const referenceSuggestions = ref<ReferenceSuggestion[]>([])
@@ -223,7 +209,6 @@ let referenceDebounce: ReturnType<typeof setTimeout> | null = null
 watch(content, (value) => emit('content-change', value))
 watch(() => props.initialContent, (value) => {
   if (value !== content.value) content.value = value
-  if (props.compact && value.trim()) isExpanded.value = true
 })
 
 const codePointLength = computed(() => commentCodePointLength(content.value))
@@ -241,18 +226,6 @@ const validationError = computed(() => {
 })
 const canSubmit = computed(() => !props.submitting && !uploading.value && !validationError.value
   && (normalizeCommentContent(content.value).length > 0 || attachments.value.length > 0))
-
-function expandCompact() {
-  isExpanded.value = true
-  nextTick(() => textareaRef.value?.focus())
-}
-
-function collapseCompact() {
-  if (!props.compact) return
-  isExpanded.value = false
-  closeReferences()
-  emit('cancel')
-}
 
 function closeReferences() {
   referenceVisible.value = false
@@ -412,7 +385,6 @@ function submit() {
 
 function reset() {
   content.value = props.initialContent
-  isExpanded.value = !props.compact
   attachments.value = props.initialAttachmentIds.map((id) => ({ id, name: '已上传图片' }))
   selectedMentions.value = selectedFromInput(props.initialContent, props.initialMentions)
   closeReferences()
@@ -421,7 +393,6 @@ function reset() {
 
 function setContent(value: string) {
   content.value = value
-  if (props.compact && value.trim()) isExpanded.value = true
 }
 
 defineExpose({ reset, setContent })
@@ -434,19 +405,20 @@ onBeforeUnmount(() => {
 <style scoped>
 .comment-composer { display: grid; gap: 0.65rem; padding: 0.75rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: var(--a-color-bg); }
 .comment-composer--compact { gap: 0.5rem; padding: 0 0 0.85rem; border: 0; border-bottom: 1px solid var(--a-color-border-soft); border-radius: 0; background: transparent; }
-.comment-composer__compact-trigger { display: grid; grid-template-columns: 2rem minmax(0, 1fr); align-items: center; gap: 0.6rem; }
-.comment-composer__compact-button { display: flex; align-items: center; width: 100%; min-height: 2.25rem; padding: 0 0.75rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: var(--a-color-surface); color: var(--a-color-muted); cursor: text; font: inherit; font-size: var(--a-text-sm); text-align: left; transition: border-color 0.15s ease, background-color 0.15s ease; }
-.comment-composer__compact-button:hover, .comment-composer__compact-button:focus-visible { border-color: var(--a-color-primary); background: var(--a-color-bg); outline: 2px solid color-mix(in srgb, var(--a-color-primary) 20%, transparent); outline-offset: 1px; }
+.comment-composer__field-row { display: block; min-width: 0; }
+.comment-composer__field-row--avatar { display: grid; grid-template-columns: 2rem minmax(0, 1fr); align-items: flex-start; gap: 0.6rem; }
+.comment-composer--compact .comment-composer__footer,
+.comment-composer--compact .comment-composer__attachments,
+.comment-composer--compact .comment-composer__error { margin-left: 2.6rem; }
 .comment-composer--dense { gap: 0.5rem; padding: 0.65rem; background: var(--a-color-surface); }
-.comment-composer--dense textarea { min-height: 4rem; }
 .comment-composer--dense .comment-composer__footer { min-height: 2rem; padding-top: 0.25rem; border-top: 0; }
 .comment-composer__heading { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 1.5rem; }
 .comment-composer__label { color: var(--a-color-text); font-size: var(--a-text-xs); font-weight: 500; }
 .comment-composer__cancel, .comment-composer__attachment button { display: grid; place-items: center; width: 2rem; height: 2rem; border: 0; border-radius: var(--a-radius-control); background: transparent; color: var(--a-color-muted); cursor: pointer; }
 .comment-composer__cancel:hover, .comment-composer__attachment button:hover { background: var(--a-color-surface-muted); color: var(--a-color-text); }
 .comment-composer__cancel:focus-visible, .comment-composer__attachment button:focus-visible, .comment-composer__cancel-text:focus-visible { outline: 2px solid var(--a-color-primary); outline-offset: 2px; }
-.comment-composer__field { position: relative; }
-.comment-composer textarea { width: 100%; min-height: 5rem; box-sizing: border-box; padding: 0.65rem 0.75rem; resize: vertical; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: var(--a-color-bg); color: var(--a-color-text); font: inherit; font-size: var(--a-text-sm); line-height: 1.6; }
+.comment-composer__field { position: relative; min-width: 0; }
+.comment-composer textarea { display: block; width: 100%; height: 5.5rem; box-sizing: border-box; padding: 0.65rem 0.75rem; resize: none; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-control); background: var(--a-color-bg); color: var(--a-color-text); font: inherit; font-size: var(--a-text-sm); line-height: 1.6; }
 .comment-composer textarea::placeholder { color: var(--a-color-muted); }
 .comment-composer textarea:focus { border-color: var(--a-color-primary); outline: 2px solid color-mix(in srgb, var(--a-color-primary) 20%, transparent); outline-offset: 1px; }
 .comment-composer__field :deep(.p-reference-menu) { width: 100%; }
@@ -473,5 +445,5 @@ onBeforeUnmount(() => {
 .comment-composer__submit:disabled { cursor: not-allowed; opacity: 0.5; }
 .comment-composer__error { margin: 0; font-size: var(--a-text-xs); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-@media (max-width: 560px) { .comment-composer__compact-button, .comment-composer__tool, .comment-composer__cancel, .comment-composer__cancel-text, .comment-composer__submit, .comment-composer__attachment, .comment-composer__attachment button { min-height: 2.75rem; } .comment-composer__tool, .comment-composer__cancel, .comment-composer__attachment button { min-width: 2.75rem; } .comment-composer__footer { align-items: center; } .comment-composer__count { margin-left: auto; } }
+@media (max-width: 560px) { .comment-composer__tool, .comment-composer__cancel, .comment-composer__cancel-text, .comment-composer__submit, .comment-composer__attachment, .comment-composer__attachment button { min-height: 2.75rem; } .comment-composer__tool, .comment-composer__cancel, .comment-composer__attachment button { min-width: 2.75rem; } .comment-composer__footer { align-items: center; } .comment-composer__count { margin-left: auto; } }
 </style>

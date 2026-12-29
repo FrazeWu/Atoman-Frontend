@@ -54,6 +54,7 @@
                   <OAuthIdentitySettingsPanel :return-to="route.fullPath" />
                 </template>
               </AccountSecurityPanel>
+              <AccessTokensSettingsPanel />
             </template>
 
             <NotificationSettingsPanel v-else-if="item.key === 'notification'" />
@@ -198,6 +199,7 @@ import { ListTree } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import SubscriptionManageSheet from '@/components/feed/SubscriptionManageSheet.vue'
 import OAuthIdentitySettingsPanel from '@/components/user/OAuthIdentitySettingsPanel.vue'
+import AccessTokensSettingsPanel from '@/components/user/AccessTokensSettingsPanel.vue'
 import AccountSecurityPanel from '@/components/user/AccountSecurityPanel.vue'
 import BlockedUsersSettingsPanel from '@/components/user/BlockedUsersSettingsPanel.vue'
 import NotificationSettingsPanel from '@/components/user/NotificationSettingsPanel.vue'

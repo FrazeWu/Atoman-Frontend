@@ -31,15 +31,13 @@ import { useBlogMediaEmbeds } from '@/composables/useBlogMediaEmbeds'
 import { usePageMeta } from '@/composables/usePageMeta'
 import { useInteractions } from '@/composables/useInteractions'
 import { normalizeTitleText, useBlogReaderOutline } from '@/composables/blog/useBlogReaderOutline'
+import { useBlogAcademicPagination } from '@/composables/blog/useBlogAcademicPagination'
+import { useBlogPostModeration } from '@/composables/blog/useBlogPostModeration'
+import { useBlogPostBookmarkFolders } from '@/composables/blog/useBlogPostBookmarkFolders'
 import { isAdminRole } from '@/utils/roles'
 import { createContentConsumptionTracker, useContentLifecycle } from '@/composables/useContentLifecycle'
 import type { Post } from '@/types'
 import { resolveMediaImageURL, resolveMediaURL } from '@/utils/mediaUrl'
-import {
-  measureAndPaginateAcademicContent,
-  paginateAcademicContentFallback,
-  type AcademicPage,
-} from '@/utils/paginateAcademicPages'
 
 type Presentation = 'page' | 'sheet'
 
@@ -100,11 +98,6 @@ const postContentAnchor = ref<HTMLElement | null>(null)
 const shareToastVisible = ref(false)
 const shareToastMessage = ref('')
 const shareToastType = ref<'success' | 'warning'>('success')
-const bookmarkFolders = ref<Array<{ id: string; name: string }>>([])
-const bookmarkFoldersLoading = ref(false)
-const newBookmarkFolderName = ref('')
-const creatingBookmarkFolder = ref(false)
-const bookmarkFolderError = ref('')
 const publicTagInput = ref('')
 const publicTagLoading = ref(false)
 const publicTagError = ref('')
@@ -116,16 +109,47 @@ async function handleAddTagSubmit() {
     showAddTagInput.value = false
   }
 }
-const reportOpen = ref(false)
-const reportReason = ref('spam')
-const reportNote = ref('')
-const reportLoading = ref(false)
-const reportMessage = ref('')
-const appealOpen = ref(false)
-const appealReason = ref('')
-const appealLoading = ref(false)
-const appealMessage = ref('')
-const appealError = ref('')
+
+const {
+  bookmarkFolders,
+  bookmarkFoldersLoading,
+  newBookmarkFolderName,
+  creatingBookmarkFolder,
+  bookmarkFolderError,
+  loadBookmarkFolders,
+  addBookmark,
+  createBookmarkFolder,
+} = useBlogPostBookmarkFolders({
+  apiUrl: api.url,
+  post,
+  bookmarked,
+  isAuthenticated: () => authStore.isAuthenticated,
+  authHeaders: () => authHeaders(),
+  markBookmarked: (id) => {
+    feedStore.bookmarkedPostIds = new Set([...feedStore.bookmarkedPostIds, id])
+  },
+})
+
+const {
+  reportOpen,
+  reportReason,
+  reportNote,
+  reportLoading,
+  reportMessage,
+  appealOpen,
+  appealReason,
+  appealLoading,
+  appealMessage,
+  appealError,
+  reportPost,
+  submitAppeal,
+} = useBlogPostModeration({
+  post,
+  isAuthenticated: () => authStore.isAuthenticated,
+  authHeaders: () => authHeaders(),
+  postReportsUrl: (id) => api.blog.postReports(id),
+  postAppealsUrl: (id) => api.blog.postAppeals(id),
+})
 
 const outlineOpen = ref(false)
 const directoryCollapsed = ref(typeof window !== 'undefined' ? window.innerWidth < 1320 : false)
@@ -207,111 +231,13 @@ const renderedContent = computed(() => {
   })
 })
 
-const ACADEMIC_PAGE_COL_CHARS = 900
-const academicReaderRef = ref<HTMLElement | null>(null)
-const academicMastheadRef = ref<HTMLElement | HTMLElement[] | null>(null)
-const academicPages = ref<AcademicPage[]>([])
-let academicResizeObserver: ResizeObserver | null = null
-let academicMeasureRaf = 0
-
-function resolveMastheadElement(): HTMLElement | null {
-  const value = academicMastheadRef.value
-  if (Array.isArray(value)) return value[0] ?? null
-  return value
-}
-
-function recomputeAcademicPages() {
-  if (!isAcademic.value) {
-    academicPages.value = []
-    return
-  }
-  const html = renderedContent.value
-  if (!html) {
-    academicPages.value = []
-    return
-  }
-  const container = academicReaderRef.value
-  if (container) {
-    const mastheadEl = resolveMastheadElement()
-    const mastheadStyle = mastheadEl && typeof window !== 'undefined' ? window.getComputedStyle(mastheadEl) : null
-    const mastheadHeight = mastheadEl
-      ? mastheadEl.getBoundingClientRect().height
-        + (mastheadStyle ? (Number.parseFloat(mastheadStyle.marginTop) || 0) + (Number.parseFloat(mastheadStyle.marginBottom) || 0) : 0)
-      : 0
-    const measured = measureAndPaginateAcademicContent(html, container, mastheadHeight)
-    if (measured) {
-      academicPages.value = measured
-      return
-    }
-  }
-  academicPages.value = paginateAcademicContentFallback(html, ACADEMIC_PAGE_COL_CHARS)
-}
-
-function scheduleRecomputeAcademicPages() {
-  if (!isAcademic.value) return
-  if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
-    recomputeAcademicPages()
-    return
-  }
-  if (academicMeasureRaf) window.cancelAnimationFrame(academicMeasureRaf)
-  academicMeasureRaf = window.requestAnimationFrame(() => {
-    academicMeasureRaf = 0
-    recomputeAcademicPages()
-  })
-}
-
-function bindAcademicObservers() {
-  academicResizeObserver?.disconnect()
-  academicResizeObserver = null
-  const container = academicReaderRef.value
-  if (!container || typeof ResizeObserver === 'undefined') return
-  academicResizeObserver = new ResizeObserver(() => {
-    scheduleRecomputeAcademicPages()
-  })
-  academicResizeObserver.observe(container)
-  container.querySelectorAll('img').forEach((img) => {
-    if (!img.complete) {
-      img.addEventListener('load', scheduleRecomputeAcademicPages, { once: true })
-      img.addEventListener('error', scheduleRecomputeAcademicPages, { once: true })
-    }
-  })
-}
-
-watch(
-  [isAcademic, renderedContent],
-  async ([active]) => {
-    if (!active) {
-      academicPages.value = []
-      academicResizeObserver?.disconnect()
-      academicResizeObserver = null
-      return
-    }
-    if (!academicPages.value.length && renderedContent.value) {
-      academicPages.value = paginateAcademicContentFallback(renderedContent.value, ACADEMIC_PAGE_COL_CHARS)
-    }
-    await nextTick()
-    recomputeAcademicPages()
-    await nextTick()
-    bindAcademicObservers()
-    if (typeof document !== 'undefined' && 'fonts' in document && document.fonts?.ready) {
-      void document.fonts.ready.then(() => scheduleRecomputeAcademicPages())
-    }
-  },
-  { immediate: true },
-)
-
-watch(academicReaderRef, () => {
-  if (isAcademic.value) {
-    recomputeAcademicPages()
-    bindAcademicObservers()
-  }
-})
-
-onUnmounted(() => {
-  academicResizeObserver?.disconnect()
-  if (academicMeasureRaf && typeof window !== 'undefined') {
-    window.cancelAnimationFrame(academicMeasureRaf)
-  }
+const {
+  academicReaderRef,
+  academicMastheadRef,
+  academicPages,
+} = useBlogAcademicPagination({
+  isAcademic,
+  renderedContent,
 })
 
 const readingTime = computed(() => {
@@ -668,77 +594,6 @@ async function sharePost() {
   }
 }
 
-async function loadBookmarkFolders() {
-  if (!authStore.isAuthenticated || bookmarkFoldersLoading.value) return
-  bookmarkFolderError.value = ''
-  bookmarkFoldersLoading.value = true
-  try {
-    const response = await apiRequestResult(`${api.url}/blog/bookmark-folders`, { headers: authHeaders() })
-    if (response.ok) {
-      const payload = response.data as { data?: Array<{ id: string; name: string }> }
-      bookmarkFolders.value = payload.data || []
-    } else {
-      bookmarkFolderError.value = response.error?.message || '收藏夹加载失败，请重试'
-    }
-  } catch {
-    bookmarkFolderError.value = '收藏夹加载失败，请重试'
-  } finally {
-    bookmarkFoldersLoading.value = false
-  }
-}
-
-async function addBookmark(folderId: string) {
-  if (!post.value) return false
-  try {
-    const response = await apiRequestResult(`${api.url}/blog/bookmarks`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ content_id: post.value.id, bookmark_folder_id: folderId }),
-    })
-    if (!response.ok) {
-      bookmarkFolderError.value = response.error?.message || '收藏失败，请重试'
-      return false
-    }
-    feedStore.bookmarkedPostIds = new Set([...feedStore.bookmarkedPostIds, post.value.id])
-    bookmarked.value = true
-    return true
-  } catch {
-    bookmarkFolderError.value = '收藏失败，请重试'
-    return false
-  }
-}
-
-async function createBookmarkFolder(close: () => void) {
-  const name = newBookmarkFolderName.value.trim()
-  if (!name || creatingBookmarkFolder.value) return
-  bookmarkFolderError.value = ''
-  creatingBookmarkFolder.value = true
-  try {
-    const response = await apiRequestResult(`${api.url}/blog/bookmark-folders`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ name }),
-    })
-    const payload = response.data as { data?: { id: string; name: string } }
-    if (!response.ok || !payload.data) {
-      bookmarkFolderError.value = response.error?.message || '收藏夹创建失败，请重试'
-      return
-    }
-
-    bookmarkFolders.value = [...bookmarkFolders.value, payload.data]
-    newBookmarkFolderName.value = ''
-    if (await addBookmark(payload.data.id)) {
-      close()
-    } else {
-      bookmarkFolderError.value = '收藏夹已创建，但文章收藏失败，请重试'
-    }
-  } catch {
-    bookmarkFolderError.value = '收藏夹创建失败，请重试'
-  } finally {
-    creatingBookmarkFolder.value = false
-  }
-}
-
 function editPost() {
   if (!post.value) return
   const query = new URLSearchParams()
@@ -796,58 +651,6 @@ async function removePublicTag(tag: NonNullable<Post['public_tags']>[number]) {
     await loadPublicTags(post.value.id)
   } finally {
     publicTagLoading.value = false
-  }
-}
-
-async function reportPost() {
-  if (!post.value || !authStore.isAuthenticated || reportLoading.value) return
-  reportLoading.value = true
-  reportMessage.value = ''
-  try {
-    const response = await apiRequestResult(api.blog.postReports(post.value.id), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ reason: reportReason.value, note: reportNote.value.trim() }),
-    })
-    if (!response.ok) {
-      reportMessage.value = response.error?.message || '举报失败'
-      return
-    }
-    reportOpen.value = false
-    reportNote.value = ''
-    reportMessage.value = '举报已提交，感谢你的反馈'
-  } finally {
-    reportLoading.value = false
-  }
-}
-
-async function submitAppeal() {
-  if (!post.value || !authStore.isAuthenticated || appealLoading.value) return
-  const reason = appealReason.value.trim()
-  if (!reason) return
-  appealLoading.value = true
-  appealMessage.value = ''
-  appealError.value = ''
-  try {
-    const response = await apiRequestResult(api.blog.postAppeals(post.value.id), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ reason }),
-    })
-    if (!response.ok) {
-      if (response.status === 409) {
-        appealOpen.value = false
-        appealMessage.value = '已提交过申诉，请等待处理'
-        return
-      }
-      appealError.value = response.error?.message || '提交申诉失败，请重试'
-      return
-    }
-    appealOpen.value = false
-    appealReason.value = ''
-    appealMessage.value = '申诉已提交，请等待处理'
-  } finally {
-    appealLoading.value = false
   }
 }
 

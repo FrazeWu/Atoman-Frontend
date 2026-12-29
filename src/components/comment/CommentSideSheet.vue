@@ -6,6 +6,7 @@
     :partial-anchor="partialAnchor"
     :partial-width="partialWidth"
     :content-max-width="contentMaxWidth"
+    panel-class="comment-side-sheet"
     backdrop-class="comment-side-sheet-backdrop"
     :is-shifted="isShifted"
     :is-top-layer="isTopLayer"

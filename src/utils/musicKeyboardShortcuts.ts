@@ -10,15 +10,15 @@ export type MusicPlayerShortcut =
   | 'mute'
 
 const MUSIC_BROWSING_SHEET_SELECTOR =
-  '.artist-drawer, .album-drawer, .playlist-drawer, .song-drawer'
+  '.artist-drawer, .album-drawer, .playlist-drawer, .song-drawer, .comment-side-sheet'
 const NON_BLOCKING_MUSIC_OVERLAY_SELECTOR =
-  `${MUSIC_BROWSING_SHEET_SELECTOR}, .music-lyrics-panel, .audio-player-queue`
+  `${MUSIC_BROWSING_SHEET_SELECTOR}, .music-lyrics-panel, .audio-player-queue, .queue-panel`
 const ALWAYS_BLOCKING_OVERLAY_SELECTOR =
   '.p-modal[aria-modal="true"], .p-modal-backdrop, .p-image-lightbox, [role="alertdialog"][aria-modal="true"]'
 const SHEET_OVERLAY_SELECTOR =
   '.p-sheet[aria-modal="true"], .p-sheet-panel, .p-sheet-mobile-page, [role="dialog"][aria-modal="true"]'
 const BLOCKING_FOCUS_CONTAINER_SELECTOR =
-  '[role="dialog"]:not(.artist-drawer):not(.album-drawer):not(.playlist-drawer):not(.song-drawer), .p-modal, .p-sheet, .app-topbar-global-search, .notification-popover, [data-dropdown], [role="menu"]'
+  '[role="dialog"]:not(.artist-drawer):not(.album-drawer):not(.playlist-drawer):not(.song-drawer):not(.comment-side-sheet):not(.queue-panel), .p-modal, .p-sheet, .app-topbar-global-search, .notification-popover, [data-dropdown], [role="menu"]'
 
 function hasBlockingMusicOverlay(): boolean {
   if (typeof document === 'undefined') return false
@@ -118,7 +118,7 @@ export function isPlayerActiveContext(
   // 3. 队列抽屉展开且焦点在队列内部或处于 body
   if (options.showQueue) {
     if (!active) return true
-    const insideQueue = Boolean(active.closest?.('.audio-player-queue, [data-player-queue]'))
+    const insideQueue = Boolean(active.closest?.('.audio-player-queue, .queue-panel, [data-player-queue]'))
     const onBody = active === document.body || active === document.documentElement
     if (insideQueue || onBody) return true
   }
@@ -179,7 +179,7 @@ export function resolveMusicPlayerShortcut(
   if (hasBlockingMusicOverlay()) {
     const activeEl = options.activeElement ?? (typeof document !== 'undefined' ? document.activeElement : null)
     const isInsidePlayer = Boolean(
-      activeEl?.closest?.('.player, .audio-player, .player-mini, .music-lyrics-panel, .audio-player-queue')
+      activeEl?.closest?.('.player, .audio-player, .player-mini, .music-lyrics-panel, .audio-player-queue, .queue-panel')
     )
     if (!isInsidePlayer) return null
   }

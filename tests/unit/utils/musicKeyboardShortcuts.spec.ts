@@ -160,6 +160,38 @@ describe('musicKeyboardShortcuts Unit Tests', () => {
       document.body.appendChild(queueEl)
 
       expect(isPlayerActiveContext({ showQueue: true }, queueItem)).toBe(true)
+
+      const queuePanel = document.createElement('div')
+      queuePanel.className = 'queue-panel'
+      const panelItem = document.createElement('div')
+      queuePanel.appendChild(panelItem)
+      document.body.appendChild(queuePanel)
+
+      expect(resolveMusicPlayerShortcut(keydown(' ', { code: 'Space' }), {
+        activeElement: panelItem,
+        showQueue: true,
+      })).toBe('toggle-play')
+    })
+
+    it('allows Space toggle-play when CommentSideSheet is open on a music route (unless typing)', () => {
+      const backdrop = document.createElement('div')
+      backdrop.className = 'p-sheet-backdrop comment-side-sheet-backdrop'
+      const sheet = document.createElement('div')
+      sheet.className = 'p-sheet-layer p-sheet-panel comment-side-sheet'
+      sheet.setAttribute('role', 'dialog')
+      const bodyText = document.createElement('p')
+      const textarea = document.createElement('textarea')
+      sheet.append(bodyText, textarea)
+      document.body.append(backdrop, sheet)
+
+      expect(resolveMusicPlayerShortcut(keydown(' ', { code: 'Space' }), {
+        activeElement: bodyText,
+        isMusicRoute: true,
+      })).toBe('toggle-play')
+      expect(resolveMusicPlayerShortcut(keydown(' ', { code: 'Space' }), {
+        activeElement: textarea,
+        isMusicRoute: true,
+      })).toBeNull()
     })
   })
 

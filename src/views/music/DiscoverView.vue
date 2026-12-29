@@ -866,7 +866,6 @@ const hasSearchResults = computed(() => searchSongs.value.length > 0 || searchAl
             compact
             eyebrow=""
             :overlay-results="contentMode === 'discover'"
-            :status="contentMode === 'discover' && searchLoading ? '搜索中...' : ''"
             placeholder="搜索专辑或艺术家..."
             input-test-id="music-explore-search-input"
             dropdown-test-id="music-explore-search-dropdown"

@@ -5,7 +5,6 @@
     compact
     eyebrow=""
     overlay-results
-    :status="status"
     :placeholder="placeholder"
     :input-test-id="inputTestId"
     :dropdown-test-id="dropdownTestId"
@@ -90,12 +89,6 @@ const query = computed({
   set: (value: string) => emit('update:modelValue', value),
 })
 const queryLength = computed(() => Array.from(query.value.trim()).length)
-
-const status = computed(() => {
-  if (loading.value) return '搜索中...'
-  if (error.value) return '搜索失败'
-  return ''
-})
 
 const labels: Record<string, string> = {
   post: '文章',

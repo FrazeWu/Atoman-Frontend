@@ -108,4 +108,23 @@ describe('SearchSurface.vue', () => {
     expect(source).toMatch(/\.search-input-wrapper\s*\{[^}]*min-width:\s*0;/s)
     expect(source).toMatch(/\.search-input\s*\{[^}]*min-width:\s*0;/s)
   })
+
+  it('keeps status inline when eyebrow is empty so fixed-height inputs never shift vertically', async () => {
+    const wrapper = mount(SearchSurface, {
+      props: {
+        query: '测试',
+        open: true,
+        compact: true,
+        eyebrow: '',
+        status: '搜索中...',
+        loading: true,
+      },
+    })
+
+    expect(wrapper.find('.search-frame__head').exists()).toBe(false)
+    expect(wrapper.get('.search-input-wrapper .search-inline-status').text()).toBe('搜索中...')
+
+    const source = readFileSync(resolve(process.cwd(), 'src/components/search/SearchSurface.vue'), 'utf8')
+    expect(source).not.toMatch(/\.search-frame\.is-compact\s+\.search-input-wrapper/)
+  })
 })

@@ -5,8 +5,8 @@
       'is-compact': compact && !showDropdown,
       'is-overlay-results': overlayResults
     }">
-      <div v-if="eyebrow || status" class="search-frame__head">
-        <span class="search-frame__eyebrow">{{ eyebrow }}</span>
+      <div v-if="showHeader" class="search-frame__head">
+        <span v-if="eyebrow" class="search-frame__eyebrow">{{ eyebrow }}</span>
         <span v-if="status" class="search-frame__status">{{ status }}</span>
       </div>
 
@@ -31,6 +31,7 @@
               @blur="$emit('blur')"
               @keydown.enter="$emit('submit')"
             >
+            <span v-if="showInlineStatus" class="search-inline-status">{{ status }}</span>
             <button
               v-if="query"
               type="button"
@@ -116,6 +117,10 @@ const emit = defineEmits<{
 
 const inputRef = ref<HTMLInputElement | null>(null)
 const isComposing = ref(false)
+// Only render the header row above the input when eyebrow text is present;
+// status-only updates stay inline so fixed-height search boxes never jump vertically.
+const showHeader = computed(() => Boolean(props.eyebrow))
+const showInlineStatus = computed(() => !props.eyebrow && Boolean(props.status))
 
 const showDropdown = computed(() => (
   props.open && (
@@ -172,7 +177,7 @@ defineExpose({
   padding: 0;
   display: grid;
   align-items: stretch;
-  gap: 0.4rem;
+  gap: 0;
   overflow: hidden;
   box-sizing: border-box;
   height: 100%;
@@ -190,11 +195,6 @@ defineExpose({
 
 .search-frame.is-compact {
   padding: 0;
-  gap: 0;
-}
-
-.search-frame.is-compact .search-input-wrapper {
-  padding: 0 0.5rem;
 }
 
 .search-frame.is-compact .search-frame__eyebrow,
@@ -261,6 +261,16 @@ defineExpose({
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  padding-bottom: 0.4rem;
+}
+
+.search-inline-status {
+  flex-shrink: 0;
+  margin-right: 0.35rem;
+  color: var(--a-color-muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .search-frame__eyebrow,

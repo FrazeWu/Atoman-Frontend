@@ -115,6 +115,8 @@
         </button>
       </div>
 
+      <NewsletterInboxCard v-if="activeManageTab === 'sources'" />
+
       <!-- 分组管理 tab -->
       <SubscriptionGroupPanel
         v-if="activeManageTab === 'groups'"
@@ -246,6 +248,7 @@ import SubscriptionRulesPanel, { type SubscriptionRuleSavePayload } from '@/comp
 import SubscriptionKeywordsPanel from './subscription-manage/SubscriptionKeywordsPanel.vue'
 import SubscriptionGroupPanel from './subscription-manage/SubscriptionGroupPanel.vue'
 import SubscriptionSourcePanel from './subscription-manage/SubscriptionSourcePanel.vue'
+import NewsletterInboxCard from './subscription-manage/NewsletterInboxCard.vue'
 import { useSheetCloseGuard } from '@/composables/useSheetCloseGuard'
 import type { FeedAutomationRules, FeedFilterRules, FeedOPMLImportResult } from '@/stores/feed'
 

@@ -70,7 +70,7 @@ withDefaults(defineProps<{
 }>(), {
   title: '评论',
   partialAnchor: null,
-  partialWidth: 'min(var(--a-comment-sheet-width), 100vw)',
+  partialWidth: 'var(--a-comment-sheet-width)',
   noun: '评论',
   markLabel: undefined,
   currentTime: undefined,

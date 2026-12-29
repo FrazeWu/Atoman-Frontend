@@ -37,6 +37,20 @@
       @click="createAddress"
     />
 
+    <ul v-if="senders.length" class="newsletter-inbox__senders" data-test="newsletter-inbox-senders">
+      <li v-for="sender in senders" :key="sender.sourceId" class="newsletter-inbox__sender">
+        <span class="newsletter-inbox__sender-title">{{ sender.title }}</span>
+        <a
+          v-if="sender.unsubscribeURL"
+          class="newsletter-inbox__unsubscribe"
+          :href="sender.unsubscribeURL"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-test="newsletter-inbox-unsubscribe"
+        >在发件方退订</a>
+      </li>
+    </ul>
+
     <p v-if="notice" class="newsletter-inbox__notice" role="status" data-test="newsletter-inbox-notice">{{ notice }}</p>
     <p v-if="error" class="newsletter-inbox__error" role="alert" data-test="newsletter-inbox-error">{{ error }}</p>
   </section>
@@ -66,6 +80,7 @@ import {
   loadNewsletterInbox,
   resetNewsletterInbox,
   type NewsletterInboxOutcome,
+  type NewsletterSender,
 } from '@/api/feed/newsletter'
 import { useApi } from '@/composables/useApi'
 import { useAuthStore } from '@/stores/auth'
@@ -78,6 +93,7 @@ const visible = ref(false)
 const loading = ref(true)
 const busy = ref(false)
 const address = ref<string | null>(null)
+const senders = ref<NewsletterSender[]>([])
 const notice = ref('')
 const error = ref('')
 const confirmingReset = ref(false)
@@ -88,6 +104,7 @@ const failureText = (outcome: NewsletterInboxOutcome) =>
 const apply = (outcome: NewsletterInboxOutcome): boolean => {
   if (outcome.status === 'ok') {
     address.value = outcome.address
+    if (outcome.senders) senders.value = outcome.senders
     error.value = ''
     return true
   }
@@ -193,6 +210,32 @@ onMounted(async () => {
 .newsletter-inbox__actions {
   display: flex;
   gap: 0.5rem;
+}
+
+.newsletter-inbox__senders {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.newsletter-inbox__sender {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.newsletter-inbox__sender-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.newsletter-inbox__unsubscribe {
+  flex: none;
+  color: var(--a-color-muted);
+  font-size: 0.82rem;
 }
 
 .newsletter-inbox__notice,

@@ -95,6 +95,30 @@ describe("NewsletterInboxCard", () => {
 		expect(wrapper.get('[data-test="newsletter-inbox-address"]').text()).toBe("keepthis01@nl.atoman.org");
 	});
 
+	it("lists subscribed senders with their unsubscribe link", async () => {
+		apiRequestResult.mockResolvedValueOnce({
+			ok: true,
+			status: 200,
+			data: {
+				data: {
+					address: "list000001@nl.atoman.org",
+					senders: [
+						{ source_id: "s1", title: "周刊", unsubscribe_url: "https://sender.example/unsub" },
+						{ source_id: "s2", title: "日报", unsubscribe_url: "javascript:alert(1)" },
+					],
+				},
+			},
+		});
+		const wrapper = mountCard();
+		await flushPromises();
+
+		const items = wrapper.findAll('[data-test="newsletter-inbox-senders"] li');
+		expect(items.map((item) => item.text())).toEqual(["周刊在发件方退订", "日报"]);
+		const link = wrapper.get('[data-test="newsletter-inbox-unsubscribe"]');
+		expect(link.attributes("href")).toBe("https://sender.example/unsub");
+		expect(link.attributes("rel")).toBe("noopener noreferrer");
+	});
+
 	it("stays hidden when the feature is not enabled", async () => {
 		apiRequestResult.mockResolvedValueOnce({ ok: false, status: 503, data: {} });
 		const wrapper = mountCard();

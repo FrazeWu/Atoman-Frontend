@@ -1250,6 +1250,19 @@ defineExpose({
         <div class="article-action-strip" :class="{ 'article-action-strip--academic': isAcademic }">
           <div class="article-action-strip__left">
             <PSegmentedControl v-model="readingMode" :options="readingModeOptions" />
+            <button
+              v-if="outlineHeadings.length && isAcademic"
+              type="button"
+              class="article-action-btn"
+              data-test="academic-outline-toggle"
+              :aria-pressed="mobileDirectoryOpen"
+              aria-label="文章目录"
+              title="文章目录"
+              @click="mobileDirectoryOpen = !mobileDirectoryOpen"
+            >
+              <ListTree :size="15" aria-hidden="true" />
+              <span>目录</span>
+            </button>
           </div>
           <div v-if="!isAcademic" class="article-action-strip__right">
             <button
@@ -1428,23 +1441,52 @@ defineExpose({
           <PButton type="submit" size="sm" variant="secondary" :loading="reportLoading">提交举报</PButton>
         </form>
         <p v-if="reportMessage" class="post-report-message" role="status">{{ reportMessage }}</p>
-        <BlogRelatedPosts :items="relatedPosts" @select="openRelatedPost" />
+        <div class="post-reader-related-bottom" :class="{ 'post-reader-related-bottom--academic': isAcademic }">
+          <BlogRelatedPosts :items="relatedPosts" @select="openRelatedPost" />
+        </div>
       </article>
 
-      <!-- 桌面端目录导航悬挂轨：采用专用组件 PDirectoryNav -->
-      <aside v-if="directoryItems.length && !isAcademic" class="post-reader-directory-rail" aria-label="文章目录">
-        <PDirectoryNav
-          v-model:collapsed="directoryCollapsed"
-          :items="directoryItems"
-          :active-id="activeHeadingId"
-          :mobile-open="mobileDirectoryOpen"
-          mobile-side="right"
-          title="目录"
-          aria-label="文章目录"
-          @select="scrollToHeading"
-          @close-mobile="mobileDirectoryOpen = false"
-        />
+      <!-- 桌面端右侧双区轨（默认单栏 C 方案）：精简目录 + 同频道继续阅读 -->
+      <aside
+        v-if="!isAcademic && (directoryItems.length || relatedPosts.length)"
+        class="post-reader-directory-rail"
+        aria-label="目录与同频道推荐"
+      >
+        <div class="post-reader-side-rail__sticky">
+          <PDirectoryNav
+            v-if="directoryItems.length"
+            v-model:collapsed="directoryCollapsed"
+            :items="directoryItems"
+            :active-id="activeHeadingId"
+            :mobile-open="mobileDirectoryOpen"
+            mobile-side="right"
+            title="目录"
+            aria-label="文章目录"
+            @select="scrollToHeading"
+            @close-mobile="mobileDirectoryOpen = false"
+          />
+          <BlogRelatedPosts
+            v-if="relatedPosts.length"
+            class="post-reader-rail-related"
+            variant="rail"
+            title="同频道 · 继续阅读"
+            :items="relatedPosts.slice(0, 4)"
+            @select="openRelatedPost"
+          />
+        </div>
       </aside>
+      <!-- 弹性学术双栏模式（B 方案）：通过顶栏按钮唤起轻量目录抽屉 -->
+      <PDirectoryNav
+        v-if="isAcademic && directoryItems.length"
+        :items="directoryItems"
+        :active-id="activeHeadingId"
+        :mobile-open="mobileDirectoryOpen"
+        mobile-side="right"
+        title="目录"
+        aria-label="文章目录"
+        @select="scrollToHeading"
+        @close-mobile="mobileDirectoryOpen = false"
+      />
     </div>
     <div
       v-if="post && !loading && readerCanScroll && !commentsOpen"
@@ -1485,12 +1527,12 @@ defineExpose({
 <style scoped>
 @import "./blogPostReader.css";
 
-.academic-reader { position: relative; display: grid; gap: 1.75rem; margin-top: 1rem; }
-.academic-paper { aspect-ratio: 210 / 297; display: grid; grid-template-rows: auto minmax(min-content, 1fr) auto; width: min(100%, 52rem); min-height: 28rem; margin: 0 auto; padding: 1.5rem 2.25rem 1.25rem; box-sizing: border-box; background: var(--a-color-bg, #ffffff); color: var(--a-color-text); border: 1px solid var(--a-color-border-soft); border-radius: 4px; box-shadow: none !important; }
+.academic-reader { position: relative; z-index: 1; display: grid; gap: 1.75rem; margin-top: 1rem; }
+.academic-paper { display: grid; grid-template-rows: auto auto auto; width: min(100%, 52rem); height: auto; min-height: 20rem; margin: 0 auto; padding: 1.5rem 2.25rem 1.25rem; box-sizing: border-box; overflow: visible; background: var(--a-color-bg, #ffffff); color: var(--a-color-text); border: 1px solid var(--a-color-border-soft); border-radius: 4px; box-shadow: none !important; }
 .academic-paper__header, .academic-paper__footer { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.75rem; color: var(--a-color-muted); font-family: Georgia, 'Times New Roman', serif; font-size: 0.72rem; line-height: 1.25; }
 .academic-paper__header { min-height: 1.8rem; margin-bottom: 1rem; border-bottom: 1px solid var(--a-color-border-soft); }
 .academic-paper__header > :last-child { grid-column: 3; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
-.academic-paper__body { min-height: 0; overflow: visible; font-family: Georgia, 'Times New Roman', serif; font-size: 0.92rem; line-height: 1.68; text-align: justify; }
+.academic-paper__body { min-width: 0; min-height: 0; overflow: visible; font-family: Georgia, 'Times New Roman', serif; font-size: 0.92rem; line-height: 1.68; text-align: justify; }
 .academic-paper__masthead { margin: 0 0 1.35rem; text-align: center; }
 .academic-paper__title { margin: 0 0 0.5rem !important; font-family: Georgia, 'Times New Roman', serif !important; font-size: 1.65rem !important; font-weight: 600 !important; line-height: 1.3 !important; letter-spacing: 0 !important; color: var(--a-color-text); text-wrap: balance; }
 .academic-paper__byline { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; margin: 0 !important; font-family: Georgia, 'Times New Roman', serif !important; font-size: 0.78rem !important; line-height: 1.4 !important; color: var(--a-color-muted); }
@@ -1525,7 +1567,7 @@ defineExpose({
 .prose-blog-academic :deep(blockquote), .prose-blog-academic :deep(pre), .prose-blog-academic :deep(table), .prose-blog-academic :deep(img) { break-inside: avoid; }
 @media (max-width: 640px) {
   .post-reader-loading, .post-reader-article { padding: 1.25rem 1rem 5rem; }
-  .academic-paper { aspect-ratio: auto; padding: 1rem; }
+  .academic-paper { padding: 1rem; }
   .academic-paper__columns { grid-template-columns: minmax(0, 1fr); }
   .academic-paper__footer { grid-template-columns: minmax(0, 1fr) auto; }
   .academic-paper__footer > :last-child { display: none; }

@@ -204,13 +204,14 @@ describe("BlogPostSheet", () => {
 		expect(wrapper.find('[data-test="blog-post-comments-trigger"]').exists()).toBe(true);
 	});
 
-	it("将标题与作者收进首页纸面，并以无内滚条的双栏 A4 纸张排版", async () => {
+	it("将标题与作者收进首页纸面，并以无内滚条、自适应高度的弹性双栏排版（避免脚注溢出重叠）", async () => {
 		const source = readFileSync(
 			resolve(__dirname, "../../../../src/components/blog/BlogPostReader.vue"),
 			"utf8",
 		);
 
-		expect(source).toContain("aspect-ratio: 210 / 297;");
+		expect(source).not.toContain("aspect-ratio: 210 / 297;");
+		expect(source).toContain("height: auto;");
 		expect(source).toContain("width: min(100%, 52rem);");
 		expect(source).toContain('class="academic-paper__masthead"');
 		expect(source).toContain("grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);");

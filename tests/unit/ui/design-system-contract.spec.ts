@@ -107,7 +107,8 @@ describe("modern flat UI design-system contract", () => {
     expect(sharedControls).not.toMatch(/repeating-linear-gradient/);
     expect(source).not.toMatch(/box-shadow:\s*-?\d+px\s+-?\d+px\s+0(?:px)?/);
     expect(reader).toContain('class="academic-paper"');
-    expect(reader).toContain("aspect-ratio: 210 / 297;");
+    expect(reader).not.toContain("aspect-ratio: 210 / 297;");
+    expect(reader).toContain("height: auto;");
     expect(reader).toContain("grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);");
     expect(reader).not.toContain("column-count: 2;");
   });

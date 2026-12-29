@@ -215,7 +215,7 @@
               <span>此类结果暂不可用。</span>
               <button type="button" class="retry-btn" @click="search.reload">重试</button>
             </div>
-            <SearchResultList v-else :items="group.items || []" :query="state.q" />
+            <SearchResultList v-else :items="group.items || []" :query="state.q" :show-module-tag="false" />
           </section>
         </section>
 
@@ -434,15 +434,20 @@ const hasResults = computed(
 }
 
 .search-tabs--scopes {
-  margin-bottom: 0.75rem;
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  margin-bottom: 0.85rem;
+  background-color: var(--a-color-surface-muted, #f1f5f9);
+  border-radius: var(--a-radius-control, 4px);
 }
 
 .search-tab-scope-btn {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
-  padding: 6px 14px;
+  padding: 5px 14px;
   background-color: transparent;
-  color: var(--a-color-text-secondary);
+  color: var(--a-color-muted, #5a6779);
   border: none;
   border-radius: var(--a-radius-control, 4px);
   cursor: pointer;
@@ -451,15 +456,14 @@ const hasResults = computed(
 }
 
 .search-tab-scope-btn:hover {
-  color: var(--a-color-text-primary, #0f172a);
-  background-color: var(--a-color-surface-muted, #f8fafc);
+  color: var(--a-color-fg, #0f172a);
 }
 
 .search-tab-scope-btn.is-active,
 .search-tab-scope-btn[aria-pressed='true'] {
-  color: var(--a-color-primary, #0ea5e9);
-  background-color: var(--a-color-surface-muted, #f0f9ff);
-  font-weight: 600;
+  color: var(--a-color-fg, #0f172a);
+  background-color: var(--a-color-bg, #ffffff);
+  font-weight: 500;
 }
 
 .search-tabs--modules {
@@ -517,7 +521,7 @@ const hasResults = computed(
 .search-subtab-pill[aria-pressed='true'] {
   color: var(--a-color-text-primary, #0f172a);
   background-color: var(--a-color-surface-muted);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* Filters Details */
@@ -590,7 +594,7 @@ const hasResults = computed(
 
 .filter-select:focus,
 .filter-input:focus {
-  border-color: var(--a-color-primary, #0ea5e9);
+  border-color: var(--a-color-primary, #2563eb);
 }
 
 .filter-actions {
@@ -612,9 +616,9 @@ const hasResults = computed(
 }
 
 .filter-btn--primary {
-  background-color: var(--a-color-primary, #0ea5e9);
+  background-color: var(--a-color-primary, #2563eb);
   color: var(--a-color-primary-contrast);
-  border: 1px solid var(--a-color-primary, #0ea5e9);
+  border: 1px solid var(--a-color-primary, #2563eb);
 }
 
 .filter-btn--primary:hover {
@@ -693,9 +697,9 @@ const hasResults = computed(
   color: var(--a-color-text-secondary);
 }
 
-/* Grouped Modules */
+/* Grouped Modules (Option C overview) */
 .search-module-card {
-  margin-bottom: 2.25rem;
+  margin-bottom: 2.5rem;
   background-color: transparent;
   border: none;
   box-shadow: none !important;
@@ -703,14 +707,16 @@ const hasResults = computed(
 }
 
 .search-module-card__title {
-  font-size: 1.15rem;
-  font-weight: 600;
-  margin: 0 0 1rem;
-  color: var(--a-color-text-primary, #0f172a);
+  font-size: 1.05rem;
+  font-weight: 500;
+  margin: 0 0 0.85rem;
+  padding-bottom: 0.45rem;
+  color: var(--a-color-fg, #0f172a);
+  border-bottom: 1px solid var(--a-color-border-soft);
 }
 
 .search-group {
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.5rem;
 }
 
 .search-group:last-child {
@@ -721,20 +727,21 @@ const hasResults = computed(
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 0;
+  padding: 2px 0;
   margin-bottom: 6px;
 }
 
 .search-group__title {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--a-color-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--a-color-muted, #5a6779);
   margin: 0;
 }
 
 .search-group__more-link {
   font-size: 12.5px;
-  color: var(--a-color-primary, #0ea5e9);
+  font-weight: 500;
+  color: var(--a-color-primary, #2563eb);
   text-decoration: none;
 }
 

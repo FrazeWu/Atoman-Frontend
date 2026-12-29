@@ -30,6 +30,7 @@ import { applyResolvedReferences } from '@/composables/useReferenceRendering'
 import { useBlogMediaEmbeds } from '@/composables/useBlogMediaEmbeds'
 import { usePageMeta } from '@/composables/usePageMeta'
 import { useInteractions } from '@/composables/useInteractions'
+import { normalizeTitleText, useBlogReaderOutline } from '@/composables/blog/useBlogReaderOutline'
 import { isAdminRole } from '@/utils/roles'
 import { createContentConsumptionTracker, useContentLifecycle } from '@/composables/useContentLifecycle'
 import type { Post } from '@/types'
@@ -129,51 +130,29 @@ const appealError = ref('')
 const outlineOpen = ref(false)
 const directoryCollapsed = ref(typeof window !== 'undefined' ? window.innerWidth < 1320 : false)
 const mobileDirectoryOpen = ref(false)
-const activeHeadingId = ref<string>('')
-let headingObserver: IntersectionObserver | null = null
 
-type HeadingItem = {
-  id: string
-  level: number
-  text: string
-}
-
-const normalizeTitleText = (text: string) => text.trim().replace(/\s+/g, ' ')
-
-const outlineHeadings = computed<HeadingItem[]>(() => {
-  const content = post.value?.content
-  if (!content) return []
-  const title = normalizeTitleText(post.value?.title || '')
-  const matches = Array.from(content.matchAll(/^#{1,4}\s+(.+)$/gm))
-  return matches
-    .map(m => {
-      const rawText = m[1].trim()
-      const id = rawText
-        .toLowerCase()
-        .replace(/[^\w\u4e00-\u9fa5]+/g, '-')
-        .replace(/^-|-$/g, '')
-      const levelMatch = m[0].match(/^(#{1,4})/)
-      return {
-        id,
-        level: levelMatch ? levelMatch[1].length : 2,
-        text: rawText,
-      }
-    })
-    .filter((h, idx) => {
-      // 排除与整篇长文主标题完全重复的标题项，避免目录第一项冗余
-      if (idx === 0 && h.level === 1) return false
-      if (normalizeTitleText(h.text) === title) return false
-      return true
-    })
+const {
+  outlineHeadings,
+  directoryItems,
+  activeHeadingId,
+  readerCanScroll,
+  readerAtTop,
+  readerAtBottom,
+  updateActiveHeadingOnScroll,
+  updateReaderScrollState,
+  scrollReaderToEdge,
+  attachScrollListener,
+  setupHeadingObserver,
+  scrollToHeading,
+  cleanupOutlineListeners,
+} = useBlogReaderOutline({
+  post,
+  isSheet,
+  postContentAnchor,
+  mobileDirectoryOpen,
+  outlineOpen,
+  onWindowScroll: trackReadingProgress,
 })
-
-const directoryItems = computed(() =>
-  outlineHeadings.value.map(h => ({
-    id: h.id,
-    label: h.text,
-    level: h.level,
-  }))
-)
 
 const displayPublicTags = computed(() => {
   if (!Array.isArray(post.value?.public_tags)) return []
@@ -181,142 +160,6 @@ const displayPublicTags = computed(() => {
     Boolean(t && typeof t === 'object' && typeof t.name === 'string' && t.name.trim().length > 0)
   )
 })
-
-function getScrollTarget(): HTMLElement | Window {
-  if (isSheet.value && postContentAnchor.value) {
-    const sheetContent = postContentAnchor.value.closest<HTMLElement>('.sheet-content')
-    if (sheetContent) return sheetContent
-  }
-  return window
-}
-
-function updateActiveHeadingOnScroll() {
-  if (!outlineHeadings.value.length) return
-  const root = postContentAnchor.value
-  if (!root) return
-  const headings = root.querySelectorAll<HTMLElement>('.prose-blog h1[id], .prose-blog h2[id], .prose-blog h3[id], .prose-blog h4[id]')
-  if (!headings.length) return
-
-  const offset = 140
-  let currentId = headings[0].id
-  for (let i = 0; i < headings.length; i++) {
-    const el = headings[i]
-    const rect = el.getBoundingClientRect()
-    if (rect.top <= offset) {
-      currentId = el.id
-    } else {
-      break
-    }
-  }
-  if (currentId) {
-    activeHeadingId.value = currentId
-  }
-}
-
-const readerCanScroll = ref(false)
-const readerAtTop = ref(true)
-const readerAtBottom = ref(false)
-
-function updateReaderScrollState() {
-  if (typeof window === 'undefined') return
-  const target = getScrollTarget()
-  const isElement = target instanceof HTMLElement
-  const scrollTop = isElement ? target.scrollTop : window.scrollY
-  const clientHeight = isElement ? target.clientHeight : window.innerHeight
-  const scrollHeight = isElement ? target.scrollHeight : document.documentElement.scrollHeight
-  const maxScroll = Math.max(0, scrollHeight - clientHeight)
-  readerCanScroll.value = maxScroll > 80
-  readerAtTop.value = scrollTop <= 40
-  readerAtBottom.value = scrollTop >= maxScroll - 40
-}
-
-function scrollReaderToEdge(edge: 'top' | 'bottom') {
-  if (typeof window === 'undefined') return
-  const target = getScrollTarget()
-  if (target instanceof HTMLElement) {
-    const maxTop = Math.max(0, target.scrollHeight - target.clientHeight)
-    target.scrollTo({ top: edge === 'top' ? 0 : maxTop, behavior: 'smooth' })
-    return
-  }
-  const maxTop = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
-  window.scrollTo({ top: edge === 'top' ? 0 : maxTop, behavior: 'smooth' })
-}
-
-let attachedScrollTarget: HTMLElement | Window | null = null
-
-function attachScrollListener() {
-  detachScrollListener()
-  const target = getScrollTarget()
-  attachedScrollTarget = target
-  target.addEventListener('scroll', updateActiveHeadingOnScroll, { passive: true })
-  target.addEventListener('scroll', updateReaderScrollState, { passive: true })
-  window.addEventListener('resize', updateReaderScrollState, { passive: true })
-  if (!isSheet.value && target === window) {
-    window.addEventListener('scroll', trackReadingProgress, { passive: true })
-  }
-  updateReaderScrollState()
-}
-
-function detachScrollListener() {
-  if (attachedScrollTarget) {
-    attachedScrollTarget.removeEventListener('scroll', updateActiveHeadingOnScroll)
-    attachedScrollTarget.removeEventListener('scroll', updateReaderScrollState)
-    window.removeEventListener('resize', updateReaderScrollState)
-    if (attachedScrollTarget === window) {
-      window.removeEventListener('scroll', trackReadingProgress)
-    }
-    attachedScrollTarget = null
-  }
-}
-
-function setupHeadingObserver() {
-  if (headingObserver) {
-    headingObserver.disconnect()
-    headingObserver = null
-  }
-
-  if (outlineHeadings.value.length > 0 && !activeHeadingId.value) {
-    activeHeadingId.value = outlineHeadings.value[0].id
-  }
-
-  if (typeof IntersectionObserver === 'undefined') return
-
-  const root = postContentAnchor.value
-  if (!root) return
-
-  const headings = root.querySelectorAll<HTMLElement>('.prose-blog h1[id], .prose-blog h2[id], .prose-blog h3[id], .prose-blog h4[id]')
-  if (!headings.length) return
-
-  headingObserver = new IntersectionObserver(
-    (entries) => {
-      const visible = entries.filter((e) => e.isIntersecting)
-      if (visible.length > 0) {
-        const topMost = visible.reduce((prev, curr) =>
-          prev.boundingClientRect.top < curr.boundingClientRect.top ? prev : curr
-        )
-        if (topMost.target.id) {
-          activeHeadingId.value = topMost.target.id
-        }
-      }
-    },
-    {
-      rootMargin: '-80px 0px -60% 0px',
-      threshold: 0,
-    }
-  )
-
-  headings.forEach((h) => headingObserver!.observe(h))
-}
-
-function scrollToHeading(id: string) {
-  const el = document.getElementById(id)
-  if (el) {
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    activeHeadingId.value = id
-    mobileDirectoryOpen.value = false
-    outlineOpen.value = false
-  }
-}
 
 let loadSequence = 0
 let ratingOperationSequence = 0
@@ -1087,11 +930,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  detachScrollListener()
-  if (headingObserver) {
-    headingObserver.disconnect()
-    headingObserver = null
-  }
+  cleanupOutlineListeners()
   if (!isSheet.value) restorePageMeta()
 })
 

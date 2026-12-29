@@ -10,15 +10,16 @@ const RESTORE_DELAY_MS = 300
 
 type Scroller = Window | HTMLElement
 
-const isScrollable = (element: HTMLElement) => {
+// 只看样式，不看当前高度：打开阅读器时正文可能还没加载完，容器暂时滚不动。
+const isScrollContainer = (element: HTMLElement) => {
   const overflowY = window.getComputedStyle(element).overflowY
-  return (overflowY === 'auto' || overflowY === 'scroll') && element.scrollHeight > element.clientHeight
+  return overflowY === 'auto' || overflowY === 'scroll'
 }
 
 const findScroller = (root: HTMLElement): Scroller => {
   let node: HTMLElement | null = root.parentElement
   while (node) {
-    if (isScrollable(node)) return node
+    if (isScrollContainer(node)) return node
     node = node.parentElement
   }
   return window

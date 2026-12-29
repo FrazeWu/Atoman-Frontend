@@ -102,6 +102,34 @@ describe("useFeedReadingProgress", () => {
 		expect(saveFeedItemProgress).toHaveBeenCalledWith("/api/v1", "item-1", expect.closeTo(0.6, 2), "progress-token");
 	});
 
+	it("tracks the sheet scroller even when the body was still loading at open", async () => {
+		// 打开时正文还没加载，容器高度不足以滚动；之后正文到位，滚动发生在容器上。
+		const scroller = document.createElement("div");
+		scroller.style.overflowY = "auto";
+		document.body.appendChild(scroller);
+		vi.spyOn(scroller, "getBoundingClientRect").mockReturnValue({ top: 0, height: 800 } as DOMRect);
+		const Harness = defineComponent({
+			setup() {
+				const root = ref<HTMLElement | null>(null);
+				useFeedReadingProgress(root, ref("item-2"));
+				return () => h("article", { ref: root });
+			},
+		});
+		const wrapper = mount(Harness, { attachTo: scroller });
+		vi.spyOn(wrapper.element, "getBoundingClientRect").mockImplementation(
+			() => ({ top: articleTop, height: 2000, bottom: articleTop + 2000 }) as DOMRect,
+		);
+		await flushPromises();
+		await vi.advanceTimersByTimeAsync(400);
+
+		articleTop = -600; // 600 / 1200 = 0.5
+		scroller.dispatchEvent(new Event("scroll"));
+		await vi.advanceTimersByTimeAsync(10_000);
+
+		expect(saveFeedItemProgress).toHaveBeenCalledWith("/api/v1", "item-2", expect.closeTo(0.5, 2), "progress-token");
+		wrapper.unmount();
+	});
+
 	it("does not overwrite synced progress when closed before restoring", async () => {
 		loadFeedItemProgress.mockResolvedValue(0.7);
 		const wrapper = mountReader();

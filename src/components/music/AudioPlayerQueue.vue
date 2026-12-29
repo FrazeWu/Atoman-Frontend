@@ -443,6 +443,7 @@ function handleWindowPointerDown(event: PointerEvent) {
 onMounted(() => {
   window.addEventListener('keydown', handleWindowKeydown)
   window.addEventListener('pointerdown', handleWindowPointerDown)
+  queuePanelRef.value?.focus({ preventScroll: true })
 })
 
 onUnmounted(() => {

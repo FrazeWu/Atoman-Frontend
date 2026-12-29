@@ -413,6 +413,20 @@ const handleRailActivate = () => {
 }
 
 watch(
+  [() => props.show, panelRef, mobilePanelRef],
+  async ([open]) => {
+    if (!open || typeof document === 'undefined') return
+    await nextTick()
+    const target = isMobile.value ? mobilePanelRef.value : panelRef.value
+    if (!target) return
+    const active = document.activeElement
+    if (active && target.contains(active)) return
+    target.focus({ preventScroll: true })
+  },
+  { immediate: true },
+)
+
+watch(
   [() => props.show, isPartial],
   ([open, partial]) => {
     if (!parentSheetControl) return

@@ -34,6 +34,8 @@ import { normalizeTitleText, useBlogReaderOutline } from '@/composables/blog/use
 import { useBlogAcademicPagination } from '@/composables/blog/useBlogAcademicPagination'
 import { useBlogPostModeration } from '@/composables/blog/useBlogPostModeration'
 import { useBlogPostBookmarkFolders } from '@/composables/blog/useBlogPostBookmarkFolders'
+import { useBlogPostPublicTags } from '@/composables/blog/useBlogPostPublicTags'
+import { useBlogPostRatingAndShare } from '@/composables/blog/useBlogPostRatingAndShare'
 import { isAdminRole } from '@/utils/roles'
 import { createContentConsumptionTracker, useContentLifecycle } from '@/composables/useContentLifecycle'
 import type { Post } from '@/types'
@@ -86,8 +88,6 @@ const errorStatus = ref<number | null>(null)
 const errorMessage = ref('')
 const readingMode = ref<'single' | 'double'>('single')
 const bookmarked = ref(false)
-const ratingLoading = ref(false)
-const ratingError = ref('')
 const channelSubscribed = ref(false)
 const channelSubscriptionBusy = ref(false)
 const relatedPosts = ref<BlogRelatedPost[]>([])
@@ -95,20 +95,41 @@ const commentsOpen = ref(false)
 const commentSheetMode = ref<'full' | 'partial'>('partial')
 const commentCount = ref<number | undefined>(undefined)
 const postContentAnchor = ref<HTMLElement | null>(null)
-const shareToastVisible = ref(false)
-const shareToastMessage = ref('')
-const shareToastType = ref<'success' | 'warning'>('success')
-const publicTagInput = ref('')
-const publicTagLoading = ref(false)
-const publicTagError = ref('')
-const showAddTagInput = ref(false)
 
-async function handleAddTagSubmit() {
-  await addPublicTag()
-  if (!publicTagError.value) {
-    showAddTagInput.value = false
-  }
-}
+const {
+  ratingLoading,
+  ratingError,
+  shareToastVisible,
+  shareToastMessage,
+  shareToastType,
+  resetRatingState,
+  ratePost,
+  clearPostRating,
+  sharePost,
+} = useBlogPostRatingAndShare({
+  post,
+  postId,
+  requireLogin,
+  authHeaders: () => authHeaders(),
+  postRatingUrl: (id) => api.blog.postRating(id),
+  getLoadSequence: () => loadSequence,
+})
+
+const {
+  publicTagInput,
+  publicTagLoading,
+  publicTagError,
+  showAddTagInput,
+  loadPublicTags,
+  removePublicTag,
+  handleAddTagSubmit,
+} = useBlogPostPublicTags({
+  post,
+  isAuthenticated: () => authStore.isAuthenticated,
+  authHeaders: () => authHeaders(),
+  postPublicTagsUrl: (id) => api.blog.postPublicTags(id),
+  postPublicTagUrl: (pId, tagId) => api.blog.postPublicTag(pId, tagId),
+})
 
 const {
   bookmarkFolders,
@@ -186,7 +207,6 @@ const displayPublicTags = computed(() => {
 })
 
 let loadSequence = 0
-let ratingOperationSequence = 0
 let bookmarkOperationSequence = 0
 let relatedRequestSequence = 0
 let consumptionTracker: ReturnType<typeof createContentConsumptionTracker> | null = null
@@ -328,7 +348,7 @@ function startReadingTracking(contentId: string, source: string) {
 async function fetchPost() {
   const requestedId = postId.value
   const sequence = ++loadSequence
-  ratingOperationSequence += 1
+  resetRatingState()
   bookmarkOperationSequence += 1
   loading.value = true
   errorStatus.value = null
@@ -342,8 +362,6 @@ async function fetchPost() {
   bookmarked.value = false
   channelSubscribed.value = false
   channelSubscriptionBusy.value = false
-  ratingLoading.value = false
-  ratingError.value = ''
   relatedRequestSequence += 1
   postEmbeds.value = {}
   musicEmbeds.value = {}
@@ -490,68 +508,6 @@ async function toggleReadingList() {
   await feedStore.toggleReadingListItem(post.value.id)
 }
 
-function ratingFailureMessage(error?: { code?: string; message?: string }) {
-  const message = error?.message?.trim()
-  if (message && error?.code !== 'system.internal_error') return message
-  return '评分未保存，请重试'
-}
-
-async function ratePost(score: number) {
-  if (!post.value || !requireLogin() || ratingLoading.value) return
-  const requestedId = post.value.id
-  const sequence = loadSequence
-  const operation = ++ratingOperationSequence
-  ratingError.value = ''
-  ratingLoading.value = true
-  try {
-    const response = await apiRequestResult(api.blog.postRating(requestedId), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ score }),
-    })
-    if (sequence !== loadSequence || operation !== ratingOperationSequence || postId.value !== requestedId) return
-    if (!response.ok) {
-      ratingError.value = ratingFailureMessage(response.error)
-      return
-    }
-    const payload = await Promise.resolve(response.data)
-    const summary = payload.data || payload
-    post.value.rating_score = Number(summary.rating_score ?? post.value.rating_score ?? 0)
-    post.value.rating_count = Number(summary.rating_count ?? post.value.rating_count ?? 0)
-    post.value.viewer_rating = Number(summary.viewer_rating ?? score)
-  } catch (error) {
-    if (sequence === loadSequence && operation === ratingOperationSequence) ratingError.value = ratingFailureMessage(error as { code?: string; message?: string })
-  } finally {
-    if (sequence === loadSequence && operation === ratingOperationSequence) ratingLoading.value = false
-  }
-}
-
-async function clearPostRating() {
-  if (!post.value || !requireLogin() || ratingLoading.value) return
-  const requestedId = post.value.id
-  const sequence = loadSequence
-  const operation = ++ratingOperationSequence
-  ratingError.value = ''
-  ratingLoading.value = true
-  try {
-    const response = await apiRequestResult(api.blog.postRating(requestedId), { method: 'DELETE', headers: authHeaders() })
-    if (sequence !== loadSequence || operation !== ratingOperationSequence || postId.value !== requestedId) return
-    if (!response.ok) {
-      ratingError.value = '评分未清除，请重试'
-      return
-    }
-    const payload = await Promise.resolve(response.data)
-    const summary = payload.data || payload
-    post.value.rating_score = Number(summary.rating_score ?? 0)
-    post.value.rating_count = Number(summary.rating_count ?? 0)
-    post.value.viewer_rating = undefined
-  } catch {
-    if (sequence === loadSequence && operation === ratingOperationSequence) ratingError.value = '评分未清除，请重试'
-  } finally {
-    if (sequence === loadSequence && operation === ratingOperationSequence) ratingLoading.value = false
-  }
-}
-
 async function toggleChannelSubscription() {
   if (!post.value?.channel_id || !authStore.isAuthenticated || channelSubscriptionBusy.value) return
   channelSubscriptionBusy.value = true
@@ -562,35 +518,6 @@ async function toggleChannelSubscription() {
     if (success) channelSubscribed.value = !channelSubscribed.value
   } finally {
     channelSubscriptionBusy.value = false
-  }
-}
-
-function showShareFeedback(message: string, type: 'success' | 'warning' = 'success') {
-  shareToastVisible.value = false
-  shareToastMessage.value = message
-  shareToastType.value = type
-  window.setTimeout(() => { shareToastVisible.value = true }, 0)
-}
-
-async function sharePost() {
-  if (!post.value) return
-  const url = `${window.location.origin}/posts/post/${encodeURIComponent(post.value.id)}`
-  const share = navigator.share?.bind(navigator)
-  if (share) {
-    try {
-      await share({ title: post.value.title || document.title, text: post.value.summary || '', url })
-      showShareFeedback('已分享')
-      return
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-    }
-  }
-  try {
-    if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
-    await navigator.clipboard.writeText(url)
-    showShareFeedback('链接已复制')
-  } catch {
-    showShareFeedback('分享失败，请手动复制链接', 'warning')
   }
 }
 
@@ -605,53 +532,6 @@ function editPost() {
 
 function openTag(tag: string) {
   void router.push({ path: '/posts', query: { tag } })
-}
-
-async function loadPublicTags(id: string) {
-  const response = await apiRequestResult(api.blog.postPublicTags(id), { headers: authHeaders() })
-  if (!response.ok) return
-  const payload = await Promise.resolve(response.data)
-  const tagList = Array.isArray(payload) ? payload : (Array.isArray(payload?.data) ? payload.data : [])
-  if (post.value && id === post.value.id) post.value.public_tags = tagList as Post['public_tags']
-}
-
-async function addPublicTag() {
-  if (!post.value || !authStore.isAuthenticated || publicTagLoading.value) return
-  const name = publicTagInput.value.trim()
-  if (!name) return
-  publicTagLoading.value = true
-  publicTagError.value = ''
-  try {
-    const response = await apiRequestResult(api.blog.postPublicTags(post.value.id), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ name }),
-    })
-    if (!response.ok) {
-      publicTagError.value = response.error?.message || '添加标签失败'
-      return
-    }
-    publicTagInput.value = ''
-    await loadPublicTags(post.value.id)
-  } finally {
-    publicTagLoading.value = false
-  }
-}
-
-async function removePublicTag(tag: NonNullable<Post['public_tags']>[number]) {
-  if (!post.value || !authStore.isAuthenticated || publicTagLoading.value) return
-  publicTagLoading.value = true
-  publicTagError.value = ''
-  try {
-    const response = await apiRequestResult(api.blog.postPublicTag(post.value.id, tag.id), { method: 'DELETE', headers: authHeaders() })
-    if (!response.ok) {
-      publicTagError.value = response.error?.message || '移除标签失败'
-      return
-    }
-    await loadPublicTags(post.value.id)
-  } finally {
-    publicTagLoading.value = false
-  }
 }
 
 function openComments() {

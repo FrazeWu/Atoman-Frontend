@@ -464,7 +464,10 @@ onUnmounted(() => {
       6rem
   );
   width: min(36rem, calc(100vw - 2.5vw));
-  background: var(--a-color-bg);
+  max-width: 100vw;
+  background: var(--a-color-bg, #ffffff);
+  opacity: 1;
+  overflow: hidden;
   border: 1px solid var(--a-color-border-soft);
   z-index: var(--a-z-player-queue);
   display: flex;

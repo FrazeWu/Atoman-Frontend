@@ -70,7 +70,7 @@ withDefaults(defineProps<{
 }>(), {
   title: '评论',
   partialAnchor: null,
-  partialWidth: 'var(--a-comment-sheet-width)',
+  partialWidth: 'min(var(--a-comment-sheet-width), 100vw)',
   noun: '评论',
   markLabel: undefined,
   currentTime: undefined,
@@ -100,6 +100,11 @@ defineEmits<{
 </script>
 
 <style scoped>
+:global(.comment-side-sheet) {
+  max-width: 100vw;
+  box-sizing: border-box;
+}
+
 :global(.comment-side-sheet-backdrop) {
   background: color-mix(in srgb, var(--a-color-fg) 6%, transparent);
 }

@@ -141,7 +141,7 @@ function selectFont(font: FontFamily) {
 
 .color-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(2rem, 1fr));
   gap: 0.5rem;
 }
 

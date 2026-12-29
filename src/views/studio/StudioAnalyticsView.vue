@@ -331,11 +331,11 @@ onBeforeUnmount(destroyChart)
 .studio-analytics__funnel { padding: 1.25rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-card); background: var(--a-color-bg); }
 .studio-analytics__funnel header { margin-bottom: 0.75rem; }
 .studio-analytics__funnel header span { color: var(--a-color-muted); font-size: 0.75rem; }
-.studio-analytics__funnel ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.studio-analytics__funnel ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
 .studio-analytics__funnel li { min-width: 0; display: grid; gap: 0.25rem; padding: 0.25rem 0; }
 .studio-analytics__funnel span, .studio-analytics__funnel small { color: var(--a-color-muted); font-size: 0.75rem; }
 .studio-analytics__funnel strong { font-size: 1.375rem; font-variant-numeric: tabular-nums; font-weight: 600; }
-.studio-analytics__totals { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.75rem; margin: 0; }
+.studio-analytics__totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr)); gap: 0.75rem; margin: 0; }
 .studio-analytics__totals div { min-width: 0; padding: 1rem 1.125rem; border: 1px solid var(--a-color-border-soft); border-radius: var(--a-radius-card); background: var(--a-color-bg); transition: background-color 0.15s ease, border-color 0.15s ease; }
 .studio-analytics__totals div:hover { background: var(--a-color-surface-muted); }
 .studio-analytics__totals dt { color: var(--a-color-muted); font-size: 0.75rem; }

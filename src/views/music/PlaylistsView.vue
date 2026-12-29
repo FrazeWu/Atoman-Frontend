@@ -389,7 +389,7 @@ watch(isAuthenticated, (authenticated) => {
 
 .music-playlists__grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr));
   gap: 1.25rem 1rem;
 }
 

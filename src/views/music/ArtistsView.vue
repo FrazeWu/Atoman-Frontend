@@ -610,7 +610,7 @@ function handleSearchBlur() {
   margin-top: 1.5rem;
   display: grid;
   gap: 1.25rem;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
 }
 
 @media (max-width: 1100px) {

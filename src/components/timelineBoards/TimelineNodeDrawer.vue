@@ -680,7 +680,7 @@ function submitEdge() {
 .tb-drawer-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 880;
+  z-index: var(--a-z-sheet);
   display: flex;
   justify-content: flex-end;
   background: rgba(15, 23, 42, 0.35);

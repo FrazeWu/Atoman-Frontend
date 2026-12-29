@@ -299,7 +299,7 @@ onMounted(load)
 .studio-dashboard__manage:focus-visible { outline: 2px solid var(--a-color-primary); outline-offset: 1px; }
 .studio-dashboard__summary {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   gap: 0.75rem;
   margin: 0;
 }

@@ -345,7 +345,7 @@ onUnmounted(() => clearTimeout(queryTimer))
 .music-library__sort { display: flex; gap: 0.4rem; }
 .music-library__sort button { border: 0; background: transparent; color: var(--a-color-muted); padding: 0.35rem 0.6rem; border-radius: var(--a-radius-control); cursor: pointer; transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.15s ease; }
 .music-library__sort button.active { color: var(--a-color-fg); font-weight: 600; background: var(--a-color-surface-muted); }
-.music-library__cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.25rem; }
+.music-library__cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: 1.25rem; }
 .music-library__cards > * { min-width: 0; align-self: start; }
 .music-library__cards :deep(.bookmark-btn) { opacity: 1; }
 .music-library__song-card { display: grid; gap: 0.75rem; min-width: 0; }

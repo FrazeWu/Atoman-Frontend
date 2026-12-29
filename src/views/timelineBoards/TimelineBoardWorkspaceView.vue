@@ -918,7 +918,7 @@ onMounted(() => {
 .tbw-confirm-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 950;
+  z-index: var(--a-z-modal);
   display: flex;
   align-items: center;
   justify-content: center;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { CirclePlus, ExternalLink, Info, ListPlus, MessageSquare, Play } from 'lucide-vue-next';
+import { CirclePlus, Disc3, ExternalLink, Info, ListPlus, MessageSquare, Play } from 'lucide-vue-next';
 import { useRoute, useRouter } from 'vue-router';
 import { recordMusicSearchInteraction, searchMusic, listMusicAlbums, listMusicPlaylistSongs, listMusicSongs, getMusicArtist, type MusicSearchKind, type MusicSongListItem } from "@/api/musicV1";
 import { useMusicDrawers } from "@/composables/useMusicDrawers";
@@ -54,6 +54,7 @@ let controller: AbortController | undefined;
 const page = ref(1);
 const searchMeta = ref({ page: 1, page_size: 20, total: 0, has_more: false });
 const browseSongs = ref<MusicSongListItem[]>([]);
+const browseAlbums = ref<Awaited<ReturnType<typeof listMusicAlbums>>["data"]>([]);
 const browseLoading = ref(false);
 const browseError = ref("");
 const browseHasMore = ref(false);
@@ -76,14 +77,21 @@ async function loadBrowseSongs() {
   browseLoading.value = true;
   browseError.value = "";
   try {
-    const result = await listMusicSongs({ page: browsePage.value, page_size: 20 });
+    const [songResult, albumResult] = await Promise.all([
+      listMusicSongs({ page: browsePage.value, page_size: 20 }),
+      browsePage.value === 1
+        ? listMusicAlbums({ page: 1, page_size: 4 }).catch(() => null)
+        : Promise.resolve(null),
+    ]);
     if (request !== browseRequestID) return;
-    browseSongs.value = result.data;
-    browseHasMore.value = result.meta.has_more;
-    browseTotal.value = result.meta.total;
+    browseSongs.value = songResult.data;
+    browseHasMore.value = songResult.meta.has_more;
+    browseTotal.value = songResult.meta.total;
+    browseAlbums.value = albumResult?.data ?? [];
   } catch {
     if (request !== browseRequestID) return;
     browseSongs.value = [];
+    browseAlbums.value = [];
     browseHasMore.value = false;
     browseTotal.value = 0;
     browseError.value = "歌曲目录加载失败";
@@ -339,15 +347,65 @@ onBeforeUnmount(() => {
 
     <!-- Public, paginated song directory; matches the server-rendered SEO list. -->
     <section v-if="!query.trim() && !tagID && !loading" class="songs-view__browse" aria-label="公开歌曲目录">
+      <!-- Option B: 4-column flat album cover matrix -->
+      <section v-if="!browseLoading && !browseError && browseAlbums.length" class="songs-view__albums" aria-label="精选专辑">
+        <div class="songs-view__section-head">
+          <h2>精选专辑</h2>
+          <RouterLink to="/music/albums" class="songs-view__more-link">查看全部</RouterLink>
+        </div>
+        <div class="songs-view__album-grid">
+          <button
+            v-for="album in browseAlbums"
+            :key="album.id"
+            type="button"
+            class="songs-view__album-card"
+            @click="openAlbum(String(album.id))"
+          >
+            <div class="songs-view__album-cover">
+              <img v-if="album.cover_url" :src="album.cover_url" :alt="album.title" loading="lazy" />
+              <Disc3 v-else :size="28" aria-hidden="true" />
+            </div>
+            <span class="songs-view__album-title">{{ album.title }}</span>
+            <span class="songs-view__album-artist">{{ album.artists?.map((artist) => artist.name).join(' / ') || '未知艺术家' }}</span>
+          </button>
+        </div>
+      </section>
+
       <h2>公开歌曲</h2>
       <p v-if="browseLoading" class="state">加载歌曲中...</p>
       <p v-else-if="browseError" class="state error" role="alert">{{ browseError }}</p>
       <PEmpty v-else-if="!browseSongs.length" title="暂无歌曲" />
       <div v-else class="songs-view__browse-list">
-        <div v-for="song in browseSongs" :key="song.id" class="songs-view__browse-item">
-          <RouterLink class="song-title" :to="'/music/song/' + song.id">{{ song.title }}</RouterLink>
+        <div
+          v-for="song in browseSongs"
+          :key="song.id"
+          class="songs-view__browse-item"
+          :class="{ 'is-playing': player.currentSong?.id === song.id }"
+        >
+          <div class="songs-view__browse-main">
+            <div class="songs-view__browse-cover">
+              <img v-if="song.cover_url || song.album?.cover_url" :src="song.cover_url || song.album?.cover_url" :alt="song.title" loading="lazy" />
+              <Disc3 v-else :size="16" aria-hidden="true" />
+            </div>
+            <div class="songs-view__browse-copy">
+              <RouterLink class="song-title" :to="'/music/song/' + song.id">{{ song.title }}</RouterLink>
+              <span class="songs-view__browse-sub">
+                {{ song.artists?.map(artist => artist.name).join(' / ') || '未知艺术家' }}
+                <template v-if="song.album?.title"> · {{ song.album.title }}</template>
+              </span>
+            </div>
+          </div>
           <div class="songs-view__browse-meta">
-            <span>{{ song.artists?.map(artist => artist.name).join(' / ') || '未知艺术家' }}</span>
+            <button
+              v-if="hasPlayableMusicAudio(song)"
+              type="button"
+              class="songs-view__browse-comment"
+              :title="`播放 ${song.title}`"
+              :aria-label="`播放 ${song.title}`"
+              @click="player.playSong(asSong(song))"
+            >
+              <Play :size="14" aria-hidden="true" />
+            </button>
             <button
               type="button"
               class="songs-view__browse-comment"
@@ -546,28 +604,177 @@ onBeforeUnmount(() => {
 
 .songs-view__browse {
   display: grid;
+  gap: 1rem;
+}
+
+.songs-view__albums {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.songs-view__section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.songs-view__more-link {
+  color: var(--a-color-primary, #2563eb);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.songs-view__more-link:hover {
+  text-decoration: underline;
+}
+
+.songs-view__album-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.875rem;
+}
+
+.songs-view__album-card {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.songs-view__album-card:focus-visible {
+  outline: 2px solid var(--a-color-primary, #2563eb);
+  outline-offset: 2px;
+  border-radius: var(--a-radius-control, 4px);
+}
+
+.songs-view__album-cover {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1 / 1;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-card, 4px);
+  background: var(--a-color-surface-muted);
+  color: var(--a-color-muted);
+  transition: border-color 0.15s ease;
+}
+
+.songs-view__album-card:hover .songs-view__album-cover {
+  border-color: var(--a-color-border);
+}
+
+.songs-view__album-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.songs-view__album-title {
+  overflow: hidden;
+  color: var(--a-color-fg);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.songs-view__album-artist {
+  overflow: hidden;
+  color: var(--a-color-muted);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .songs-view__browse h2 {
   margin: 0;
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 500;
+  color: var(--a-color-fg);
 }
 
 .songs-view__browse-list {
-  display: grid;
-  gap: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--a-color-border-soft);
 }
 
 .songs-view__browse-item {
+  position: relative;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  padding: 0.65rem 0;
+  gap: 0.75rem 1rem;
+  padding: 0.65rem 0.5rem;
   border-bottom: 1px solid var(--a-color-border-soft);
+  transition: background-color 0.15s ease;
+}
+
+.songs-view__browse-item:hover {
+  background: var(--a-color-surface, #f8fafc);
+}
+
+.songs-view__browse-item.is-playing {
+  background: var(--a-color-surface, #f8fafc);
+}
+
+.songs-view__browse-item.is-playing::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2.5px;
+  background: var(--a-color-success, #0b8177);
+}
+
+.songs-view__browse-main {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.songs-view__browse-cover {
+  display: grid;
+  flex: 0 0 2.25rem;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  overflow: hidden;
+  border: 1px solid var(--a-color-border-soft);
+  border-radius: var(--a-radius-control, 4px);
+  background: var(--a-color-surface-muted);
+  color: var(--a-color-muted);
+}
+
+.songs-view__browse-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.songs-view__browse-copy {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.songs-view__browse-sub {
+  overflow: hidden;
+  color: var(--a-color-muted);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .songs-view__browse-item span {
@@ -578,7 +785,8 @@ onBeforeUnmount(() => {
 .songs-view__browse-meta {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.25rem;
+  flex-shrink: 0;
 }
 
 .songs-view__browse-comment {
@@ -797,6 +1005,9 @@ onBeforeUnmount(() => {
 @media (max-width: 720px) {
   .songs-view {
     padding-inline: 1rem;
+  }
+  .songs-view__album-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

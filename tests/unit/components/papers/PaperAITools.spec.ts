@@ -413,6 +413,16 @@ describe('custom compatible providers and model discovery',()=>{
    expect(discoverPaperAIModels).toHaveBeenCalledTimes(1)
   }finally{w.unmount()}
  })
+ it('keeps the key when only the path changes on the same provider host',async()=>{
+  const w=create()
+  try{
+   await configure(w)
+   await w.get('[aria-label="AI API 地址"]').setValue(new URL(custom).origin+'/other/v1')
+   expect((w.get('[aria-label="AI API Key"]').element as HTMLInputElement).value).toBe(key)
+   await w.get('[aria-label="AI API 地址"]').setValue('https://another.example.net/v1')
+   expect((w.get('[aria-label="AI API Key"]').element as HTMLInputElement).value).toBe('')
+  }finally{w.unmount()}
+ })
  it('ignores delayed responses after API address or account changes',async()=>{
   const w=create()
   let finish!:(value:{models:string[];truncated:boolean})=>void

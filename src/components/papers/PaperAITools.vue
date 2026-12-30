@@ -278,7 +278,7 @@ import PInput from '@/components/ui/PInput.vue'
 import PSelect from '@/components/ui/PSelect.vue'
 import PTextarea from '@/components/ui/PTextarea.vue'
 import PCheckbox from '@/components/ui/PCheckbox.vue'
-import {normalizePaperAIBase,paperAIRequestBase,paperAIModelBaseCandidates,paperAIErrorDiagnostic,paperAIModelPattern,recommendedPaperAIModel,validPaperAIBase,validPaperAIKey,type PaperAIConnection} from './aiProvider'
+import {normalizePaperAIBase,paperAIBaseHost,paperAIRequestBase,paperAIModelBaseCandidates,paperAIErrorDiagnostic,paperAIModelPattern,recommendedPaperAIModel,validPaperAIBase,validPaperAIKey,type PaperAIConnection} from './aiProvider'
 import PaperAIActivityPanel from './PaperAIActivityPanel.vue'
 import PaperAIDiff from './PaperAIDiff.vue'
 import PaperFileIcon from './PaperFileIcon.vue'
@@ -895,7 +895,13 @@ function lockVault(){
 }
 function resetModels(){modelsSerial++;modelsController?.abort();modelsController=null;modelList.value=[];modelsLoading.value=false;testingConnection.value=false;modelsMessage.value='';testMessage.value=''}
 watch(baseURL,(value,previous)=>{
- if(value!==previous&&!applyingResolvedBase&&!restoringConnection){forgetConnection();resetModels();key.value='';model.value=value==='https://api.openai.com/v1'&&!capability.value?.model_discovery?'gpt-4.1-mini':'';manualModel.value=false;modelFilter.value=''}
+ if(value===previous||applyingResolvedBase||restoringConnection)return
+ forgetConnection();resetModels();modelFilter.value=''
+ // Path or formatting edits on the same host keep the key and model; a key is
+ // only discarded when it would be sent to a different provider host.
+ const host=paperAIBaseHost(value)
+ if(host&&host===paperAIBaseHost(previous)){if(model.value)manualModel.value=true;return}
+ key.value='';model.value=value==='https://api.openai.com/v1'&&!capability.value?.model_discovery?'gpt-4.1-mini':'';manualModel.value=false
 },{flush:'sync'})
 watch(key,()=>{if(!restoringConnection){forgetConnection();resetModels();modelFilter.value='';if(!resettingConfig&&model.value)manualModel.value=true}},{flush:'sync'})
 async function discoverModels(){

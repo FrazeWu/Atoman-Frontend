@@ -4,7 +4,8 @@ const baseSyntax=/^https:\/\/[a-z0-9.-]+(?:\/[A-Za-z0-9_-]+)*$/
 export function normalizePaperAIBase(raw:string){
  const trimmed=raw.trim()
  if(!trimmed||trimmed.length>512)return trimmed
- const value=(trimmed.includes('://')?trimmed:'https://'+trimmed).replace(/\/+$/,'')
+ // Scheme and host are case-insensitive; pasted URLs often carry capitals.
+ const value=(trimmed.includes('://')?trimmed:'https://'+trimmed).replace(/\/+$/,'').replace(/^([A-Za-z][A-Za-z0-9+.-]*:\/\/[^/]*)/,m=>m.toLowerCase())
  // Validate the original syntax before stripping known suffixes.
  if(value.length>512||!baseSyntax.test(value))return trimmed
  let url:URL
@@ -18,6 +19,9 @@ export function normalizePaperAIBase(raw:string){
   parts.push(part)
  }
  return url.origin+parts.join('/')
+}
+export function paperAIBaseHost(raw:string){
+ try{return new URL(normalizePaperAIBase(raw)).host}catch{return ''}
 }
 // Normalize legacy profiles and full endpoint URLs. The server chooses the
 // appropriate wire protocol automatically.

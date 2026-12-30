@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest'
-import {normalizePaperAIBase,paperAIRequestBase,paperAIModelBaseCandidates,paperAIProviderDiagnostic,paperAIErrorDiagnostic,recommendedPaperAIModel,validPaperAIBase,validPaperAIKey,paperAIModelPattern} from '@/components/papers/aiProvider'
+import {normalizePaperAIBase,paperAIBaseHost,paperAIRequestBase,paperAIModelBaseCandidates,paperAIProviderDiagnostic,paperAIErrorDiagnostic,recommendedPaperAIModel,validPaperAIBase,validPaperAIKey,paperAIModelPattern} from '@/components/papers/aiProvider'
 describe('custom public AI endpoint policy',()=>{
  it('accepts public HTTPS compatible base paths and preserves the allowlist fallback',()=>{
   for(const url of ['https://api.deepseek.com/v1/','https://open.bigmodel.cn/api/paas/v4','https://api.example.net'])expect(validPaperAIBase(url,true,[])).toBe(true)
@@ -16,6 +16,11 @@ describe('custom public AI endpoint policy',()=>{
 })
 
 describe('provider compatibility diagnostics',()=>{
+ it('accepts pasted addresses with uppercase scheme or host',()=>{
+  expect(normalizePaperAIBase('HTTPS://API.Example.NET/v1/')).toBe('https://api.example.net/v1')
+  expect(validPaperAIBase('https://API.Example.net/V1',true,[])).toBe(true)
+  expect(paperAIBaseHost('API.example.net/v1')).toBe('api.example.net')
+ })
  it('normalizes only known complete endpoints',()=>{
   for(const endpoint of ['https://api.example.net/openai/v1/chat/completions','https://api.example.net/openai/v1/models/']){
    expect(normalizePaperAIBase(endpoint)).toBe('https://api.example.net/openai/v1')

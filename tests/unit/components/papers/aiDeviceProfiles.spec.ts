@@ -5,9 +5,17 @@ describe('device profile validation',()=>{
  it('normalizes endpoints and limits saved metadata',()=>{
   expect(cleanDeviceProfiles({profiles:[profile],activeId:profile.id})).toEqual({profiles:[{...profile,baseURL:'https://provider.example.net/v1',models:['gpt-6.1-sol']}],activeId:profile.id})
  })
- it('rejects invalid addresses, credential echoes and invalid selections',()=>{
-  for(const p of [{...profile,baseURL:'https://127.0.0.1/v1'},{...profile,name:profile.key},{...profile,models:[profile.key]},{...profile,effort:'bad'}])expect(()=>cleanDeviceProfiles({profiles:[p],activeId:p.id})).toThrow()
-  expect(()=>cleanDeviceProfiles({profiles:[profile],activeId:'other'})).toThrow()
+ it('drops unusable profiles without losing the valid ones',()=>{
+  const good={...profile,id:'good'}
+  for(const p of [{...profile,baseURL:'https://127.0.0.1/v1'},{...profile,name:profile.key},{...profile,key:'short'}]){
+   const cleaned=cleanDeviceProfiles({profiles:[p,good],activeId:p.id})
+   expect(cleaned.profiles.map(x=>x.id)).toEqual(['good'])
+   expect(cleaned.activeId).toBe('')
+  }
+  expect(cleanDeviceProfiles({profiles:[{...profile,models:[profile.key,'gpt-6.1-sol','bad model']}],activeId:profile.id}).profiles[0]?.models).toEqual(['gpt-6.1-sol'])
+  expect(cleanDeviceProfiles({profiles:[{...profile,effort:'bad'}],activeId:profile.id}).profiles[0]?.effort).toBe('')
+  expect(cleanDeviceProfiles({profiles:[profile],activeId:'other'}).activeId).toBe('')
+  expect(()=>cleanDeviceProfiles(null)).toThrow()
  })
  it('only enables known reasoning models',()=>{
   expect(supportsPaperAIReasoning('gpt-6.1-sol')).toBe(true)

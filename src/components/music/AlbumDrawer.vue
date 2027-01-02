@@ -36,6 +36,7 @@ import {
   createAlbumBookmark,
   deleteAlbumBookmark,
   getMusicAlbum,
+  getMusicAppleSongPreview,
   archiveMusicEntry,
   listAlbumBookmarks,
   listAlbumContributors,
@@ -54,6 +55,7 @@ import { getMaxAlbumPlayCount } from '@/utils/musicPopularity'
 import { resolveMediaImageURL } from '@/utils/mediaUrl'
 import { resolveMusicRedirect } from '@/utils/musicRedirect'
 import { getMusicRecommendationAlbumContext } from '@/utils/musicRecommendationAttribution'
+import type { Song } from '@/types'
 import type { MusicSheetLayer } from './musicSheetTypes'
 import { albumArtistRoleLabels, albumContributorsFromResponse } from '@/utils/musicAlbumCredits'
 import { VUE_QUERY_CLIENT, type QueryClient } from '@tanstack/vue-query'
@@ -326,9 +328,92 @@ function audioStatusSpecification(track: AlbumTrack) {
   return ''
 }
 
-function playAlbum() {
-  if (!playableSongs.value.length) return
-  player.playAlbum(playableSongs.value)
+const previewLoadingId = ref<string | null>(null)
+const unavailablePreviewIds = ref<Set<string>>(new Set())
+const previewCache = new Map<string, { url: string; durationSec: number }>()
+
+function isTrackPlayableOrPreview(track: AlbumTrack) {
+  return canPlayTrack(track) || !unavailablePreviewIds.value.has(String(track.id))
+}
+
+function buildPreviewSong(track: AlbumTrack, previewURL: string, durationSec: number): Song {
+  const currentAlbum = album.value
+  const artistText = currentAlbum?.artists?.map((artist) => artist.name).join(', ') || '未知艺术家'
+  return {
+    id: track.id,
+    source_id: String(track.id),
+    source_type: 'apple_preview',
+    title: track.title,
+    artist: artistText,
+    album: currentAlbum?.title || '',
+    album_id: currentAlbum?.id,
+    year: currentAlbum?.year || Number(currentAlbum?.release_date?.slice(0, 4)) || 0,
+    release_date: currentAlbum?.release_date || '',
+    lyrics: track.lyrics || '',
+    audio_url: previewURL,
+    audio_status: 'ready',
+    duration_sec: durationSec,
+    cover_url: track.cover_url?.trim() || coverUrl.value,
+    track_number: track.track_number,
+    disc_number: track.disc_number,
+    status: (track.status as Song['status'] | undefined) || 'open',
+    artists: currentAlbum?.artists?.map((artist) => ({
+      id: artist.id,
+      name: artist.name,
+      username: '',
+      email: '',
+    })),
+  }
+}
+
+async function playPreviewTrack(track: AlbumTrack): Promise<boolean> {
+  const trackId = String(track.id)
+  if (previewLoadingId.value === trackId || unavailablePreviewIds.value.has(trackId)) return false
+  let cached = previewCache.get(trackId)
+  if (!cached) {
+    previewLoadingId.value = trackId
+    try {
+      const result = await getMusicAppleSongPreview(trackId)
+      const url = result.preview_url?.trim() || ''
+      if (!url) {
+        const next = new Set(unavailablePreviewIds.value)
+        next.add(trackId)
+        unavailablePreviewIds.value = next
+        toastMessage.value = '暂无可试听音频'
+        toastVisible.value = true
+        return false
+      }
+      cached = {
+        url,
+        durationSec: Math.min(30, result.max_duration_seconds || 30),
+      }
+      previewCache.set(trackId, cached)
+    } catch {
+      const next = new Set(unavailablePreviewIds.value)
+      next.add(trackId)
+      unavailablePreviewIds.value = next
+      toastMessage.value = '获取试听失败'
+      toastVisible.value = true
+      return false
+    } finally {
+      if (previewLoadingId.value === trackId) previewLoadingId.value = null
+    }
+  }
+  player.playSong(buildPreviewSong(track, cached.url, cached.durationSec))
+  return true
+}
+
+async function playAlbum() {
+  if (playableSongs.value.length) {
+    player.playAlbum(playableSongs.value)
+    return
+  }
+  for (const track of tracks.value) {
+    const trackId = String(track.id)
+    if (unavailablePreviewIds.value.has(trackId)) continue
+    const started = await playPreviewTrack(track)
+    if (started) return
+  }
 }
 
 function canPlayTrack(track: AlbumTrack) {
@@ -345,14 +430,17 @@ function isTrackPlaying(track: AlbumTrack) {
 }
 
 function playTrack(track: AlbumTrack) {
-  if (!canPlayTrack(track)) return
   if (isTrackCurrent(track)) {
     player.togglePlay()
     return
   }
-  const startIndex = playableSongs.value.findIndex((song) => String(song.id) === String(track.id))
-  if (startIndex < 0) return
-  player.playAlbum(playableSongs.value, startIndex)
+  if (canPlayTrack(track)) {
+    const startIndex = playableSongs.value.findIndex((song) => String(song.id) === String(track.id))
+    if (startIndex < 0) return
+    player.playAlbum(playableSongs.value, startIndex)
+    return
+  }
+  void playPreviewTrack(track)
 }
 
 function toggleTrackDetails(trackId: string) {
@@ -966,7 +1054,7 @@ watch(
           <div class="album-actions">
             <PButton
               variant="primary"
-              :disabled="!playableSongs.length"
+              :disabled="!tracks.length"
               data-testid="album-play-action"
               @click="playAlbum"
             >
@@ -1061,7 +1149,7 @@ watch(
           <button
             class="track-play-btn"
             type="button"
-            :disabled="!canPlayTrack(track)"
+            :disabled="!isTrackPlayableOrPreview(track) || previewLoadingId === String(track.id)"
             :data-testid="`track-play-${track.id}`"
             @click="playTrack(track)"
             :aria-label="`${isTrackPlaying(track) ? '暂停' : '播放'} ${track.title}`"

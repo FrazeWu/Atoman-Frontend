@@ -213,9 +213,9 @@ function createNewContributor(name: string) {
 
     <MusicBrainzEditNotice v-if="musicBrainzMatched" data-testid="musicbrainz-edit-notice" />
 
-    <details v-if="!isEditMode || albumImportDraft?.importId" class="album-import-panel">
+    <details v-if="!isSongEdit" class="album-import-panel" :open="isEditMode && !albumImportDraft?.importId">
       <summary>上传与处理进度</summary>
-      <section v-if="!isEditMode || albumImportDraft?.importId"
+      <section v-if="!isSongEdit"
         class="album-card album-card--primary album-import-status-card"
         data-testid="album-import-status"
       >

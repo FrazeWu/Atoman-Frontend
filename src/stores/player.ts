@@ -16,6 +16,8 @@ import { createPlayerQueue, type PlaybackMode } from "./player/queue";
 import { createPlayerAudioRecovery } from "./player/recovery";
 import { createPlayerMediaSession } from "./player/mediaSession";
 import { createPlayerPersistence } from "./player/persistence";
+import { createPlayerPrefetcher } from "./player/prefetch";
+import { createPlayerControls } from "./player/controls";
 import { computeBufferedTime } from "./player/audioElement";
 import {
 	usePodcastPlaybackAdapter,
@@ -42,10 +44,7 @@ import {
 	sanitizeResumePosition,
 	type PersistedPlaybackState,
 } from "@/utils/playerState";
-import {
-	buildPrefetchCandidates,
-	shufflePlaybackItems,
-} from "@/utils/playerQueue";
+import { shufflePlaybackItems } from "@/utils/playerQueue";
 import {
 	getCachedMediaObjectURL,
 	initMediaOfflineCacheIndex,
@@ -54,13 +53,10 @@ import {
 const api = useApi();
 
 import {
-	audioStartPrefetchBytes,
-	audioStartPrefetchConcurrency,
 	computeActualVolume,
 	fadeOutAudio,
 	resolvePlaybackAudioUrl as resolveAudioEngineUrl,
 	transitionAudioSource,
-	AudioPrefetcher,
 	isIOSWebKit,
 } from "@/utils/audioEngine";
 
@@ -90,31 +86,29 @@ export const usePlayerStore = defineStore("player", () => {
 	const currentSong = ref<Song | null>(null);
 	const playerPresence = usePlayerPresenceStore();
 	const isPlaying = ref(false);
-	const INITIAL_VOLUME = 0.6;
-	const readInitialVolume = () => {
-		if (typeof localStorage === "undefined") return INITIAL_VOLUME;
-		try {
-			const saved = localStorage.getItem("playerVolume");
-			if (saved !== null) {
-				const val = parseFloat(saved);
-				if (Number.isFinite(val) && val >= 0 && val <= 1) {
-					return val;
-				}
-			}
-		} catch {
-			// localStorage might be unavailable
-		}
-		return INITIAL_VOLUME;
-	};
-
-	const initialVolume = readInitialVolume();
-	const volume = ref(initialVolume);
-	const lastNonZeroVolume = ref(initialVolume > 0 ? initialVolume : 0.5);
-	const playbackRate = ref(1.0);
 	const playedHistory = ref<Song[]>([]);
 	const currentTime = ref(0);
 	const bufferedTime = ref(0);
 	const duration = ref(0);
+	let audio: HTMLAudioElement | null = null;
+	let schedulePlaybackStateSaveFn = (_immediate: boolean) => {};
+	const {
+		volume,
+		lastNonZeroVolume,
+		isMuted,
+		playbackRate,
+		setVolume,
+		toggleMute,
+		setPlaybackRate,
+		seek,
+		skip,
+	} = createPlayerControls({
+		getAudio: () => audio,
+		currentTime,
+		duration,
+		onPositionMetadataUpdate: (payload) => updateMediaSessionPosition(payload),
+		onSeek: () => schedulePlaybackStateSaveFn(true),
+	});
 	const isLoading = ref(false);
 	const playbackError = ref("");
 	const audioRecoveryNotice = ref("");
@@ -187,14 +181,13 @@ export const usePlayerStore = defineStore("player", () => {
 		getCurrentSong: () => currentSong.value,
 		getFallbackSongs: () => songs.value,
 		onQueueOrShuffleChanged: () => {
-			if (currentSongStartCached) prefetchQueueAudioStarts();
+			if (isCurrentSongStartCached()) prefetchQueueAudioStarts();
 		},
 		createPodcastSong: (feedItem) => podcastAdapter.createPodcastSong(feedItem),
 		createPodcastEpisodeSong: (episode) =>
 			podcastAdapter.createPodcastEpisodeSong(episode),
 	});
 
-	let audio: HTMLAudioElement | null = null;
 	let cachedAudioObjectUrl = "";
 	let playGeneration = 0;
 	let playRequested = false;
@@ -265,9 +258,19 @@ export const usePlayerStore = defineStore("player", () => {
 	});
 
 	let registerMediaSessionHandlers = (_playerTarget?: HTMLAudioElement | null) => {};
-	let currentSongStartCached = false;
-	const audioPrefetcher = new AudioPrefetcher();
-	let audioStartPrefetchKey: string | null = null;
+	const {
+		prefetchQueueAudioStarts,
+		resetAudioStartPrefetch,
+		reset: resetPrefetcher,
+		isCurrentSongStartCached,
+		markCurrentSongStartCached,
+	} = createPlayerPrefetcher({
+		getCurrentSong: () => currentSong.value,
+		getEffectiveQueue: () =>
+			activeQueue.value.length > 0 ? activeQueue.value : queue.value,
+		getIsShuffled: () => isShuffled.value,
+		resolveAudioUrl: resolvePlaybackAudioUrl,
+	});
 
 	function releaseCachedAudioObjectUrl() {
 		if (!cachedAudioObjectUrl) return;
@@ -405,11 +408,6 @@ export const usePlayerStore = defineStore("player", () => {
 		getIsAuthenticated: () => authStore.isAuthenticated,
 	});
 
-	const resetAudioStartPrefetch = () => {
-		audioPrefetcher.abortPending();
-		audioStartPrefetchKey = null;
-	};
-
 	const resetPlaybackForSession = () => {
 		clearPlaybackLoadingTimeout();
 		resetAudioRecovery();
@@ -428,8 +426,7 @@ export const usePlayerStore = defineStore("player", () => {
 		resetOfflineForSession();
 		resetListeningForSession();
 		podcastTracker = null;
-		currentSongStartCached = false;
-		audioPrefetcher.reset();
+		resetPrefetcher();
 		songsRequest = null;
 		resetProgressForSession();
 		songs.value = [];
@@ -469,65 +466,6 @@ export const usePlayerStore = defineStore("player", () => {
 	});
 
 	void initMediaOfflineCacheIndex();
-
-	function prefetchQueueAudioStarts() {
-		const current = currentSong.value;
-		const effectiveQueue =
-			activeQueue.value.length > 0 ? activeQueue.value : queue.value;
-		if (!current || effectiveQueue.length < 2) return;
-
-		const currentKey = playbackItemKey(current);
-		const queueKey = effectiveQueue
-			.map(
-				(song) =>
-					`${playbackItemKey(song)}:${resolvePlaybackAudioUrl(song.audio_url)}`,
-			)
-			.join("|");
-		const prefetchKey = `${isShuffled.value ? "shuffled" : "normal"}|${currentKey}|${queueKey}`;
-		if (audioStartPrefetchKey === prefetchKey) return;
-
-		resetAudioStartPrefetch();
-		audioStartPrefetchKey = prefetchKey;
-		const signal = audioPrefetcher.getAbortSignal();
-		const urls = buildPrefetchCandidates(
-			effectiveQueue,
-			currentKey,
-			resolvePlaybackAudioUrl,
-			hasPlayableAudio,
-			audioPrefetcher.urls,
-		);
-		let nextUrlIndex = 0;
-		const prefetch = async () => {
-			while (!signal.aborted) {
-				const url = urls[nextUrlIndex++];
-				if (!url) return;
-				try {
-					const response = await fetch(url, {
-						cache: "force-cache",
-						headers: {
-							Range: `bytes=0-${audioStartPrefetchBytes - 1}`,
-						},
-						signal,
-					});
-					if (response.status !== 206) {
-						await response.body?.cancel();
-						continue;
-					}
-					await response.arrayBuffer();
-					audioPrefetcher.markPrefetched(url);
-				} catch {
-					// A failed background prefetch must not affect playback.
-				}
-			}
-		};
-
-		void Promise.all(
-			Array.from(
-				{ length: Math.min(audioStartPrefetchConcurrency, urls.length) },
-				prefetch,
-			),
-		);
-	}
 
 	const pauseCurrentAudio = (player: HTMLAudioElement) => {
 		clearPlaybackLoadingTimeout();
@@ -613,7 +551,7 @@ export const usePlayerStore = defineStore("player", () => {
 				isLoading.value = false;
 			}
 			if (!currentSong.value) return;
-			currentSongStartCached = true;
+			markCurrentSongStartCached(true);
 			prefetchQueueAudioStarts();
 		});
 		const updateBuffered = () => {
@@ -721,7 +659,7 @@ export const usePlayerStore = defineStore("player", () => {
 
 		if (!audio) return;
 
-		currentSongStartCached = false;
+		markCurrentSongStartCached(false);
 		resetAudioStartPrefetch();
 		audio.src = normalizedSong.audio_url;
 		audio.playbackRate = playbackRate.value;
@@ -870,7 +808,7 @@ export const usePlayerStore = defineStore("player", () => {
 		savePodcastProgress();
 		if (persistPrevious) saveMusicProgress(false, true);
 		resetListening(song);
-		currentSongStartCached = false;
+		markCurrentSongStartCached(false);
 		const player = ensureAudio();
 		const generation = ++playGeneration;
 		currentSong.value = normalizedSong;
@@ -1194,76 +1132,7 @@ export const usePlayerStore = defineStore("player", () => {
 		);
 	}
 
-	const setVolume = (v: number) => {
-		const clamped = Math.max(0, Math.min(1, Number.isFinite(v) ? v : INITIAL_VOLUME));
-		if (clamped > 0) {
-			lastNonZeroVolume.value = clamped;
-		}
-		volume.value = clamped;
-		if (typeof localStorage !== "undefined") {
-			try {
-				localStorage.setItem("playerVolume", String(clamped));
-			} catch (error) {
-				reportError(error, "Failed to persist player volume preference:");
-			}
-		}
-		if (audio) {
-			audio.volume = computeActualVolume(clamped);
-		}
-	};
-
-	const toggleMute = () => {
-		if (volume.value > 0) {
-			lastNonZeroVolume.value = volume.value;
-			setVolume(0);
-		} else {
-			setVolume(lastNonZeroVolume.value > 0 ? lastNonZeroVolume.value : 0.5);
-		}
-	};
-
-	const isMuted = computed(() => volume.value === 0);
-
-	const setPlaybackRate = (rate: number) => {
-		const safeRate = Math.max(0.5, Math.min(3.0, Number.isFinite(rate) ? rate : 1.0));
-		playbackRate.value = safeRate;
-		if (audio) {
-			audio.playbackRate = safeRate;
-		}
-		if (duration.value > 0) {
-			updateMediaSessionPosition({
-				duration: duration.value,
-				playbackRate: safeRate,
-				position: currentTime.value,
-			});
-		}
-	};
-
-	const seek = (time: number) => {
-		const safeTime = Math.max(0, Number.isFinite(time) ? time : 0);
-		currentTime.value = safeTime;
-		if (audio) {
-			if (Math.abs(audio.currentTime - safeTime) > 0.03) {
-				try {
-					audio.currentTime = safeTime;
-				} catch {
-					// Metadata may not be available yet
-				}
-			}
-		}
-		schedulePlaybackStateSave(true);
-	};
-
-	const skip = (seconds: number) => {
-		const current = audio && audio.currentTime > 0 ? audio.currentTime : currentTime.value;
-		const audioDuration =
-			Number.isFinite(audio?.duration) && (audio?.duration || 0) > 0
-				? audio!.duration
-				: duration.value;
-		const targetTime = current + seconds;
-		const newTime =
-			audioDuration > 0 ? Math.min(targetTime, audioDuration) : targetTime;
-		seek(Math.max(0, newTime));
-	};
+	schedulePlaybackStateSaveFn = schedulePlaybackStateSave;
 
 	const reloadCurrentAudio = async (automatic: boolean) => {
 		if (!currentSong.value) return;
